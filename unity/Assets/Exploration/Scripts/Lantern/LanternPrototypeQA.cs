@@ -74,6 +74,14 @@ namespace Shepherd.Exploration.Lantern
         public float ReadingTimer { get; private set; }
         /// <summary>正在近看的東西（null＝沒有）。</summary>
         public LanternInspectable Inspecting { get; private set; }
+        /// <summary>一樓互動 QA 場景（獨立場景勾選；正式遊戲不勾）：另外蓋一間測試道具房、從那裡開始、畫面右上角顯示事件狀態。</summary>
+        public bool HomeInteractQA;
+        public LanternHomeQA HomeQA { get; private set; }
+        /// <summary>純文字字幕（設計總綱 §16.4）。目前只有一樓互動 QA 會說話；正式場景待使用者試過再接。</summary>
+        public readonly LanternSubtitles Subtitles = new LanternSubtitles();
+        private Text plainSubtitle;
+        /// <summary>QA 用：直接設定記憶年齡（只會用在 QA 房間與測試；正式遊戲的成長由事件決定）。</summary>
+        public void DebugSetAge(MemoryAge a) { Age = a; }
         /// <summary>母親的筆記（Tab）：線索與提示只在這裡，平常畫面上沒有文字。</summary>
         public bool NotebookOpen { get; private set; }
         public int SecretsFound { get; private set; }
@@ -159,8 +167,10 @@ namespace Shepherd.Exploration.Lantern
             // 原本的 A 只在餐廳／廚房的 A／B 對照 QA 場景裡切換得到。
             ApplyConfirmedLayouts();
             World.BuildShopInteractables();
+            // 一樓互動 QA（獨立場景）：另外蓋一間測試道具房，從那裡開始。
+            if (HomeInteractQA) World.BuildHomeInteractQA();
             // 實際遊玩從新版房子（v2）門外開始；測試仍從舊房子玄關開始。
-            var spawn = World.Marks[play && World.Marks.ContainsKey("V2Street") ? "V2Street" : "HouseEntry"];
+            var spawn = World.Marks[HomeInteractQA ? "HomeQA" : play && World.Marks.ContainsKey("V2Street") ? "V2Street" : "HouseEntry"];
             Player = FirstPersonController.Create(transform, spawn.position, spawn.eulerAngles.y);
             Player.WalkSpeedValue = WalkSpeedNow;
             Player.RunSpeedValue = BriskSpeedNow;
@@ -205,7 +215,8 @@ namespace Shepherd.Exploration.Lantern
             V2.PlayerFeet = () => Player.transform.position;
             Actions.GrabBlocked = () => V2.CoatHeld;
             Actions.Self = Player.Body;
-            Carry.Blocked = () => V2.CoatHeld;
+            Carry.Blocked = () => V2.CoatHeld || Actions.Carrying != null;
+            if (HomeInteractQA) HomeQA = new LanternHomeQA(this);
             Hold = new LanternHold();
             Sandbox = new LanternSandboxRun(World, Player, Hold, Actions, Flow, Audio);
             Market = new LanternMarketRun(World, Player, Sandbox, Flow, Audio, GoTo);
@@ -237,6 +248,9 @@ namespace Shepherd.Exploration.Lantern
         public void StartV2()
         {
             Actions.DropHeld(false);
+            Actions.ReturnCarried();
+            World.Events.Clear();   // 整個重新開始才清事件紀錄（長大不清）
+            Subtitles.Clear();
             if (World.V2CoatHeld != null) ArenaArt.Kill(World.V2CoatHeld.gameObject);   // 抱著的外套掛在攝影機上，不會跟著房子一起清掉
             World.BuildHouseV2();
             ApplyConfirmedLayouts();
@@ -357,6 +371,7 @@ namespace Shepherd.Exploration.Lantern
         public float MemoryEyeHeightAt(Vector3 feet)
         {
             if (!MemoryHeights || World == null) return AdultEyeHeight;
+            if (World.InHomeQA(feet)) return Age == MemoryAge.Child ? ChildEyeHeight : Age == MemoryAge.Teen ? TeenEyeHeight : AdultEyeHeight;
             var d = feet - LanternGraybox.V2Origin;
             float x = d.x / LanternGraybox.V2Scale, z = d.z / LanternGraybox.V2Scale;
             bool inHouse = x > -0.1f && x < LanternGraybox.V2Width + 0.1f && z > 0.05f && z < LanternGraybox.V2Depth + 0.1f
@@ -452,6 +467,7 @@ namespace Shepherd.Exploration.Lantern
         private GUIStyle shopLabel, shopHint;
         private void OnGUI()
         {
+            if (Ready && HomeQA != null) HomeQA.OnGUI();
             if (!ShopQA || !Ready) return;
             if (shopLabel == null)
             {
@@ -477,6 +493,7 @@ namespace Shepherd.Exploration.Lantern
             Transform t;
             if (!World.Marks.TryGetValue(mark, out t)) return;
             Actions.DropHeld(false);
+            Actions.ReturnCarried();
             if (V2 != null && V2.Seated) V2.StandUp();   // 傳送：放棄坐著
             seatAnim = 1f;
             var f = t.forward;
@@ -530,6 +547,7 @@ namespace Shepherd.Exploration.Lantern
             if (Inspecting == null) return;
             if (Inspecting.Secret && !Inspecting.Seen) { SecretsFound++; Flow.ShowToast("（找到一片記憶碎片）", 3f); }
             Inspecting.Seen = true;
+            World.Events.Mark("inspected:" + Inspecting.Id);
             if (Inspecting.Completes != null) Inspecting.Completes.Read = true;
             Inspecting = null;
             if (inspectClone != null) ArenaArt.Kill(inspectClone.gameObject);
@@ -571,6 +589,9 @@ namespace Shepherd.Exploration.Lantern
             Rig.SetRadius(1);
             SetHouseScale(World.HouseScale);
             if (World.V2CoatHeld != null) ArenaArt.Kill(World.V2CoatHeld.gameObject);   // 抱著的外套掛在攝影機上，不會跟著房子一起清掉
+            Actions.ReturnCarried();
+            World.Events.Clear();
+            Subtitles.Clear();
             World.BuildHouseV2();
             ApplyConfirmedLayouts();
             World.BuildShopInteractables();
@@ -602,7 +623,7 @@ namespace Shepherd.Exploration.Lantern
             UpdateEyeHeight(dt);
             // 右手的穩定器（槍）：一樓與門外的街道用不到，收起來（使用者 2026-11-16；只有戰鬥時才拿出來）。
             var here = Player.transform.position;
-            Rig.DeviceAllowed = !(World.InV2House(here) || World.InV2Street(here));
+            Rig.DeviceAllowed = !(World.InV2House(here) || World.InV2Street(here) || World.InHomeQA(here));
             // 坐上／離開縫紉機凳子的動作播放中：不能走、不能轉頭。
             if (seatAnim < 1f)
             {
@@ -651,6 +672,7 @@ namespace Shepherd.Exploration.Lantern
                 act.Deploy = false;
             }
             Actions.Step(dt, act);
+            Subtitles.Step(dt);   // 字幕不暫停探索：近看、走路時都照常播
             Sandbox.Step(dt);
             Market.Step(dt);
             bool primaryDown = act.Primary && !v2PrimaryWas;
@@ -978,6 +1000,12 @@ namespace Shepherd.Exploration.Lantern
             subtitleText.rectTransform.sizeDelta = new Vector2(1500, 64);
             subtitleText.color = new Color(1f, 0.95f, 0.86f);
             subtitleBand.enabled = subtitleText.enabled = false;
+            // §16.4 純文字字幕：沒有框、底、陰影、描邊；畫面下方中央，和準心下方的 E 提示分開。
+            plainSubtitle = MakeText("PlainSubtitle", font, 30, new Vector2(0, 86), TextAnchor.MiddleCenter, new Vector2(0.5f, 0f));
+            Destroy(plainSubtitle.GetComponent<Shadow>());
+            plainSubtitle.rectTransform.sizeDelta = new Vector2(1500, 96);
+            plainSubtitle.horizontalOverflow = HorizontalWrapMode.Wrap;
+            plainSubtitle.enabled = false;
             // 最後的反撲：畫面上方中央的生命條。
             bossBack = Img("BossBack", new Vector2(0.5f, 1f), new Vector2(0, -64), new Vector2(820, 16), new Color(0f, 0f, 0f, 0.55f));
             bossTrail = Bar(bossBack, new Color(1f, 0.95f, 0.85f, 0.55f));
@@ -1088,6 +1116,12 @@ namespace Shepherd.Exploration.Lantern
             var sub = CurrentSubtitle();
             subtitleText.text = sub;
             subtitleBand.enabled = subtitleText.enabled = sub.Length > 0;
+            plainSubtitle.enabled = Subtitles.Showing && sub.Length == 0;
+            if (plainSubtitle.enabled)
+            {
+                plainSubtitle.text = Subtitles.Visible;
+                plainSubtitle.color = new Color(1f, 0.97f, 0.9f, Subtitles.Alpha);
+            }
             var tap = V2.Tap;
             var bal = V2.Balance;
             tapBack.gameObject.SetActive(tap.Active || bal.Active);

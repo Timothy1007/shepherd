@@ -201,27 +201,57 @@ namespace Shepherd.Exploration.Lantern
 
         private bool LineOfSight(Vector3 to, Component target)
         {
+            if (SeeTo(to, target)) return true;
+            // 寬容（§16.2）：高櫃頂上只露出上緣的東西、打開的抽屜裡被面板擋住一點的東西，看得到上緣也算看得到。
+            var col = target != null ? target.GetComponentInChildren<Collider>() : null;
+            if (col != null && (target is LanternPickup || target is LanternInspectable))
+                return SeeTo(col.bounds.center + Vector3.up * col.bounds.extents.y * 0.85f, target);
+            return false;
+        }
+
+        private bool SeeTo(Vector3 to, Component target)
+        {
             var from = cam.transform.position;
             var d = to - from;
             RaycastHit hit;
             if (!CastSkipSelf(from, d.normalized, 0f, d.magnitude, out hit)) return true;
-            return hit.collider != null && target != null && hit.collider.GetComponentInParent(target.GetType()) == target;
+            if (hit.collider == null || target == null) return false;
+            if (hit.collider.GetComponentInParent(target.GetType()) == target) return true;
+            // 擋住的是裝著它的那個（已打開的）容器本身：算看得到。
+            var inside = target is LanternInspectable ins ? ins.Inside : target is LanternPickup pk ? pk.Inside : null;
+            return inside != null && inside.IsOpen && hit.collider.GetComponentInParent<LanternToggle>() == inside;
         }
 
         /// <summary>準星直接對到的東西：只接受指定的元件種類（不會把牆的 Transform 當成目標）。</summary>
         private static readonly System.Type[] TargetTypes = { typeof(LanternTarget), typeof(LanternEnemy), typeof(LanternBoss), typeof(LanternPhrase), typeof(LanternSwitch) };
-        private static readonly System.Type[] InteractTypes = { typeof(LanternTetherable), typeof(LanternRestorable), typeof(LanternStruggle), typeof(LanternToggle), typeof(LanternInspectable), typeof(LanternSwitch), typeof(LanternUsable) };
+        private static readonly System.Type[] InteractTypes = { typeof(LanternTetherable), typeof(LanternRestorable), typeof(LanternStruggle), typeof(LanternToggle), typeof(LanternPickup), typeof(LanternInspectable), typeof(LanternSwitch), typeof(LanternUsable) };
 
         private static Component Pick(Collider col, System.Type[] types)
         {
-            foreach (var t in types)
-            {
-                var c = col.GetComponentInParent(t);
-                if (c is LanternStruggle && ((LanternStruggle)c).Done) continue;
-                if (c != null) return c;
-            }
+            // 從撞到的那個物件往上找，最近的那一層先算（抽屜裡的信封：先是信封，不是抽屜）。
+            for (var tr = col.transform; tr != null; tr = tr.parent)
+                foreach (var t in types)
+                {
+                    var c = tr.GetComponent(t);
+                    if (c == null) continue;
+                    if (c is LanternStruggle && ((LanternStruggle)c).Done) continue;
+                    if (!Available(c)) continue;
+                    return c;
+                }
             return null;
         }
+
+        /// <summary>現在碰不碰得到：裝在容器裡（冰箱、抽屜、鐵盒）要容器打開；拿在手上的不算。</summary>
+        public static bool Available(Component c)
+        {
+            LanternToggle inside = c is LanternToggle tg ? tg.Inside : c is LanternInspectable ins ? ins.Inside : c is LanternPickup pk ? pk.Inside : null;
+            if (inside != null && !inside.IsOpen) return false;
+            if (c is LanternPickup p && p.Held) return false;
+            return true;
+        }
+
+        /// <summary>手搆得到這個高度嗎（世界座標 y；負無限＝不限）。跟著記憶年齡的身高走。</summary>
+        public bool CanReachY(float y) => ReachTop == null || float.IsNegativeInfinity(y) || ReachTop() >= y;
 
         /// <summary>E 互動要走到多近（量到物件最近的表面）：一般 2.2 m；用提燈抓東西可以遠一點。</summary>
         public const float InteractReach = 2.2f, TetherReach = 4.0f;
@@ -253,6 +283,21 @@ namespace Shepherd.Exploration.Lantern
             if (CastSkipSelf(ar.origin, ar.direction, 0.1f, range, out hit))
             {
                 var direct = Pick(hit.collider, types);
+                // 對著打開的容器（抽屜、冰箱、鐵盒）而裡面的東西也在準心附近：先給裡面的東西（不然一直選到抽屜本身）。
+                if (direct is LanternToggle box && box.IsOpen)
+                {
+                    Component inner = null;
+                    float ia = Mathf.Min(maxAngle, 3f);   // 只在幾乎正對著裡面的東西時才讓給它；對著抽屜面板／把手還是開關抽屜
+                    foreach (var c in candidates)
+                    {
+                        var cin = c is LanternInspectable ins ? ins.Inside : c is LanternPickup pk ? pk.Inside : null;
+                        if (cin != box || !c.gameObject.activeInHierarchy) continue;
+                        if (reachOf != null && SurfaceDistance(c) > reachOf(c)) continue;
+                        float a = Vector3.Angle(cam.transform.forward, Center(c) - cam.transform.position);
+                        if (a < ia && LineOfSight(Center(c), c)) { ia = a; inner = c; }
+                    }
+                    if (inner != null) return inner;
+                }
                 if (direct != null && (!(direct is LanternRestorable) || !((LanternRestorable)direct).Done) && (reachOf == null || hit.distance <= reachOf(direct))) return direct;
                 wallDist = hit.distance + 0.5f;
             }
@@ -309,8 +354,9 @@ namespace Shepherd.Exploration.Lantern
         {
             foreach (var t in world.Tetherables) if (t != null) yield return t;
             foreach (var r in world.Restorables) if (r != null && !r.Done) yield return r;
-            foreach (var t in world.Toggles) if (t != null) yield return t;
-            foreach (var i in world.Inspectables) if (i != null) yield return i;
+            foreach (var t in world.Toggles) if (t != null && Available(t)) yield return t;
+            foreach (var p in world.Pickups) if (p != null && Available(p)) yield return p;
+            foreach (var i in world.Inspectables) if (i != null && Available(i)) yield return i;
             foreach (var s in world.Switches) if (s != null && !s.On) yield return s;
             foreach (var s in world.Struggles) if (s != null && !s.Done) yield return s;
             foreach (var u in world.Usables) if (u != null && u.gameObject.activeInHierarchy) yield return u;
@@ -334,10 +380,16 @@ namespace Shepherd.Exploration.Lantern
             bool active = false;
             Aimed = null;
             StruggleProgress = -1f;
+            if (Carrying == null) Carrying = null;   // 房子重建時手上的東西被清掉
+            if (Carrying != null) Carrying.SetVisible(!Suspended);   // 近看時手上那個先藏起來（眼前是它的複製品）
             if (Suspended) { Prompt = ""; Charge = 0f; beam.enabled = false; holdLight.intensity = 0f; Restoring = null; }
             else if (Held != null)
             {
                 active = StepHeld(dt, inp, pUp, eDown);
+            }
+            else if (Carrying != null)
+            {
+                StepCarrying(eDown);
             }
             else
             {
@@ -453,7 +505,20 @@ namespace Shepherd.Exploration.Lantern
             var sw = aimed as LanternSwitch;
             var st = aimed as LanternStruggle;
             var us = aimed as LanternUsable;
-            if (tether != null)
+            var pk = aimed as LanternPickup;
+            if (toggle != null && !CanReachY(toggle.ReachY)) Prompt = TooHighPrompt;
+            else if (insp != null && !CanReachY(insp.ReachY)) Prompt = TooHighPrompt;
+            else if (pk != null)
+            {
+                if (GrabBlocked != null && GrabBlocked()) Prompt = "（手上抱著東西）";
+                else if (!CanReachY(pk.ReachY)) Prompt = TooHighPrompt;
+                else
+                {
+                    Prompt = "E 拿起" + pk.Label;
+                    if (eDown) TakePickup(pk);
+                }
+            }
+            else if (tether != null)
             {
                 if (GrabBlocked != null && GrabBlocked()) Prompt = "（手上抱著東西）";
                 else
@@ -466,7 +531,13 @@ namespace Shepherd.Exploration.Lantern
             else if (toggle != null)
             {
                 Prompt = toggle.Prompt;
-                if (eDown) { toggle.Toggle(); Toggled++; Audio?.Play(LanternAudio.Toggle, 0.6f); }
+                if (eDown)
+                {
+                    toggle.Toggle();
+                    Toggled++;
+                    world.Events.Mark((toggle.IsOpen ? "opened:" : "closed:") + (string.IsNullOrEmpty(toggle.EventId) ? toggle.name : toggle.EventId));
+                    Audio?.Play(LanternAudio.Toggle, 0.6f);
+                }
             }
             else if (us != null)
             {
@@ -607,6 +678,69 @@ namespace Shepherd.Exploration.Lantern
             Prompt = hands ? "用手抱著（提燈放在別處）｜E 放下" : ThrowCharge > 0f ? "蓄力中… 放開左鍵丟出" : "左鍵 丟出（按住蓄力）｜E 放下";
             foreach (var s in world.Spots) if (s != null && !s.Solved && s.Expected == Held && !string.IsNullOrEmpty(s.Hint)) Prompt += "｜好像該放回" + s.Hint + "（會發光）";
             return true;
+        }
+
+        // ---------------- 一隻手拿的小東西（LanternPickup） ----------------
+
+        /// <summary>手上拿著的小東西（null＝沒有）。</summary>
+        public LanternPickup Carrying { get; private set; }
+
+        public void TakePickup(LanternPickup p)
+        {
+            if (p == null || Carrying != null) return;
+            p.PickUp(cam.transform, LanternRig.ViewLayer);
+            Carrying = p;
+            world.Events.Mark("taken:" + p.Id);
+            Audio?.Play(LanternAudio.Grab, 0.5f);
+            var insp = p.InspectOnPickup ? p.GetComponent<LanternInspectable>() : null;
+            if (insp != null) { insp.Opened++; OnInspect?.Invoke(insp); }
+        }
+
+        /// <summary>放回原處（傳送、重新開始時也用這個）。</summary>
+        public void ReturnCarried()
+        {
+            if (Carrying == null) { Carrying = null; return; }
+            var p = Carrying;
+            Carrying = null;
+            p.ReturnHome();
+            world.Events.Mark("returned:" + p.Id);
+        }
+
+        private void StepCarrying(bool eDown)
+        {
+            var p = Carrying;
+            var eye = cam.transform.position;
+            var fwd = cam.transform.forward;
+            // 準心對著原處：放回去（容器要開著、手要搆得到）。
+            if (p.HomeKnown && (p.Inside == null || p.Inside.IsOpen) && CanReachY(p.ReachY))
+            {
+                var to = p.HomeCenter - eye;
+                float along = Vector3.Dot(to, fwd);
+                float off = Vector3.Cross(fwd, to).magnitude;
+                if (along > 0.1f && along < InteractReach + 0.4f && off < 0.25f + along * 0.08f)
+                {
+                    Prompt = "E 把" + p.Label + "放回原處";
+                    if (eDown) { ReturnCarried(); Audio?.Play(LanternAudio.Placed, 0.5f); }
+                    return;
+                }
+            }
+            RaycastHit hit;
+            if (CastSkipSelf(eye, fwd, 0f, InteractReach + 0.3f, out hit) && hit.normal.y > 0.65f)
+            {
+                if (p.Fits(hit.point, mask, hit.collider))
+                {
+                    Prompt = "E 放下" + p.Label;
+                    if (eDown)
+                    {
+                        Carrying = null;
+                        p.PutDown(hit.point, Mathf.Atan2(fwd.x, fwd.z) * Mathf.Rad2Deg);
+                        world.Events.Mark("putdown:" + p.Id);
+                        Audio?.Play(LanternAudio.Drop, 0.4f);
+                    }
+                }
+                else Prompt = "（這裡放不下" + p.Label + "）";
+            }
+            else Prompt = "（拿著" + p.Label + "：對著平的地方按 E 放下，或放回原處）";
         }
 
         public void Grab(LanternTetherable t)

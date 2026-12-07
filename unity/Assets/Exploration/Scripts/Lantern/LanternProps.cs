@@ -205,6 +205,10 @@ namespace Shepherd.Exploration.Lantern
         /// <summary>被推開一條縫的程度（推門拉鋸時使用，0～1 的開門比例）。</summary>
         public float Ajar;
         public bool Powered = true;
+        /// <summary>一樓共用互動（2026-12-08）：事件 ID（開關時記 opened:／closed:）、裝在哪個容器裡（容器打開才碰得到）、手要伸到的高度。</summary>
+        public string EventId;
+        public LanternToggle Inside;
+        public float ReachY = float.NegativeInfinity;
         public bool IsOpen { get; private set; }
         public int Toggles { get; private set; }
         private float k;
@@ -250,6 +254,11 @@ namespace Shepherd.Exploration.Lantern
         public LanternReadable Completes;
         /// <summary>藏起來的記憶碎片（可選）：第一次看完時計入。</summary>
         public bool Secret;
+        /// <summary>一樓共用互動（2026-12-08）：事件 ID（看完時記 inspected:）、裝在哪個容器裡、手要伸到的高度。</summary>
+        public string EventId;
+        public LanternToggle Inside;
+        public float ReachY = float.NegativeInfinity;
+        public string Id => string.IsNullOrEmpty(EventId) ? name : EventId;
     }
 
     /// <summary>

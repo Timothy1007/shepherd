@@ -49,6 +49,8 @@ namespace Shepherd.Exploration.Lantern
             if (V2Root != null) { ArenaArt.Kill(V2Root.gameObject); LanternNav.Remove("v2"); }
             V2Doors.Clear();
             Usables.RemoveAll(x => x == null || V2Root == null || x.transform.IsChildOf(V2Root));
+            Pickups.RemoveAll(x => x == null || V2Root == null || x.transform.IsChildOf(V2Root));
+            V2CookieTin = null;
             V2Powered = false;
             V2SafeLamps.Clear();
             Struggles.RemoveAll(x => x == null || V2Root == null || x.transform.IsChildOf(V2Root));
@@ -646,7 +648,8 @@ namespace Shepherd.Exploration.Lantern
             // 廚房：流理台上（電鍋、水壺、砧板和蔥、調味罐、碗架）、爐上的炒鍋、高櫃頂上的餅乾鐵盒、米袋。
             CustomModel("V2KitchenClutter", "v2_kitchen_clutter", HP(0.35f, 0f, 12.6f) + Vector3.up * 0.94f, 90f, false);
             CustomModel("V2Wok", "v2_wok", HP(0.35f, 0f, 10.7f) + Vector3.up * 0.9f, 90f, false);
-            CustomModel("V2CookieTin", "v2_cookie_tin", HP(2.6f, 0f, 14.6f) + Vector3.up * 2.0f, 15f, false);
+            // 一樓共用互動的第一個正式物件（2026-12-08）：可以拿下來、拿到眼前看、放下、放回高櫃頂（成人才搆得到）。
+            MakeCookieTinPickup(CustomModel("V2CookieTin", "v2_cookie_tin", HP(2.6f, 0f, 14.6f) + Vector3.up * 2.0f, 15f, false));
             CustomModel("V2RiceSack", "v2_rice_sack", HP(3.3f, 0f, 14.35f), 20f);
             // 吊櫃、抽油煙機、掛勺子的橫桿、一張小桌和兩張塑膠凳（她自己一個人吃飯的地方）。
             var cupboard = Mat("V2_Cupboard", Mode.Dual, new Color(0.78f, 0.7f, 0.55f), new Color(0.5f, 0.5f, 0.5f), null, null, 0.3f, 0.3f, 0.004f);
