@@ -374,7 +374,7 @@ namespace Shepherd.Exploration.Lantern
 
         private string SewingPrompt()
         {
-            if (Sewn) return "（縫紉機停了下來）";
+            if (Sewn) return LanternPlaced && LanternAtSewTable && !Seated ? (CoatHeld ? "（手上抱著外套，拿不了提燈）" : "E 把提燈拿回來") : "（縫紉機停了下來）";   // 改好之後提燈留在桌上，要自己拿回來
             if (Seated) return "";
             if (!HasThread) return "E 檢查縫紉機（少了線）";
             if (LanternPlaced && !LanternAtSewTable) return "（提燈放在別的地方，先去拿回來）";
@@ -440,7 +440,7 @@ namespace Shepherd.Exploration.Lantern
             flow.ShowToast(Powered ? feel : feel + "\n（沒有電，縫紉機的小燈不亮，看不太清楚針眼）", 4f);
         }
 
-        /// <summary>站起來（縫好了、或中途離開）：凳子恢復碰撞，提燈拿回手上。</summary>
+        /// <summary>站起來（縫好了、或中途離開）：凳子恢復碰撞；提燈還放在桌上，要自己拿回來。</summary>
         public void StandUp()
         {
             if (!Seated) return;
@@ -454,14 +454,16 @@ namespace Shepherd.Exploration.Lantern
                 var rb = world.V2StoolMovable.Tether != null ? world.V2StoolMovable.Tether.Body : null;
                 if (rb != null) rb.isKinematic = false;
             }
-            if (LanternPlaced) { LanternPlaced = false; rig.PlacedAt = null; if (world.V2PlacedLantern != null) world.V2PlacedLantern.gameObject.SetActive(false); }
+            // 提燈留在桌上（使用者 2026-12-08：自動回到手上很怪）；要自己走過去 E 拿回來，走遠了會提醒。
+            lanternAwayWarned = false;
         }
 
         private void Note(string line) { if (!Notebook.Contains(line)) Notebook.Add(line); }
 
         private void UseSewing()
         {
-            if (Sewn || Seated) return;
+            if (Seated) return;
+            if (Sewn) { if (LanternPlaced && LanternAtSewTable) PickUpLantern(); return; }
             if (!HasThread) { Note("縫紉機沒有線。"); flow.ShowToast("（縫紉機上沒有線……）", 3f); return; }
             if (LanternPlaced && !LanternAtSewTable) { flow.ShowToast("（提燈放在別的地方。先去拿回來）", 2.5f); return; }
             if (!LanternPlaced) { PlaceLantern(); return; }

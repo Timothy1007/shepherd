@@ -271,7 +271,9 @@ namespace Shepherd.Exploration.Tests
             Settle(qa, 60);
             Assert.AreEqual(qa.TeenEyeHeight, qa.Player.EyeHeightValue, 1e-3f, "平順長到青春期的眼高");
             Assert.IsTrue(h.Armchair.GetComponent<Collider>().enabled, "起身後椅子的碰撞恢復");
-            // 再坐一次：不再播、不再長大（青春期坐下也不會變成人）。
+            var tv = qa.World.V2Root.Find("V2TVCabinet").GetComponent<Collider>();
+            var feet = qa.Player.transform.position;
+            Assert.Greater(Vector3.Distance(tv.ClosestPoint(feet + Vector3.up * 0.5f), feet + Vector3.up * 0.5f), 0.8f, "站起來的位置離電視櫃不會太近（實際 " + Vector3.Distance(tv.ClosestPoint(feet + Vector3.up * 0.5f), feet + Vector3.up * 0.5f).ToString("0.00") + " m）");            // 再坐一次：不再播、不再長大（青春期坐下也不會變成人）。
             SitInArmchair(qa);
             Settle(qa, 5);
             Assert.IsFalse(qa.ArmchairRecalling, "只發生一次");

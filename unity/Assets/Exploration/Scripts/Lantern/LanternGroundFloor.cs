@@ -298,7 +298,31 @@ namespace Shepherd.Exploration.Lantern
                     h.SeatYaw = Mathf.Atan2(face.x, face.z) * Mathf.Rad2Deg;
                     h.SeatTopY = sbnd.max.y;
                     h.SeatSpot = new Vector3(sbnd.center.x, ab.min.y, sbnd.center.z) + face * 0.04f;
-                    h.StandSpot = new Vector3(ab.center.x, ab.min.y, ab.center.z) + face * (Along(ab, AxisDir(face)) + 0.42f);
+                    // 起身的位置：前方、左邊、右邊裡面最空的那一個（使用者 2026-12-08：往前站起來離電視太近）。不動家具布局。
+                    var flatC = new Vector3(ab.center.x, ab.min.y, ab.center.z);
+                    var sideAx = Vector3.Cross(Vector3.up, face);
+                    var cands = new[]
+                    {
+                        flatC + sideAx * (Along(ab, AxisDir(sideAx)) + 0.42f) + face * 0.15f,
+                        flatC - sideAx * (Along(ab, AxisDir(sideAx)) + 0.42f) + face * 0.15f,
+                        flatC + face * (Along(ab, AxisDir(face)) + 0.42f),
+                    };
+                    Physics.SyncTransforms();
+                    int mask = ~(1 << LanternRig.ViewLayer);
+                    float Clearance(Vector3 feet)
+                    {
+                        float best = 0f;
+                        for (float rr = 0.36f; rr <= 1.2f; rr += 0.06f)
+                        {
+                            bool hitAny = Physics.OverlapCapsule(feet + Vector3.up * (rr + 0.08f), feet + Vector3.up * Mathf.Max(rr + 0.08f, 1.8f - rr), rr, mask, QueryTriggerInteraction.Ignore)
+                                .Any(cl => cl.enabled && !cl.transform.IsChildOf(arm));
+                            if (hitAny) break;
+                            best = rr;
+                        }
+                        return best;
+                    }
+                    float bestC = -1f;
+                    foreach (var cnd in cands) { float cl = Clearance(cnd); if (cl > bestC + 0.05f) { bestC = cl; h.StandSpot = cnd; } }
                     h.Armchair = arm.gameObject.AddComponent<LanternUsable>();
                     h.Armchair.Label = "扶手椅";
                     Usables.Add(h.Armchair);

@@ -1019,7 +1019,9 @@ namespace Shepherd.Exploration.Tests
             Act(qa, 2, LanternActionInput.None);
             Assert.IsFalse(v2.Seated, "縫好就站起來");
             for (int k = 0; k < 40 && qa.SeatAnimProgress < 1f; k++) qa.Step(Dt, ExploreInput.None);
-            Assert.IsFalse(qa.Rig.PlacedAt.HasValue || v2.LanternPlaced, "提燈拿回手上");
+            Assert.IsTrue(v2.LanternPlaced && qa.Rig.PlacedAt.HasValue, "縫好站起來：提燈還放在桌上（不會自己回到手上）");
+            PickUpPlacedLantern(qa);
+            Assert.IsFalse(qa.Rig.PlacedAt.HasValue || v2.LanternPlaced, "自己走過去 E 拿回手上");
             Assert.IsFalse(v2.ShopRepaired, "還沒開燈、還沒看吊牌：店裡的事還沒做完");
 
             // 那件外套：取下 → 攤在裁剪桌上 → 提燈照 → 近看內側標籤。
@@ -1147,11 +1149,11 @@ namespace Shepherd.Exploration.Tests
             Assert.AreEqual(4, v2.Tap.Need, "幼年要多穿一次");
             for (int k = 0; k < 40; k++) qa.Step(Dt, ExploreInput.None);
             Assert.Greater(qa.Player.EyeHeightValue, qa.ChildEyeHeight + 0.1f, "跪在凳子上，眼睛比站著高");
-            // 往旁邊走＝站起來（放棄這次），提燈拿回來。
+            // 往旁邊走＝站起來（放棄這次），提燈留在桌上。
             qa.Step(Dt, new ExploreInput { Move = new Vector2(1f, 0f) });
             Act(qa, 1, LanternActionInput.None);
             Assert.IsFalse(v2.Seated || v2.Tap.Active, "走開＝站起來");
-            Assert.IsFalse(v2.LanternPlaced, "提燈拿回手上");
+            Assert.IsTrue(v2.LanternPlaced, "提燈還放在桌上，要自己拿回來");
             Assert.IsTrue(stool.Box.enabled, "凳子恢復碰撞");
         }
 
