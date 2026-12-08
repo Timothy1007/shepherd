@@ -332,7 +332,7 @@ namespace Shepherd.Exploration.Lantern
             var mw = KFind1("V2Microwave");
             if (mw != null) { KMove(mw, K(2.45f, topY, kD - 0.3f), 180f); FitB(mw, null, kx0 + 2.45f, kz0 + kD - 0.32f, topY); }
             // 窗邊小桌與凳子依回饋拿掉（B 不需要第二張桌子；有飯廳）：既有的凳子只在 A 出現。
-            foreach (var t in KFind("V2KitchenStool")) kitchenOnlyA.Add(t.gameObject);
+            // 2026-12-08 第一輪試玩：杯子事件要墊腳，小凳子在 B 也留著（窗邊小桌仍然拿掉）；凳子本身之後由一樓互動變成可以搬的東西。
             // 碗筷：洗好放在水槽旁的台面上。
             var bowl = KFind1("V2KitchenBowl"); var sticks = KFind1("V2KitchenChopsticks");
             if (bowl != null) KMove(bowl, K(0.3f, topY + 0.03f, sinkY1 + 0.18f), bowl.eulerAngles.y);

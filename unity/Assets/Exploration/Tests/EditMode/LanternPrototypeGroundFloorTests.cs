@@ -28,10 +28,11 @@ namespace Shepherd.Exploration.Tests
             LanternReveal.Clear();
         }
 
-        private LanternPrototypeQA NewQa()
+        private LanternPrototypeQA NewQa(bool feedbackQa = false)
         {
             root = new GameObject("GroundFloorTest");
             var qa = root.AddComponent<LanternPrototypeQA>();
+            qa.GroundFloorFeedbackQA = feedbackQa;
             qa.Setup(false);
             qa.Step(Dt, ExploreInput.None);
             return qa;
@@ -232,7 +233,7 @@ namespace Shepherd.Exploration.Tests
             var h = qa.World.Home;
             Face(qa, Center(h.Armchair), h.StandSpot + Vector3.up * 0.05f);
             Assert.AreSame(h.Armchair, qa.Actions.Aimed, "瞄得到扶手椅");
-            StringAssert.Contains("坐下", qa.Actions.Prompt);
+            Assert.AreEqual("E 坐進扶手椅", qa.Actions.Prompt);
             Press(qa);
             Assert.IsTrue(qa.HomeSeated, "E 坐下");
             for (int i = 0; i < 60 && qa.SeatAnimProgress < 1f; i++) qa.Step(Dt, ExploreInput.None);
@@ -264,25 +265,94 @@ namespace Shepherd.Exploration.Tests
             Assert.AreEqual("E 起身", qa.HomePrompt, "播完：要主動按 E 起身");
             Assert.AreEqual(LanternPrototypeQA.MemoryAge.Child, qa.Age);
             Assert.Less(Mathf.Abs(qa.Player.EyeHeightValue - qa.ArmchairEyeHeight), 0.05f, "坐著的視線高度");
-            Press(qa);
-            for (int i = 0; i < 40 && qa.HomeStandingUp; i++) qa.Step(Dt, ExploreInput.None);
+            var standStats = StandUp(qa);
             Assert.IsFalse(qa.HomeSeated || qa.HomeStandingUp, "站起來了");
+            Assert.LessOrEqual(standStats.x, 0.06f, "起身時鏡頭沒有突然橫移（每格最多 " + standStats.x.ToString("0.000") + " m）");
+            Assert.LessOrEqual(standStats.y, 0.06f, "起身時眼睛平順抬高（每格最多 " + standStats.y.ToString("0.000") + " m）");
+            AssertStoodInFront(qa);
             Assert.AreEqual(LanternPrototypeQA.MemoryAge.Teen, qa.Age, "起身後：青春期");
             Assert.IsTrue(qa.World.Events.Has(LanternPrototypeQA.ArmchairMemoryId));
             Settle(qa, 60);
             Assert.AreEqual(qa.TeenEyeHeight, qa.Player.EyeHeightValue, 1e-3f, "平順長到青春期的眼高");
             Assert.IsTrue(h.Armchair.GetComponent<Collider>().enabled, "起身後椅子的碰撞恢復");
-            var tv = qa.World.V2Root.Find("V2TVCabinet").GetComponent<Collider>();
-            var feet = qa.Player.transform.position;
-            Assert.Greater(Vector3.Distance(tv.ClosestPoint(feet + Vector3.up * 0.5f), feet + Vector3.up * 0.5f), 0.8f, "站起來的位置離電視櫃不會太近（實際 " + Vector3.Distance(tv.ClosestPoint(feet + Vector3.up * 0.5f), feet + Vector3.up * 0.5f).ToString("0.00") + " m）");            // 再坐一次：不再播、不再長大（青春期坐下也不會變成人）。
+            // 再坐一次：不再播、不再長大（青春期坐下也不會變成人）。
             SitInArmchair(qa);
             Settle(qa, 5);
             Assert.IsFalse(qa.ArmchairRecalling, "只發生一次");
             Assert.AreEqual("E 起身", qa.HomePrompt);
-            Press(qa);
-            for (int i = 0; i < 40 && qa.HomeStandingUp; i++) qa.Step(Dt, ExploreInput.None);
+            StandUp(qa);
+            AssertStoodInFront(qa);
             Assert.AreEqual(LanternPrototypeQA.MemoryAge.Teen, qa.Age, "不會跳到成人");
             Assert.AreEqual(1, qa.World.Events.Count(LanternPrototypeQA.ArmchairMemoryId));
+        }
+
+        /// <summary>按 E 起身、等動作播完；回傳每格鏡頭最大的水平位移（x）與垂直位移（y）。</summary>
+        private static Vector2 StandUp(LanternPrototypeQA qa)
+        {
+            Press(qa);
+            float maxFlat = 0f, maxUp = 0f;
+            var last = qa.Cam.transform.position;
+            for (int i = 0; i < 60 && (qa.HomeStandingUp || i < 3); i++)
+            {
+                qa.Step(Dt, ExploreInput.None);
+                var now = qa.Cam.transform.position;
+                maxFlat = Mathf.Max(maxFlat, Flat(now - last).magnitude);
+                maxUp = Mathf.Max(maxUp, Mathf.Abs(now.y - last.y));
+                last = now;
+            }
+            return new Vector2(maxFlat, maxUp);
+        }
+
+        /// <summary>站在扶手椅正前方（不是側邊），而且離電視櫃還有走得開的空間。</summary>
+        private static void AssertStoodInFront(LanternPrototypeQA qa)
+        {
+            var h = qa.World.Home;
+            var face = Quaternion.Euler(0f, h.SeatYaw, 0f) * Vector3.forward;
+            var arm = Center(h.Armchair);
+            var feet = qa.Player.transform.position;
+            var off = Flat(feet - arm);
+            float ahead = Vector3.Dot(off, face), side = Vector3.Cross(face, off).y;
+            Assert.Greater(ahead, 0.5f, "在椅子的正前方（往前 " + ahead.ToString("0.00") + " m）");
+            Assert.Less(Mathf.Abs(side), 0.12f, "沒有往左右偏（側偏 " + side.ToString("0.00") + " m）");
+            Assert.Greater(h.StandGap, 0.8f, "椅子正面到電視櫃留的空間（實際 " + h.StandGap.ToString("0.00") + " m，擋到 " + h.StandGapBy + "，椅子中心 " + arm.ToString("F3") + "，朝向 " + face.ToString("F2") + "）");
+            var tv = qa.World.V2Root.Find("V2TVCabinet").GetComponent<Collider>();
+            float tvDist = Vector3.Distance(tv.ClosestPoint(feet + Vector3.up * 0.5f), feet + Vector3.up * 0.5f);
+            Assert.Greater(tvDist, 0.4f, "站起來不會貼著電視櫃（實際 " + tvDist.ToString("0.00") + " m）");
+        }
+
+        [Test]
+        public void Armchair_AllThreeAges_CanSitAndStandUpFromTheFront()
+        {
+            var qa = NewQa();
+            // 椅子往後挪了：不能卡進牆、門簾或其他家具（地毯、地板除外）。
+            var armT = qa.World.Home.Armchair.transform;
+            var armB = armT.GetComponentsInChildren<Renderer>().Select(r => r.bounds).Aggregate((a, c) => { a.Encapsulate(c); return a; });
+            var touching = Physics.OverlapBox(armB.center + Vector3.up * 0.06f, armB.extents * 0.92f - Vector3.up * 0.06f, Quaternion.identity, ~(1 << LanternRig.ViewLayer), QueryTriggerInteraction.Ignore)
+                .Where(c => !c.transform.IsChildOf(armT) && c.bounds.max.y > armB.min.y + 0.08f).Select(c => c.name).ToList();
+            Assert.IsEmpty(touching, "扶手椅外框（縮 8%）裡沒有別的東西：" + string.Join(", ", touching));
+            foreach (var age in new[] { LanternPrototypeQA.MemoryAge.Child, LanternPrototypeQA.MemoryAge.Teen, LanternPrototypeQA.MemoryAge.Adult })
+            {
+                qa.DebugSetAge(age);
+                Settle(qa, 60);
+                SitInArmchair(qa);
+                WaitMemory(qa, () => qa.ArmchairRecalling);
+                Assert.AreEqual("E 起身", qa.HomePrompt, age + "：可以起身");
+                StandUp(qa);
+                Assert.IsFalse(qa.HomeSeated || qa.HomeStandingUp, age + "：站起來了");
+                AssertStoodInFront(qa);
+                // 站起來之後可以正常走開（沒有卡在椅子和電視櫃之間）。
+                var before = qa.Player.transform.position;
+                var face = Quaternion.Euler(0f, qa.World.Home.SeatYaw, 0f) * Vector3.forward;
+                float best = 0f;
+                foreach (var side in new[] { Vector3.Cross(Vector3.up, face), Vector3.Cross(face, Vector3.up) })
+                {
+                    qa.Player.Teleport(before, Mathf.Atan2(side.x, side.z) * Mathf.Rad2Deg, 0f);
+                    for (int i = 0; i < 45; i++) qa.Step(Dt, new ExploreInput { Move = new Vector2(0f, 1f) });
+                    best = Mathf.Max(best, Flat(qa.Player.transform.position - before).magnitude);
+                }
+                Assert.Greater(best, 0.4f, age + "：起身後往旁邊走得開（實際 " + best.ToString("0.00") + " m）");
+            }
+            Assert.AreEqual(LanternPrototypeQA.MemoryAge.Adult, qa.Age);
         }
 
         [Test]
@@ -317,115 +387,343 @@ namespace Shepherd.Exploration.Tests
             Face(qa, slot, KitchenStand(qa, slot));
         }
 
-        /// <summary>青春期拿著杯子對準最上層的架子，按住 E 直到放上去（回傳每格眼高變化的最大值）。</summary>
-        private static float ReachUpWithCup(LanternPrototypeQA qa)
+        /// <summary>架子朝外（往廚房中間）的方向。</summary>
+        private static Vector3 ShelfOut(LanternPrototypeQA qa) => AxisDir(qa.World.V2KitchenRoom.center - qa.World.Home.CupShelfSpot);
+
+        private static Vector3 StoolBottom(LanternMovable s) { var b = s.Box.bounds; return new Vector3(b.center.x, b.min.y, b.center.z); }
+
+        /// <summary>把凳子直接放到某個地上的位置（模擬玩家搬過去放下；實際的抓起搬動另有測試）。</summary>
+        private static void DropStoolAt(LanternPrototypeQA qa, Vector3 floorPoint)
         {
-            FaceCupShelf(qa);
-            StringAssert.Contains("按住 E", qa.Actions.Prompt, "青春期：要踮腳");
-            float last = qa.Player.EyeHeightValue, maxStep = 0f;
-            for (int i = 0; i < 600 && (i == 0 || qa.CupRecalling); i++)
+            var s = qa.World.Home.KitchenStool;
+            var d = floorPoint - StoolBottom(s);
+            s.transform.position += d;
+            var rb = s.Tether != null ? s.Tether.Body : null;
+            if (rb != null) { rb.position = s.transform.position; rb.velocity = Vector3.zero; rb.angularVelocity = Vector3.zero; }
+            Physics.SyncTransforms();
+        }
+
+        /// <summary>凳子放在架子前（故意偏一點），等它自己靠好。</summary>
+        private static void StoolToShelf(LanternPrototypeQA qa)
+        {
+            var h = qa.World.Home;
+            var side = Vector3.Cross(Vector3.up, ShelfOut(qa));
+            // 玩家先退開（搬好放下之後人站在凳子後面，不會和凳子疊在一起）。
+            qa.Player.Teleport(Before(h.StoolSpot, ShelfOut(qa), 1.3f), qa.Player.Yaw, 0f);
+            qa.Step(Dt, ExploreInput.None);
+            var drop = h.StoolSpot + side * 0.3f + ShelfOut(qa) * 0.2f;
+            DropStoolAt(qa, drop);
+            for (int i = 0; i < 120 && !qa.StoolAtShelf; i++) qa.Step(Dt, ExploreInput.None);
+            var sb = StoolBottom(h.KitchenStool);
+            Assert.IsTrue(qa.StoolAtShelf, "放在架子前附近：自己靠到正確位置（不用放得很準）。凳子 " + sb.ToString("F3") + "，目標 " + h.StoolSpot.ToString("F3")
+                + "，放下 " + drop.ToString("F3") + "，速度 " + (h.KitchenStool.Tether.Body != null ? h.KitchenStool.Tether.Body.velocity.ToString("F2") : "-"));
+        }
+
+        /// <summary>站在凳子後面（離開架子那一側）對著凳面按 E 站上去。</summary>
+        private static void StepUpOnStool(LanternPrototypeQA qa)
+        {
+            var s = qa.World.Home.KitchenStool;
+            var top = new Vector3(s.Box.bounds.center.x, s.TopY, s.Box.bounds.center.z);
+            Face(qa, top, Before(top, ShelfOut(qa), 0.75f));
+            Assert.AreEqual("E 站上小凳子", qa.HomePrompt, "對著靠好的凳子：簡單的站上去提示");
+            var boxBefore = s.Box.bounds.center;
+            Press(qa);
+            var boxPressed = s.Box.bounds.center;
+            Assert.AreEqual(1, qa.StoolStep, "播站上去的動作");
+            for (int i = 0; i < 60 && qa.StoolStep != 0; i++) qa.Step(Dt, ExploreInput.None);
+            var feetEnd = qa.Player.transform.position;
+            var boxEnd = s.Box.bounds.center;
+            Settle(qa, 3);
+            Assert.IsTrue(qa.OnKitchenStool, "站在凳子上。腳 " + qa.Player.transform.position.ToString("F3") + "（動作結束時 " + feetEnd.ToString("F3") + "），凳面 "
+                + s.Box.bounds.center.ToString("F3") + " 大小 " + s.Box.bounds.size.ToString("F3") + "；凳子：按之前 " + boxBefore.ToString("F3") + " 按下後 " + boxPressed.ToString("F3")
+                + " 動作結束 " + boxEnd.ToString("F3") + " kinematic " + s.Tether.Body.isKinematic + " 旋轉 " + s.transform.eulerAngles.ToString("F1") + " 目標 " + qa.World.Home.StoolSpot.ToString("F3"));
+        }
+
+        private static void AimShelfFromStool(LanternPrototypeQA qa)
+        {
+            var slot = qa.World.Home.CupShelf.transform.position;
+            Aim(qa, slot); qa.Step(Dt, ExploreInput.None); Aim(qa, slot); qa.Step(Dt, ExploreInput.None); Aim(qa, slot);
+        }
+
+        /// <summary>青春期：凳子靠好 → 站上去 → 放杯子 → 等記憶播完（還在凳子上、還是青春期）。</summary>
+        private static void PlaceCupFromStool(LanternPrototypeQA qa)
+        {
+            StoolToShelf(qa);
+            StepUpOnStool(qa);
+            Assert.AreSame(qa.World.Home.Cup, qa.Actions.Carrying, "站上凳子時杯子還在手上（E 沒有被拿去放下杯子）");
+            AimShelfFromStool(qa);
+            Assert.AreEqual("E 把杯子放上去", qa.Actions.Prompt, "站在凳子上：搆得到了");
+            Press(qa);
+            Assert.IsTrue(qa.CupRecalling, "放上去：短暫的記憶");
+        }
+
+        /// <summary>E 從凳子上下來，回傳（鏡頭高度下降量, 每格最大眼高變化）。</summary>
+        private static Vector2 StepDown(LanternPrototypeQA qa)
+        {
+            float camBefore = qa.Cam.transform.position.y, last = qa.Player.EyeHeightValue, maxStep = 0f;
+            Press(qa);
+            Assert.AreEqual(2, qa.StoolStep, "播下凳子的動作");
+            for (int i = 0; i < 60 && qa.StoolStep != 0; i++)
             {
-                qa.Step(Dt, ExploreInput.None, new LanternActionInput { Interact = true });
+                qa.Step(Dt, ExploreInput.None);
                 maxStep = Mathf.Max(maxStep, Mathf.Abs(qa.Player.EyeHeightValue - last));
                 last = qa.Player.EyeHeightValue;
             }
-            Assert.IsFalse(qa.CupRecalling, "按住 E：放上去了");
-            return maxStep;
+            Settle(qa, 3);
+            return new Vector2(camBefore - qa.Cam.transform.position.y, maxStep);
         }
 
         [Test]
-        public void Cup_BelongsOnTheTopShelf_ChildTooShort_TeenHoldsEToReachUpAndGrowsWhilePlacingIt()
+        public void Cup_TopShelfGap_TeenTooShort_CarriesTheStool_StepsUp_PlacesIt_GrowsWhileSteppingDown()
         {
             var qa = NewQa();
             var h = qa.World.Home;
             Assert.IsNotNull(h.CupShelf, "最上層架子上有杯子的位置");
             Assert.Greater(h.CupShelfSpot.y - LanternGraybox.V2Origin.y, 1.7f, "在最上層（成人才搆得到的高度）");
             Assert.IsTrue(qa.World.V2KitchenRoom.Contains(h.CupShelfSpot + Vector3.up * 0.05f), "在廚房裡");
+            var shelfCups = qa.World.V2Root.GetComponentsInChildren<Transform>(true).Where(t => t.name == "GF_ShelfCup").ToList();
+            Assert.AreEqual(2, shelfCups.Count, "一排同款杯子，中間空一個位子（環境線索）");
+            Assert.IsTrue(shelfCups.All(c => Mathf.Abs(c.position.y - h.CupShelfSpot.y) < 0.05f), "同一層");
+            Assert.IsNotNull(h.KitchenStool, "廚房有一張可以搬的小凳子");
+            Assert.IsTrue(h.KitchenStool.gameObject.activeInHierarchy && qa.World.V2KitchenRoom.Contains(Center(h.KitchenStool)), "凳子在廚房裡看得到");
+            Assert.IsFalse(qa.StoolAtShelf, "一開始不在架子前");
             TakeCup(qa);
             StringAssert.Contains("最高那一層", qa.Flow.Toast, "第一次拿起杯子：提示它平常放在哪裡");
             FaceCupShelf(qa);
             StringAssert.Contains("放不上去", qa.Actions.Prompt, "幼年：太高了");
             Press(qa);
             Assert.AreSame(h.Cup, qa.Actions.Carrying, "幼年放不上去");
-            Assert.IsFalse(qa.CupRecalling);
-            Assert.AreEqual(LanternPrototypeQA.MemoryAge.Child, qa.Age);
-            // 放回檯面（舊的「放回去就長大」拿掉了）。
             var home = h.Cup.HomeCenter;
             Face(qa, home, KitchenStand(qa, home));
-            StringAssert.Contains("放回原處", qa.Actions.Prompt);
             Press(qa);
             Assert.IsTrue(h.Cup.AtHome);
-            Assert.AreEqual(LanternPrototypeQA.MemoryAge.Child, qa.Age, "放回檯面不會長大");
-            Assert.IsFalse(qa.World.Events.Has(LanternPrototypeQA.CupMemoryId));
-            // 青春期：踮腳。按住 E 才會往上，一邊播記憶一邊長高；放開就停在那裡，也不能走。
+            // 青春期：直接伸手搆不到；按住 E 也不會再踮腳長高（舊的按住 E 拿掉了）。
             qa.DebugSetAge(LanternPrototypeQA.MemoryAge.Teen);
             Settle(qa, 60);
             TakeCup(qa);
             FaceCupShelf(qa);
-            StringAssert.Contains("按住 E", qa.Actions.Prompt);
-            for (int i = 0; i < 45; i++) qa.Step(Dt, ExploreInput.None, new LanternActionInput { Interact = true });
-            Assert.IsTrue(qa.CupRecalling, "開始踮腳");
-            StringAssert.Contains(LanternPrototypeQA.CupLines[0], qa.Subtitles.Visible, "一邊播記憶");
-            Assert.AreEqual(LanternPrototypeQA.MemoryAge.Teen, qa.Age, "還沒放上去：還不是成人");
-            Assert.Greater(qa.Player.EyeHeightValue, qa.TeenEyeHeight + 0.02f, "一邊往上伸一邊長高");
-            Assert.Less(qa.Player.EyeHeightValue, LanternPrototypeQA.AdultEyeHeight - 0.1f);
-            Assert.AreSame(h.Cup, qa.Actions.Carrying, "杯子還在手上");
-            float prog = qa.CupReachProgress, eye = qa.Player.EyeHeightValue;
-            var feet = qa.Player.transform.position;
-            for (int i = 0; i < 20; i++) qa.Step(Dt, new ExploreInput { Move = new Vector2(0f, 1f) }, LanternActionInput.None);
-            Assert.AreEqual(prog, qa.CupReachProgress, 1e-5f, "放開 E：停在那裡");
-            Assert.AreEqual("按住 E 往上伸", qa.HomePrompt);
-            Assert.Less(Vector3.Distance(Flat(qa.Player.transform.position), Flat(feet)), 0.02f, "踮腳時不能走");
-            Assert.AreEqual(eye, qa.Player.EyeHeightValue, 0.03f, "放開時身高停住");
-            float maxStep = 0f, last = qa.Player.EyeHeightValue;
-            for (int i = 0; i < 600 && qa.CupRecalling; i++)
-            {
-                qa.Step(Dt, ExploreInput.None, new LanternActionInput { Interact = true });
-                maxStep = Mathf.Max(maxStep, Mathf.Abs(qa.Player.EyeHeightValue - last));
-                last = qa.Player.EyeHeightValue;
-            }
-            Assert.IsFalse(qa.CupRecalling, "伸到頂：放上去了");
-            Assert.AreEqual(LanternPrototypeQA.MemoryAge.Adult, qa.Age, "放上去的那一刻：成人");
-            Assert.IsTrue(qa.World.Events.Has(LanternPrototypeQA.CupMemoryId));
+            Assert.AreEqual(LanternPrototypeQA.CupTooHighTeen, qa.Actions.Prompt, "青春期：還差一點，要墊高");
+            for (int i = 0; i < 60; i++) qa.Step(Dt, ExploreInput.None, new LanternActionInput { Interact = true });
+            qa.Step(Dt, ExploreInput.None);
+            Assert.AreSame(h.Cup, qa.Actions.Carrying, "按住 E 也放不上去");
+            Assert.IsFalse(qa.CupRecalling);
+            Assert.AreEqual(qa.TeenEyeHeight, qa.Player.EyeHeightValue, 1e-3f, "沒有踮腳長高");
+            Assert.IsFalse(qa.World.Events.Has(LanternPrototypeQA.CupMemoryId));
+            // 搬凳子、站上去、放杯子。
+            PlaceCupFromStool(qa);
+            StringAssert.Contains(LanternPrototypeQA.CupLines[0], qa.Subtitles.Visible, "播記憶");
             Assert.IsNull(qa.Actions.Carrying);
-            Assert.Less(Vector3.Distance(h.Cup.transform.position, h.CupShelfSpot), 0.02f, "杯子在最上層的架子上");
+            Assert.Less(Vector3.Distance(h.Cup.transform.position, h.CupShelfSpot), 0.02f, "杯子在最上層中間的空位");
             Assert.IsTrue(h.Cup.AtHome, "架子就是它的原處");
+            Assert.AreEqual(LanternPrototypeQA.MemoryAge.Teen, qa.Age, "放上去的時候還是青春期（下凳子才長大）");
+            var feet = qa.Player.transform.position;
+            for (int i = 0; i < 15; i++) qa.Step(Dt, new ExploreInput { Move = new Vector2(0f, 1f) });
+            Assert.Less(Vector3.Distance(Flat(qa.Player.transform.position), Flat(feet)), 0.02f, "記憶播放中不會走下凳子");
+            WaitMemory(qa, () => qa.CupRecalling);
+            Assert.IsTrue(qa.OnKitchenStool, "記憶播完還站在凳子上");
+            Assert.AreEqual("E 從小凳子上下來", qa.HomePrompt, "要主動下來");
+            Assert.AreEqual(LanternPrototypeQA.MemoryAge.Teen, qa.Age);
+            // 下凳子：過程中長成成人，所以眼睛降得比凳子高度少很多。
+            float stoolH = h.KitchenStool.TopY - StoolBottom(h.KitchenStool).y;
+            var down = StepDown(qa);
+            Assert.IsFalse(qa.OnKitchenStool, "下來了");
+            Assert.Less(qa.Player.transform.position.y - LanternGraybox.V2Origin.y, 0.15f, "站在地上");
+            Assert.AreEqual(LanternPrototypeQA.MemoryAge.Adult, qa.Age, "下凳子之後：成人");
             Settle(qa, 60);
             Assert.AreEqual(LanternPrototypeQA.AdultEyeHeight, qa.Player.EyeHeightValue, 1e-3f, "平順長到成人眼高");
-            Assert.LessOrEqual(maxStep, 1.3f * Dt + 1e-4f, "眼高是平順過渡（每格最多 " + maxStep.ToString("0.000") + " m）");
-            // 成人：從架子上拿下來、再放回去，不會再播。
+            Assert.Less(down.x, stoolH - 0.12f, "下凳子時視線降低的比凳子高度少（實際降 " + down.x.ToString("0.00") + " m，凳高 " + stoolH.ToString("0.00") + " m）");
+            Assert.LessOrEqual(down.y, 1.3f * Dt + 1e-4f, "眼高是平順過渡（每格最多 " + down.y.ToString("0.000") + " m）");
+            Assert.AreEqual(1, qa.World.Events.Count(LanternPrototypeQA.CupMemoryId));
+            // 成人：直接搆得到架上的杯子；拿下來再放回去不會再播、不會再長大。
             var cupAt = Center(h.Cup);
-            Face(qa, cupAt, KitchenStand(qa, cupAt));
+            Face(qa, cupAt, KitchenStand(qa, cupAt, 1.1f));
             Assert.AreSame(h.Cup, qa.Actions.Aimed, "成人搆得到架子上的杯子");
             Press(qa);
             Assert.AreSame(h.Cup, qa.Actions.Carrying);
-            Face(qa, h.Cup.HomeCenter, KitchenStand(qa, h.Cup.HomeCenter));
+            Face(qa, h.Cup.HomeCenter, KitchenStand(qa, h.Cup.HomeCenter, 1.1f));
             StringAssert.Contains("放回原處", qa.Actions.Prompt);
             Press(qa);
             Assert.IsTrue(h.Cup.AtHome);
             Assert.IsFalse(qa.CupRecalling, "只發生一次");
             Assert.AreEqual(1, qa.World.Events.Count(LanternPrototypeQA.CupMemoryId));
-            // 重新開始：事件清掉、回到幼年。
             qa.StartV2();
-            Assert.AreEqual(LanternPrototypeQA.MemoryAge.Child, qa.Age);
+            Assert.AreEqual(LanternPrototypeQA.MemoryAge.Child, qa.Age, "重新開始：回到幼年");
             Assert.IsFalse(qa.World.Events.Has(LanternPrototypeQA.CupMemoryId) || qa.World.Events.Has(LanternPrototypeQA.ArmchairMemoryId));
         }
 
         [Test]
-        public void Cup_TeleportWhileReaching_CancelsBackToTeen()
+        public void Cup_OnlyTheShelfGapCounts_DroppingItElsewhereDoesNothing()
+        {
+            var qa = NewQa();
+            var h = qa.World.Home;
+            qa.DebugSetAge(LanternPrototypeQA.MemoryAge.Teen);
+            Settle(qa, 60);
+            TakeCup(qa);
+            // 放在別的檯面上：只是普通的放下，不播記憶、不長大。
+            var k = qa.World.V2KitchenRoom;
+            var floor = new Vector3(k.center.x, LanternGraybox.V2Origin.y, k.center.z);
+            Face(qa, floor, floor + new Vector3(0f, 0.05f, -1.0f));
+            if (qa.Actions.Prompt.StartsWith("E 放下")) Press(qa);
+            Settle(qa, 5);
+            Assert.IsFalse(qa.CupRecalling);
+            Assert.IsFalse(qa.World.Events.Has(LanternPrototypeQA.CupMemoryId), "不是架子上的空位：不算");
+            Assert.AreEqual(LanternPrototypeQA.MemoryAge.Teen, qa.Age);
+        }
+
+        [Test]
+        public void Stool_CanBeGrabbedAndPutDown_AndSnapsOnlyNearTheShelf()
+        {
+            var qa = NewQa();
+            var h = qa.World.Home;
+            qa.DebugSetAge(LanternPrototypeQA.MemoryAge.Teen);
+            Settle(qa, 60);
+            var st = h.KitchenStool;
+            var c = Center(st);
+            Face(qa, c, KitchenStand(qa, c, 1.0f));
+            Assert.AreSame(st.Tether, qa.Actions.Aimed, "瞄得到凳子（實際：" + qa.Actions.Aimed + "）");
+            StringAssert.Contains("小凳子", qa.Actions.Prompt);
+            Press(qa);
+            Assert.AreSame(st.Tether, qa.Actions.Held, "抓起凳子");
+            Press(qa);
+            Assert.IsNull(qa.Actions.Held, "E 放下");
+            // 離架子很遠：不會被吸過去。
+            var k = qa.World.V2KitchenRoom;
+            var far = new Vector3(k.center.x, LanternGraybox.V2Origin.y, k.center.z);
+            if (FlatDistance(far, h.StoolSpot) < LanternPrototypeQA.StoolSnapRadius + 0.3f) far += (far - h.StoolSpot).normalized * 0.8f;
+            far.y = LanternGraybox.V2Origin.y;
+            DropStoolAt(qa, far);
+            Settle(qa, 40);
+            Assert.IsFalse(qa.StoolAtShelf, "放在別處：不會自己跑去架子前");
+            Assert.Greater(FlatDistance(StoolBottom(st), h.StoolSpot), LanternPrototypeQA.StoolSnapRadius, "留在放下的地方");
+            StoolToShelf(qa);
+        }
+
+        private static float FlatDistance(Vector3 a, Vector3 b) => new Vector2(a.x - b.x, a.z - b.z).magnitude;
+
+        [Test]
+        public void Cup_ChildCannotSkipToAdult_EvenOnTheStool()
+        {
+            var qa = NewQa();
+            var h = qa.World.Home;
+            TakeCup(qa);
+            StoolToShelf(qa);
+            var s = h.KitchenStool;
+            var top = new Vector3(s.Box.bounds.center.x, s.TopY, s.Box.bounds.center.z);
+            Face(qa, top, Before(top, ShelfOut(qa), 0.75f));
+            if (qa.HomePrompt == "E 站上小凳子")
+            {
+                Press(qa);
+                for (int i = 0; i < 60 && qa.StoolStep != 0; i++) qa.Step(Dt, ExploreInput.None);
+                AimShelfFromStool(qa);
+            }
+            else FaceCupShelf(qa);
+            StringAssert.Contains("放不上去", qa.Actions.Prompt, "幼年站在凳子上也搆不到");
+            Press(qa);
+            Assert.AreSame(h.Cup, qa.Actions.Carrying);
+            Assert.IsFalse(qa.CupRecalling);
+            Assert.AreEqual(LanternPrototypeQA.MemoryAge.Child, qa.Age, "幼年不能跳過青春期");
+            Assert.IsFalse(qa.World.Events.Has(LanternPrototypeQA.CupMemoryId));
+        }
+
+        [Test]
+        public void Cup_TeleportOrLeaveMidFlow_NoStuckCup_NoAgeConfusion_NoDoubleGrowth()
+        {
+            var qa = NewQa();
+            var h = qa.World.Home;
+            qa.DebugSetAge(LanternPrototypeQA.MemoryAge.Teen);
+            Settle(qa, 60);
+            TakeCup(qa);
+            // 1) 站在凳子上、杯子還沒放：傳送走 → 什麼都沒發生，杯子還在手上。
+            StoolToShelf(qa);
+            StepUpOnStool(qa);
+            qa.GoTo("V2Shop");
+            Settle(qa, 30);
+            Assert.AreEqual(0, qa.StoolStep);
+            Assert.AreEqual(LanternPrototypeQA.MemoryAge.Teen, qa.Age, "沒放上去：還是青春期");
+            Assert.IsTrue(qa.Actions.Carrying == h.Cup || h.Cup.AtHome, "杯子不會卡在半空：還在手上，或照傳送的規則回到原處");
+            Assert.IsFalse(qa.World.Events.Has(LanternPrototypeQA.CupMemoryId));
+            // 2) 回來（進度不重置：凳子還在架子前），站上去、放上去，記憶播到一半傳送走 → 記憶已經發生：補上成人，只長一次。
+            qa.GoTo("V2Kitchen");
+            Settle(qa, 30);
+            Assert.IsTrue(qa.StoolAtShelf, "凳子還在架子前（進度不重置）");
+            if (qa.Actions.Carrying != h.Cup) TakeCup(qa);
+            StepUpOnStool(qa);
+            AimShelfFromStool(qa);
+            Press(qa);
+            Assert.IsTrue(qa.CupRecalling);
+            qa.GoTo("V2Shop");
+            Settle(qa, 60);
+            Assert.IsFalse(qa.CupRecalling, "傳送：記憶中斷");
+            Assert.IsFalse(qa.CupGrowPending);
+            Assert.AreEqual(LanternPrototypeQA.MemoryAge.Adult, qa.Age, "杯子已經放上去：不會卡在青春期");
+            Assert.IsTrue(h.Cup.AtHome && Vector3.Distance(h.Cup.transform.position, h.CupShelfSpot) < 0.02f, "杯子留在架子上");
+            Assert.AreEqual(1, qa.World.Events.Count(LanternPrototypeQA.CupMemoryId));
+            // 3) 再回廚房、再站上凳子再下來：不會再長大（也不會倒退）。
+            qa.GoTo("V2Kitchen");
+            Settle(qa, 30);
+            StepUpOnStool(qa);
+            Assert.AreEqual("E 從小凳子上下來", qa.HomePrompt);
+            StepDown(qa);
+            Assert.AreEqual(LanternPrototypeQA.MemoryAge.Adult, qa.Age);
+            Assert.AreEqual(1, qa.World.Events.Count(LanternPrototypeQA.CupMemoryId), "沒有重複");
+        }
+
+        [Test]
+        public void Cup_StepOffByWalking_AfterTheMemory_AlsoGrowsOnce()
         {
             var qa = NewQa();
             qa.DebugSetAge(LanternPrototypeQA.MemoryAge.Teen);
             Settle(qa, 60);
             TakeCup(qa);
-            FaceCupShelf(qa);
-            for (int i = 0; i < 40; i++) qa.Step(Dt, ExploreInput.None, new LanternActionInput { Interact = true });
-            Assert.IsTrue(qa.CupRecalling);
-            qa.GoTo("V2Shop");
-            Settle(qa, 60);
-            Assert.IsFalse(qa.CupRecalling, "傳送：中斷");
-            Assert.AreEqual(LanternPrototypeQA.MemoryAge.Teen, qa.Age, "沒放上去：還是青春期");
-            Assert.IsFalse(qa.World.Events.Has(LanternPrototypeQA.CupMemoryId));
+            PlaceCupFromStool(qa);
+            WaitMemory(qa, () => qa.CupRecalling);
+            // 往任何方向走：也是播下凳子的動作（不會直接從凳子邊緣掉下去）。
+            qa.Step(Dt, new ExploreInput { Move = new Vector2(0f, 1f) });
+            Assert.AreEqual(2, qa.StoolStep, "走一步：下凳子");
+            for (int i = 0; i < 60 && qa.StoolStep != 0; i++) qa.Step(Dt, ExploreInput.None);
+            Settle(qa, 3);
+            Assert.AreEqual(LanternPrototypeQA.MemoryAge.Adult, qa.Age);
+            Assert.AreEqual(1, qa.World.Events.Count(LanternPrototypeQA.CupMemoryId));
+        }
+
+        // ---------------- 互動容錯與靠近提示（只在一樓試玩回饋 QA） ----------------
+
+        [Test]
+        public void GuidanceAssist_OffInTheFormalGame_OnInTheFeedbackQA()
+        {
+            var qa = NewQa();
+            Assert.IsFalse(qa.Actions.GuidanceAssist, "正式遊戲：互動容錯沒有開（不改全域 UI）");
+            Face(qa, Center(qa.World.Home.Armchair), qa.World.Home.StandSpot + Vector3.up * 0.05f);
+            Assert.IsNull(qa.Actions.Near, "正式遊戲沒有靠近提示");
+            TearDown();
+            var q2 = NewQa(true);
+            Assert.IsTrue(q2.Actions.GuidanceAssist, "試玩回饋 QA：打開");
+            Assert.Less(Flat(q2.Player.transform.position - q2.World.Marks["V2Dining"].position).magnitude, 0.3f, "從客廳開始");
+            Assert.AreEqual(LanternPrototypeQA.MemoryAge.Child, q2.Age, "從幼年開始");
+        }
+
+        [Test]
+        public void GuidanceAssist_AimStaysOnTheArmchairWhenSlightlyOff_AndNearbyThingsNudgeTheCrosshair()
+        {
+            var qa = NewQa(true);
+            var h = qa.World.Home;
+            var c = Center(h.Armchair);
+            Face(qa, c, h.StandSpot + Vector3.up * 0.05f);
+            Assert.AreSame(h.Armchair, qa.Actions.Aimed, "正對著扶手椅");
+            Assert.AreEqual("E 坐進扶手椅", qa.Actions.Prompt, "清楚的提示");
+            float yaw = qa.Player.Yaw, pitch = qa.Player.Pitch;
+            qa.Player.Teleport(qa.Player.transform.position, yaw + 13f, pitch);
+            qa.Step(Dt, ExploreInput.None);
+            Assert.AreSame(h.Armchair, qa.Actions.Aimed, "準心滑開 13°：還算對著扶手椅（不用很精準）");
+            // 轉開很多：不再對著，但手邊有東西時準心有一點變化（不指出是哪一個）。
+            qa.Player.Teleport(qa.Player.transform.position, yaw + 32f, pitch);
+            qa.Step(Dt, ExploreInput.None);
+            Assert.IsTrue(qa.Actions.Aimed != null || qa.Actions.Near != null, "轉開 32°：不是對著就是在附近");
+            if (qa.Actions.Aimed == null) Assert.AreSame(h.Armchair, qa.Actions.Near);
+            qa.Player.Teleport(qa.Player.transform.position, yaw + 180f, pitch);
+            qa.Step(Dt, ExploreInput.None);
+            Assert.AreNotSame(h.Armchair, qa.Actions.Aimed, "背對著：不再對著扶手椅");
+            Assert.AreNotSame(h.Armchair, qa.Actions.Near, "背對著：不算在附近");
         }
 
         /// <summary>站在餐桌靠近這個座位的那一端（桌子的東西兩端是走道）。</summary>
@@ -569,7 +867,9 @@ namespace Shepherd.Exploration.Tests
             Assert.AreEqual(LanternPrototypeQA.MemoryAge.Teen, qa.Age);
             Settle(qa, 60);
             TakeCup(qa);
-            ReachUpWithCup(qa);
+            PlaceCupFromStool(qa);
+            WaitMemory(qa, () => qa.CupRecalling);
+            StepDown(qa);
             Assert.AreEqual(LanternPrototypeQA.MemoryAge.Adult, qa.Age, "扶手椅 → 杯子：幼年 → 青春期 → 成人");
             qa.GoTo("V2Shop");
             Settle(qa, 30);

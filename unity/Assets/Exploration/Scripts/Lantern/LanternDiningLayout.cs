@@ -79,7 +79,10 @@ namespace Shepherd.Exploration.Lantern
             // 2. 扶手椅斜對電視、小茶几在它和電視之間的西側；茶几上的檯燈光跟著茶几。
             Transform sideLamp = null;
             foreach (var t in Into.GetComponentsInChildren<Transform>(true)) if (t.name == "DN_SideLampLight") { sideLamp = t; break; }
-            MoveInB(arm, new Vector3(Xw(1.95f), 0f, Ys(1.7f)), 200f, armBlob, slippers);
+            // 2026-12-08 第一輪試玩回饋：要從扶手椅正面起身。實測椅子正面到電視櫃（門的鉸鏈）只有約 0.71 m，站起來會貼著電視櫃，
+            // 所以沿著椅子朝向往後（背對電視）挪 0.15 m（拖鞋、陰影跟著），正面留約 0.86 m；其他家具不動。
+            var armBack = Quaternion.Euler(0f, 200f, 0f) * Vector3.back * 0.15f;
+            MoveInB(arm, new Vector3(Xw(1.95f), 0f, Ys(1.7f)) + armBack, 200f, armBlob, slippers);
             MoveInB(side, new Vector3(Xw(1.12f), 0f, Ys(1.22f)), 20f, sideBlob, sideLamp);
             // 3. 兩張家庭照：移到壁爐南側壁龕的牆上（暖氣片上方），一高一低。
             var wallX = Xw(0f);

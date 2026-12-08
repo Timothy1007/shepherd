@@ -29,6 +29,9 @@ namespace Shepherd.Exploration.Lantern
             /// <summary>杯子真正的位置：廚房牆上最上層的架子（青春期踮腳放上去時長大）。</summary>
             public LanternPlaceSlot CupShelf;
             public Vector3 CupShelfSpot;
+            /// <summary>廚房的小凳子（青春期墊腳把杯子放上最上層）與它在架子前該放的位置（地面、凳子底部中心）。</summary>
+            public LanternMovable KitchenStool;
+            public Vector3 StoolSpot;
             /// <summary>擺碗筷：廚房架上的三副碗筷、餐桌的四個座位（Correct＝那天晚上真的有人坐的位子；提燈照到才看得到桌上的痕跡）。</summary>
             public readonly List<LanternPickup> Bowls = new List<LanternPickup>();
             public readonly List<LanternPlaceSlot> Seats = new List<LanternPlaceSlot>();
@@ -46,6 +49,10 @@ namespace Shepherd.Exploration.Lantern
             /// <summary>坐在扶手椅上時腳的位置（地面高度）、面向、椅墊頂的高度；起身後站的位置。</summary>
             public Vector3 SeatSpot, StandSpot;
             public float SeatYaw, SeatTopY;
+            /// <summary>椅子正面（外框）到前方第一個家具的距離（量測用）。</summary>
+            public float StandGap;
+            /// <summary>椅子正前方第一個擋到的東西（量空間用）。</summary>
+            public string StandGapBy;
             /// <summary>鐵盒在高櫃頂上時，手要伸到的高度（拿下來之後就不限）。</summary>
             public float TinHomeReach = float.NegativeInfinity;
             public readonly List<LanternToggle> Doors = new List<LanternToggle>();
@@ -303,16 +310,43 @@ namespace Shepherd.Exploration.Lantern
                 {
                     var s2 = shelfTop.GetComponent<Renderer>().bounds;
                     var jars = V2Root.GetComponentsInChildren<Renderer>(true).Where(r => r.name == "KT_ShelfJar" && Mathf.Abs(r.bounds.min.y - s2.max.y) < 0.06f).Select(r => r.bounds.center).ToList();
-                    var spot = ShelfSpots(s2, jars, 1, 0.14f)[0];
+                    // 環境引導（2026-12-08 第一輪試玩：不看清單不知道杯子要放哪）：最上層排著同一套的杯子，中間空了一個位子，
+                    // 從下面抬頭就看得出「少了一個」；空位上有一圈比較乾淨的杯印。
+                    var spots = ShelfSpots(s2, jars, 3, 0.14f);
+                    var spot = spots[1];
                     h.CupShelfSpot = spot;
                     var ring = Cyl("GF_CupShelfRing", spot + Vector3.up * 0.0012f, new Vector3(0.085f, 0.0008f, 0.085f), M("ShelfRing", new Color(0.72f, 0.62f, 0.48f)));
                     ring.SetParent(V2Root, true);
+                    foreach (var at in new[] { spots[0], spots[2] })
+                    {
+                        var dc = new GameObject("GF_ShelfCup").transform;
+                        dc.SetParent(V2Root, false);
+                        dc.position = at;
+                        Cyl("GF_ShelfCupBody", at + Vector3.up * 0.05f, new Vector3(0.08f, 0.05f, 0.08f), mCup, null, dc);
+                        Box("GF_ShelfCupHandle", at + new Vector3(0.05f, 0.055f, 0f), new Vector3(0.02f, 0.05f, 0.012f), mCup, false, null, dc);
+                    }
                     h.CupShelf = new GameObject("GF_CupShelfSlot").AddComponent<LanternPlaceSlot>();
                     h.CupShelf.transform.SetParent(V2Root, false);
                     h.CupShelf.transform.position = spot + Vector3.up * 0.05f;
                     h.CupShelf.Label = "最上層的架子";
                     h.CupShelf.Radius = 0.18f;
                     Slots.Add(h.CupShelf);
+
+                    // 青春期搆不到最上層：廚房裡的小凳子（原本 B 布局把它收起來了，這次留下來當墊腳用；模型不變）。
+                    // 搬到架子前面附近放下就會自己靠過去（StoolSpot），站上去、放杯子、下來。
+                    var ks = Named("V2KitchenStool");
+                    if (ks != null)
+                    {
+                        ks.gameObject.SetActive(true);
+                        var rs = ks.GetComponentsInChildren<Renderer>(true);
+                        if (rs.Length > 0)
+                        {
+                            var b = rs[0].bounds; foreach (var r in rs) b.Encapsulate(r.bounds);
+                            foreach (var c in ks.GetComponents<BoxCollider>()) Object.DestroyImmediate(c);
+                            h.KitchenStool = MakeMovable(ks, "小凳子", b);
+                            h.StoolSpot = FindStoolSpot(s2, spot, b.size, ks);
+                        }
+                    }
                 }
 
                 // ---------- 擺碗筷：三副碗筷收在廚房下層的架子上（青春期以後搆得到），餐桌四個座位 ----------
@@ -367,7 +401,7 @@ namespace Shepherd.Exploration.Lantern
                     for (int s = 0; s < 4; s++) { float d = Vector3.Distance(h.SeatSpots[s], h.SeatSpots[pushedSeat]); if (d > far) { far = d; diag = s; } }
                     h.CorrectSeatMask = (1 << pushedSeat) | (1 << diag);
                     var mRing = Mat("GF_MemoryRing", Mode.RealOnly, new Color(1f, 0.82f, 0.5f), new Color(1f, 0.82f, 0.5f), null, null, 0.2f, 0.2f, 0f);
-                    mRing.SetColor("_EmissionColor", new Color(0.9f, 0.6f, 0.25f));
+                    mRing.SetColor("_EmissionColor", new Color(1.2f, 0.8f, 0.33f));   // 第一輪試玩後調亮一點：提燈掃過桌面時容易注意到
                     for (int s = 0; s < 4; s++)
                     {
                         var slot = new GameObject("GF_Seat" + s).AddComponent<LanternPlaceSlot>();
@@ -380,7 +414,7 @@ namespace Shepherd.Exploration.Lantern
                         if ((h.CorrectSeatMask & (1 << s)) != 0)
                         {
                             // 提燈照到才看得到：桌面上一圈碗底的痕跡（那天晚上碗放過的地方）。
-                            var rr = Cyl("GF_SeatRing", h.SeatSpots[s] + Vector3.up * 0.0015f, new Vector3(0.13f, 0.0006f, 0.13f), mRing).GetComponent<Renderer>();
+                            var rr = Cyl("GF_SeatRing", h.SeatSpots[s] + Vector3.up * 0.0015f, new Vector3(0.15f, 0.0006f, 0.15f), mRing).GetComponent<Renderer>();
                             rr.transform.SetParent(V2Root, true);
                             h.SeatRings.Add(rr);
                         }
@@ -420,31 +454,20 @@ namespace Shepherd.Exploration.Lantern
                     h.SeatYaw = Mathf.Atan2(face.x, face.z) * Mathf.Rad2Deg;
                     h.SeatTopY = sbnd.max.y;
                     h.SeatSpot = new Vector3(sbnd.center.x, ab.min.y, sbnd.center.z) + face * 0.04f;
-                    // 起身的位置：前方、左邊、右邊裡面最空的那一個（使用者 2026-12-08：往前站起來離電視太近）。不動家具布局。
-                    var flatC = new Vector3(ab.center.x, ab.min.y, ab.center.z);
-                    var sideAx = Vector3.Cross(Vector3.up, face);
-                    var cands = new[]
-                    {
-                        flatC + sideAx * (Along(ab, AxisDir(sideAx)) + 0.42f) + face * 0.15f,
-                        flatC - sideAx * (Along(ab, AxisDir(sideAx)) + 0.42f) + face * 0.15f,
-                        flatC + face * (Along(ab, AxisDir(face)) + 0.42f),
-                    };
+                    // 起身的位置：一律在椅子正前方（2026-12-08 第一輪試玩：側邊起身很不自然）。
+                    // 站在「椅子正面」和「前方第一個家具（電視櫃）」中間，兩邊留一樣的空；椅子已經往後挪了一點（LanternDining）。
                     Physics.SyncTransforms();
                     int mask = ~(1 << LanternRig.ViewLayer);
-                    float Clearance(Vector3 feet)
-                    {
-                        float best = 0f;
-                        for (float rr = 0.36f; rr <= 1.2f; rr += 0.06f)
-                        {
-                            bool hitAny = Physics.OverlapCapsule(feet + Vector3.up * (rr + 0.08f), feet + Vector3.up * Mathf.Max(rr + 0.08f, 1.8f - rr), rr, mask, QueryTriggerInteraction.Ignore)
-                                .Any(cl => cl.enabled && !cl.transform.IsChildOf(arm));
-                            if (hitAny) break;
-                            best = rr;
-                        }
-                        return best;
-                    }
-                    float bestC = -1f;
-                    foreach (var cnd in cands) { float cl = Clearance(cnd); if (cl > bestC + 0.05f) { bestC = cl; h.StandSpot = cnd; } }
+                    var flatC = new Vector3(ab.center.x, ab.min.y, ab.center.z);
+                    float front = Mathf.Abs(Vector3.Dot(ab.extents, new Vector3(Mathf.Abs(face.x), 0f, Mathf.Abs(face.z))));   // 中心到正面（外框）
+                    float gapEnd = front + 1.4f;
+                    foreach (float y in new[] { 0.15f, 0.5f, 0.9f })
+                        foreach (var hit in Physics.RaycastAll(flatC + Vector3.up * y, face, 3f, mask, QueryTriggerInteraction.Ignore))
+                            if (!hit.collider.transform.IsChildOf(arm) && hit.distance > front * 0.6f && hit.distance < gapEnd) { gapEnd = hit.distance; h.StandGapBy = hit.collider.name; }
+                    // 外框是斜放椅子的軸對齊外框，比真正的椅面前緣大一點，所以中間點本身就離椅子夠遠。
+                    float standAt = Mathf.Max(front + 0.25f, (front + gapEnd) * 0.5f);
+                    h.StandSpot = flatC + face * standAt;
+                    h.StandGap = gapEnd - front;
                     h.Armchair = arm.gameObject.AddComponent<LanternUsable>();
                     h.Armchair.Label = "扶手椅";
                     Usables.Add(h.Armchair);
@@ -545,6 +568,38 @@ namespace Shepherd.Exploration.Lantern
         }
 
         /// <summary>架子上放 n 樣東西的位置：沿著架子長的方向，從離 avoid（罐子、盤子）最遠的那一端開始排，間隔 spacing。</summary>
+        /// <summary>
+        /// 小凳子該放的位置（地面上、凳子底部中心）：架子正前方，盡量對著杯子的空位；找第一個放得下（不碰牆、不碰家具）的點。
+        /// </summary>
+        private Vector3 FindStoolSpot(Bounds shelf, Vector3 cupSpot, Vector3 stoolSize, Transform stool)
+        {
+            Physics.SyncTransforms();
+            var room = V2KitchenRoom.size.sqrMagnitude > 0f ? V2KitchenRoom.center : shelf.center + Vector3.right;
+            var outDir = AxisDir(room - shelf.center);                          // 架子朝向廚房的那一面
+            var along = new Vector3(Mathf.Abs(outDir.z), 0f, Mathf.Abs(outDir.x));
+            float floorY = V2KitchenRoom.size.sqrMagnitude > 0f ? V2KitchenRoom.min.y : 0f;
+            float half = Mathf.Max(stoolSize.x, stoolSize.z) * 0.5f;
+            float faceOut = Mathf.Abs(Vector3.Dot(shelf.extents, new Vector3(Mathf.Abs(outDir.x), 0f, Mathf.Abs(outDir.z))));
+            var basePt = new Vector3(cupSpot.x, floorY, cupSpot.z) + outDir * (faceOut + half + 0.06f);
+            int mask = ~(1 << LanternRig.ViewLayer);
+            // 站在凳子上的人（約 0.27 m 半徑、1.75 m 高）也要放得下：架子上方的吊櫃比架子凸出，太貼牆頭會撞到、被推下凳子（實測）。
+            const float person = 0.27f, personH = 1.75f;
+            foreach (float push in new[] { 0f, 0.06f, 0.12f, 0.18f, 0.24f, 0.30f, 0.36f })
+                foreach (float s in new[] { 0f, -0.06f, 0.06f, -0.12f, 0.12f, -0.18f, 0.18f, -0.24f, 0.24f })
+                {
+                    var p = basePt + outDir * push + along * s;
+                    var c = p + Vector3.up * (stoolSize.y * 0.5f + 0.03f);
+                    bool hit = Physics.OverlapBox(c, new Vector3(half, stoolSize.y * 0.5f - 0.02f, half), Quaternion.identity, mask, QueryTriggerInteraction.Ignore)
+                        .Any(cl => cl.enabled && !cl.transform.IsChildOf(stool));
+                    if (hit) continue;
+                    var pc = p + Vector3.up * (stoolSize.y + 0.08f + personH * 0.5f);
+                    bool head = Physics.OverlapBox(pc, new Vector3(person, personH * 0.5f, person), Quaternion.identity, mask, QueryTriggerInteraction.Ignore)
+                        .Any(cl => cl.enabled && !cl.transform.IsChildOf(stool));
+                    if (!head) return p;
+                }
+            return basePt + outDir * 0.24f;
+        }
+
         private static List<Vector3> ShelfSpots(Bounds shelf, List<Vector3> avoid, int n, float spacing)
         {
             var axis = shelf.size.z >= shelf.size.x ? Vector3.forward : Vector3.right;
@@ -603,6 +658,12 @@ namespace Shepherd.Exploration.Lantern
             h.DrawerLock = lockGo.AddComponent<LanternUsable>();
             h.DrawerLock.Label = "抽屜";
             Usables.Add(h.DrawerLock);
+            // 環境引導：上鎖的抽屜有一片小小的黃銅鎖片（和鐵盒裡那把黃銅鑰匙同一種顏色），只有這個抽屜有。
+            var brass = Mat("GF_KeyPlate", Mode.Dual, new Color(0.78f, 0.62f, 0.3f), new Color(0.55f, 0.55f, 0.55f), null, null, 0.6f, 0.4f, 0f);
+            var slit = Mat("GF_KeySlit", Mode.Dual, new Color(0.05f, 0.04f, 0.03f), new Color(0.08f, 0.08f, 0.08f), null, null, 0.2f, 0.2f, 0f);
+            var plateAt = (pull != null ? pull.bounds.center : db.center) + Vector3.up * Mathf.Min(0.045f, height * 0.3f) + f * 0.002f;
+            Box("GF_DrawerKeyPlate", plateAt, S(0.004f, 0.04f, 0.026f), brass, false, null, slide);
+            Box("GF_DrawerKeySlit", plateAt + f * 0.0025f, S(0.002f, 0.016f, 0.004f), slit, false, null, slide);
             h.DrawerKeyhole = new GameObject("GF_DrawerKeyhole").AddComponent<LanternPlaceSlot>();
             h.DrawerKeyhole.transform.SetParent(V2Root, false);
             h.DrawerKeyhole.transform.position = (pull != null ? pull.bounds.center : db.center) + f * 0.02f;

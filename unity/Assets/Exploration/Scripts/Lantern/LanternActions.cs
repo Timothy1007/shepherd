@@ -339,6 +339,40 @@ namespace Shepherd.Exploration.Lantern
             return best;
         }
 
+        // ---------------- 試玩回饋：互動容錯與靠近提示（只有 GuidanceAssist 開著才有；正式關卡預設關） ----------------
+
+        /// <summary>QA 旗標：準心容錯放寬（錐角 7°→11°、滑開 16° 內還黏著剛剛那個東西），並計算 <see cref="Near"/>。</summary>
+        public bool GuidanceAssist;
+        public const float AssistCone = 11f, StickyAngle = 16f, NearAngle = 40f, NearExtra = 0.6f;
+        /// <summary>沒對準任何東西、但手邊（搆得到＋0.6 m、視線前方 40° 內、看得到）有可以互動的東西：給準心一點點變化，不標出是哪個。</summary>
+        public Component Near { get; private set; }
+        private Component lastAimed;
+
+        private bool IsInteractable(Component c) { foreach (var x in Interactables()) if (ReferenceEquals(x, c)) return true; return false; }
+
+        private bool StillAimable(Component c)
+        {
+            if (c == null || !c.gameObject.activeInHierarchy || !IsInteractable(c)) return false;
+            if (SurfaceDistance(c) > ReachNow(c)) return false;
+            var center = Center(c);
+            return Vector3.Angle(cam.transform.forward, center - cam.transform.position) < StickyAngle && LineOfSight(center, c);
+        }
+
+        private Component FindNear()
+        {
+            Component best = null; float bestD = float.MaxValue;
+            foreach (var c in Interactables())
+            {
+                if (c == null || !c.gameObject.activeInHierarchy) continue;
+                float d = SurfaceDistance(c);
+                if (d > ReachNow(c) + NearExtra || d >= bestD) continue;
+                var center = Center(c);
+                if (Vector3.Angle(cam.transform.forward, center - cam.transform.position) > NearAngle || !LineOfSight(center, c)) continue;
+                bestD = d; best = c;
+            }
+            return best;
+        }
+
         private T FindAimed<T>(IEnumerable<T> candidates, float maxAngle, float range) where T : Component
         {
             RaycastHit hit;
@@ -402,6 +436,7 @@ namespace Shepherd.Exploration.Lantern
 
             bool active = false;
             Aimed = null;
+            Near = null;
             StruggleProgress = -1f;
             if (Carrying == null) { Carrying = null; if (rig != null) rig.HoldingItem = false; }   // 房子重建時手上的東西被清掉
             if (Carrying != null) Carrying.SetVisible(!Suspended || ShowCarriedWhileSuspended);   // 近看時手上那個先藏起來（眼前是它的複製品）
@@ -428,7 +463,11 @@ namespace Shepherd.Exploration.Lantern
                 if (pDown && Energy < ShotCost(0f)) Audio?.Play(LanternAudio.Toggle, 0.5f);
 
                 // E 情境互動。
-                var aimed = FindAimedOf(Interactables(), InteractTypes, 7f, Reach, ReachNow);
+                var aimed = FindAimedOf(Interactables(), InteractTypes, GuidanceAssist ? AssistCone : 7f, Reach, ReachNow);
+                // 試玩回饋（2026-12-08）：準心稍微滑開一點還算對著剛剛那個東西（不用很精準地停在上面）。
+                if (GuidanceAssist && aimed == null && lastAimed != null && StillAimable(lastAimed)) aimed = lastAimed;
+                lastAimed = aimed;
+                Near = GuidanceAssist && aimed == null ? FindNear() : null;
                 Aimed = aimed;
                 active = StepInteract(dt, inp, eDown, aimed);
                 // 做事的時候右手才伸出來：蓄力、抓著東西、復原中、對著東西按 E。

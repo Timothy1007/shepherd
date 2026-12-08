@@ -172,7 +172,8 @@ namespace Shepherd.Exploration.Lantern
             if (HomeInteractQA) World.BuildHomeInteractQA();
             if (LanternEnergyQA) World.BuildEnergyQA();   // 提燈能量 QA（獨立場景）：另外一間暗房
             // 實際遊玩從新版房子（v2）門外開始；測試仍從舊房子玄關開始。
-            var spawn = World.Marks[LanternEnergyQA ? "EnergyQA" : HomeInteractQA ? "HomeQA" : play && World.Marks.ContainsKey("V2Street") ? "V2Street" : "HouseEntry"];
+            var spawn = World.Marks[LanternEnergyQA ? "EnergyQA" : HomeInteractQA ? "HomeQA" : GroundFloorFeedbackQA ? "V2Dining"
+                : play && World.Marks.ContainsKey("V2Street") ? "V2Street" : "HouseEntry"];
             Player = FirstPersonController.Create(transform, spawn.position, spawn.eulerAngles.y);
             Player.WalkSpeedValue = WalkSpeedNow;
             Player.RunSpeedValue = BriskSpeedNow;
@@ -201,7 +202,8 @@ namespace Shepherd.Exploration.Lantern
             Audio = LanternAudio.Build(camGo.transform);
             Actions = new LanternActions(Cam, Rig, World);
             Actions.Audio = Audio;
-            Combat = new LanternCombat(World, Player, Rig, Audio, Actions.Particles);
+            Actions.GuidanceAssist = GroundFloorFeedbackQA;   // 互動容錯＋靠近提示：只在一樓試玩回饋 QA 開（正式遊戲不變，等使用者試過再決定）
+            Combat =new LanternCombat(World, Player, Rig, Audio, Actions.Particles);
             Flow = new LanternFlow(World, Player, Rig, Combat, Audio, Cam);
             Actions.Targets = AllTargets;
             Actions.OnInspect = BeginInspect;
@@ -425,7 +427,9 @@ namespace Shepherd.Exploration.Lantern
             eyeNow = next;
             float camTarget = sewSeat ? SeatedEyeHeight : HomeSeated ? ArmchairEyeHeight : eyeNow;
             camEyeNow = jumped ? camTarget : Mathf.MoveTowards(camEyeNow, camTarget, dt * (seated ? 1.6f : 2.6f));
-            if (!seated && Mathf.Abs(camEyeNow - eyeNow) > 0.35f) camEyeNow = eyeNow;   // 站起來時不要拖太久
+            // 從扶手椅站起來：眼睛跟著起身動作的進度平順抬高（不再在動作一開始就跳到站姿的高度）。
+            if (HomeStandingUp) camEyeNow = Mathf.Lerp(standFromEye, eyeNow, Mathf.SmoothStep(0f, 1f, seatAnim));
+            else if (!seated && Mathf.Abs(camEyeNow - eyeNow) > 0.35f) camEyeNow = eyeNow;   // 站起來時不要拖太久
             Player.EyeHeightValue = camEyeNow;
             Rig.RadiusScale = LanternScaleForEye(eyeNow);
             if (V2 != null) V2.SewAge = eyeNow <= ChildEyeHeight + 0.05f ? 0 : eyeNow <= TeenEyeHeight + 0.05f ? 1 : 2;
@@ -631,6 +635,7 @@ namespace Shepherd.Exploration.Lantern
                 act = new LanternActionInput { Interact = true };
             }
             else { inspectInteractWas = act.Interact; inspectPrimaryWas = act.Primary; }
+            var rawMove = inp.Move;   // 站在小凳子上：往任何方向走＝下凳子（移動本身會被鎖住）
             Actions.Suspended = Inspecting != null || V2.InputCaptured || HomeSeated || CupRecalling;
             Actions.ShowCarriedWhileSuspended = CupRecalling && Inspecting == null;   // 踮腳時杯子還在手上
             Rig.Focus = FocusHeld;
@@ -660,7 +665,7 @@ namespace Shepherd.Exploration.Lantern
                 inp.Move = Vector2.zero;
             }
             // 坐在客廳扶手椅上：可以轉頭看，不能走；要主動按 E 起身。
-            else if (HomeSeated || CupRecalling) inp.Move = Vector2.zero;   // 踮腳放杯子時也不能走
+            else if (HomeSeated || CupRecalling || World.Home != null && OnKitchenStool) inp.Move = Vector2.zero;   // 站在小凳子上不會走著掉下去：要下來用 E 或方向鍵（播下凳動作）
             float carrySlow = V2.CoatHeld && V2.SewAge == 0 ? 0.75f : 1f;   // 小孩抱著外套走得慢一點
             Player.WalkSpeedValue = WalkSpeedNow * Mathf.Lerp(1f, 0.6f, Rig.FocusBlend) * carrySlow;
             Player.RunSpeedValue = BriskSpeedNow * Mathf.Lerp(1f, 0.6f, Rig.FocusBlend) * carrySlow;
@@ -690,7 +695,7 @@ namespace Shepherd.Exploration.Lantern
                 }
                 act.Deploy = false;
             }
-            Actions.Step(dt, act);
+            Actions.Step(dt, PreStepHomeEvents(act, rawMove));   // 站上／走下小凳子時，這一格的 E 由一樓事件接手
             Subtitles.Step(dt);   // 字幕不暫停探索：近看、走路時都照常播
             StepHomeEvents(dt, act);
             Sandbox.Step(dt);
@@ -1109,8 +1114,11 @@ namespace Shepherd.Exploration.Lantern
             float charge = Actions.Held != null ? Actions.ThrowCharge : Actions.StruggleProgress >= 0f ? Actions.StruggleProgress : Actions.Charge;
             chargeBack.enabled = charge > 0.01f;
             chargeBar.rectTransform.sizeDelta = new Vector2(80f * charge, 0f);
-            crosshair.color = Actions.Aimed != null ? new Color(1f, 0.85f, 0.5f, 0.95f) : new Color(1f, 0.95f, 0.85f, 0.55f);
-            crosshair.rectTransform.sizeDelta = Actions.Aimed != null ? new Vector2(10, 10) : new Vector2(6, 6);
+            // 對準：放大變暖色。手邊有可以互動的東西（只在試玩回饋 QA 開啟）：準心微微放大、輕輕呼吸，不指出是哪一個。
+            float nearPulse = Actions.Near != null ? 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 3.2f) : 0f;
+            crosshair.color = Actions.Aimed != null ? new Color(1f, 0.85f, 0.5f, 0.95f)
+                : Actions.Near != null ? new Color(1f, 0.92f, 0.75f, 0.6f + 0.2f * nearPulse) : new Color(1f, 0.95f, 0.85f, 0.55f);
+            crosshair.rectTransform.sizeDelta = Actions.Aimed != null ? new Vector2(10, 10) : Actions.Near != null ? new Vector2(8, 8) : new Vector2(6, 6);
             healthBar.rectTransform.sizeDelta = new Vector2(260f * Combat.Health / LanternCombat.MaxHealth, 0f);
             healthBar.color = Combat.Health < 35f ? new Color(1f, 0.35f, 0.3f, 0.9f) : new Color(0.95f, 0.85f, 0.65f, 0.85f);
             energyBar.rectTransform.sizeDelta = new Vector2(200f * Actions.Energy / LanternActions.MaxEnergy, 0f);
