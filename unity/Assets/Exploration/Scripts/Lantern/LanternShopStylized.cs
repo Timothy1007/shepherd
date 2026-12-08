@@ -128,7 +128,7 @@ namespace Shepherd.Exploration.Lantern
             Skin("V3ShopWallL", new Vector3(xL, floorY + hgt / 2f, (zF + zB) / 2f), new Vector3(0.006f, hgt, zB - zF), surfaceWall);
             Skin("V3ShopWallR", new Vector3(xR, floorY + hgt / 2f, (zF + zB) / 2f), new Vector3(0.006f, hgt, zB - zF), surfaceWall);
             // 後牆：門洞（x 4.7～5.45、高 2.25×1.165）兩邊整面，門洞上方一段。
-            float d0 = HP(4.7f, 0f, 0f).x, d1 = HP(5.45f, 0f, 0f).x, dh = 2.25f * 1.165f;
+            float d0 = HP(DoorGap(ShopDoorC).x, 0f, 0f).x, d1 = HP(DoorGap(ShopDoorC).y, 0f, 0f).x, dh = DoorClearH;   // 門洞（現實尺寸）
             Skin("V3ShopWallB", new Vector3((x0 + d0) / 2f, floorY + hgt / 2f, zB), new Vector3(d0 - x0, hgt, 0.006f), surfaceWall);
             Skin("V3ShopWallB", new Vector3((d1 + x1) / 2f, floorY + hgt / 2f, zB), new Vector3(x1 - d1, hgt, 0.006f), surfaceWall);
             Skin("V3ShopWallB", new Vector3((d0 + d1) / 2f, floorY + dh + (hgt - dh) / 2f, zB), new Vector3(d1 - d0, hgt - dh, 0.006f), surfaceWall);

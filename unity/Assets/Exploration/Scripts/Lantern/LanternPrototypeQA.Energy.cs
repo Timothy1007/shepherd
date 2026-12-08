@@ -5,15 +5,15 @@ namespace Shepherd.Exploration.Lantern
     /// <summary>
     /// 提燈能量與雙態互動（2026-12-08，《提燈能量與雙態互動系統｜Unity 開發指令》）。
     /// 同一盞提燈（LanternRig）＋同一套放下／拿回（LanternV2Puzzles.PlaceLanternAt／PickUpLantern），只是多了能量：
-    /// - EnergyEnabled＝false（正式遊戲目前的預設）：完全是舊行為，不耗能、沒有呼吸、不會熄。
-    /// - 提燈能量 QA 場景會打開它（LanternEnergyQA＝true 時自動打開）。正式遊戲要不要開，等使用者在 QA 試過再決定。
+    /// - 2026-12-08 使用者決定：耗電併入正式遊戲（EnergyEnabled 預設開）。
+    /// - EnergyEnabled＝false：舊行為，不耗能、沒有呼吸、不會熄（只給自動測試用）。
     /// </summary>
     public sealed partial class LanternPrototypeQA
     {
-        /// <summary>提燈能量 QA 場景（獨立場景勾選；正式遊戲不勾）：另外蓋一間暗房，從那裡開始、右上角顯示能量。</summary>
+        /// <summary>只給自動測試用：另外蓋一間能量測試暗房、從那裡開始、右上角顯示能量讀數（選單入口已移除）。</summary>
         public bool LanternEnergyQA;
-        /// <summary>提燈能量開關（LanternEnergyQA 會自動打開）。正式遊戲目前關著。</summary>
-        public bool EnergyEnabled;
+        /// <summary>提燈能量開關（正式遊戲開著）。</summary>
+        [System.NonSerialized] public bool EnergyEnabled = true;
         public readonly LanternEnergy Energy = new LanternEnergy();
         public LanternEnergyQA EnergyQA { get; private set; }
         /// <summary>第一次在「需要提燈的動作」中熄燈時說的一句（只會說一次，§16.4 純文字字幕）。</summary>

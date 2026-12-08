@@ -79,13 +79,16 @@ namespace Shepherd.Exploration.Lantern
             // 2. 扶手椅斜對電視、小茶几在它和電視之間的西側；茶几上的檯燈光跟著茶几。
             Transform sideLamp = null;
             foreach (var t in Into.GetComponentsInChildren<Transform>(true)) if (t.name == "DN_SideLampLight") { sideLamp = t; break; }
-            // 2026-12-08 第一輪試玩回饋：要從扶手椅正面起身。實測椅子正面到電視櫃（門的鉸鏈）只有約 0.71 m，站起來會貼著電視櫃，
-            // 所以沿著椅子朝向往後（背對電視）挪 0.15 m（拖鞋、陰影跟著），正面留約 0.86 m；其他家具不動。
-            var armBack = Quaternion.Euler(0f, 200f, 0f) * Vector3.back * 0.15f;
-            MoveInB(arm, new Vector3(Xw(1.95f), 0f, Ys(1.7f)) + armBack, 200f, armBlob, slippers);
-            MoveInB(side, new Vector3(Xw(1.12f), 0f, Ys(1.22f)), 20f, sideBlob, sideLamp);
+            // 2026-12-08 第一輪試玩回饋：扶手椅離電視太近（站起來會貼著電視櫃）。
+            // 擺法維持原本的（椅子稍微斜著正對電視、茶几在右前方），整個電視角跟著電視往放大後的西側平移（TvCornerWest），
+            // 再把椅子和茶几沿著椅子朝向往後拉 0.6 m（椅子到電視約 1.7 m → 2.3 m）；拖鞋、陰影、檯燈的光跟著。
+            float tvShift = HP(TvCornerWest, 0f, 0f).x - HP(0f, 0f, 0f).x;
+            var armBack = Quaternion.Euler(0f, 200f, 0f) * Vector3.back * 0.6f;
+            MoveInB(arm, new Vector3(Xw(1.95f) - tvShift, 0f, Ys(1.7f)) + armBack, 200f, armBlob, slippers);
+            MoveInB(side, new Vector3(Xw(1.12f) - tvShift, 0f, Ys(1.22f)) + armBack, 20f, sideBlob, sideLamp);
             // 3. 兩張家庭照：移到壁爐南側壁龕的牆上（暖氣片上方），一高一低。
-            var wallX = Xw(0f);
+            // 客廳放大（2026-12-08）後西牆往外推了 LivingWest：照片要掛在新的西牆上（Xw(0) 是放大前的牆，會浮在半空）。
+            var wallX = HP(-LivingWest, 0f, 0f).x + 0.125f;
             var spots = new[] { (Ys(3.12f), 1.56f), (Ys(3.6f), 1.74f) };
             for (int i = 0; i < famFrames.Count && i < spots.Length; i++)
             {
@@ -100,7 +103,7 @@ namespace Shepherd.Exploration.Lantern
             var group = new GameObject("DN_LayoutB_Portiere").transform;
             group.SetParent(Into, false);
             float zMid = (zb0 + zb1) / 2f;
-            float x0 = Xw(nibW), x1 = Xw(5.795f - nibE);
+            float x0 = HP(-LivingWest, 0f, 0f).x + 0.125f + nibW, x1 = Xw(5.795f) - nibE;   // 短牆貼著牆（西側短牆跟著放大後的西牆）
             float rodY = H - 0.32f;
             Cyl("DN_PortiereRod", new Vector3((x0 + x1) / 2f, rodY, zMid), new Vector3(0.03f, (x1 - x0) / 2f + 0.04f, 0.03f), brass, new Vector3(0f, 0f, 90f), group);
             foreach (var x in new[] { x0 + 0.02f, x1 - 0.02f })
@@ -138,7 +141,7 @@ namespace Shepherd.Exploration.Lantern
             var from = new Vector3(bx + 1.4f, H - 0.15f, zc);
             var mantelSpot = AddLight("DN_Focus_MantelSpot", LightType.Spot, from, new Color(1f, 0.8f, 0.6f), 1.9f, 4.8f, false, LightShadows.None, 34f, (mantelTarget - from).normalized);
             mantelSpot.innerSpotAngle = 18f;
-            var kitchenSpill = AddLight("DN_Focus_KitchenSpill", LightType.Point, new Vector3(Xw(2.0f), 1.7f, Ys(6.31f) - 0.35f), new Color(0.74f, 0.84f, 1f), 0.65f, 3.2f, false, LightShadows.None);
+            var kitchenSpill = AddLight("DN_Focus_KitchenSpill", LightType.Point, new Vector3(HP(1.65f, 0f, 0f).x, 1.7f, Ys(6.31f) - 0.35f), new Color(0.74f, 0.84f, 1f), 0.65f, 3.2f, false, LightShadows.None);
             focusLights.Add(mantelSpot); focusLights.Add(kitchenSpill);
 
             // 預設 A（正式遊戲）。

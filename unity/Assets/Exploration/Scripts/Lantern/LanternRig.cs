@@ -75,7 +75,9 @@ namespace Shepherd.Exploration.Lantern
         public Vector3? PlacedAt;
         /// <summary>1＝前面空曠；越小＝提燈越貼近牆（光會調暗）。</summary>
         public float NearWall { get; private set; } = 1f;
+        private float lampKeep = -1f;   // 燈往身體收的比例（平滑用；-1＝下一格直接套用）
         private bool placedWas;
+        private readonly HashSet<Renderer> hiddenByDesign = new HashSet<Renderer>();
         public float TargetRadius => On ? Radii[RadiusIndex] * RadiusScale * EnergyRadius : 0f;
 
         // ---------------- 提燈能量（只在 LanternPrototypeQA.EnergyEnabled 時接上；null＝舊行為，完全不變） ----------------
@@ -452,7 +454,9 @@ namespace Shepherd.Exploration.Lantern
             if (PlacedAt.HasValue != placedWas)
             {
                 placedWas = PlacedAt.HasValue;
-                foreach (var r in ViewRenderers) if (r != null) r.enabled = !placedWas;
+                // 拿回提燈時只恢復「本來就該畫」的部分：舊的灰盒手臂和提燈是刻意藏起來的，不能一起打開（否則會出現兩隻手）。
+                if (placedWas) { hiddenByDesign.Clear(); foreach (var r in ViewRenderers) if (r != null && !r.enabled) hiddenByDesign.Add(r); }
+                foreach (var r in ViewRenderers) if (r != null) r.enabled = !placedWas && !hiddenByDesign.Contains(r);
             }
             // 拿著小東西的右手：提燈放下（其他手都藏起來）時也要畫。
             if (placedWas) foreach (var r in rightArmRenderers) if (r != null) r.enabled = HoldingItem;
@@ -470,14 +474,22 @@ namespace Shepherd.Exploration.Lantern
             var eye = Camera.transform.position;
             var lampDir = Camera.transform.TransformDirection(lampLocal);
             float lampLen = lampDir.magnitude;
-            NearWall = 1f;
+            float keepWant = 1f, nearWant = 1f;
             if (Physics.SphereCast(eye, 0.06f, lampDir / lampLen, out var wallHit, lampLen + 0.25f, ~(1 << ViewLayer), QueryTriggerInteraction.Ignore))
             {
-                float keep = Mathf.Clamp(wallHit.distance - 0.12f, 0.15f, lampLen);
-                lampLocal *= keep / lampLen;
-                NearWall = Mathf.Clamp01((wallHit.distance - 0.1f) / (lampLen + 0.15f));
+                keepWant = Mathf.Clamp(wallHit.distance - 0.12f, 0.15f, lampLen) / lampLen;
+                nearWant = Mathf.Clamp01((wallHit.distance - 0.1f) / (lampLen + 0.15f));
             }
-            Light.intensity *= Mathf.Lerp(0.35f, 1f, NearWall);
+            // 2026-12-08：經過門框時偵測一下有、一下沒有，燈的位置和亮度瞬間跳動＝「門框閃光」。
+            // 改成平滑：往身體收很快（不穿牆），放回去慢一點；亮度也跟著慢慢變。
+            if (lampKeep < 0f) { lampKeep = keepWant; NearWall = nearWant; }
+            else
+            {
+                lampKeep = keepWant < lampKeep ? Mathf.MoveTowards(lampKeep, keepWant, dt * 6f) : Mathf.MoveTowards(lampKeep, keepWant, dt * 1.5f);
+                NearWall = Mathf.MoveTowards(NearWall, nearWant, dt * 1.5f);
+            }
+            lampLocal *= lampKeep;
+            Light.intensity *= Mathf.Lerp(0.6f, 1f, NearWall);
             var lampAt = Camera.transform.TransformPoint(lampLocal);
             Light.transform.position = lampAt;
             RevealCenter = lampAt + Camera.transform.forward * RevealForward;
@@ -489,6 +501,7 @@ namespace Shepherd.Exploration.Lantern
         public void Snap()
         {
             CurrentRadius = TargetRadius;
+            lampKeep = -1f;
             Tick(0f, 0f);
         }
 

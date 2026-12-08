@@ -29,10 +29,12 @@ namespace Shepherd.Exploration.Tests
             Assert.AreNotEqual(SimulationMode.Script, Physics.simulationMode, "物理模擬模式已還原（不會影響其他測試）");
         }
 
-        private LanternPrototypeQA NewQa()
+        /// <param name="timePressure">false＝關掉耗電和抹除／失序（只給要走很久、測的是別的東西的長路線測試用；那兩個系統有自己的測試）。</param>
+        private LanternPrototypeQA NewQa(bool timePressure = true)
         {
             root = new GameObject("LanternTest");
             var qa = root.AddComponent<LanternPrototypeQA>();
+            if (!timePressure) { qa.EnergyEnabled = false; qa.ErasureEnabled = false; }
             qa.Setup(false);
             qa.Step(Dt, ExploreInput.None);
             return qa;
@@ -1643,7 +1645,9 @@ namespace Shepherd.Exploration.Tests
             var sew = w.V2SewingMachine.GetComponent<Collider>().bounds.center;
             var center = w.V2ShopRoom.center;
             StandAt(qa, sew, center, 3.6f);
-            Assert.AreEqual("", qa.PromptText, "站在 3 m 外對準，不會出現 E");
+            // 正式遊戲開了互動容錯（GuidanceAssist）：手邊搆得到的東西（例如凳子）可能被選到；遠處的縫紉機不會。
+            var far = qa.Actions.Aimed;
+            Assert.IsTrue(far == null || far.gameObject != w.V2SewingMachine.gameObject, "站在 3 m 外對準，縫紉機不會出現 E");
             StandAt(qa, sew, center, 1.2f);
             StringAssert.Contains("E", qa.PromptText, "走近才出現");
         }
@@ -1870,27 +1874,36 @@ namespace Shepherd.Exploration.Tests
             return st;
         }
 
+        /// <summary>每秒按 E 幾下，持續 seconds 秒。</summary>
+        private static void Tap(LanternPrototypeQA qa, LanternStruggle st, float perSecond, float seconds)
+        {
+            int period = Mathf.Max(2, Mathf.RoundToInt(1f / (perSecond * Dt)));
+            int frames = Mathf.RoundToInt(seconds / Dt);
+            for (int f = 0; f < frames && !st.Done; f++) qa.Step(Dt, ExploreInput.None, new LanternActionInput { Interact = f % period == 0 });
+        }
+
         [Test]
-        public void StruggleDoor_ForcingItOrMashing_DoesNotOpen()
+        public void StruggleDoor_HoldingOrTappingSlowly_DoesNotOpen()
         {
             var qa = NewQa();
             var st = AimAtDiningDoor(qa);
             Act(qa, 240, new LanternActionInput { Interact = true });
-            Assert.IsFalse(st.Done, "一直硬推，推不開（" + st.Progress.ToString("F2") + "）");
-            for (int i = 0; i < 60; i++) { Act(qa, 1, new LanternActionInput { Interact = true }); Act(qa, 1, LanternActionInput.None); }
-            Assert.IsFalse(st.Done, "狂點也推不開");
-            Assert.Greater(st.Slams, 0, "狂點會讓門猛地推回來");
+            Assert.IsFalse(st.Done, "按住不放推不開（" + st.Progress.ToString("F2") + "）");
+            Tap(qa, st, 2f, 8f);
+            Assert.IsFalse(st.Done, "慢慢按（每秒 2 下）贏不過推回來的力（" + st.Progress.ToString("F2") + "）");
+            Act(qa, 300, LanternActionInput.None);
+            Assert.AreEqual(0f, st.Progress, 0.001f, "停下來，門會被推回去");
         }
 
         [Test]
-        public void StruggleDoor_PushingWhenItLoosens_OpensIt_ThenItIsANormalDoor()
+        public void StruggleDoor_TappingFast_OpensIt_ThenItIsANormalDoor()
         {
             var qa = NewQa();
             var st = AimAtDiningDoor(qa);
-            int frames = 0;
-            while (!st.Done && frames++ < 450) qa.Step(Dt, ExploreInput.None, new LanternActionInput { Interact = st.Loose });
-            Assert.IsTrue(st.Done, "在門鬆開時推，推得開（" + (frames * Dt).ToString("F1") + " 秒）");
-            Assert.Less(frames * Dt, 12f, "不會太久");
+            int before = st.Presses;
+            Tap(qa, st, 7.5f, 12f);
+            Assert.IsTrue(st.Done, "連續快按（每秒約 7.5 下）推得開（" + st.Progress.ToString("F2") + "，按了 " + (st.Presses - before) + " 下）");
+            Assert.Less(st.Presses - before, 70, "不會要按太久");
             Act(qa, 30, LanternActionInput.None);
             Assert.IsTrue(st.Door.IsOpen, "門開了");
             Assert.AreEqual(1, qa.Actions.StrugglesOpened);
@@ -2277,7 +2290,7 @@ namespace Shepherd.Exploration.Tests
             var seal = w.KitchenYardSeal.GetComponentsInChildren<Collider>();
             float zc = (LanternGraybox.KitchenYardZ0 + LanternGraybox.KitchenYardZ1) / 2f;
             foreach (float zz in new[] { LanternGraybox.KitchenYardZ0 + 0.08f, zc, LanternGraybox.KitchenYardZ1 - 0.08f })
-                foreach (float y in new[] { 0.3f, 1.0f, 1.9f, 2.5f })
+                foreach (float y in new[] { 0.3f, 1.0f, 1.9f, LanternGraybox.DoorClearH - 0.08f })   // 門改成真實尺寸（2.05 m 高）後，門頂以上本來就是牆
                 {
                     var k = PV(3.4f, zz) + Vector3.up * y; var yd = PV(4.6f, zz) + Vector3.up * y;
                     Assert.IsTrue(Physics.Raycast(k, Vector3.right, out var h1, 2f) && seal.Contains(h1.collider), "廚房側被擋住（z " + zz + "、高 " + y + "）");
@@ -2303,7 +2316,7 @@ namespace Shepherd.Exploration.Tests
         [Test]
         public void RouteA_ChildTakesThreadViaHallDoor_Sews_ArmchairTeen_KitchenOpensPassage_CupMakesAdult()
         {
-            var qa = NewQa();
+            var qa = NewQa(false);   // 走好幾分鐘：只測年齡與動線
             var w = qa.World;
             OpenAllV2Doors(qa);
             PowerS1(qa);

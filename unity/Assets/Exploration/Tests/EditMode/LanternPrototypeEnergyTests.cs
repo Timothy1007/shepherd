@@ -85,20 +85,35 @@ namespace Shepherd.Exploration.Tests
         }
 
         [Test]
-        public void FormalGame_HasNoEnergy_NoBreathing_AndNoEnergyQaObjects()
+        public void FormalGame_LanternUsesEnergy_ButHasNoEnergyQaObjects()
         {
             var qa = NewQa(false);
-            Assert.IsFalse(qa.EnergyEnabled, "正式遊戲目前不開能量");
-            Assert.IsNull(qa.Rig.Energy);
+            Assert.IsTrue(qa.EnergyEnabled, "2026-12-08：耗電併入正式遊戲");
+            Assert.AreSame(qa.Energy, qa.Rig.Energy);
             Assert.IsNull(qa.EnergyQA);
             Assert.IsNull(qa.World.EnergyQARoot, "正式遊戲沒有能量 QA 房間");
             Assert.IsFalse(qa.World.Marks.ContainsKey("EnergyQA"));
             Assert.IsFalse(qa.World.Root.GetComponentsInChildren<Transform>(true).Any(t => t.name.StartsWith("EQA_")), "沒有 QA 物件留在正式關卡");
             qa.Rig.SetOn(true);
-            float r0 = qa.Rig.CurrentRadius;
+            qa.Energy.Refill();
+            Run(qa, 3f);
+            Assert.AreEqual(0.9f, qa.Energy.Value, 0.02f, "開著就消耗");
+            Run(qa, 28f);
+            Assert.IsFalse(qa.Rig.On, "耗盡會自己熄");
+        }
+
+        [Test]
+        public void EnergyOff_IsTheOldBehaviour()
+        {
+            root = new GameObject("EnergyTest");
+            var qa = root.AddComponent<LanternPrototypeQA>();
+            qa.EnergyEnabled = false;
+            qa.Setup(false);
+            Assert.IsNull(qa.Rig.Energy);
+            qa.Rig.SetOn(true);
             Run(qa, 4f);
             Assert.IsTrue(qa.Rig.On, "不耗能、不會自己熄");
-            Assert.AreEqual(1f, qa.Rig.Breath, "正式遊戲沒有呼吸");
+            Assert.AreEqual(1f, qa.Rig.Breath, "沒有呼吸");
         }
 
         [Test]

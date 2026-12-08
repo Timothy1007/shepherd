@@ -28,11 +28,10 @@ namespace Shepherd.Exploration.Tests
             LanternReveal.Clear();
         }
 
-        private LanternPrototypeQA NewQa(bool feedbackQa = false)
+        private LanternPrototypeQA NewQa()
         {
             root = new GameObject("GroundFloorTest");
             var qa = root.AddComponent<LanternPrototypeQA>();
-            qa.GroundFloorFeedbackQA = feedbackQa;
             qa.Setup(false);
             qa.Step(Dt, ExploreInput.None);
             return qa;
@@ -326,10 +325,16 @@ namespace Shepherd.Exploration.Tests
             var qa = NewQa();
             // 椅子往後挪了：不能卡進牆、門簾或其他家具（地毯、地板除外）。
             var armT = qa.World.Home.Armchair.transform;
-            var armB = armT.GetComponentsInChildren<Renderer>().Select(r => r.bounds).Aggregate((a, c) => { a.Encapsulate(c); return a; });
-            var touching = Physics.OverlapBox(armB.center + Vector3.up * 0.06f, armB.extents * 0.92f - Vector3.up * 0.06f, Quaternion.identity, ~(1 << LanternRig.ViewLayer), QueryTriggerInteraction.Ignore)
-                .Where(c => !c.transform.IsChildOf(armT) && c.bounds.max.y > armB.min.y + 0.08f).Select(c => c.name).ToList();
-            Assert.IsEmpty(touching, "扶手椅外框（縮 8%）裡沒有別的東西：" + string.Join(", ", touching));
+            // 用椅子自己的碰撞盒（斜放的椅子，軸對齊外框會把旁邊的小茶几也包進去）。
+            var touching = new System.Collections.Generic.List<string>();
+            foreach (var bc in armT.GetComponentsInChildren<BoxCollider>())
+            {
+                var half = Vector3.Scale(bc.size, bc.transform.lossyScale) * 0.46f;
+                var ctr = bc.transform.TransformPoint(bc.center) + Vector3.up * 0.04f;
+                touching.AddRange(Physics.OverlapBox(ctr, half, bc.transform.rotation, ~(1 << LanternRig.ViewLayer), QueryTriggerInteraction.Ignore)
+                    .Where(c => !c.transform.IsChildOf(armT) && c.bounds.max.y > bc.bounds.min.y + 0.08f).Select(c => c.name));
+            }
+            Assert.IsEmpty(touching, "扶手椅（碰撞盒縮 8%）裡沒有別的東西：" + string.Join(", ", touching));
             foreach (var age in new[] { LanternPrototypeQA.MemoryAge.Child, LanternPrototypeQA.MemoryAge.Teen, LanternPrototypeQA.MemoryAge.Adult })
             {
                 qa.DebugSetAge(age);
@@ -686,26 +691,19 @@ namespace Shepherd.Exploration.Tests
             Assert.AreEqual(1, qa.World.Events.Count(LanternPrototypeQA.CupMemoryId));
         }
 
-        // ---------------- 互動容錯與靠近提示（只在一樓試玩回饋 QA） ----------------
+        // ---------------- 互動容錯與靠近提示（2026-12-08 試玩確認，正式遊戲開著） ----------------
 
         [Test]
-        public void GuidanceAssist_OffInTheFormalGame_OnInTheFeedbackQA()
+        public void GuidanceAssist_IsOnInTheFormalGame()
         {
             var qa = NewQa();
-            Assert.IsFalse(qa.Actions.GuidanceAssist, "正式遊戲：互動容錯沒有開（不改全域 UI）");
-            Face(qa, Center(qa.World.Home.Armchair), qa.World.Home.StandSpot + Vector3.up * 0.05f);
-            Assert.IsNull(qa.Actions.Near, "正式遊戲沒有靠近提示");
-            TearDown();
-            var q2 = NewQa(true);
-            Assert.IsTrue(q2.Actions.GuidanceAssist, "試玩回饋 QA：打開");
-            Assert.Less(Flat(q2.Player.transform.position - q2.World.Marks["V2Dining"].position).magnitude, 0.3f, "從客廳開始");
-            Assert.AreEqual(LanternPrototypeQA.MemoryAge.Child, q2.Age, "從幼年開始");
+            Assert.IsTrue(qa.Actions.GuidanceAssist, "正式遊戲：互動容錯＋靠近提示打開");
         }
 
         [Test]
         public void GuidanceAssist_AimStaysOnTheArmchairWhenSlightlyOff_AndNearbyThingsNudgeTheCrosshair()
         {
-            var qa = NewQa(true);
+            var qa = NewQa();
             var h = qa.World.Home;
             var c = Center(h.Armchair);
             Face(qa, c, h.StandSpot + Vector3.up * 0.05f);

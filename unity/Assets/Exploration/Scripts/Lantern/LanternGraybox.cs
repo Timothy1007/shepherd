@@ -683,13 +683,13 @@ namespace Shepherd.Exploration.Lantern
                 if (V2Powered && V2Root != null && l.transform.IsChildOf(V2Root))
                 {
                     // 有電＝穩定不變（使用者 2026-11-17：會一直變化像壞掉，固定比較好）。櫃台的小燈只是微微亮著。
-                    l.intensity = l.name == "V2CounterLight" ? b * 0.45f : b * 1.8f;
+                    l.intensity = (l.name == "V2CounterLight" ? b * 0.45f : b * 1.8f) * V2LampScale;
                     l.color = baseColor[l];
                     continue;
                 }
                 // 沒電：店裡的燈昏暗、其他房間照常，但都固定不閃（使用者 2026-11-17：店、餐廳都不要一亮一暗）。
                 bool shopCircuit = V2ShopLamps.Contains(l) || l.name == "V2CounterLight";
-                if (V2Root != null && l.transform.IsChildOf(V2Root)) { l.intensity = b * (shopCircuit ? 0.45f : 0.9f); continue; }
+                if (V2Root != null && l.transform.IsChildOf(V2Root)) { l.intensity = b * (shopCircuit ? 0.45f : 0.9f) * V2LampScale; continue; }
                 // 舊的灰盒場景（不是新房子）：異域燈照舊會閃。
                 float n = Mathf.PerlinNoise(time * 3.1f, sd);
                 float drop = Mathf.PerlinNoise(time * 0.7f, sd + 5f) > 0.78f ? 0.25f : 1f;

@@ -213,6 +213,32 @@ namespace Shepherd.Exploration.Lantern
         public int Toggles { get; private set; }
         private float k;
 
+        /// <summary>
+        /// 2026-12-08 第一輪試玩回饋：門往「離開玩家」的那一邊開（不然門會把玩家擠開）。
+        /// 只有 Rotate、而且整扇門關著（沒有半開、不是推門拉鋸中）的時候才重新決定方向；SwingAngle 是開門的角度大小。
+        /// </summary>
+        public bool SwingAway;
+        public float SwingAngle = 100f;
+
+        /// <summary>從 who（玩家的位置）這一側打開／關上。</summary>
+        public void ToggleFrom(Vector3 who)
+        {
+            if (SwingAway && Type == Kind.Rotate && !IsOpen && k <= 0.001f && Ajar <= 0.001f && Moving != null)
+            {
+                // 門板從鉸鍊往外伸的方向（關著時）：門板（這個物件，中心在門板中間）相對鉸鍊。
+                // 不用碰撞盒的 bounds：剛關上的那一刻 bounds 可能還沒同步。
+                var parentRot = Moving.parent != null ? Moving.parent.rotation : Quaternion.identity;
+                var closedWorld = parentRot * ClosedRot;
+                var leafNow = transform != Moving ? transform.position - Moving.position : Moving.rotation * Vector3.right;
+                var L = closedWorld * Quaternion.Inverse(Moving.rotation) * leafNow; L.y = 0f;
+                // 繞 y 轉正角度時，門板尖端往 P＝(L.z, 0, -L.x) 那邊走。玩家在 P 那側就轉負角度。
+                var P = new Vector3(L.z, 0f, -L.x);
+                float side = Vector3.Dot(who - Moving.position, P);
+                OpenRot = ClosedRot * Quaternion.Euler(0f, side > 0f ? -SwingAngle : SwingAngle, 0f);
+            }
+            Toggle();
+        }
+
         public void Toggle()
         {
             IsOpen = !IsOpen;
@@ -271,58 +297,42 @@ namespace Shepherd.Exploration.Lantern
     }
 
     /// <summary>
-    /// 推門（拉鋸）：門的另一邊像有人抵著，門縫的光像呼吸一樣一鬆一緊。
-    /// 在「鬆」的時候按住推，門會開一點；在「緊」的時候硬推會被推回來；狂點會讓門猛地關回去。
-    /// 心門硬撬不開，要等對方鬆口的時刻。推開之後就是一扇普通的門（LanternToggle）。
+    /// 推門（對抗）：門的另一邊像有人抵著。使用者 2026-12-08 改版：
+    /// 連續快按 E，每按一下門被推開一點；同時一直有一股力把門推回來，而且門越開推回來的力越大。
+    /// 按得夠快才贏得過（開頭約每秒 3 下、最後約每秒 5～6 下）；按住不放沒有用，停下來門會慢慢被推回去。
+    /// 推開之後就是一扇普通的門（LanternToggle）。
+    /// （舊版「等指針到亮的那段再推」太難判斷，而且對準角度一偏就閃，所以拿掉了。）
     /// </summary>
     public sealed class LanternStruggle : MonoBehaviour
     {
         public string Label = "門";
         public LanternToggle Door;
         public Light GapLight;
-        /// <summary>一次「呼吸」的秒數、其中「鬆」的比例。</summary>
-        public float Period = 2.2f, LooseFraction = 0.38f;
-        /// <summary>鬆的時候推的速度、緊的時候硬推被推回的速度、狂點的懲罰。</summary>
-        public float Gain = 0.5f, PushBack = 0.34f, SlamPenalty = 0.3f;
+        /// <summary>每按一下推開多少。</summary>
+        public float PerPress = 0.075f;
+        /// <summary>推回來的力（每秒）：基本值＋門越開越大。</summary>
+        public float PushBackBase = 0.2f, PushBackOpen = 0.2f;
         public float Progress { get; private set; }
         public bool Done { get; private set; }
-        public bool Loose { get; private set; }
-        /// <summary>呼吸週期中的位置（0～1）；小於 LooseFraction 的那段是「鬆」。畫面上的量表用它。</summary>
-        public float Phase { get; private set; }
-        public bool Holding { get; private set; }
-        public int Slams { get; private set; }
-        public float SlamFlash { get; private set; }
-        private float clock;
-        private readonly System.Collections.Generic.Queue<float> presses = new System.Collections.Generic.Queue<float>();
+        /// <summary>最近有在推（0.6 秒內按過）。</summary>
+        public bool Pushing => sincePress < 0.6f && !Done;
+        public int Presses { get; private set; }
+        private float sincePress = 9f;
 
-        /// <summary>每個影格：holding＝玩家正對著它按住 E；pressed＝這一格剛按下。回傳是否剛推開。</summary>
+        /// <summary>每個影格：pressed＝玩家對著它（或剛剛推過、還站在門前）這一格按下 E。回傳是否剛推開。</summary>
         public bool Step(float dt, bool holding, bool pressed)
         {
-            clock += dt;
-            Phase = Mathf.Repeat(clock / Period, 1f);
-            Loose = Phase < LooseFraction;
-            SlamFlash = Mathf.MoveTowards(SlamFlash, 0f, dt * 2f);
-            Holding = holding && !Done;
+            sincePress += dt;
             if (GapLight != null)
             {
-                // 門縫的光只在玩家正在推的時候跟著鬆緊變化；平常固定亮度（使用者 2026-11-17：不要一直一亮一暗）。
-                float breath = Holding ? (Loose ? 1f : 0.35f) : 0.6f;
-                GapLight.intensity = Mathf.Lerp(GapLight.intensity, Done ? 1.2f : breath * (0.5f + Progress * 1.5f), 1f - Mathf.Exp(-8f * dt));
+                // 門縫的光跟著門開的程度慢慢變亮（不閃、不呼吸）。
+                GapLight.intensity = Mathf.Lerp(GapLight.intensity, Done ? 1.2f : 0.3f + Progress * 1.2f, 1f - Mathf.Exp(-6f * dt));
             }
             if (Done) return false;
-            if (pressed) presses.Enqueue(clock);
-            while (presses.Count > 0 && clock - presses.Peek() > 1f) presses.Dequeue();
-            if (presses.Count >= 4)
-            {
-                // 狂點：門被猛地推回來。
-                Progress = Mathf.Max(0f, Progress - SlamPenalty);
-                Slams++;
-                SlamFlash = 1f;
-                presses.Clear();
-            }
-            if (holding) Progress = Mathf.Clamp01(Progress + (Loose ? Gain : -PushBack) * dt);
-            else Progress = Mathf.Max(0f, Progress - 0.04f * dt);
-            if (Door != null) Door.Ajar = Progress * 0.25f + (holding && Loose ? 0.02f : 0f);
+            if (pressed) { Progress += PerPress; Presses++; sincePress = 0f; }
+            if (Progress > 0f) Progress -= (PushBackBase + PushBackOpen * Progress) * dt;
+            Progress = Mathf.Clamp01(Progress);
+            if (Door != null) Door.Ajar = Progress * 0.25f;
             if (Progress >= 1f)
             {
                 Done = true;
@@ -332,7 +342,7 @@ namespace Shepherd.Exploration.Lantern
             return false;
         }
 
-        public string Prompt => SlamFlash > 0.3f ? "（門被猛地推了回來）" : Holding ? (Loose ? "推……" : "推不動——等指針回到亮的那段") : "指針在亮的那段時，按住 E 推" + Label;
+        public string Prompt => !Pushing ? "連續快按 E 推開" + Label : Progress > 0.75f ? "快開了——再快一點！" : "推……（按快一點，門那邊也在推）";
     }
 
     /// <summary>可以「使用」的東西（謎題用）：對準時顯示提示，按 E 執行。例如縫紉機、撿起一捲紅線。</summary>

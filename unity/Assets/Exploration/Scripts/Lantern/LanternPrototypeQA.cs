@@ -74,7 +74,7 @@ namespace Shepherd.Exploration.Lantern
         public float ReadingTimer { get; private set; }
         /// <summary>正在近看的東西（null＝沒有）。</summary>
         public LanternInspectable Inspecting { get; private set; }
-        /// <summary>一樓互動 QA 場景（獨立場景勾選；正式遊戲不勾）：另外蓋一間測試道具房、從那裡開始、畫面右上角顯示事件狀態。</summary>
+        /// <summary>只給自動測試用：另外蓋一間測試道具房、從那裡開始、畫面右上角顯示事件狀態（選單入口已移除）。</summary>
         public bool HomeInteractQA;
         public LanternHomeQA HomeQA { get; private set; }
         /// <summary>純文字字幕（設計總綱 §16.4）。目前只有一樓互動 QA 會說話；正式場景待使用者試過再接。</summary>
@@ -172,8 +172,7 @@ namespace Shepherd.Exploration.Lantern
             if (HomeInteractQA) World.BuildHomeInteractQA();
             if (LanternEnergyQA) World.BuildEnergyQA();   // 提燈能量 QA（獨立場景）：另外一間暗房
             // 實際遊玩從新版房子（v2）門外開始；測試仍從舊房子玄關開始。
-            var spawn = World.Marks[LanternEnergyQA ? "EnergyQA" : HomeInteractQA ? "HomeQA" : GroundFloorFeedbackQA ? "V2Dining"
-                : play && World.Marks.ContainsKey("V2Street") ? "V2Street" : "HouseEntry"];
+            var spawn = World.Marks[LanternEnergyQA ? "EnergyQA" : HomeInteractQA ? "HomeQA" : play && World.Marks.ContainsKey("V2Street") ? "V2Street" : "HouseEntry"];
             Player = FirstPersonController.Create(transform, spawn.position, spawn.eulerAngles.y);
             Player.WalkSpeedValue = WalkSpeedNow;
             Player.RunSpeedValue = BriskSpeedNow;
@@ -202,7 +201,7 @@ namespace Shepherd.Exploration.Lantern
             Audio = LanternAudio.Build(camGo.transform);
             Actions = new LanternActions(Cam, Rig, World);
             Actions.Audio = Audio;
-            Actions.GuidanceAssist = GroundFloorFeedbackQA;   // 互動容錯＋靠近提示：只在一樓試玩回饋 QA 開（正式遊戲不變，等使用者試過再決定）
+            Actions.GuidanceAssist = true;   // 互動容錯＋靠近時準心微變（2026-12-08 使用者試玩確認，併入正式遊戲）
             Combat =new LanternCombat(World, Player, Rig, Audio, Actions.Particles);
             Flow = new LanternFlow(World, Player, Rig, Combat, Audio, Cam);
             Actions.Targets = AllTargets;
@@ -222,6 +221,8 @@ namespace Shepherd.Exploration.Lantern
             Carry.Blocked = () => V2.CoatHeld || Actions.Carrying != null;
             if (HomeInteractQA) HomeQA = new LanternHomeQA(this);
             SetupEnergy();
+            SetupErasure();   // 抹除：進屋門關上後，餐廳裡和艾琳有關的東西開始被抹掉
+            SetupDisorder(play);   // 失序值、漂流瓶、回溯點（同樣從門關上後開始）
             Hold = new LanternHold();
             Sandbox = new LanternSandboxRun(World, Player, Hold, Actions, Flow, Audio);
             Market = new LanternMarketRun(World, Player, Sandbox, Flow, Audio, GoTo);
@@ -263,6 +264,8 @@ namespace Shepherd.Exploration.Lantern
             World.BuildHomeInteractables();
             ResetMemoryAge();
             ResetHomeEvents();
+            SetupErasure();   // 房子重建了：抹除的東西、漂流瓶、回溯點、錨都重來
+            SetupDisorder(Application.isPlaying);
             V2.Rebind();
             Market.Bind();
             GoTo("V2Street");
@@ -328,7 +331,7 @@ namespace Shepherd.Exploration.Lantern
             if (World.V2KitchenRoom.size.sqrMagnitude > 0f && World.V2KitchenRoom.Contains(p)) return 1;
             if (World.InV2Yard(feet)) return 2;
             var d = (feet - LanternGraybox.V2Origin) / LanternGraybox.V2Scale;
-            if (d.x > -0.1f && d.x < LanternGraybox.V2Width + 0.1f && d.z > 0.05f && d.z < LanternGraybox.V2Main - 0.15f) return 3;
+            if (d.x > -0.1f - LanternGraybox.LivingWest && d.x < LanternGraybox.V2Width + 0.1f && d.z > 0.05f && d.z < LanternGraybox.V2Main - 0.15f) return 3;
             return 0;
         }
 
@@ -378,7 +381,8 @@ namespace Shepherd.Exploration.Lantern
             if (World.InHomeQA(feet) || World.InEnergyQA(feet)) return Age == MemoryAge.Child ? ChildEyeHeight : Age == MemoryAge.Teen ? TeenEyeHeight : AdultEyeHeight;
             var d = feet - LanternGraybox.V2Origin;
             float x = d.x / LanternGraybox.V2Scale, z = d.z / LanternGraybox.V2Scale;
-            bool inHouse = x > -0.1f && x < LanternGraybox.V2Width + 0.1f && z > 0.05f && z < LanternGraybox.V2Depth + 0.1f
+            bool inHouse = x > -0.1f - LanternGraybox.LivingWest && x < LanternGraybox.V2Width + 0.1f   // 客廳往西放大（LivingWest）
+                && z > 0.05f && z < LanternGraybox.V2Depth + 0.1f
                 && d.y > -1f && d.y < LanternGraybox.V2Ground * LanternGraybox.V2Scale;   // 只算一樓
             if (!inHouse) return AdultEyeHeight;
             return Age == MemoryAge.Child ? ChildEyeHeight : Age == MemoryAge.Teen ? TeenEyeHeight : AdultEyeHeight;
@@ -615,6 +619,8 @@ namespace Shepherd.Exploration.Lantern
             World.BuildHomeInteractables();
             ResetMemoryAge();
             ResetHomeEvents();
+            SetupErasure();
+            SetupDisorder(Application.isPlaying);
             V2.Rebind();
             Market.Bind();
         }
@@ -698,6 +704,8 @@ namespace Shepherd.Exploration.Lantern
             Actions.Step(dt, PreStepHomeEvents(act, rawMove));   // 站上／走下小凳子時，這一格的 E 由一樓事件接手
             Subtitles.Step(dt);   // 字幕不暫停探索：近看、走路時都照常播
             StepHomeEvents(dt, act);
+            StepErasure(dt);
+            StepDisorder(dt);
             Sandbox.Step(dt);
             Market.Step(dt);
             bool primaryDown = act.Primary && !v2PrimaryWas;
@@ -746,6 +754,7 @@ namespace Shepherd.Exploration.Lantern
             if (World.V2Sun != null) World.V2Sun.intensity = 1.9f * DayLevel;
             Cam.backgroundColor = Color.Lerp(Color.black, DaySky, DayLevel);
             Style?.SetDay(DayLevel, indoor);
+            ApplyFadedMood(indoor);   // 褪色態：進屋門關上後壓暗＋看不到全景
         }
 
         public static readonly Color DayIndoorAmbient = new Color(0.58f, 0.56f, 0.53f);
@@ -940,7 +949,7 @@ namespace Shepherd.Exploration.Lantern
             energyBar = Bar(energyBack, new Color(0.6f, 0.85f, 1f, 0.85f));
             shieldText = MakeText("Shield", font, 18, new Vector2(234, 46), TextAnchor.LowerLeft, new Vector2(0, 0));
             hintText = MakeText("Hint", font, 17, new Vector2(24, 14), TextAnchor.LowerLeft, new Vector2(0, 0));
-            hintText.text = "Tab 母親的筆記　左鍵 射擊（按住蓄力）　E 互動（抓起／按住復原／打開／拿起來看）　Q 擬態錨定　按住Space 聚光　F 提燈　F1 新房子門外（重來） F2 新房子店面 F3 舊房子 F4 測試房 F6 戰鬥場　F8 最終戰全部開燈　F9 房子大小　F10 直接打最終戰　F11 風格 A／B　R 重來　F12 數值　N 能力原型　M 老街市場（Q＝定）　[ ] 滑鼠靈敏度　Esc 放開滑鼠（點畫面繼續）";
+            hintText.text = "Tab 母親的筆記　左鍵 射擊（按住蓄力）　E 互動（抓起／按住復原／打開／拿起來看）　Q 擬態錨定　按住Space 聚光　F 提燈　F1 新房子門外（重來） F2 新房子店面 F3 舊房子 F4 測試房 F6 戰鬥場　F8 最終戰全部開燈　F9 房子大小　F10 直接打最終戰　F11 風格 A／B　R 重來　F12 數值　N 能力原型　M 老街市場（Q＝定）　[ ] 滑鼠靈敏度　Esc 放開滑鼠（點畫面繼續）\n（測試鍵）- 失序+25　= 抹除快轉 ×6　0 褪色氛圍開關　Backspace 抹除／失序重置";
             hintText.color = new Color(1f, 1f, 1f, 0.5f);
             fullHintText = hintText.text;
             hintText.text = ShortHint;
@@ -1136,15 +1145,16 @@ namespace Shepherd.Exploration.Lantern
             if (arrivalText.enabled) arrivalText.color = new Color(0.95f, 0.9f, 0.82f, Mathf.Clamp01(ArrivalTimer - 0.6f) * Mathf.Clamp01((4.5f - ArrivalTimer) / 0.8f));
             endText.enabled = Flow.Current == LanternFlow.Phase.Ended;
             endPanel.enabled = endText.enabled;
+            // 推門（對抗）的量表：門被推開多少（推回來的力會讓它一直往下掉）。
             var stg = Actions.Aimed as LanternStruggle;
+            if (stg == null) foreach (var s in World.Struggles) if (s != null && s.Pushing) { stg = s; break; }
             bool showBreath = stg != null && !stg.Done && Inspecting == null;
             breathBack.gameObject.SetActive(showBreath);
             if (showBreath)
             {
-                breathZone.rectTransform.anchorMax = new Vector2(stg.LooseFraction, 1f);
-                breathMarker.rectTransform.anchoredPosition = new Vector2(220f * stg.Phase, 0f);
-                breathMarker.color = stg.Loose ? new Color(1f, 0.95f, 0.6f) : new Color(0.6f, 0.65f, 0.8f);
-                if (!struggleHintShown) { struggleHintShown = true; Flow.ShowToast("（門的另一邊像是有人抵著……指針到亮的那一段時，按住 E 推；狂按沒有用）", 5f); }
+                breathZone.rectTransform.anchorMax = new Vector2(Mathf.Max(0.01f, stg.Progress), 1f);
+                breathMarker.enabled = false;
+                if (!struggleHintShown) { struggleHintShown = true; Flow.ShowToast("（門的另一邊像是有人抵著……連續快按 E，推得比它快才推得開）", 5f); }
             }
             // 提示與訊息的底：跟著字的寬度。
             promptBack.enabled = !string.IsNullOrEmpty(promptText.text);
@@ -1298,6 +1308,8 @@ namespace Shepherd.Exploration.Lantern
         private void OnDestroy()
         {
             Shutdown();
+            OnDestroyErasure();
+            OnDestroyDisorder();
             if (inspectClone != null) ArenaArt.Kill(inspectClone.gameObject);
             if (Flow != null) Flow.Destroy();
             if (Actions != null) Actions.Destroy();

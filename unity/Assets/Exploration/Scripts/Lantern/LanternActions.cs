@@ -172,6 +172,16 @@ namespace Shepherd.Exploration.Lantern
         public int SwitchesHit { get; private set; }
         /// <summary>正在推的門的進度（畫面上的小條）；沒在推時是 -1。</summary>
         public float StruggleProgress { get; private set; } = -1f;
+
+        /// <summary>剛剛在推這扇門，而且人還在門前（2.2 m 內）、大致面向它。</summary>
+        private bool StillPushing(LanternStruggle s)
+        {
+            if (!s.Pushing) return false;
+            var col = s.GetComponent<Collider>();
+            var c = col != null ? col.bounds.center : s.transform.position;
+            var v = c - cam.transform.position;
+            return v.magnitude < 2.2f && Vector3.Dot(cam.transform.forward, v.normalized) > 0.45f;
+        }
         public int StrugglesOpened { get; private set; }
 
         public void AddEnergy(float v) => Energy = Mathf.Min(MaxEnergy, Energy + v);
@@ -475,14 +485,15 @@ namespace Shepherd.Exploration.Lantern
             }
             if (Restoring == null)
                 foreach (var r in world.Restorables) if (r != null) r.Step(dt, false);
-            // 推門（拉鋸）：只有正對著它按住 E 才算在推。
+            // 推門（對抗）：對著它連續快按 E。已經在推的時候，準星稍微偏掉（門板一動、角度一變）也還算在推，
+            // 只要人還站在門前、大致面向門（2026-12-08：舊版角度一偏提示就一直閃）。
             foreach (var s in world.Struggles)
             {
                 if (s == null) continue;
-                bool mine = !Suspended && Held == null && ReferenceEquals(Aimed, s);
+                bool mine = !Suspended && Held == null && (ReferenceEquals(Aimed, s) || StillPushing(s));
+                if (mine && Aimed == null) { Prompt = s.Prompt; StruggleProgress = s.Progress; }
                 if (s.Step(dt, mine && inp.Interact, mine && eDown)) { StrugglesOpened++; Audio?.Play(LanternAudio.RestoreDone, 0.7f); }
-                if (mine && s.SlamFlash > 0.95f) { rig.Shake(0.06f); Audio?.Play(LanternAudio.Drop, 0.9f); }
-                if (mine && s.Holding && !s.Loose) rig.Shake(0.006f);
+                if (mine && eDown && !s.Done) rig.Shake(0.012f);
             }
 
             if (qDown) DeployShield();
@@ -595,7 +606,7 @@ namespace Shepherd.Exploration.Lantern
                 Prompt = toggle.Prompt;
                 if (eDown)
                 {
-                    toggle.Toggle();
+                    toggle.ToggleFrom(cam.transform.position);
                     Toggled++;
                     world.Events.Mark((toggle.IsOpen ? "opened:" : "closed:") + (string.IsNullOrEmpty(toggle.EventId) ? toggle.name : toggle.EventId));
                     Audio?.Play(LanternAudio.Toggle, 0.6f);

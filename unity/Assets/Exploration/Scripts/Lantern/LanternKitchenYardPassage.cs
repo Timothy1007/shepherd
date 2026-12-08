@@ -12,7 +12,7 @@ namespace Shepherd.Exploration.Lantern
     /// </summary>
     public sealed partial class LanternGraybox
     {
-        public const float KitchenYardZ0 = 13.4f, KitchenYardZ1 = 14.2f;
+        public const float KitchenYardZ0 = 13.8f - DoorW / 2f, KitchenYardZ1 = 13.8f + DoorW / 2f;   // 廚房→側院的門（現實尺寸，中心 13.8）
         /// <summary>通路是否已經恢復。</summary>
         public bool KitchenYardOpen { get; private set; }
         /// <summary>封住時補上的那段牆（含兩側踢腳板）。</summary>
@@ -36,7 +36,7 @@ namespace Shepherd.Exploration.Lantern
             KitchenYardRevealing = false;
             kitchenYardSwapped.Clear();
             kitchenYardFrame.Clear();
-            const float doorH = 2.25f;   // 和 V2Shell 的門洞高度一樣
+            const float doorH = DoorH;   // 和 V2Shell 的門洞高度一樣（現實的 2.05 m）
             var a = HP(V2ExtWidth, 0f, KitchenYardZ0);
             var b = HP(V2ExtWidth, 0f, KitchenYardZ1);
             foreach (Transform t in Into)

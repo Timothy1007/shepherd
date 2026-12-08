@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using Shepherd.Battle.UI.Arena;
 using UnityEngine;
 using Mode = Shepherd.Exploration.Lantern.LanternReveal.Mode;
@@ -36,6 +36,8 @@ namespace Shepherd.Exploration.Lantern
         public readonly List<LanternUsable> Usables = new List<LanternUsable>();
         /// <summary>新房子的電箱修好了（店裡的燈穩定亮起）。</summary>
         public bool V2Powered { get; set; }
+        /// <summary>新房子室內燈的亮度倍率（抹除 QA 的褪色氛圍會壓暗；正式遊戲＝1）。</summary>
+        public float V2LampScale = 1f;
         /// <summary>修好的房間裡常亮的暖燈（新房子）。</summary>
         public readonly HashSet<Light> V2SafeLamps = new HashSet<Light>();
         private Material v2Plate, v2Brick;
@@ -43,6 +45,28 @@ namespace Shepherd.Exploration.Lantern
         private float v2FlickerTimer;
         private bool v2Show17;
         private Vector3 V2(float x, float y, float z) => V2Origin + new Vector3(x * V2Scale, y * (1f + (V2Scale - 1f) * 0.55f), z * V2Scale);
+
+        /// <summary>
+        /// 2026-12-08 第一輪試玩回饋：客廳（起居＋餐廳，z 5～10）太窄。只放大客廳：西牆往外推這麼多（房子座標，×1.3 才是公尺；1.2 ≈ 1.56 m，
+        /// 室內寬約 5.8 m → 7.4 m）。家具大小、位置都不變（餐桌、電視櫃、往廚房的走道照舊）；貼著西牆的東西（壁爐、壁龕櫃、暖氣片）跟著牆走，
+        /// 起居角的扶手椅和小茶几移到多出來的空間（離電視遠一點）。店面、走廊、廚房都不動。
+        /// </summary>
+        public const float LivingWest = 1.2f;
+        /// <summary>電視角（電視櫃、上方照片、扶手椅、茶几、小吊燈）整組往西平移多少（V2 單位）：讓出餐廳門→廚房門的走道，椅子和電視的相對關係不變。</summary>
+        public const float TvCornerWest = 1.2f;
+
+        /// <summary>
+        /// 2026-12-08 第一輪試玩回饋：門太大。房子（V2Scale 1.3）放大，但門用現實尺寸（英國室內門的淨開口約 0.8×2.0 m）：
+        /// 玩家三個年紀的眼高本來就是現實的（幼年 0.85、少年 1.12、成人 1.62），門用真實尺寸，從每個年紀看都會像現實裡看到的門
+        /// （小時候自然覺得門很高，長大了覺得剛好）。寬度留一點餘裕給第一人稱的身體（0.88 m）。
+        /// 單位：DoorClearW、DoorClearH、FrontClearW 是公尺；DoorW、DoorH 是 V2 單位（給牆的門洞用）。
+        /// </summary>
+        public const float DoorClearW = 0.88f, DoorClearH = 2.05f, FrontClearW = 0.95f;
+        public const float DoorW = DoorClearW / V2Scale, DoorH = DoorClearH / 1.165f, FrontW = FrontClearW / V2Scale;
+        /// <summary>以 c 為中心、真實寬度的門洞（V2 單位）。</summary>
+        public static Vector2 DoorGap(float c, float w = DoorW) => new Vector2(c - w / 2f, c + w / 2f);
+        // 門洞的中心（V2 單位）：店面→走廊、走廊→餐廳、餐廳→廚房、走廊→側院（後門）、前門。
+        public const float ShopDoorC = 5.075f, DiningDoorC = 6.45f, KitchenDoorC = 1.65f, BackDoorC = 5.1f, FrontDoorC = 5.1f;
 
         public void BuildHouseV2()
         {
@@ -83,7 +107,7 @@ namespace Shepherd.Exploration.Lantern
                 into = savedInto;
             }
             YardDoorToMarket();
-            V2Bounds = new Bounds(V2(V2Width / 2f, 2f, V2Depth / 2f), new Vector3(V2Width * V2Scale + 2f, 9f, V2Depth * V2Scale + 2f));
+            V2Bounds = new Bounds(V2((V2Width - LivingWest) / 2f, 2f, V2Depth / 2f), new Vector3((V2Width + LivingWest) * V2Scale + 2f, 9f, V2Depth * V2Scale + 2f));
             var inside = new Bounds();
             inside.SetMinMax(V2(0.1f, -0.5f, 0.1f), V2(V2Width - 0.1f, V2Ground + V2Upper, V2Depth - 0.1f));
             V2Interior = inside;
@@ -384,32 +408,36 @@ namespace Shepherd.Exploration.Lantern
 
         private void V2Shell()
         {
-            float H1 = V2Ground, H = V2Ground + V2Upper, D = 2.25f;
+            float H1 = V2Ground, H = V2Ground + V2Upper, D = DoorH;   // 門洞高度：現實的 2.05 m
             var shopFloor = PH("V2_ShopFloor", "old_wooden_floor_02", "Tex", 2.0f, new Color(0.95f, 0.85f, 0.74f), new Color(0.4f, 0.45f, 0.5f), 0.7f);
             LanternReveal.AddRuin(shopFloor, "old_planks_02", 2.0f, new Color(0.5f, 0.52f, 0.55f), 0.4f);
             Slab("V2FloorShop", 0f, V2Width, 0f, 5f, 0f, 0.2f, shopFloor);
             Slab("V2FloorHall", 4.6f, V2Width, 5f, V2Main, 0f, 0.2f, hFloorHall);
-            Slab("V2FloorDining", 0f, 4.6f, 5f, V2Main, 0f, 0.2f, hFloorLiving);
+            Slab("V2FloorDining", -LivingWest, 4.6f, 5f, V2Main, 0f, 0.2f, hFloorLiving);
             Slab("V2FloorKitchen", 0f, V2ExtWidth, V2Main, V2Depth, 0f, 0.2f, hFloorKitchen);
             Slab("V2FloorYard", V2ExtWidth, V2Width, V2Main, V2Depth, 0f, 0.2f, hFloorScullery);
 
             // 門面＝巷底的牆：兩側被 16、18 號擋住，只露出巷子那一段。門框只在光裡出現（暗處就是一面普通的牆）。
             trims = false;
-            HWallX(0f, 0f, V2Width, 0f, H, ExtT, v2Brick, D, new Vector2(4.6f, 5.6f));
+            HWallX(0f, 0f, V2Width, 0f, H, ExtT, v2Brick, D, DoorGap(FrontDoorC, FrontW));
             trims = true;
             // 左右是和鄰居共用的牆（沒有窗）。
-            HWallZ(0f, 0f, V2Main, 0f, H, ExtT, hWall, D);
+            // 客廳那一段的西牆往外推（LivingWest）；店面那一段不動，兩段之間補一小段南牆、北牆。
+            HWallZ(0f, 0f, 5f, 0f, H, ExtT, hWall, D);
+            HWallZ(-LivingWest, 5f, V2Main, 0f, H, ExtT, hWall, D);
+            HWallX(5f, -LivingWest, 0f, 0f, H, ExtT, hWall, D);
+            HWallX(V2Main, -LivingWest, 0f, 0f, H, ExtT, hWall, D);
             HWallZ(0f, V2Main, V2Depth, 0f, H1, ExtT, hWallKitchen, D);
             HWallZ(V2Width, 0f, V2Main, 0f, H, ExtT, hWall, D);
             // 店面後牆：門通往走廊。
-            HWallX(5f, 0f, V2Width, 0f, H1, IntT, hWall, D, new Vector2(4.7f, 5.45f));
+            HWallX(5f, 0f, V2Width, 0f, H1, IntT, hWall, D, DoorGap(ShopDoorC));
             // 走廊西牆：門通往餐廳。
-            HWallZ(4.6f, 5f, V2Main, 0f, H1, IntT, hWall, D, new Vector2(6.0f, 6.9f));
+            HWallZ(4.6f, 5f, V2Main, 0f, H1, IntT, hWall, D, DoorGap(DiningDoorC));
             // 主屋後牆：餐廳 → 廚房、走廊 → 側院的後門。
-            HWallX(V2Main, 0f, V2Width, 0f, H, ExtT, hWall, D, new Vector2(1.2f, 2.1f), new Vector2(4.75f, 5.45f));
+            HWallX(V2Main, 0f, V2Width, 0f, H, ExtT, hWall, D, DoorGap(KitchenDoorC), DoorGap(BackDoorC));
             // 加建（廚房）：東牆有窗與後門，後牆有窗。
             Win(11.2f, 12.6f, 1.0f, 2.1f, -1f);
-            HWallZ(V2ExtWidth, V2Main, V2Depth, 0f, H1, ExtT, hWallKitchen, D, new Vector2(13.4f, 14.2f));
+            HWallZ(V2ExtWidth, V2Main, V2Depth, 0f, H1, ExtT, hWallKitchen, D, new Vector2(KitchenYardZ0, KitchenYardZ1));
             Win(1.2f, 2.6f, 1.1f, 2.1f, -1f);
             HWallX(V2Depth, 0f, V2ExtWidth, 0f, H1, ExtT, hWallKitchen, D);
             // 側院的圍牆。
@@ -422,6 +450,7 @@ namespace Shepherd.Exploration.Lantern
 
             // 一樓天花板（樓梯井留空）、加建的屋頂。
             Slab("V2Ceiling", 0f, 5.5f, 0f, V2Main, H1, 0.25f, hCeil);
+            Slab("V2Ceiling", -LivingWest, 0f, 5f, V2Main, H1, 0.25f, hCeil);
             Slab("V2Ceiling", 5.5f, V2Width, 0f, 5.6f, H1, 0.25f, hCeil);
             Slab("V2Ceiling", 5.5f, V2Width, 9.7f, V2Main, H1, 0.25f, hCeil);
             Slab("V2KitchenRoof", 0f, V2ExtWidth, V2Main, V2Depth, H1 + 0.05f, 0.12f, hCeil);
@@ -433,7 +462,7 @@ namespace Shepherd.Exploration.Lantern
             Materials.Add(hiddenBrick);
             // 巷底的牆本身是現實世界的牆（提燈照了不變）；只有門洞那一塊是異域。
             v2Brick.SetFloat("_Mode", (float)Mode.AlwaysReal);
-            var boarded = Box("V2FrontBoards", V2(5.1f, 1.12f, 0f), new Vector3(1.0f * V2Scale, 2.25f * 1.165f, ExtT + 0.04f), hiddenBrick, true);
+            var boarded = Box("V2FrontBoards", V2(FrontDoorC, 0f, 0f) + Vector3.up * (DoorClearH / 2f), new Vector3(FrontClearW, DoorClearH, ExtT + 0.04f), hiddenBrick, true);
             var bl = boarded.gameObject.AddComponent<LanternAnomalyBlocker>();
             bl.Solid = boarded.GetComponent<Collider>();
             bl.Probe = V2(5.1f, 1.0f, 0f);
@@ -442,29 +471,31 @@ namespace Shepherd.Exploration.Lantern
             V2FrontDoor = bl;
             // 真實的門框（只在光裡）。
             var frameMat = Mat("V2_RealFrame", Mode.RealOnly, new Color(0.92f, 0.88f, 0.8f), Color.black, null, null, 0.4f, 0.4f, 0f);
-            Box("V2RealFrame", V2(4.6f, 1.2f, 0f) + new Vector3(-0.05f, 0f, -0.16f), new Vector3(0.1f, 2.7f, 0.08f), frameMat, false);
-            Box("V2RealFrame", V2(5.6f, 1.2f, 0f) + new Vector3(0.05f, 0f, -0.16f), new Vector3(0.1f, 2.7f, 0.08f), frameMat, false);
-            Box("V2RealFrame", V2(5.1f, 2.3f, 0f) + new Vector3(0f, 0.08f, -0.16f), new Vector3(1.5f, 0.12f, 0.08f), frameMat, false);
+            float fx0 = V2(DoorGap(FrontDoorC, FrontW).x, 0f, 0f).x, fx1 = V2(DoorGap(FrontDoorC, FrontW).y, 0f, 0f).x;
+            Box("V2RealFrame", new Vector3(fx0 - 0.05f, (DoorClearH + 0.12f) / 2f, -0.16f), new Vector3(0.1f, DoorClearH + 0.12f, 0.08f), frameMat, false);
+            Box("V2RealFrame", new Vector3(fx1 + 0.05f, (DoorClearH + 0.12f) / 2f, -0.16f), new Vector3(0.1f, DoorClearH + 0.12f, 0.08f), frameMat, false);
+            Box("V2RealFrame", new Vector3((fx0 + fx1) / 2f, DoorClearH + 0.06f, -0.16f), new Vector3(FrontClearW + 0.2f, 0.12f, 0.08f), frameMat, false);
             // 真實的門：開著的深綠色木門（只在光裡）。
             var doorMat = Mat("V2_FrontDoor", Mode.RealOnly, new Color(0.12f, 0.25f, 0.2f), Color.black, null, null, 0.45f, 0.4f, 0f);
-            var leafHinge = V2(4.6f, 0f, 0f) + new Vector3(0f, 0f, 0.05f);
+            var leafHinge = new Vector3(fx0, 0f, V2(0f, 0f, 0f).z + 0.05f);
+            float lw = FrontClearW - 0.02f, lh = DoorClearH - 0.02f;   // 門板（現實尺寸）
             // 門板＋四片凸起的鑲板＋黃銅門把，看得出是一扇門；進門封起來之後門板就不見了。
             var leafRot = Quaternion.Euler(0f, -80f, 0f);
             V2FrontDoorLeaf = new GameObject("V2FrontDoorGroup").transform;
             V2FrontDoorLeaf.SetParent(Into, false);
-            Box("V2FrontDoorLeaf", leafHinge + leafRot * new Vector3(0.65f, 1.3f, 0f), new Vector3(1.0f * V2Scale, 2.25f * 1.165f, 0.05f), doorMat, false, new Vector3(0f, -80f, 0f), V2FrontDoorLeaf);
+            Box("V2FrontDoorLeaf", leafHinge + leafRot * new Vector3(lw / 2f, lh / 2f, 0f), new Vector3(lw, lh, 0.05f), doorMat, false, new Vector3(0f, -80f, 0f), V2FrontDoorLeaf);
             var panelMat = Mat("V2_FrontDoorPanel", Mode.RealOnly, new Color(0.1f, 0.22f, 0.17f), Color.black, null, null, 0.5f, 0.4f, 0f);
             var knobMat = Mat("V2_FrontDoorKnob", Mode.RealOnly, new Color(0.8f, 0.62f, 0.3f), Color.black, null, null, 0.8f, 0.4f, 0f);
             for (int i = 0; i < 4; i++)
             {
-                float px = (i % 2 == 0 ? 0.33f : 0.97f), py = (i < 2 ? 0.65f : 1.85f), ph = (i < 2 ? 0.9f : 1.0f);
+                float px = lw * (i % 2 == 0 ? 0.27f : 0.73f), py = lh * (i < 2 ? 0.25f : 0.7f), ph = lh * (i < 2 ? 0.34f : 0.38f);
                 foreach (float side in new[] { -1f, 1f })
-                    Box("V2FrontDoorPanel", leafHinge + leafRot * new Vector3(px, py, side * 0.035f), new Vector3(0.48f, ph, 0.02f), panelMat, false, new Vector3(0f, -80f, 0f), V2FrontDoorLeaf);
+                    Box("V2FrontDoorPanel", leafHinge + leafRot * new Vector3(px, py, side * 0.035f), new Vector3(lw * 0.36f, ph, 0.02f), panelMat, false, new Vector3(0f, -80f, 0f), V2FrontDoorLeaf);
             }
             foreach (float side in new[] { -1f, 1f })
-                Ball("V2FrontDoorKnob", leafHinge + leafRot * new Vector3(1.18f, 1.05f, side * 0.06f), Vector3.one * 0.06f, knobMat, V2FrontDoorLeaf);
+                Ball("V2FrontDoorKnob", leafHinge + leafRot * new Vector3(lw - 0.1f, 1.0f, side * 0.06f), Vector3.one * 0.06f, knobMat, V2FrontDoorLeaf);
             // 封門：進去之後出現的牆（兩個狀態都在，擋住回頭路）。
-            V2SealWall = Box("V2SealWall", V2(5.1f, 1.2f, 0f) + Vector3.forward * 0.02f, new Vector3(1.05f * V2Scale, 2.4f * 1.165f, ExtT + 0.06f), hWall, true); // 門不見了，只剩和店裡一樣的灰泥牆
+            V2SealWall = Box("V2SealWall", V2(FrontDoorC, 0f, 0f) + new Vector3(0f, (DoorClearH + 0.15f) / 2f, 0.02f), new Vector3(FrontClearW + 0.1f, DoorClearH + 0.15f, ExtT + 0.06f), hWall, true); // 門不見了，只剩和店裡一樣的灰泥牆
             V2SealWall.gameObject.SetActive(false);
 
             Mark("V2Shop", V2(5.0f, 0f, 0.9f) + Vector3.up * 0.05f, V2(1.5f, 1.2f, 3.5f));
@@ -504,10 +535,12 @@ namespace Shepherd.Exploration.Lantern
             // 平台往二樓的方向（西側）暫時封住。
             Box("V2UpperClosed", V2(5.45f, H1 + 1.3f, 9.8f), new Vector3(0.15f, 2.6f, 0.5f * V2Scale + 0.1f), hWall, true);
             Slab("V2UpperFloor", 0f, 5.5f, 0f, V2Main, H1 + 0.02f, 0.06f, hFloorUp);
+            Slab("V2UpperFloor", -LivingWest, 0f, 5f, V2Main, H1 + 0.02f, 0.06f, hFloorUp);
             Slab("V2Roof", 0f, V2Width, 0f, V2Main, H1 + V2Upper + 0.1f, 0.15f, hCeil);
+            Slab("V2Roof", -LivingWest, 0f, 5f, V2Main, H1 + V2Upper + 0.1f, 0.15f, hCeil);
             // 走廊的門：店面 → 走廊、走廊 → 餐廳、餐廳 → 廚房（真的門，E 開關）。
-            V2Door("店面通往走廊的門", true, 5f, 4.7f, 5.45f, 1f);
-            var dining = V2Door("餐廳的門", false, 4.6f, 6.0f, 6.9f, -1f);
+            V2Door("店面通往走廊的門", true, 5f, DoorGap(ShopDoorC).x, DoorGap(ShopDoorC).y, 1f);
+            var dining = V2Door("餐廳的門", false, 4.6f, DoorGap(DiningDoorC).x, DoorGap(DiningDoorC).y, -1f);
             // 推門（拉鋸）原型：餐廳的門像有人在另一邊抵著；門縫漏出一點會呼吸的暖光。
             // 2026-11-17：原本沒有陰影、範圍 3.5 m，光穿過牆照到店面後牆，牆會跟著「呼吸」一亮一暗（使用者以為壞了）。
             // 範圍縮到 1.8 m（碰不到店面）、加上陰影（不穿牆），效果只留在餐廳門口與走廊。
@@ -518,22 +551,24 @@ namespace Shepherd.Exploration.Lantern
             st.GapLight = gap;
             Struggles.Add(st);
             V2DiningStruggle = st;
-            V2Door("廚房的門", true, V2Main, 1.2f, 2.1f, 1f);
-            V2Door("後門", true, V2Main, 4.75f, 5.45f, 1f);
+            V2Door("廚房的門", true, V2Main, DoorGap(KitchenDoorC).x, DoorGap(KitchenDoorC).y, 1f);
+            V2Door("後門", true, V2Main, DoorGap(BackDoorC).x, DoorGap(BackDoorC).y, 1f);
         }
 
         /// <summary>真的門：鉸鍊在一側，E 打開／關上（轉 100°）。alongX＝門洞在沿 x 的牆上。</summary>
         private LanternToggle V2Door(string label, bool alongX, float fixedC, float a0, float a1, float swing)
         {
-            float w = (a1 - a0) * V2Scale - 0.04f, h = 2.25f * 1.165f - 0.03f;
+            float w = (a1 - a0) * V2Scale - 0.04f, h = DoorClearH - 0.03f;
             var hingePos = alongX ? V2(a0, 0f, fixedC) : V2(fixedC, 0f, a0);
             var hinge = new GameObject("DoorHinge").transform;
             hinge.SetParent(Into, false);
             hinge.position = hingePos;
             var along = alongX ? Vector3.right : Vector3.forward;
             var leaf = Box("Door", hingePos + along * (w / 2f + 0.02f) + Vector3.up * h / 2f, alongX ? new Vector3(w, h, 0.05f) : new Vector3(0.05f, h, w), hWood, true, null, hinge);
-            Box("DoorKnob", hingePos + along * (w - 0.08f) + Vector3.up * 1.0f + (alongX ? Vector3.back : Vector3.left) * 0.05f, Vector3.one * 0.06f, hTrim, false, null, hinge);
+            foreach (float s in new[] { -1f, 1f })   // 門的兩面都有門把（兩邊都推得開）
+                Box("DoorKnob", hingePos + along * (w - 0.08f) + Vector3.up * 1.0f + (alongX ? Vector3.forward : Vector3.right) * (0.05f * s), Vector3.one * 0.06f, hTrim, false, null, hinge);
             var t = AddToggle(leaf.gameObject, label, LanternToggle.Kind.Rotate, hinge, Vector3.zero, Vector3.zero, Quaternion.identity, Quaternion.Euler(0f, 100f * swing, 0f), null, "打開", "關上");
+            t.SwingAway = true;   // 往離開玩家的那一邊開（swing 只是預設方向，推門拉鋸用）
             V2Doors.Add(t);
             return t;
         }
@@ -636,13 +671,13 @@ namespace Shepherd.Exploration.Lantern
 
             // 餐廳：桌上的一頓飯（兩副碗筷、一盤蓋著的菜、茶壺、報紙）、舊電視櫃、電扇、掛鐘、月曆。
             CustomModel("V2DiningSetting", "v2_dining_setting", HP(2.2f, 0f, 7.5f) + Vector3.up * (DiningSampleOn ? 0.76f * f : 0.76f), 0f, false);
-            CustomModel("V2TVCabinet", "v2_tv_cabinet", HP(1.4f, 0f, 5f) + new Vector3(0f, 0f, intw), 0f);
+            CustomModel("V2TVCabinet", "v2_tv_cabinet", HP(1.4f - TvCornerWest, 0f, 5f) + new Vector3(0f, 0f, intw), 0f);   // 電視角往西平移（客廳放大）
             CustomModel("V2Fan", "v2_standing_fan", HP(3.9f, 0f, 5.55f), -150f, false);
-            CustomModel("V2DiningClock", "v2_wall_clock", HP(0f, 0f, 7.5f) + new Vector3(ext, 0f, 0f), 90f, false);
+            CustomModel("V2DiningClock", "v2_wall_clock", HP(-LivingWest, 0f, 7.5f) + new Vector3(ext, 0f, 0f), 90f, false);   // 掛在西牆（客廳放大後的位置）
             var paperM = Mat("V2_DiningPaper", Mode.Dual, new Color(0.93f, 0.9f, 0.82f), new Color(0.6f, 0.6f, 0.6f), null, null, 0.2f, 0.2f, 0.004f);
             var cal = Box("V2DiningCalendar", HP(3.3f, 0f, V2Main) + new Vector3(0f, 1.6f, -(ext + 0.01f)), new Vector3(0.36f, 0.5f, 0.015f), paperM, false);
             WallText(cal, "十 月\n\n19\n\n星期日", Quaternion.identity, new Vector3(0f, 0f, -0.012f), 0.012f, new Color(0.55f, 0.1f, 0.08f));
-            var famPhoto = Box("V2DiningPhoto", HP(1.4f, 0f, 5f) + new Vector3(0f, 1.7f, intw + 0.01f), new Vector3(0.5f, 0.38f, 0.02f), frame, false);
+            var famPhoto = Box("V2DiningPhoto", HP(1.4f - TvCornerWest, 0f, 5f) + new Vector3(0f, 1.7f, intw + 0.01f), new Vector3(0.5f, 0.38f, 0.02f), frame, false);
             Box("V2DiningPhotoImg", famPhoto.position + new Vector3(0f, 0f, 0.012f), new Vector3(0.42f, 0.3f, 0.005f), photoM, false);
 
             // 廚房：流理台上（電鍋、水壺、砧板和蔥、調味罐、碗架）、爐上的炒鍋、高櫃頂上的餅乾鐵盒、米袋。
@@ -705,7 +740,7 @@ namespace Shepherd.Exploration.Lantern
             Lamp("V2ShopLight", 2.6f, 2.5f, 5.5f);
             V2ShopLamps.Add(AnomalyLights[AnomalyLights.Count - 1]);
             Lamp("V2HallLight", 5.0f, 7.5f, 4f);
-            Lamp("V2DiningLight", 2.2f, 7.5f, 4.5f);
+            Lamp("V2DiningLight", 2.2f, 7.5f, 5.0f);   // 客廳放大：光照範圍稍微加大（照得到西邊多出來的空間）
             Lamp("V2KitchenLight", 2.0f, 12.5f, 4.5f);
         }
 
@@ -856,9 +891,10 @@ namespace Shepherd.Exploration.Lantern
             float z = 0.14f;                       // 前牆室內那一面
             // 前牆在外面是巷底的磚牆；室內貼一層和其他牆一樣的灰泥（不然整面是暗紅色的磚）。
             float wallH = V2Ground * 1.165f;
-            Box("V2ShopFrontPlaster", (HP(0f, 0f, 0f) + HP(4.6f, 0f, 0f)) / 2f + new Vector3(0f, wallH / 2f, 0.13f), new Vector3(4.6f * V2Scale, wallH, 0.01f), hWall, false);
-            Box("V2ShopFrontPlaster", (HP(5.6f, 0f, 0f) + HP(V2Width, 0f, 0f)) / 2f + new Vector3(0f, wallH / 2f, 0.13f), new Vector3((V2Width - 5.6f) * V2Scale, wallH, 0.01f), hWall, false);
-            Box("V2ShopFrontPlaster", HP(5.1f, 0f, 0f) + new Vector3(0f, (2.25f * 1.165f + 0.1f + wallH) / 2f, 0.13f), new Vector3(1.0f * V2Scale + 0.02f, wallH - 2.25f * 1.165f - 0.1f, 0.01f), hWall, false);
+            var fg = DoorGap(FrontDoorC, FrontW);   // 前門門洞（現實尺寸）
+            Box("V2ShopFrontPlaster", (HP(0f, 0f, 0f) + HP(fg.x, 0f, 0f)) / 2f + new Vector3(0f, wallH / 2f, 0.13f), new Vector3(fg.x * V2Scale, wallH, 0.01f), hWall, false);
+            Box("V2ShopFrontPlaster", (HP(fg.y, 0f, 0f) + HP(V2Width, 0f, 0f)) / 2f + new Vector3(0f, wallH / 2f, 0.13f), new Vector3((V2Width - fg.y) * V2Scale, wallH, 0.01f), hWall, false);
+            Box("V2ShopFrontPlaster", HP(FrontDoorC, 0f, 0f) + new Vector3(0f, (DoorClearH + 0.1f + wallH) / 2f, 0.13f), new Vector3(FrontClearW + 0.02f, wallH - DoorClearH - 0.1f, 0.01f), hWall, false);
             var c = HP(1.35f, 0f, 0f);
             float w = 1.5f, h = 1.25f, bottom = 0.95f, ft = 0.06f;
             float cy = bottom + h / 2f;
@@ -1234,7 +1270,7 @@ namespace Shepherd.Exploration.Lantern
         public bool InV2House(Vector3 p)
         {
             var local = (p - V2Origin) / V2Scale;
-            return local.z >= -0.2f && local.z < V2Depth + 2f && local.x > -1f && local.x < V2Width + V2ExtWidth + 1f;
+            return local.z >= -0.2f && local.z < V2Depth + 2f && local.x > -1f - LivingWest && local.x < V2Width + V2ExtWidth + 1f;
         }
 
         public bool InV2Street(Vector3 p)

@@ -30,6 +30,11 @@ Shader "Shepherd/Prototype/LanternReveal"
         [Normal] _AnomalyBump ("Ruin Normal Map", 2D) = "bump" {}
         _AnomalyRough ("Ruin Roughness (R)", 2D) = "white" {}
         _Cull ("Cull", Float) = 2
+        // 抹除（Case01 失序＝抹除，2026-12-08）：0＝完整；0～0.3 先失去「意義」（字跡、照片、花紋變成一片平的顏色）；
+        // 0.3～1 形狀一塊一塊剝落（物件座標的雜訊溶解，缺口邊緣是蒼白的紙灰色）。提燈照到的地方暫時是完整的記憶樣子。
+        _Erase ("Erase (0-1)", Range(0,1)) = 0
+        _EraseScale ("Erase Noise Scale", Float) = 5
+        [HDR] _EraseEdge ("Erase Edge", Color) = (0.95,0.94,0.9,1)
     }
 
     SubShader
@@ -45,6 +50,8 @@ Shader "Shepherd/Prototype/LanternReveal"
             float _Mode, _Smoothness, _AnomalySmoothness, _Metallic, _Wobble, _EdgeWidth, _Cull, _WorldUV;
             float4 _BumpMap_ST;
             float _BumpScale, _UseRoughMap, _AnomalyFromBase, _AnomalySat, _RuinMap;
+            float _Erase, _EraseScale;
+            float4 _EraseEdge;
         CBUFFER_END
         // 整間房永久恢復真實（修好那個房間的線索）：盒子範圍內、從線索處往外擴散。
         // Min.xyz／Max.xyz＝盒子；Min.w＞0＝使用中；Seed.xyz＝擴散起點；Seed.w＝目前擴散半徑。
@@ -163,6 +170,33 @@ Shader "Shepherd/Prototype/LanternReveal"
             if (_Mode > 1.5) clip(0.5 - mask);
             else if (_Mode > 0.5) clip(mask - 0.5);
         }
+
+        // ---------- 抹除 ----------
+        // 提燈照到（mask＝1）的地方暫時看不到抹除：顯示完整的記憶樣子。
+        float EraseVisible(float mask) { return _Erase * (1.0 - saturate(mask * 1.4)); }
+
+        // 剝落的雜訊：物件座標（跟著物件走、不會滑動），由上往下、由外往內先掉。
+        // 回傳 >0＝還在；越接近 0＝越靠近缺口邊緣。
+        float EraseField(float3 wp, float ev)
+        {
+            float3 op = TransformWorldToObject(wp);
+            float3 sp = op * _EraseScale;
+            float n = Noise3(sp) * 0.62 + Noise3(sp * 2.7 + 11.3) * 0.28 + Noise3(sp * 7.1 + 3.7) * 0.10;
+            // 越高的地方越早掉（大約 1 m 差 0.12），讓剝落有方向感，不是平均的白噪點。
+            n -= saturate(op.y) * 0.12;
+            // 0.3～0.8 剝落：慢慢缺到剩四分之一；0.8～0.97 殘影：剩下的角落再慢慢散掉。
+            float t = saturate((ev - 0.3) / 0.5);
+            float u = saturate((ev - 0.8) / 0.17);
+            return n - (t * 0.42 + u * 0.45);
+        }
+
+        void EraseClip(float3 wp, float mask)
+        {
+            if (_Erase <= 0.0) return;
+            float ev = EraseVisible(mask);
+            if (ev <= 0.3) return;
+            clip(EraseField(wp, ev));
+        }
         ENDHLSL
 
         Pass
@@ -216,6 +250,8 @@ Shader "Shepherd/Prototype/LanternReveal"
                 float edge;
                 float m = RevealMaskEdge(i.wp, edge);
                 ClipByMode(m);
+                EraseClip(i.wp, m);
+                float ev = _Erase > 0.0 ? EraseVisible(m) : 0.0;
                 float2 uv = i.uv;
                 float3 n0 = normalize(i.wn);
                 float3 T, B;
@@ -236,6 +272,13 @@ Shader "Shepherd/Prototype/LanternReveal"
                 float sty = saturate(_ShepStylize);
                 float bias = sty * 1.8;
                 float4 baseTex = SAMPLE_TEXTURE2D_BIAS(_BaseMap, sampler_BaseMap, uvB, bias);
+                if (ev > 0.0)
+                {
+                    // 先失去「意義」：花紋、字跡、照片變成一片平均的顏色（取最模糊的 mip），再往紙白靠。
+                    float blank = smoothstep(0.0, 0.3, ev);
+                    float4 flat = SAMPLE_TEXTURE2D_BIAS(_BaseMap, sampler_BaseMap, uvB, 9.0);
+                    baseTex = lerp(baseTex, flat, blank);
+                }
                 float4 realCol = baseTex * _BaseColor;
                 float4 anomCol;
                 if (_AnomalyFromBase > 0.5)
@@ -315,6 +358,22 @@ Shader "Shepherd/Prototype/LanternReveal"
                 s.occlusion = 1;
                 edge *= 0.32;
                 s.emission = lerp(_AnomalyEmission.rgb, _EmissionColor.rgb, k) + _EdgeColor.rgb * edge;
+                if (_Erase > 0.0)
+                {
+                    // 越被抹除越往蒼白的紙色靠；缺口邊緣一圈紙灰色的微光（像燒過的紙邊，但是冷的、白的）。
+                    float pale = saturate(ev * 1.1);
+                    float gp = dot(s.albedo, float3(0.3, 0.59, 0.11));
+                    s.albedo = lerp(s.albedo, lerp(float3(gp, gp, gp), _EraseEdge.rgb * 0.82, 0.55), pale * 0.75);
+                    if (ev > 0.3)
+                    {
+                        float f = EraseField(i.wp, ev);
+                        float rim = 1.0 - saturate(f / 0.045);
+                        s.albedo = lerp(s.albedo, _EraseEdge.rgb * 0.8, rim);
+                        s.emission += _EraseEdge.rgb * rim * 0.18;
+                    }
+                    // 提燈照著正在被抹除的東西：記憶中的樣子，比真的更暖、更完美（淡淡的暖光）。
+                    s.emission += float3(0.22, 0.15, 0.07) * saturate(m) * saturate(_Erase * 3.0) * realCol.rgb;
+                }
                 s.alpha = 1;
                 s.normalTS = float3(0, 0, 1);
                 half4 col = UniversalFragmentPBR(d, s);
@@ -373,7 +432,7 @@ Shader "Shepherd/Prototype/LanternReveal"
                 o.wp = wp;
                 return o;
             }
-            half4 frag(V i) : SV_Target { ClipByMode(RevealMask(i.wp)); return 0; }
+            half4 frag(V i) : SV_Target { float mk = RevealMask(i.wp); ClipByMode(mk); EraseClip(i.wp, mk); return 0; }
             ENDHLSL
         }
 
@@ -388,7 +447,7 @@ Shader "Shepherd/Prototype/LanternReveal"
             struct A { float4 pos : POSITION; };
             struct V { float4 pos : SV_POSITION; float3 wp : TEXCOORD0; };
             V vert(A a) { V o; float3 wp = TransformObjectToWorld(a.pos.xyz); wp = Wobble(wp, MaskFor(wp)); o.wp = wp; o.pos = TransformWorldToHClip(wp); return o; }
-            half frag(V i) : SV_Target { ClipByMode(RevealMask(i.wp)); return 0; }
+            half frag(V i) : SV_Target { float mk = RevealMask(i.wp); ClipByMode(mk); EraseClip(i.wp, mk); return 0; }
             ENDHLSL
         }
 
@@ -403,7 +462,7 @@ Shader "Shepherd/Prototype/LanternReveal"
             struct A { float4 pos : POSITION; float3 normal : NORMAL; };
             struct V { float4 pos : SV_POSITION; float3 wp : TEXCOORD0; float3 wn : TEXCOORD1; };
             V vert(A a) { V o; float3 wp = TransformObjectToWorld(a.pos.xyz); wp = Wobble(wp, MaskFor(wp)); o.wp = wp; o.wn = TransformObjectToWorldNormal(a.normal); o.pos = TransformWorldToHClip(wp); return o; }
-            half4 frag(V i) : SV_Target { ClipByMode(RevealMask(i.wp)); return half4(NormalizeNormalPerPixel(normalize(i.wn)), 0); }
+            half4 frag(V i) : SV_Target { float mk = RevealMask(i.wp); ClipByMode(mk); EraseClip(i.wp, mk); return half4(NormalizeNormalPerPixel(normalize(i.wn)), 0); }
             ENDHLSL
         }
     }

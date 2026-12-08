@@ -34,16 +34,17 @@ namespace Shepherd.Exploration.Lantern
         {
             float f = FurnitureScale;
             float H = HP(0f, V2Ground, 0f).y - 0.25f;      // 一樓淨高（天花板下緣；天花板厚 0.25）
-            float xW = HP(0f, 0f, 0f).x + 0.125f;          // 西牆（外牆）室內面
+            float xW = HP(-LivingWest, 0f, 0f).x + 0.125f; // 西牆（外牆）室內面（客廳放大：往外推了 LivingWest）
+            float xW0 = HP(0f, 0f, 0f).x + 0.125f;         // 放大前的西牆（家具位置的比例以它為準）
             float xE = HP(4.6f, 0f, 0f).x - 0.06f;         // 東牆（走廊）室內面
             float zS = HP(0f, 0f, 5f).z + 0.06f;           // 南牆（店面後牆）室內面
             float zN = HP(0f, 0f, V2Main).z - 0.125f;      // 北牆（往廚房；這面是外牆厚度）室內面
             var room = new Bounds();
             room.SetMinMax(new Vector3(xW, 0f, zS), new Vector3(xE, H, zN));
             V2DiningRoom = room;
-            float dE0 = HP(0f, 0f, 6.0f).z, dE1 = HP(0f, 0f, 6.9f).z;   // 東牆的門（往走廊）
-            float dN0 = HP(1.2f, 0f, 0f).x, dN1 = HP(2.1f, 0f, 0f).x;   // 北牆的門（往廚房）
-            float doorH = HP(0f, 2.25f, 0f).y;
+            float dE0 = HP(0f, 0f, DoorGap(DiningDoorC).x).z, dE1 = HP(0f, 0f, DoorGap(DiningDoorC).y).z;     // 東牆的門（往走廊；現實尺寸）
+            float dN0 = HP(DoorGap(KitchenDoorC).x, 0f, 0f).x, dN1 = HP(DoorGap(KitchenDoorC).y, 0f, 0f).x;   // 北牆的門（往廚房）
+            float doorH = HP(0f, DoorH, 0f).y;
 
             // ---------- 材質 ----------
             var wainscot = Mat("DN_Wainscot", Mode.Dual, new Color(0.9f, 0.86f, 0.77f), new Color(0.5f, 0.5f, 0.5f), null, null, 0.35f, 0.3f, 0.003f);
@@ -105,7 +106,9 @@ namespace Shepherd.Exploration.Lantern
             Box("DN_ThresholdN", new Vector3((dN0 + dN1) / 2f, 0.008f, zN + 0.125f), new Vector3(dN1 - dN0, 0.016f, 0.27f), woodTrim, false);
             // ---------- A2 建築層次（第三版，使用者 2026-11-15 確認的方案） ----------
             // 下面的平面座標用「離西牆／南牆幾公尺」表示：X 往東、Y 往北。
-            float Xw(float X) => xW + X;
+            // 客廳放大（2026-12-08）：家具位置照舊，X 仍然從「放大前的西牆」量（餐桌、電視櫃、往廚房的走道都不動）。
+            // 貼牆的東西（壁爐、壁龕櫃、暖氣片、短牆）直接用 xW，跟著新的西牆走；起居角見 LanternDiningLayout。
+            float Xw(float X) => xW0 + X;
             float Ys(float Y) => zS + Y;
             var iron = Mat("DN_CastIron", Mode.Dual, new Color(0.07f, 0.07f, 0.075f), new Color(0.12f, 0.12f, 0.13f), null, null, 0.45f, 0.4f, 0f);
             iron.SetFloat("_Metallic", 0.7f);
@@ -259,16 +262,18 @@ namespace Shepherd.Exploration.Lantern
             }
 
             // 起居區：電視櫃（原本的）、扶手椅轉向電視、小茶几、書櫃、角落的盆栽；天花板中間有自己的圓盤和小吊燈。
-            var arm = new Vector3(Xw(1.35f), 0f, Ys(1.85f));
+            // 2026-12-08：整個電視角（電視櫃、上方照片、扶手椅、茶几、小吊燈）一起往放大後多出來的西側平移 TvCornerWest，相對位置不變。
+            float tvShift = HP(TvCornerWest, 0f, 0f).x - HP(0f, 0f, 0f).x;
+            var arm = new Vector3(Xw(1.35f) - tvShift, 0f, Ys(1.85f));
             var armT = CustomModel("DN_Armchair", "dn_armchair", arm, 165f);
-            var side = new Vector3(Xw(0.42f), 0f, Ys(1.95f));
+            var side = new Vector3(Xw(0.42f) - tvShift, 0f, Ys(1.95f));
             var sideT = CustomModel("DN_SideTable", "dn_side_table", side, 20f);
             var slipT = CustomModel("DN_Slippers", "dn_slippers", arm + new Vector3(0.12f, 0f, -0.55f), 170f, false);
-            var plant = new Vector3(Xw(0.32f), 0f, Ys(0.34f));
+            var plant = new Vector3(xW + 0.32f, 0f, Ys(0.34f));   // 角落的盆栽跟著新的西南角
             CustomModel("DN_FloorPlant", "dn_floor_plant", plant, 40f);
             var books = new Vector3(HP(2.85f, 0f, 0f).x, 0f, zS);
             var booksT = CustomModel("DN_Bookcase", "dn_bookcase", books, 0f);
-            var sitPendant = new Vector3(Xw(2.6f), H, Ys(1.35f));
+            var sitPendant = new Vector3(Xw(2.6f) - tvShift, H, Ys(1.35f));
             CustomModel("DN_PendantSitting", "dn_pendant", sitPendant, 0f, false);
 
             // ---------- C 生活配置 ----------
@@ -278,7 +283,7 @@ namespace Shepherd.Exploration.Lantern
             var famFrames = new System.Collections.Generic.List<(Transform f, Transform p)>();
             foreach (var (dx, dy, w, h) in new[] { (-0.55f, 1.62f, 0.26f, 0.34f), (0.55f, 1.78f, 0.3f, 0.24f) })
             {
-                var c = new Vector3(HP(1.4f, 0f, 0f).x + dx, dy, zS + 0.012f);
+                var c = new Vector3(HP(1.4f - TvCornerWest, 0f, 0f).x + dx, dy, zS + 0.012f);
                 var ff = Box("DN_FamilyFrame", c, new Vector3(w, h, 0.02f), frame, false);
                 var fp = Box("DN_FamilyPhoto", c + new Vector3(0f, 0f, 0.012f), new Vector3(w - 0.05f, h - 0.05f, 0.004f), photo, false);
                 famFrames.Add((ff, fp));

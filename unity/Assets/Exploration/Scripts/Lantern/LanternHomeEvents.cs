@@ -16,8 +16,6 @@ namespace Shepherd.Exploration.Lantern
     // =====================================================================================
     public sealed partial class LanternPrototypeQA
     {
-        /// <summary>一樓試玩回饋 QA（獨立場景勾選；正式遊戲不勾）：從客廳開始，並打開互動容錯＋靠近時準心微變（LanternActions.GuidanceAssist）。</summary>
-        public bool GroundFloorFeedbackQA;
         public const string ArmchairMemoryId ="memory:living.armchair", CupMemoryId = "memory:kitchen.cup", TableMemoryId = "memory:dining.table";
         /// <summary>佔位台詞（之後換成劇本）。</summary>
         public static readonly string[] ArmchairLines = { "（陷進扶手椅裡。椅墊的味道很熟悉。）", "（記憶片段——佔位：客廳的生活記憶，台詞待劇本）" };
@@ -28,7 +26,8 @@ namespace Shepherd.Exploration.Lantern
         public const string CupTooHigh = "（太高了，放不上去）";
         public const string TableWrong = "（好像不是這樣擺的……）";
         /// <summary>扶手椅起身、上下凳子的動作秒數。</summary>
-        public const float StandUpSeconds = 0.9f, StoolUpSeconds = 0.7f, StoolDownSeconds = 0.9f;
+        public const float StandUpSeconds = 1.0f,   // 扶手椅跟著客廳放大後起身距離變長：多 0.1 秒，鏡頭才不會一格跳太多
+ StoolUpSeconds = 0.7f, StoolDownSeconds = 0.9f;
         /// <summary>小凳子放在架子前多近會自己靠過去（水平距離，公尺）。</summary>
         public const float StoolSnapRadius = 0.85f;
 
