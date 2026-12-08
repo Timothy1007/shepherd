@@ -385,7 +385,8 @@ namespace Shepherd.Exploration.Lantern
 
         private void PlaceLantern() => PlaceLanternAt(world.V2SewLanternSpot, "（把提燈放在桌上，兩隻手空了出來）");
 
-        private void PlaceLanternAt(Vector3 spot, string toast)
+        /// <summary>把提燈放在某個位置（地上、桌上）。能量 QA 房間也用這個（同一盞燈、同一套放下／拿回），不另做一套。</summary>
+        public void PlaceLanternAt(Vector3 spot, string toast)
         {
             LanternPlaced = true;
             LanternSpot = spot;

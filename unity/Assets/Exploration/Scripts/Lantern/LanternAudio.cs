@@ -51,7 +51,11 @@ namespace Shepherd.Exploration.Lantern
         public static AudioClip RestoreHum => Synth("RestoreHum", 1f, (t, i) => (Sin(523f, t) + Sin(659f, t) * 0.8f + Sin(784f, t) * 0.6f) * (0.6f + 0.4f * Sin(9f, t)) * 0.16f);
         public static AudioClip RestoreDone => Synth("RestoreDone", 1.3f, (t, i) => (Sin(523f, t) + Sin(784f, t) * 0.8f + Sin(1046f, t) * 0.6f) * Mathf.Exp(-t * 3f) * Env(t, 0.01f, 1.3f) * 0.35f);
         public static AudioClip Placed => Synth("Placed", 0.9f, (t, i) => (t < 0.18f ? Sin(659f, t) : Sin(988f, t)) * Mathf.Exp(-(t % 0.18f) * 4f - t * 2f) * 0.4f);
-        public static AudioClip Toggle => Synth("Toggle", 0.08f, (t, i) => (Noise(i) * 0.5f + Sin(1800f, t) * 0.3f) * Mathf.Exp(-t * 60f));
+        /// <summary>提燈能量偏低：一聲輕而低的嗡（不刺耳）。</summary>
+        public static AudioClip LanternLow => Synth("LanternLow", 0.7f, (t, i) => (Sin(196f, t) * 0.5f + Sin(294f, t) * 0.18f) * Env(t, 0.12f, 0.7f) * 0.3f);
+        /// <summary>提燈能量耗盡：火苗「噗」一聲慢慢熄掉（一點氣音＋往下滑的低音）。</summary>
+        public static AudioClip LanternGutter => Synth("LanternGutter", 1.0f, (t, i) => { float k = t / 1.0f; return (Noise(i) * 0.22f * (1f - k) * (1f - k) + Sin(Mathf.Lerp(260f, 120f, k), t) * 0.16f) * Env(t, 0.03f, 1.0f) * 0.55f; });
+        public static AudioClip Toggle =>Synth("Toggle", 0.08f, (t, i) => (Noise(i) * 0.5f + Sin(1800f, t) * 0.3f) * Mathf.Exp(-t * 60f));
         public static AudioClip Step => Synth("Step", 0.09f, (t, i) => (Noise(i) * 0.6f + Sin(70f, t) * 0.5f) * Mathf.Exp(-t * 45f) * 0.5f);
         public static AudioClip Hurt => Synth("Hurt", 0.4f, (t, i) => (Sin(60f, t) * 0.8f + Noise(i) * 0.5f) * Mathf.Exp(-t * 8f) * 0.9f);
         public static AudioClip AmbientDrone => Synth("Ambient", 6f, (t, i) => (Sin(41f, t) * 0.5f + Sin(61.3f, t) * 0.35f + Sin(123f, t) * 0.08f * (0.5f + 0.5f * Sin(0.21f, t)) + Noise(i) * 0.03f * (0.5f + 0.5f * Sin(0.13f, t))) * 0.5f);

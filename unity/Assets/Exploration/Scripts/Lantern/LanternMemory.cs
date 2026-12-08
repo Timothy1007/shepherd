@@ -18,7 +18,24 @@ namespace Shepherd.Exploration.Lantern
         public float HoldTime { get; private set; }
         public float HoldTotal { get; private set; } = 1f;
         public bool Lit { get; private set; }
-        public bool Held => HoldTime > 0f;
+        public bool Held => HoldTime > 0f || Anchored;
+        /// <summary>
+        /// 已錨定（提燈能量 QA，2026-12-08）：沒有光也一直維持（看得到、踩得到），直到解除。
+        /// 預設 false＝舊行為；能力原型的「定」仍是有時間限制的 TryHold，兩者的關係待使用者決定（見能量 QA 文件）。
+        /// </summary>
+        public bool Anchored;
+        /// <summary>
+        /// 站在上面時的緩衝秒數（預設 0＝舊行為：光離開約 0.4 秒就消失）。
+        /// 大於 0 時：玩家站在上面而光離開，結構先「不穩」（看得到、邊緣光變冷變弱）這麼久才消失，不會一下子掉下去。
+        /// </summary>
+        public float StandBuffer;
+        /// <summary>玩家現在站在這個結構上嗎（StandBuffer 用；null＝不知道＝沒站）。</summary>
+        public System.Func<bool> StoodOn;
+        /// <summary>0＝穩定（有光或已錨定）～1＝即將消失。</summary>
+        public float Instability => 1f - left;
+        /// <summary>正在用站立緩衝撐著（沒有光、玩家站在上面、還沒消失）。</summary>
+        public bool Buffering { get; private set; }
+        private float left;   // 一開始不存在（和舊的 grace＝0 一樣）
         /// <summary>現在踩得到、擋得住。</summary>
         public bool Present => Solid != null && Solid.enabled;
         public const float Grace = 0.4f;
@@ -56,18 +73,27 @@ namespace Shepherd.Exploration.Lantern
             if (Biased && lit) lit = Mathf.PerlinNoise(time * 1.6f, seed) > 0.34f;
             Lit = lit;
             if (HoldTime > 0f) HoldTime = Mathf.Max(0f, HoldTime - dt);
-            bool want = lit || HoldTime > 0f;
-            grace = want ? Grace : Mathf.Max(0f, grace - dt);
-            if (Solid != null) Solid.enabled = grace > 0f;
-            Apply(HoldTime > 0f);
+            bool want = lit || HoldTime > 0f || Anchored;
+            // left：1＝穩定、0＝消失。舊行為＝光離開後 Grace（0.4 秒）內從 1 降到 0（等同原本的 grace 倒數）。
+            // 站在上面且 StandBuffer > 0：改用 StandBuffer 秒慢慢降（先不穩、看得到，最後才消失）。
+            bool standing = !want && StandBuffer > 0f && left > 0f && StoodOn != null && StoodOn();
+            left = want ? 1f : Mathf.Max(0f, left - dt / (standing ? StandBuffer : Grace));
+            grace = left * Grace;
+            Buffering = standing && left > 0f;
+            if (Solid != null) Solid.enabled = left > 0f;
+            Apply(HoldTime > 0f || Anchored);
         }
 
         private void Apply(bool held)
         {
-            float m = held ? (float)LanternReveal.Mode.AlwaysReal : (float)LanternReveal.Mode.RealOnly;
+            // 站立緩衝中：沒有光也要看得到（玩家才知道腳下在變不穩）。
+            float m = held || Buffering ? (float)LanternReveal.Mode.AlwaysReal : (float)LanternReveal.Mode.RealOnly;
             if (m != mode) { foreach (var mat in mats) mat.SetFloat(ModeId, m); mode = m; }
-            // 定住時邊緣有一圈淡淡的暖光，越接近結束越弱（倒數）。
-            var glow = held ? new Color(0.9f, 0.7f, 0.35f) * (0.15f + 0.45f * (HoldTime / Mathf.Max(0.01f, HoldTotal))) : Color.black;
+            // 定住時邊緣有一圈淡淡的暖光，越接近結束越弱（倒數）；錨定＝穩定的暖光；站立緩衝＝冷掉、越來越弱的光。
+            var glow = Anchored ? new Color(0.9f, 0.7f, 0.35f) * 0.4f
+                : held ? new Color(0.9f, 0.7f, 0.35f) * (0.15f + 0.45f * (HoldTime / Mathf.Max(0.01f, HoldTotal)))
+                : Buffering ? new Color(0.45f, 0.55f, 0.8f) * (0.05f + 0.4f * left)
+                : Color.black;
             foreach (var mat in mats) mat.SetColor(EdgeId, glow);
         }
 
@@ -77,12 +103,13 @@ namespace Shepherd.Exploration.Lantern
             if (Biased) return false;
             HoldTime = HoldTotal = seconds;
             grace = Grace;
+            left = 1f;
             if (Solid != null) Solid.enabled = true;
             Apply(true);
             return true;
         }
 
-        public void Release() { HoldTime = 0f; Apply(false); }
+        public void Release() { HoldTime = 0f; Anchored = false; Apply(false); }
 
         private void OnDestroy() { foreach (var m in mats) if (m != null) Object.DestroyImmediate(m); }
     }

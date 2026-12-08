@@ -259,6 +259,15 @@ namespace Shepherd.Exploration.Lantern
         public LanternToggle Inside;
         public float ReachY = float.NegativeInfinity;
         public string Id => string.IsNullOrEmpty(EventId) ? name : EventId;
+        /// <summary>
+        /// 雙態（提燈能量 QA，2026-12-08）：每一頁「只在提燈光下才浮現」的記憶內容（可選；null＝沒有）。
+        /// 紙上原本的字（Pages）不管有沒有光都看得到；熄燈時記憶內容淡出、換成 FadedText，燈亮回來從同一頁接著看，進度不丟。
+        /// </summary>
+        public string[] MemoryPages;
+        public string FadedText = "（那幾行字淡得看不清了……）";
+        /// <summary>在光下看過的記憶頁（位元）。熄燈不會清掉。</summary>
+        public int MemorySeenMask { get; set; }
+        public bool HasMemoryLayer => MemoryPages != null && MemoryPages.Length > 0;
     }
 
     /// <summary>

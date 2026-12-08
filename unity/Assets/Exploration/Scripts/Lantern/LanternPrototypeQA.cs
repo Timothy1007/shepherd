@@ -170,8 +170,9 @@ namespace Shepherd.Exploration.Lantern
             World.BuildHomeInteractables();   // Phase 2：正式客廳與廚房的互動
             // 一樓互動 QA（獨立場景）：另外蓋一間測試道具房，從那裡開始。
             if (HomeInteractQA) World.BuildHomeInteractQA();
+            if (LanternEnergyQA) World.BuildEnergyQA();   // 提燈能量 QA（獨立場景）：另外一間暗房
             // 實際遊玩從新版房子（v2）門外開始；測試仍從舊房子玄關開始。
-            var spawn = World.Marks[HomeInteractQA ? "HomeQA" : play && World.Marks.ContainsKey("V2Street") ? "V2Street" : "HouseEntry"];
+            var spawn = World.Marks[LanternEnergyQA ? "EnergyQA" : HomeInteractQA ? "HomeQA" : play && World.Marks.ContainsKey("V2Street") ? "V2Street" : "HouseEntry"];
             Player = FirstPersonController.Create(transform, spawn.position, spawn.eulerAngles.y);
             Player.WalkSpeedValue = WalkSpeedNow;
             Player.RunSpeedValue = BriskSpeedNow;
@@ -218,6 +219,7 @@ namespace Shepherd.Exploration.Lantern
             Actions.Self = Player.Body;
             Carry.Blocked = () => V2.CoatHeld || Actions.Carrying != null;
             if (HomeInteractQA) HomeQA = new LanternHomeQA(this);
+            SetupEnergy();
             Hold = new LanternHold();
             Sandbox = new LanternSandboxRun(World, Player, Hold, Actions, Flow, Audio);
             Market = new LanternMarketRun(World, Player, Sandbox, Flow, Audio, GoTo);
@@ -273,7 +275,6 @@ namespace Shepherd.Exploration.Lantern
 
         // ---------------- 操作 ----------------
 
-        public void ToggleLantern() { Rig.Toggle(); Audio?.Play(LanternAudio.Toggle, 0.7f); }
         public void CycleRadius() => Rig.CycleRadius();
         public void ToggleHeadBob() => Rig.HeadBob = !Rig.HeadBob;
         public void ToggleDebug() { DebugVisible = !DebugVisible; if (debugText != null) debugText.enabled = DebugVisible; }
@@ -372,7 +373,7 @@ namespace Shepherd.Exploration.Lantern
         public float MemoryEyeHeightAt(Vector3 feet)
         {
             if (!MemoryHeights || World == null) return AdultEyeHeight;
-            if (World.InHomeQA(feet)) return Age == MemoryAge.Child ? ChildEyeHeight : Age == MemoryAge.Teen ? TeenEyeHeight : AdultEyeHeight;
+            if (World.InHomeQA(feet) || World.InEnergyQA(feet)) return Age == MemoryAge.Child ? ChildEyeHeight : Age == MemoryAge.Teen ? TeenEyeHeight : AdultEyeHeight;
             var d = feet - LanternGraybox.V2Origin;
             float x = d.x / LanternGraybox.V2Scale, z = d.z / LanternGraybox.V2Scale;
             bool inHouse = x > -0.1f && x < LanternGraybox.V2Width + 0.1f && z > 0.05f && z < LanternGraybox.V2Depth + 0.1f
@@ -470,6 +471,7 @@ namespace Shepherd.Exploration.Lantern
         private void OnGUI()
         {
             if (Ready && HomeQA != null) HomeQA.OnGUI();
+            if (Ready && EnergyQA != null) EnergyQA.OnGUI();
             if (!ShopQA || !Ready) return;
             if (shopLabel == null)
             {
@@ -669,6 +671,7 @@ namespace Shepherd.Exploration.Lantern
             lastFeet = feet;
             if (stepDistance > StepLength) { stepDistance = 0f; Audio?.PlayStep(0.45f); }
             Audio?.Mix(World.InV2Street(feet), World.InV2House(feet) || World.HouseBounds.Contains(feet + Vector3.up), dt);
+            StepEnergy(dt, act);   // 提燈能量（EnergyEnabled 才耗能；第一次熄燈字幕、近看記憶內容的淡入淡出）
             Rig.Tick(dt, time);
             World.Tick(time);
             if (World.V2Tick(Player.transform.position, dt)) { Audio?.Play(LanternAudio.EnemyWarn, 0.45f); Rig.Shake(0.05f); }
@@ -1249,7 +1252,7 @@ namespace Shepherd.Exploration.Lantern
                 if (ins.Type == LanternInspectable.Kind.Pages)
                 {
                     inspectImage.enabled = false;
-                    inspectBody.text = ins.Pages.Length > 0 ? ins.Pages[InspectPage] : "";
+                    inspectBody.text = InspectPageText(ins, InspectPage);   // 有記憶內容的紙：那幾行只在提燈光下浮現
                     inspectHint.text = "第 " + (InspectPage + 1) + " / " + Mathf.Max(1, ins.Pages.Length) + " 頁　點左鍵或 D 下一頁　A 上一頁　E／Esc 放下";
                 }
                 else if (ins.Type == LanternInspectable.Kind.Image)

@@ -29,6 +29,8 @@ namespace Shepherd.Exploration.Lantern
         /// <summary>一次性事件：第一次呼叫回傳 true（並記下），之後永遠回傳 false。</summary>
         public bool Once(string id) { if (string.IsNullOrEmpty(id) || Has(id)) return false; Mark(id); return true; }
         public void Clear() => counts.Clear();
+        /// <summary>QA 用：忘掉一個紀錄（例如重設「第一次熄燈」字幕）。正式流程不呼叫。</summary>
+        public void Forget(string id) { if (id != null) counts.Remove(id); }
         public int Total => counts.Count;
         public IEnumerable<KeyValuePair<string, int>> All => counts;
     }

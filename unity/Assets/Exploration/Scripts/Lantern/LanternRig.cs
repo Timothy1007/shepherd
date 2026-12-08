@@ -76,7 +76,21 @@ namespace Shepherd.Exploration.Lantern
         /// <summary>1＝前面空曠；越小＝提燈越貼近牆（光會調暗）。</summary>
         public float NearWall { get; private set; } = 1f;
         private bool placedWas;
-        public float TargetRadius => On ? Radii[RadiusIndex] * RadiusScale : 0f;
+        public float TargetRadius => On ? Radii[RadiusIndex] * RadiusScale * EnergyRadius : 0f;
+
+        // ---------------- 提燈能量（只在 LanternPrototypeQA.EnergyEnabled 時接上；null＝舊行為，完全不變） ----------------
+        /// <summary>能量（LanternEnergy）。接上時：玻璃與火焰有細微呼吸、偏低時光圈單向收一點、耗盡時光圈慢慢收合。</summary>
+        public LanternEnergy Energy;
+        /// <summary>放著的提燈模型的發光網格（能量 QA 才設定）：放著時呼吸與開關也套在它身上。</summary>
+        public Renderer PlacedGlow;
+        /// <summary>
+        /// 細微呼吸（只用在提燈本體的發光：火焰、玻璃、模型的 _Intensity）。不碰點光源亮度、光圈半徑、顯形判定——
+        /// 使用者 2026-11-17：舊的呼吸燈讓整個房間和影子跟著閃，不能再那樣。週期約 4 秒、幅度約 ±4%，偏低時約 ±7%。
+        /// </summary>
+        public float Breath { get; private set; } = 1f;
+        public float BreathAmplitude = 0.04f, BreathLowAmplitude = 0.07f;
+        private float EnergyRadius => Energy != null ? Energy.RadiusFactor : 1f;
+        private MaterialPropertyBlock placedMpb;
 
         public static LanternRig Build(Camera cam, FirstPersonController player)
         {
@@ -304,6 +318,8 @@ namespace Shepherd.Exploration.Lantern
 
         public void Toggle() { On = !On; toggleShow = 1.4f; }
         public void SetOn(bool on) { if (on != On) toggleShow = 1.4f; On = on; }
+        /// <summary>把提燈舉進畫面一下（能量偏低的提醒：讓玩家看到燈變弱）。</summary>
+        public void ShowLantern(float seconds) => toggleShow = Mathf.Max(toggleShow, seconds);
 
         /// <summary>提燈在畫面裡的程度（0＝收在畫面外、1＝舉起來）。</summary>
         public float LanternShown { get; private set; }
@@ -399,9 +415,18 @@ namespace Shepherd.Exploration.Lantern
             if (Device != null) Device.gameObject.SetActive(!HoldingItem);
 
             // 光：開關時光圈平滑展開／收合；亮度固定（使用者 2026-11-17：不要呼吸燈，一亮一暗會讓整個房間跟著閃）。
-            CurrentRadius = Mathf.MoveTowards(CurrentRadius, TargetRadius, dt * 9f);
-            const float breathe = 1f;
+            // 能量耗盡：光圈約 1.5 秒慢慢收合（不閃、不晃）；平常開關仍是很快的展開／收合。
+            CurrentRadius = Mathf.MoveTowards(CurrentRadius, TargetRadius, dt * (Energy != null && Energy.Fading ? 1.4f : 9f));
+            const float breathe = 1f;   // 點光源與光圈不呼吸（保持房間、影子、顯形穩定）
             float k = CurrentRadius / Mathf.Max(0.01f, Radii[RadiusIndex] * RadiusScale);
+            if (Energy != null)
+            {
+                // 兩個慢正弦疊在一起（約 4.3 秒與 2.9 秒），看起來像火焰自然起伏，不規則但不跳。
+                float amp = Mathf.Lerp(BreathAmplitude, BreathLowAmplitude, Energy.LowBlend);
+                float w = 0.65f * Mathf.Sin(time * (2f * Mathf.PI / 4.3f)) + 0.35f * Mathf.Sin(time * (2f * Mathf.PI / 2.9f) + 1.1f);
+                Breath = 1f - amp + amp * w;   // 約 1−2amp ～ 1
+            }
+            else Breath = 1f;
             Light.enabled = CurrentRadius > 0.01f;
             Light.intensity = 0.9f * breathe * Mathf.Clamp01(k) * Mathf.Lerp(1f, 0.35f, fb);
             Light.range = Mathf.Max(0.5f, CurrentRadius * 2f);
@@ -410,10 +435,17 @@ namespace Shepherd.Exploration.Lantern
             Beam.range = CurrentRadius * Mathf.Lerp(NormalShape.x, FocusShape.x, fb) * 1.25f;
             Beam.spotAngle = Mathf.Lerp(95f, 30f, fb);
             Beam.innerSpotAngle = Beam.spotAngle * 0.45f;
-            flame.SetColor("_EmissionColor", new Color(6f, 4.2f, 2.2f) * Mathf.Lerp(0.05f, 1f, Mathf.Clamp01(k)) * breathe);
-            glassMat.SetColor("_EmissionColor", new Color(1.4f, 0.95f, 0.5f) * Mathf.Lerp(0.05f, 1f, Mathf.Clamp01(k)));
+            flame.SetColor("_EmissionColor", new Color(6f, 4.2f, 2.2f) * Mathf.Lerp(0.05f, 1f, Mathf.Clamp01(k)) * Breath);
+            glassMat.SetColor("_EmissionColor", new Color(1.4f, 0.95f, 0.5f) * Mathf.Lerp(0.05f, 1f, Mathf.Clamp01(k)) * Breath);
             // 新版手與提燈：平常垂在畫面外，開關燈或聚光時舉起來（同一個 LanternShown／聚光程度）。
-            if (Model != null) Model.Tick(Camera.transform, player, dt, time, LanternShown, FocusBlend, Mathf.Clamp01(k) * breathe);
+            if (Model != null) Model.Tick(Camera.transform, player, dt, time, LanternShown, FocusBlend, Mathf.Clamp01(k) * Breath);
+            if (PlacedGlow != null)
+            {
+                if (placedMpb == null) placedMpb = new MaterialPropertyBlock();
+                PlacedGlow.GetPropertyBlock(placedMpb);
+                placedMpb.SetFloat("_Intensity", Mathf.Lerp(0.18f, 1.5f, Mathf.Clamp01(k) * Breath));
+                PlacedGlow.SetPropertyBlock(placedMpb);
+            }
 
             // 光和顯示真實的範圍固定從「提燈原本在的位置」算起（提燈收起來時光還是在那裡）。
             // 提燈放下時，手（與手上的提燈模型）整個不畫（低頭時才不會看到空手還維持提燈的姿勢）。
