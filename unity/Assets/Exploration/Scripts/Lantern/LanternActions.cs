@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using Shepherd.Battle.UI.Arena;
 using UnityEngine;
 
@@ -380,7 +380,7 @@ namespace Shepherd.Exploration.Lantern
             bool active = false;
             Aimed = null;
             StruggleProgress = -1f;
-            if (Carrying == null) Carrying = null;   // 房子重建時手上的東西被清掉
+            if (Carrying == null) { Carrying = null; if (rig != null) rig.HoldingItem = false; }   // 房子重建時手上的東西被清掉
             if (Carrying != null) Carrying.SetVisible(!Suspended);   // 近看時手上那個先藏起來（眼前是它的複製品）
             if (Suspended) { Prompt = ""; Charge = 0f; beam.enabled = false; holdLight.intensity = 0f; Restoring = null; }
             else if (Held != null)
@@ -688,8 +688,9 @@ namespace Shepherd.Exploration.Lantern
         public void TakePickup(LanternPickup p)
         {
             if (p == null || Carrying != null) return;
-            p.PickUp(cam.transform, LanternRig.ViewLayer);
+            p.PickUp(rig != null && rig.ItemAnchor != null ? rig.ItemAnchor : cam.transform, LanternRig.ViewLayer);
             Carrying = p;
+            if (rig != null) rig.HoldingItem = true;
             world.Events.Mark("taken:" + p.Id);
             Audio?.Play(LanternAudio.Grab, 0.5f);
             var insp = p.InspectOnPickup ? p.GetComponent<LanternInspectable>() : null;
@@ -702,6 +703,7 @@ namespace Shepherd.Exploration.Lantern
             if (Carrying == null) { Carrying = null; return; }
             var p = Carrying;
             Carrying = null;
+            if (rig != null) rig.HoldingItem = false;
             p.ReturnHome();
             world.Events.Mark("returned:" + p.Id);
         }
@@ -733,6 +735,7 @@ namespace Shepherd.Exploration.Lantern
                     if (eDown)
                     {
                         Carrying = null;
+                        if (rig != null) rig.HoldingItem = false;
                         p.PutDown(hit.point, Mathf.Atan2(fwd.x, fwd.z) * Mathf.Rad2Deg);
                         world.Events.Mark("putdown:" + p.Id);
                         Audio?.Play(LanternAudio.Drop, 0.4f);

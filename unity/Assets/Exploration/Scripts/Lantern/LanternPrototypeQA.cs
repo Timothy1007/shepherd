@@ -1,4 +1,4 @@
-using System.Text;
+﻿using System.Text;
 using Shepherd.Battle.UI.Arena;
 using Shepherd.Exploration.Case01;
 using UnityEngine;
@@ -565,19 +565,27 @@ namespace Shepherd.Exploration.Lantern
         }
 
         private bool inspectInteractWas, inspectPrimaryWas;
+        /// <summary>近看時滑鼠按住左鍵拖曳的位移（轉物件用）、左鍵點一下（沒有拖）；測試可以直接設定。</summary>
+        public Vector2 InspectDrag;
+        public bool InspectClick;
+        private float inspectDragSum;
+        public const float InspectDragSpeed = 15f;
+        public Vector2 InspectRotation => inspectRot;
 
         private void StepInspect(float dt, ExploreInput inp, LanternActionInput act)
         {
             bool eDown = act.Interact && !inspectInteractWas, pDown = act.Primary && !inspectPrimaryWas;
             inspectInteractWas = act.Interact;
             inspectPrimaryWas = act.Primary;
-            if (eDown || inp.ReleaseCursor) { EndInspect(); return; }
-            if (pDown) NextPage(1);
+            if (eDown || inp.ReleaseCursor) { EndInspect(); InspectClick = false; return; }
+            if (pDown || InspectClick) NextPage(1);
+            InspectClick = false;
             inspectMoveCooldown -= dt;
             if (inspectMoveCooldown <= 0f && Mathf.Abs(inp.Move.x) > 0.5f) { NextPage(inp.Move.x > 0f ? 1 : -1); inspectMoveCooldown = 0.35f; }
             if (inspectClone != null)
             {
-                inspectRot += new Vector2(-inp.Look.y, inp.Look.x) * 4f;
+                // 游標放開了：按住左鍵拖曳轉（往右拖＝往右轉、往上拖＝往上翻）。
+                inspectRot += new Vector2(InspectDrag.y, -InspectDrag.x) * InspectDragSpeed;
                 inspectClone.localRotation = Quaternion.Euler(inspectRot.x, inspectRot.y, 0f);
             }
         }
@@ -790,6 +798,16 @@ namespace Shepherd.Exploration.Lantern
             if (Input.GetKeyDown(KeyCode.RightBracket)) AdjustLookScale(LanternLookSettings.StepSize);
             FocusHeld = Input.GetKey(KeyCode.Space);
             var inp = ScriptedInput ?? input.Read();
+            // 近看時放開游標（使用者 2026-12-08）：按住左鍵拖曳才轉物件，左鍵點一下（沒拖）＝翻頁／翻面。
+            CursorUiOpen = Inspecting != null;
+            if (Inspecting != null && !ScriptedInput.HasValue)
+            {
+                var md = new Vector2(Input.GetAxis("Mouse X"), Input.GetAxis("Mouse Y"));
+                if (Input.GetMouseButtonDown(0)) inspectDragSum = 0f;
+                if (Input.GetMouseButton(0)) { InspectDrag = md; inspectDragSum += md.magnitude; } else InspectDrag = Vector2.zero;
+                InspectClick = Input.GetMouseButtonUp(0) && inspectDragSum < 0.4f;
+            }
+            else { InspectDrag = Vector2.zero; InspectClick = false; }
             CursorLock.ReportPointer(Input.mousePosition);
             bool clickToLock = HandleCursor(inp.ReleaseCursor, Input.GetMouseButtonDown(0), Input.GetMouseButton(0));
             if (!CursorLock.LookActive && !ScriptedInput.HasValue) inp.Look = Vector2.zero;
@@ -1223,7 +1241,7 @@ namespace Shepherd.Exploration.Lantern
                 {
                     inspectImage.enabled = false;
                     inspectBody.text = ins.Pages.Length > 0 ? ins.Pages[InspectPage] : "";
-                    inspectHint.text = "第 " + (InspectPage + 1) + " / " + Mathf.Max(1, ins.Pages.Length) + " 頁　左鍵或 D 下一頁　A 上一頁　E 放下";
+                    inspectHint.text = "第 " + (InspectPage + 1) + " / " + Mathf.Max(1, ins.Pages.Length) + " 頁　點左鍵或 D 下一頁　A 上一頁　E／Esc 放下";
                 }
                 else if (ins.Type == LanternInspectable.Kind.Image)
                 {
@@ -1231,9 +1249,9 @@ namespace Shepherd.Exploration.Lantern
                     inspectImage.enabled = !back;
                     inspectImage.texture = InspectFlipped && ins.Back != null ? ins.Back : ins.Front;
                     inspectBody.text = back ? ins.BackText : "";
-                    inspectHint.text = "左鍵 翻面　E 放下";
+                    inspectHint.text = "點左鍵 翻面　E／Esc 放下";
                 }
-                promptText.text = ins.Type == LanternInspectable.Kind.Object ? ins.Title + "　滑鼠旋轉　E 放下" + (string.IsNullOrEmpty(ins.BackText) ? "" : "\n" + ins.BackText) : "";
+                promptText.text = ins.Type == LanternInspectable.Kind.Object ? ins.Title + "　按住左鍵拖曳旋轉　E／Esc 放下" + (string.IsNullOrEmpty(ins.BackText) ? "" : "\n" + ins.BackText) : "";
             }
             if (Reading != null) { readTitle.text = Reading.Title; readBody.text = Reading.Text + "\n\n（E 或走動關閉）"; }
             if (DebugVisible) debugText.text = DebugString();

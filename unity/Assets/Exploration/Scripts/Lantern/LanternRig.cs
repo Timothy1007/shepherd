@@ -229,6 +229,12 @@ namespace Shepherd.Exploration.Lantern
             var handR = Part(PrimitiveType.Sphere, arm, new Vector3(0f, -0.02f, 0f), new Vector3(0.075f, 0.07f, 0.09f), skin, null, "HandR", ViewRenderers, ViewLayer);
             if (ArmModel("fp_arm_right", arm, new Vector3(0f, 0.025f, 0.012f), new Vector3(-12f, 0f, 0f)))
             { foreR.GetComponent<Renderer>().enabled = false; handR.GetComponent<Renderer>().enabled = false; }
+            // 拿小東西（杯子、保鮮盒、鐵盒）時東西掛在這裡：右手握拳的位置（穩定器握把那一點）。
+            ItemAnchor = new GameObject("ItemAnchor").transform;
+            ItemAnchor.SetParent(arm, false);
+            ItemAnchor.localPosition = new Vector3(0f, -0.005f, 0.02f);
+            ItemAnchor.gameObject.layer = ViewLayer;
+            foreach (var r in arm.GetComponentsInChildren<Renderer>(true)) if (r.enabled) rightArmRenderers.Add(r);
             Device = new GameObject("Stabilizer").transform;
             Device.SetParent(arm, false);
             Device.localPosition = new Vector3(0f, 0.02f, 0.02f);
@@ -307,6 +313,15 @@ namespace Shepherd.Exploration.Lantern
         public bool HideHands;
         private float toggleShow, deviceShow;
         private Transform rightArm;
+        /// <summary>
+        /// 右手拿著一件小東西（使用者 2026-12-08：拿起杯子卻看不到手很怪）。拿著時右手（不帶穩定器）舉到畫面右下，
+        /// 東西握在 ItemAnchor；一樓也一樣（穩定器不出現，只有手）。提燈放下時其他手都不畫，這隻手照樣畫。
+        /// </summary>
+        public bool HoldingItem;
+        public Transform ItemAnchor { get; private set; }
+        public float ItemShown { get; private set; }
+        public static readonly Vector3 HoldItemPose = new Vector3(0.21f, -0.24f, 0.44f);
+        private readonly List<Renderer> rightArmRenderers = new List<Renderer>();
         public static readonly Vector3 LoweredLantern = new Vector3(-0.32f, -0.62f, 0.45f);
         public static readonly Vector3 LoweredDevice = new Vector3(0.3f, -0.62f, 0.32f);
         public static readonly Vector3 RaisedDevice = new Vector3(0.2f, -0.15f, 0.46f);
@@ -378,7 +393,10 @@ namespace Shepherd.Exploration.Lantern
             float ls = Mathf.SmoothStep(0f, 1f, LanternShown), ds = Mathf.SmoothStep(0f, 1f, DeviceShown);
             var raised = Vector3.Lerp(new Vector3(-0.25f, -0.1f, 0.6f), new Vector3(-0.21f, -0.04f, 0.64f), fb);
             if (lanternArm != null) lanternArm.localPosition = Vector3.Lerp(LoweredLantern, raised, ls);
-            if (rightArm != null) rightArm.localPosition = Vector3.Lerp(LoweredDevice, RaisedDevice, ds);
+            ItemShown = Mathf.MoveTowards(ItemShown, HoldingItem && !HideHands ? 1f : 0f, dt * 5f);
+            float its = Mathf.SmoothStep(0f, 1f, ItemShown);
+            if (rightArm != null) rightArm.localPosition = Vector3.Lerp(Vector3.Lerp(LoweredDevice, RaisedDevice, ds), HoldItemPose, its);
+            if (Device != null) Device.gameObject.SetActive(!HoldingItem);
 
             // 光：開關時光圈平滑展開／收合；亮度固定（使用者 2026-11-17：不要呼吸燈，一亮一暗會讓整個房間跟著閃）。
             CurrentRadius = Mathf.MoveTowards(CurrentRadius, TargetRadius, dt * 9f);
@@ -404,6 +422,8 @@ namespace Shepherd.Exploration.Lantern
                 placedWas = PlacedAt.HasValue;
                 foreach (var r in ViewRenderers) if (r != null) r.enabled = !placedWas;
             }
+            // 拿著小東西的右手：提燈放下（其他手都藏起來）時也要畫。
+            if (placedWas) foreach (var r in rightArmRenderers) if (r != null) r.enabled = HoldingItem;
             if (PlacedAt.HasValue)
             {
                 // 放著的提燈：往四周均勻照（半徑約等於手持時往前照的一半）。

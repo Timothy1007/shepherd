@@ -49,9 +49,8 @@ namespace Shepherd.Exploration.Lantern
         public float ReachY = float.NegativeInfinity;
         /// <summary>拿起來時順便拿到眼前看（同一個物件上的 LanternInspectable，例如保鮮盒上的日期）。</summary>
         public bool InspectOnPickup;
-        /// <summary>拿在手上的位置（攝影機座標）與縮放。</summary>
-        public Vector3 HoldLocal = new Vector3(0.2f, -0.24f, 0.55f);
-        public float HoldSize = 0.22f;
+        /// <summary>拿在手上時最大的邊長（超過才縮小；杯子、保鮮盒都是原尺寸）。</summary>
+        public float HoldSize = 0.26f;
 
         public bool Held { get; private set; }
         public bool HomeKnown { get; private set; }
@@ -104,11 +103,22 @@ namespace Shepherd.Exploration.Lantern
             Held = true;
             Taken++;
             SetColliders(false);
+            // 握在右手（hand＝LanternRig.ItemAnchor）：保持真實大小（太大的才縮到 HoldSize），保持直立。
+            // 小東西（杯子）握在拳頭裡；大一點的（保鮮盒、鐵盒）放在手掌上。
+            var worldScale = HomeParent != null ? Vector3.Scale(HomeParent.lossyScale, homeScale) : homeScale;
+            float maxDim = Mathf.Max(footprint.x, Mathf.Max(footprint.y, footprint.z));
+            float s = Mathf.Min(1f, HoldSize / Mathf.Max(0.01f, maxDim));
             transform.SetParent(hand, false);
-            float s = HoldSize / Mathf.Max(0.01f, Mathf.Max(footprint.x, Mathf.Max(footprint.y, footprint.z)));
-            transform.localScale = homeScale * Mathf.Min(1f, s);
-            transform.localPosition = HoldLocal;
-            transform.localRotation = Quaternion.Euler(-12f, -25f, 0f);
+            var hs = hand.lossyScale;
+            transform.localScale = new Vector3(worldScale.x / hs.x, worldScale.y / hs.y, worldScale.z / hs.z) * s;
+            var homeYaw = Quaternion.Euler(0f, HomeRotation.eulerAngles.y, 0f);
+            var camYaw = Quaternion.Euler(0f, hand.rotation.eulerAngles.y + 20f, 0f);
+            transform.rotation = camYaw * Quaternion.Inverse(homeYaw) * HomeRotation;
+            transform.localPosition = Vector3.zero;
+            var b = WorldBounds();
+            bool small = maxDim * s < 0.13f;
+            var target = small ? hand.position : hand.position + hand.up * (b.extents.y + 0.03f);
+            transform.position += target - b.center;
             layers.Clear();
             foreach (var t in GetComponentsInChildren<Transform>(true)) { layers[t.gameObject] = t.gameObject.layer; t.gameObject.layer = viewLayer; }
         }
