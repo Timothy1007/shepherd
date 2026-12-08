@@ -453,7 +453,7 @@ namespace Shepherd.Exploration.Lantern
                     face.Normalize();
                     h.SeatYaw = Mathf.Atan2(face.x, face.z) * Mathf.Rad2Deg;
                     h.SeatTopY = sbnd.max.y;
-                    h.SeatSpot = new Vector3(sbnd.center.x, ab.min.y, sbnd.center.z) + face * 0.04f;
+                    h.SeatSpot = new Vector3(sbnd.center.x, ab.min.y, sbnd.center.z) + face * 0.14f;   // 坐在椅墊偏前（起身時往前移的距離短一點）
                     // 起身的位置：一律在椅子正前方（2026-12-08 第一輪試玩：側邊起身很不自然）。
                     // 站在「椅子正面」和「前方第一個家具（電視櫃）」中間，兩邊留一樣的空；椅子已經往後挪了一點（LanternDining）。
                     Physics.SyncTransforms();
@@ -465,7 +465,9 @@ namespace Shepherd.Exploration.Lantern
                         foreach (var hit in Physics.RaycastAll(flatC + Vector3.up * y, face, 3f, mask, QueryTriggerInteraction.Ignore))
                             if (!hit.collider.transform.IsChildOf(arm) && hit.distance > front * 0.6f && hit.distance < gapEnd) { gapEnd = hit.distance; h.StandGapBy = hit.collider.name; }
                     // 外框是斜放椅子的軸對齊外框，比真正的椅面前緣大一點，所以中間點本身就離椅子夠遠。
-                    float standAt = Mathf.Max(front + 0.25f, (front + gapEnd) * 0.5f);
+                    // 使用者 2026-12-08：起身時被往前推太遠很突兀 → 站在椅子前面一點點就好（不再站到中間點），平移距離短很多。
+                    float standAt = Mathf.Min((front + gapEnd) * 0.5f, front + 0.38f);
+                    standAt = Mathf.Max(front + 0.25f, standAt);
                     h.StandSpot = flatC + face * standAt;
                     h.StandGap = gapEnd - front;
                     h.Armchair = arm.gameObject.AddComponent<LanternUsable>();

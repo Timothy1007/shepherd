@@ -23,6 +23,7 @@ namespace Shepherd.Exploration.Lantern
         public static readonly Vector3 HandLowered = new Vector3(-0.24f, -0.34f, 0.46f);   // 平常：手在畫面下方外面
         public static readonly Vector3 HandRaised = new Vector3(-0.33f, -0.014f, 0.60f);   // 展示：拳頭在畫面左下約四分之一、整盞燈看得到
         public static readonly Vector3 HandFocus = new Vector3(-0.27f, 0.03f, 0.62f);      // 聚光：再往中間、往上一點
+        public static readonly Vector3 HandCheck = new Vector3(-0.10f, 0.13f, 0.52f);     // 舉燈查看：靠近畫面中間、離臉近一點
         public static readonly Vector3 ShoulderLow = new Vector3(-0.2f, -0.26f, 0.04f), PoleLow = new Vector3(-0.6f, -0.6f, 0f);
         public static readonly Vector3 ShoulderRaised = new Vector3(-0.45f, -0.30f, 0.18f), PoleRaised = new Vector3(-0.8f, -0.75f, 0.05f);
 
@@ -73,7 +74,8 @@ namespace Shepherd.Exploration.Lantern
         /// <summary>
         /// raise：0＝垂在畫面外、1＝舉起來（LanternRig.LanternShown）；focus：聚光程度；glow：玻璃與火焰的亮度（0～1）。
         /// </summary>
-        public void Tick(Transform cam, FirstPersonController player, float dt, float time, float raise, float focus, float glow)
+        /// <param name="check">舉燈查看的程度（0～1，LanternRig.CheckBlend）；checkTime：查看經過的秒數（晃燈用）。</param>
+        public void Tick(Transform cam, FirstPersonController player, float dt, float time, float raise, float focus, float glow, float check = 0f, float checkTime = 0f)
         {
             if (Root == null || cam == null || player == null) return;
             if (dt <= 0f) dt = 1f / 60f;
@@ -104,15 +106,22 @@ namespace Shepherd.Exploration.Lantern
             var rootRot = Root.rotation;
             var arc = new Vector3(-0.02f, 0f, 0.05f) * Mathf.Sin(r * Mathf.PI);
             var raisedPos = Vector3.Lerp(HandRaised, HandFocus, fb);
-            Arm.localPosition = Vector3.Lerp(HandLowered, raisedPos, r) + arc + bob + breath + new Vector3(lag.x, lag.y, 0f);
-            var level = rootRot * Quaternion.Euler(Mathf.Lerp(0f, -10f, r), Mathf.Lerp(0f, 12f, r), swing.y * 0.3f + Mathf.Lerp(0f, 4f, r));
-            var handLevel = rootRot * Quaternion.Euler(0f, Mathf.Lerp(0f, 12f, r), swing.y * 0.3f + Mathf.Lerp(0f, 4f, r));
+            // 舉燈查看：手往中間、往上、靠近臉，燈轉過來對著自己；看的時候手腕輕輕左右轉兩下（像在看火苗還剩多少）。
+            float ck = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(check));
+            float look = Mathf.Sin(checkTime * 4.2f) * ck;          // 左右轉看
+            float tilt = Mathf.Sin(checkTime * 2.3f + 0.6f) * ck;   // 微微傾一下
+            raisedPos = Vector3.Lerp(raisedPos, HandCheck + new Vector3(look * 0.012f, 0f, 0f), ck);
+            Arm.localPosition = Vector3.Lerp(HandLowered, raisedPos, r) + arc + bob + breath * (1f + ck) + new Vector3(lag.x, lag.y, 0f);
+            float yawTurn = Mathf.Lerp(12f, 34f + look * 9f, ck), roll = Mathf.Lerp(4f, 2f + tilt * 5f, ck);
+            var level = rootRot * Quaternion.Euler(Mathf.Lerp(0f, -10f, r) - ck * 6f, Mathf.Lerp(0f, yawTurn, r), swing.y * 0.3f + Mathf.Lerp(0f, roll, r));
+            var handLevel = rootRot * Quaternion.Euler(0f, Mathf.Lerp(0f, yawTurn, r), swing.y * 0.3f * (1f - 0.6f * ck) + Mathf.Lerp(0f, roll, r));
             Arm.rotation = level * Quaternion.Euler(0f, 180f, 0f);
             Arm.localScale = Vector3.one * ViewScale;
             LanternPivot.position = Arm.position;
-            LanternPivot.rotation = handLevel * Quaternion.AngleAxis(swing.x, Vector3.right) * Quaternion.Euler(0f, 180f, 0f);
+            // 看的時候鐘擺甩動收小（手穩住在看），晃一下就好。
+            LanternPivot.rotation = handLevel * Quaternion.AngleAxis(swing.x * (1f - 0.6f * ck) + tilt * 4f, Vector3.right) * Quaternion.Euler(0f, 180f, 0f);
             LanternPivot.localScale = Vector3.one * ViewScale;
-            SolveArm(r);
+            SolveArm(Mathf.Max(r, ck));
 
             if (LanternRenderer != null)
             {

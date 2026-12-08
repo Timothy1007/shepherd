@@ -12,7 +12,8 @@ namespace Shepherd.Exploration.Lantern
     public sealed class LanternEnergy
     {
         /// <summary>QA 參數（都可以調）：從滿到空的秒數、從空到滿的秒數、偏低門檻、可以重新點亮的最低能量。</summary>
-        public float DrainSeconds = 30f, RechargeSeconds = 10f, LowFraction = 0.15f, RelightMin = 0.2f;
+        public float DrainSeconds = 45f,   // 使用者 2026-12-08：30 秒太趕，改 45 秒
+ RechargeSeconds = 10f, LowFraction = 0.15f, RelightMin = 0.2f;
         /// <summary>關燈後過多久才開始恢復（秒）。</summary>
         public float RechargeDelay = 0.6f;
         /// <summary>偏低時光圈最多收到多少（1＝不收）。只在偏低時單向變小，回到 LowFraction 以上就是 1。</summary>

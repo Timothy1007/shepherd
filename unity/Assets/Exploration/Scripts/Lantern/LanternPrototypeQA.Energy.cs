@@ -76,8 +76,8 @@ namespace Shepherd.Exploration.Lantern
                 }
                 else if (ev == 2)
                 {
-                    // 偏低：提一次（燈舉進畫面一下讓人看到它變弱＋一聲低低的嗡）。
-                    Rig.ShowLantern(1.6f);
+                    // 偏低：舉起來看一下燈（火苗閃兩下）＋一聲低低的嗡。放在地上／桌上時不舉（只有聲音）。
+                    Rig.CheckLantern();
                     Audio?.Play(LanternAudio.LanternLow, 0.45f);
                 }
             }

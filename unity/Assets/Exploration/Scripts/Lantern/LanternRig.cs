@@ -323,6 +323,18 @@ namespace Shepherd.Exploration.Lantern
         /// <summary>把提燈舉進畫面一下（能量偏低的提醒：讓玩家看到燈變弱）。</summary>
         public void ShowLantern(float seconds) => toggleShow = Mathf.Max(toggleShow, seconds);
 
+        /// <summary>
+        /// 電量偏低時「舉起來看一下燈」（使用者 2026-12-08）：燈抬到畫面中間、靠近臉、轉過來對著自己，
+        /// 輕輕晃一下看火苗（火苗閃兩下），然後放回去。整段約 2.4 秒。
+        /// </summary>
+        public void CheckLantern() { checkT = 0f; }
+        public const float CheckSeconds = 2.4f;
+        /// <summary>舉燈查看的程度（0～1，平順起落）。</summary>
+        public float CheckBlend { get; private set; }
+        /// <summary>舉燈查看已經過了幾秒（沒在看＝-1）。</summary>
+        public float CheckTime => checkT;
+        private float checkT = -1f;
+
         /// <summary>提燈在畫面裡的程度（0＝收在畫面外、1＝舉起來）。</summary>
         public float LanternShown { get; private set; }
         /// <summary>右手與穩定器在畫面裡的程度。</summary>
@@ -404,7 +416,14 @@ namespace Shepherd.Exploration.Lantern
             // 聚光、開關提燈的時候舉進畫面。右手和穩定器只在做事（射擊、抓、復原、按 E）的時候伸出來。
             toggleShow = Mathf.Max(0f, toggleShow - dt);
             deviceShow = Mathf.Max(0f, deviceShow - dt);
-            bool wantLantern = !HideHands && On && PlacedAt == null && (Focus || toggleShow > 0f);
+            if (checkT >= 0f)
+            {
+                checkT += dt;
+                if (checkT >= CheckSeconds || !On || PlacedAt != null || HideHands) checkT = -1f;
+            }
+            float cu = checkT < 0f ? 1f : checkT / CheckSeconds;
+            CheckBlend = checkT < 0f ? 0f : Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(cu / 0.22f)) * (1f - Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((cu - 0.72f) / 0.28f)));
+            bool wantLantern = !HideHands && On && PlacedAt == null && (Focus || toggleShow > 0f || checkT >= 0f);
             LanternShown = Mathf.MoveTowards(LanternShown, wantLantern ? 1f : 0f, dt * (wantLantern ? 3.5f : 2f));
             if (!DeviceAllowed) deviceShow = 0f;
             DeviceShown = Mathf.MoveTowards(DeviceShown, !HideHands && DeviceAllowed && deviceShow > 0f ? 1f : 0f, dt * (deviceShow > 0f ? 5f : 2.2f));
@@ -440,7 +459,9 @@ namespace Shepherd.Exploration.Lantern
             flame.SetColor("_EmissionColor", new Color(6f, 4.2f, 2.2f) * Mathf.Lerp(0.05f, 1f, Mathf.Clamp01(k)) * Breath);
             glassMat.SetColor("_EmissionColor", new Color(1.4f, 0.95f, 0.5f) * Mathf.Lerp(0.05f, 1f, Mathf.Clamp01(k)) * Breath);
             // 新版手與提燈：平常垂在畫面外，開關燈或聚光時舉起來（同一個 LanternShown／聚光程度）。
-            if (Model != null) Model.Tick(Camera.transform, player, dt, time, LanternShown, FocusBlend, Mathf.Clamp01(k) * Breath);
+            // 舉燈查看時火苗閃兩下（只有燈本體，房間的光不跟著閃）。
+            float sputter = checkT < 0f ? 1f : 1f - 0.45f * CheckBlend * Mathf.Max(0f, Mathf.Sin(checkT * 9.5f)) * Mathf.Max(0f, Mathf.Sin(checkT * 3.1f + 0.4f));
+            if (Model != null) Model.Tick(Camera.transform, player, dt, time, LanternShown, FocusBlend, Mathf.Clamp01(k) * Breath * sputter, CheckBlend, Mathf.Max(0f, checkT));
             if (PlacedGlow != null)
             {
                 if (placedMpb == null) placedMpb = new MaterialPropertyBlock();

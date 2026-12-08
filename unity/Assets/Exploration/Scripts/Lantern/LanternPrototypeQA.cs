@@ -432,7 +432,13 @@ namespace Shepherd.Exploration.Lantern
             float camTarget = sewSeat ? SeatedEyeHeight : HomeSeated ? ArmchairEyeHeight : eyeNow;
             camEyeNow = jumped ? camTarget : Mathf.MoveTowards(camEyeNow, camTarget, dt * (seated ? 1.6f : 2.6f));
             // 從扶手椅站起來：眼睛跟著起身動作的進度平順抬高（不再在動作一開始就跳到站姿的高度）。
-            if (HomeStandingUp) camEyeNow = Mathf.Lerp(standFromEye, eyeNow, Mathf.SmoothStep(0f, 1f, seatAnim));
+            // 像真人起身：先往前傾（頭稍微往下一點），再往上站直（抬高從 25% 才開始）。
+            if (HomeStandingUp)
+            {
+                float rise = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.25f, 1f, seatAnim));
+                float dip = StandLeanDip * Mathf.Sin(Mathf.PI * Mathf.Clamp01(seatAnim / 0.45f));
+                camEyeNow = Mathf.Lerp(standFromEye, eyeNow, rise) - dip;
+            }
             else if (!seated && Mathf.Abs(camEyeNow - eyeNow) > 0.35f) camEyeNow = eyeNow;   // 站起來時不要拖太久
             Player.EyeHeightValue = camEyeNow;
             Rig.RadiusScale = LanternScaleForEye(eyeNow);
@@ -1106,9 +1112,12 @@ namespace Shepherd.Exploration.Lantern
         {
             seatAnim = Mathf.Min(1f, seatAnim + dt / Mathf.Max(0.05f, seatAnimDur));
             float k = Mathf.SmoothStep(0f, 1f, seatAnim);
-            var p = Vector3.Lerp(seatFrom, seatTo, k);
+            // 從扶手椅起身：重心先往前移到腳上（前 85% 走完，比站直早一點），同時微微低頭看前面，站直時視線回到水平。
+            float move = HomeStandingUp ? Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(seatAnim / 0.85f)) : k;
+            var p = Vector3.Lerp(seatFrom, seatTo, move);
             float yaw = Mathf.LerpAngle(seatFromYaw, seatToYaw, k);
             float pitch = Mathf.Lerp(seatFromPitch, seatToPitch, k);
+            if (HomeStandingUp) pitch += StandLeanPitch * Mathf.Sin(Mathf.PI * Mathf.Clamp01(seatAnim / 0.8f));
             if (seatClimb) pitch -= Mathf.Sin(seatAnim * Mathf.PI) * 12f;   // 爬的時候先抬頭看凳面，再低頭看針
             Player.Teleport(p, yaw, pitch);
             lastEyeFeet = Player.transform.position;

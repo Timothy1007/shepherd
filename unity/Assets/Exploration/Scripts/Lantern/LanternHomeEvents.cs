@@ -26,8 +26,9 @@ namespace Shepherd.Exploration.Lantern
         public const string CupTooHigh = "（太高了，放不上去）";
         public const string TableWrong = "（好像不是這樣擺的……）";
         /// <summary>扶手椅起身、上下凳子的動作秒數。</summary>
-        public const float StandUpSeconds = 1.0f,   // 扶手椅跟著客廳放大後起身距離變長：多 0.1 秒，鏡頭才不會一格跳太多
- StoolUpSeconds = 0.7f, StoolDownSeconds = 0.9f;
+        public const float StandUpSeconds = 1.25f,   // 從扶手椅起身：前傾→站直，不趕（使用者 2026-12-08：還是太突兀）
+            StandLeanPitch = 9f, StandLeanDip = 0.05f,   // 起身前傾時低頭幾度、頭往下多少
+            StoolUpSeconds = 0.7f, StoolDownSeconds = 0.9f;
         /// <summary>小凳子放在架子前多近會自己靠過去（水平距離，公尺）。</summary>
         public const float StoolSnapRadius = 0.85f;
 
@@ -354,6 +355,10 @@ namespace Shepherd.Exploration.Lantern
             HomeSeated = false;
             HomeStandingUp = true;
             standFromEye = camEyeNow;
+            // 經歷過記憶、主動起身就長大（一次性）。在起身「一開始」就長：
+            // 這樣站起來的那一下視線一路往上到青春期的高度（以前是小孩先滑下椅子變矮、站好後才又長高，一上一下很突兀）。
+            if (armchairRecalled && Age == MemoryAge.Child && World.Events.Once(ArmchairMemoryId)) GrowTo(MemoryAge.Teen);
+            armchairRecalled = false;
             BeginSeatAnim(h.StandSpot + Vector3.up * 0.02f, h.SeatYaw, 0f, StandUpSeconds, false);
         }
 
@@ -361,9 +366,6 @@ namespace Shepherd.Exploration.Lantern
         {
             HomeStandingUp = false;
             SetArmchairCollider(true);
-            // 經歷過記憶、主動起身之後才長大（一次性）。眼高、身體跟著平順過渡（UpdateEyeHeight）。
-            if (armchairRecalled && Age == MemoryAge.Child && World.Events.Once(ArmchairMemoryId)) GrowTo(MemoryAge.Teen);
-            armchairRecalled = false;
         }
 
         /// <summary>杯子放上最上層的架子；從此架子就是它的原處（只有成人搆得到）。</summary>

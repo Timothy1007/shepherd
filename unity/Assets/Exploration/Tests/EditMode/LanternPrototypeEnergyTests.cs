@@ -67,11 +67,11 @@ namespace Shepherd.Exploration.Tests
         public void EnergyLogic_DrainsRecoversWithDelay_AutoOffAtZero_RelightThreshold_LowWarnsOnce()
         {
             var e = new LanternEnergy();
-            Assert.AreEqual(30f, e.DrainSeconds); Assert.AreEqual(10f, e.RechargeSeconds); Assert.AreEqual(0.15f, e.LowFraction, 1e-4f);
-            for (int i = 0; i < 150; i++) e.Step(0.1f, true);    // 15 秒
-            Assert.AreEqual(0.5f, e.Value, 0.01f, "30 秒從滿到空：15 秒剩一半");
+            Assert.AreEqual(45f, e.DrainSeconds); Assert.AreEqual(10f, e.RechargeSeconds); Assert.AreEqual(0.15f, e.LowFraction, 1e-4f);
+            for (int i = 0; i < 225; i++) e.Step(0.1f, true);    // 22.5 秒
+            Assert.AreEqual(0.5f, e.Value, 0.01f, "45 秒從滿到空：22.5 秒剩一半");
             int lowEvents = 0, depleted = 0;
-            for (int i = 0; i < 200 && depleted == 0; i++) { int r = e.Step(0.1f, true); if (r == 2) lowEvents++; if (r == 1) depleted++; }
+            for (int i = 0; i < 300 && depleted == 0; i++) { int r = e.Step(0.1f, true); if (r == 2) lowEvents++; if (r == 1) depleted++; }
             Assert.AreEqual(1, lowEvents, "偏低只提醒一次");
             Assert.AreEqual(1, depleted, "歸零回報一次耗盡");
             Assert.AreEqual(0f, e.Value); Assert.IsTrue(e.Fading); Assert.IsFalse(e.CanLight);
@@ -97,8 +97,8 @@ namespace Shepherd.Exploration.Tests
             qa.Rig.SetOn(true);
             qa.Energy.Refill();
             Run(qa, 3f);
-            Assert.AreEqual(0.9f, qa.Energy.Value, 0.02f, "開著就消耗");
-            Run(qa, 28f);
+            Assert.AreEqual(1f - 3f / qa.Energy.DrainSeconds, qa.Energy.Value, 0.02f, "開著就消耗");
+            Run(qa, 43f);
             Assert.IsFalse(qa.Rig.On, "耗盡會自己熄");
         }
 
@@ -126,19 +126,19 @@ namespace Shepherd.Exploration.Tests
             qa.Rig.SetOn(true);
             qa.Energy.Refill();
             Run(qa, 3f);
-            Assert.AreEqual(0.9f, qa.Energy.Value, 0.02f, "拿在手上：開著就消耗");
+            Assert.AreEqual(1f - 3f / qa.Energy.DrainSeconds, qa.Energy.Value, 0.02f, "拿在手上：開著就消耗");
 
             p.FloorSpot.Use();
             Assert.IsTrue(qa.V2.LanternPlaced); Assert.IsTrue(qa.Rig.PlacedAt.HasValue);
             float v = qa.Energy.Value;
             Run(qa, 3f);
-            Assert.AreEqual(v - 0.1f, qa.Energy.Value, 0.02f, "放在地上：照樣消耗");
+            Assert.AreEqual(v - 3f / qa.Energy.DrainSeconds, qa.Energy.Value, 0.02f, "放在地上：照樣消耗");
             qa.ToggleLantern();
             Assert.IsFalse(qa.Rig.On, "放著也能直接關（不用先拿回來）");
             Assert.IsTrue(qa.V2.LanternPlaced);
             v = qa.Energy.Value;
             Run(qa, 2.6f);
-            Assert.AreEqual(v + 0.2f, qa.Energy.Value, 0.03f, "關著就恢復（0.6 秒後開始，10 秒滿）");
+            Assert.AreEqual(Mathf.Min(1f, v + 0.2f), qa.Energy.Value, 0.03f, "關著就恢復（0.6 秒後開始，10 秒滿）");
             qa.ToggleLantern();
             Assert.IsTrue(qa.Rig.On, "放著也能直接開");
 
@@ -151,7 +151,7 @@ namespace Shepherd.Exploration.Tests
             Assert.Less((qa.V2.LanternSpot - p.TableSpotAt).sqrMagnitude, 0.01f, "放在桌上");
             v = qa.Energy.Value;
             Run(qa, 3f);
-            Assert.AreEqual(v - 0.1f, qa.Energy.Value, 0.02f, "放在桌上：照樣消耗");
+            Assert.AreEqual(v - 3f / qa.Energy.DrainSeconds, qa.Energy.Value, 0.02f, "放在桌上：照樣消耗");
             qa.V2.PickUpLantern();
             v = qa.Energy.Value;
             qa.GoTo("HomeQA");   // 不存在的標記：不動
@@ -167,7 +167,7 @@ namespace Shepherd.Exploration.Tests
             Run(qa, 0.5f);
             float full = qa.Rig.CurrentRadius;
             qa.Energy.Value = 0.03f;
-            Run(qa, 1.0f);   // 0.9 秒就耗盡
+            Run(qa, 0.03f * qa.Energy.DrainSeconds + 0.1f);   // 剩 3%：很快就耗盡
             Assert.IsFalse(qa.Rig.On, "歸零自動熄滅");
             Assert.AreEqual(1, qa.Energy.Depletions);
             Assert.Greater(qa.Rig.CurrentRadius, 0.05f, "光圈慢慢收合，不是一下子黑掉");
@@ -371,7 +371,7 @@ namespace Shepherd.Exploration.Tests
                 qa.Energy.Refill();
                 qa.Rig.SetOn(true);
                 Run(qa, 3f);
-                Assert.AreEqual(0.9f, qa.Energy.Value, 0.02f, age + "：消耗速度和年齡無關");
+                Assert.AreEqual(1f - 3f / qa.Energy.DrainSeconds, qa.Energy.Value, 0.02f, age + "：消耗速度和年齡無關");
                 p.FloorSpot.Use();
                 Assert.IsTrue(qa.V2.LanternPlaced, age + "：放得下");
                 Run(qa, 0.3f);
