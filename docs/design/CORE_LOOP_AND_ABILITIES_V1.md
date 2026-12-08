@@ -1,5 +1,7 @@
 # 核心玩法與能力 v1（2026-11-14，使用者 × Claude）
 
+> **2026-12-08 補充**：能力的牧羊人意義、「所有委託共通」與「只屬於 Case01」的分層，見 `SHEPHERD_IDENTITY_AND_CASE_LAYERS_2026-12-08.md`。本文件的能力規則與數值不變。
+
 > 依據：`docs/design/COMMISSION_REALITY_AND_NARRATIVE_ADDENDUM_2026-11-14.md`（使用者 × ChatGPT 的委託循環、失序規則、有聲主角）、`docs/ART_DIRECTION_V1.md`、`docs/level/CASE01_GROUND_FLOOR_ESCAPE_ROOM_V0_1.md`。
 > 性質：**方向已同意**（使用者 2026-11-14「可以，寫文件」）。數值都是原型的起始值，要靠試玩調整。台詞與文字一律暫定。
 > 這份文件不改動 Case01 現有的關卡和程式；先用一個獨立的小原型驗證（第 10 節）。
