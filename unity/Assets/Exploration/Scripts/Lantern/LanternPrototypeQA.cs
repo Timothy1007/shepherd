@@ -12,7 +12,7 @@ namespace Shepherd.Exploration.Lantern
     /// 不接舊卡牌戰鬥、不修改正式 Demo 或其他 QA。
     /// </summary>
     [DefaultExecutionOrder(40)]
-    public sealed class LanternPrototypeQA : MonoBehaviour
+    public sealed partial class LanternPrototypeQA : MonoBehaviour
     {
         public static readonly float[] Fovs = { 55f, 62f, 70f };
         /// <summary>true＝餐廳、廚房用使用者確認過的 B 版（正式預設）。</summary>
@@ -167,6 +167,7 @@ namespace Shepherd.Exploration.Lantern
             // 原本的 A 只在餐廳／廚房的 A／B 對照 QA 場景裡切換得到。
             ApplyConfirmedLayouts();
             World.BuildShopInteractables();
+            World.BuildHomeInteractables();   // Phase 2：正式客廳與廚房的互動
             // 一樓互動 QA（獨立場景）：另外蓋一間測試道具房，從那裡開始。
             if (HomeInteractQA) World.BuildHomeInteractQA();
             // 實際遊玩從新版房子（v2）門外開始；測試仍從舊房子玄關開始。
@@ -203,6 +204,7 @@ namespace Shepherd.Exploration.Lantern
             Flow = new LanternFlow(World, Player, Rig, Combat, Audio, Cam);
             Actions.Targets = AllTargets;
             Actions.OnInspect = BeginInspect;
+            Actions.OnPutBack = OnHomePutBack;
             Combat.InShield = Actions.InShield;
             Combat.Erode = Actions.Erode;
             Combat.OnEnergy = v => Actions.AddEnergy(v);
@@ -255,7 +257,9 @@ namespace Shepherd.Exploration.Lantern
             World.BuildHouseV2();
             ApplyConfirmedLayouts();
             World.BuildShopInteractables();
+            World.BuildHomeInteractables();
             ResetMemoryAge();
+            ResetHomeEvents();
             V2.Rebind();
             Market.Bind();
             GoTo("V2Street");
@@ -302,9 +306,9 @@ namespace Shepherd.Exploration.Lantern
 
         // ---------------- 記憶視角的眼高（設計總綱 §10，2026-11-16） ----------------
         // 眼高跟著「記憶進度」走，不是跟著房間：
-        //   幼年（0.85 m）：跨進第十七號門之後；店面、走廊、側院（從走廊的普通後門進去）都是幼年。
-        //   青春期（1.12 m）：第一次從走廊進到餐廳（或廚房）。之後回到走廊、店面、側院也不會變回幼年；廚房也維持青春期。
-        //   成人（1.62 m）：第一次從廚房穿過恢復的通路走進側院。之後到哪裡都是成人。
+        //   幼年（0.85 m）：跨進第十七號門之後。普通房門、跨越房間都不會改變年齡（§16.1，2026-12-07）。
+        //   青春期（1.12 m）：客廳扶手椅的記憶事件（坐下、回想、主動起身之後）。之後到哪裡都不會變回幼年。
+        //   成人（1.62 m）：青春期之後，廚房杯子的記憶事件（拿起杯子、放回原處、回想之後）。不能跳級。
         // 廚房↔側院的通路：青春期之後第一次進到廚房才恢復（之前兩側都是完整的牆）。
         // 門外的街道與其他測試場地＝成人。只改攝影機；碰撞體、速度、提燈都不變。
         public enum MemoryAge { Child, Teen, Adult }
@@ -330,12 +334,10 @@ namespace Shepherd.Exploration.Lantern
         {
             if (World == null) return;
             int area = AreaAt(feet);
-            var p = feet + Vector3.up;
-            bool inDining = World.V2DiningRoom.size.sqrMagnitude > 0f && World.V2DiningRoom.Contains(p);
-            if (Age == MemoryAge.Child && (inDining || area == 1)) Age = MemoryAge.Teen;   // 走廊→餐廳：第一次成長
-            if (Age >= MemoryAge.Teen && area == 1 && !World.KitchenYardOpen) World.RevealKitchenYardPassage();   // 進廚房：通路慢慢顯現
+            // 設計總綱 §16.1（2026-12-07）：普通房門／跨越房間邊界不再改變年齡。
+            // 幼年→青春期＝客廳扶手椅的記憶事件；青春期→成人＝廚房杯子的記憶事件（LanternHomeEvents.cs）。
+            if (Age >= MemoryAge.Teen && area == 1 && !World.KitchenYardOpen) World.RevealKitchenYardPassage();   // 青春期以後進廚房：通路慢慢顯現（不等於成年）
             World.TickKitchenYardPassage();
-            if (Age == MemoryAge.Teen && World.KitchenYardOpen && area == 2 && lastArea == 1 && !jumped) Age = MemoryAge.Adult;   // 廚房→側院：成人
             if (jumped || area != 0) lastArea = area;
         }
         public const float AdultEyeHeight = 1.62f;
@@ -417,12 +419,13 @@ namespace Shepherd.Exploration.Lantern
             UpdateMemoryAge(feet, jumped);
             TargetEyeHeight = ViewOverride ?? MemoryEyeHeightAt(feet);
             float next = jumped ? TargetEyeHeight : Mathf.MoveTowards(eyeNow, TargetEyeHeight, dt * 1.3f);   // 穿過記憶門：約半秒的過渡
-            if (V2 != null && V2.Seated) next = eyeNow;                 // 坐著的時候不改身體
+            bool sewSeat = V2 != null && V2.Seated, seated = sewSeat || HomeSeated;
+            if (seated) next = eyeNow;                                  // 坐著的時候不改身體
             else if (!ApplyBody(next)) next = eyeNow;                   // 空間不夠長大：先維持
             eyeNow = next;
-            float camTarget = V2 != null && V2.Seated ? SeatedEyeHeight : eyeNow;
-            camEyeNow = jumped ? camTarget : Mathf.MoveTowards(camEyeNow, camTarget, dt * (V2 != null && V2.Seated ? 1.6f : 2.6f));
-            if (!(V2 != null && V2.Seated) && Mathf.Abs(camEyeNow - eyeNow) > 0.35f) camEyeNow = eyeNow;   // 站起來時不要拖太久
+            float camTarget = sewSeat ? SeatedEyeHeight : HomeSeated ? ArmchairEyeHeight : eyeNow;
+            camEyeNow = jumped ? camTarget : Mathf.MoveTowards(camEyeNow, camTarget, dt * (seated ? 1.6f : 2.6f));
+            if (!seated && Mathf.Abs(camEyeNow - eyeNow) > 0.35f) camEyeNow = eyeNow;   // 站起來時不要拖太久
             Player.EyeHeightValue = camEyeNow;
             Rig.RadiusScale = LanternScaleForEye(eyeNow);
             if (V2 != null) V2.SewAge = eyeNow <= ChildEyeHeight + 0.05f ? 0 : eyeNow <= TeenEyeHeight + 0.05f ? 1 : 2;
@@ -495,6 +498,7 @@ namespace Shepherd.Exploration.Lantern
             Actions.DropHeld(false);
             Actions.ReturnCarried();
             if (V2 != null && V2.Seated) V2.StandUp();   // 傳送：放棄坐著
+            CancelHomeSeat();
             seatAnim = 1f;
             var f = t.forward;
             float yaw = Mathf.Atan2(f.x, f.z) * Mathf.Rad2Deg;
@@ -603,7 +607,9 @@ namespace Shepherd.Exploration.Lantern
             World.BuildHouseV2();
             ApplyConfirmedLayouts();
             World.BuildShopInteractables();
+            World.BuildHomeInteractables();
             ResetMemoryAge();
+            ResetHomeEvents();
             V2.Rebind();
             Market.Bind();
         }
@@ -624,7 +630,7 @@ namespace Shepherd.Exploration.Lantern
                 act = new LanternActionInput { Interact = true };
             }
             else { inspectInteractWas = act.Interact; inspectPrimaryWas = act.Primary; }
-            Actions.Suspended = Inspecting != null || V2.InputCaptured;
+            Actions.Suspended = Inspecting != null || V2.InputCaptured || HomeSeated;
             Rig.Focus = FocusHeld;
             Rig.HideHands = Inspecting != null || V2.LanternPlaced;   // 提燈放在桌上：手上沒有燈（之後換縫紉的手部動作）
             // 記憶年齡：眼高、身體大小、提燈光圈跟著記憶進度（設計總綱 §10、§11）。
@@ -651,6 +657,8 @@ namespace Shepherd.Exploration.Lantern
                 if (inp.Move.sqrMagnitude > 0.25f) V2.StandUp();
                 inp.Move = Vector2.zero;
             }
+            // 坐在客廳扶手椅上：可以轉頭看，不能走；要主動按 E 起身。
+            else if (HomeSeated) inp.Move = Vector2.zero;
             float carrySlow = V2.CoatHeld && V2.SewAge == 0 ? 0.75f : 1f;   // 小孩抱著外套走得慢一點
             Player.WalkSpeedValue = WalkSpeedNow * Mathf.Lerp(1f, 0.6f, Rig.FocusBlend) * carrySlow;
             Player.RunSpeedValue = BriskSpeedNow * Mathf.Lerp(1f, 0.6f, Rig.FocusBlend) * carrySlow;
@@ -681,6 +689,7 @@ namespace Shepherd.Exploration.Lantern
             }
             Actions.Step(dt, act);
             Subtitles.Step(dt);   // 字幕不暫停探索：近看、走路時都照常播
+            StepHomeEvents(dt, act);
             Sandbox.Step(dt);
             Market.Step(dt);
             bool primaryDown = act.Primary && !v2PrimaryWas;
@@ -1092,7 +1101,7 @@ namespace Shepherd.Exploration.Lantern
         private void UpdateUi()
         {
             if (canvasGo == null) return;
-            promptText.text = Reading != null ? "" : Actions.Prompt;
+            promptText.text = Reading != null ? "" : HomePrompt ?? Actions.Prompt;
             if (string.IsNullOrEmpty(promptText.text) && !Rig.On && World.InV2Street(Player.transform.position)) promptText.text = "F 舉起提燈";
             float charge = Actions.Held != null ? Actions.ThrowCharge : Actions.StruggleProgress >= 0f ? Actions.StruggleProgress : Actions.Charge;
             chargeBack.enabled = charge > 0.01f;

@@ -169,7 +169,7 @@ namespace Shepherd.Exploration.Lantern
     /// <summary>
     /// 純文字字幕（設計總綱 §16.4）：沒有框、底色、陰影、描邊或名字牌；格式「說話者：台詞」；畫面下方中央；淡入淡出；
     /// 不暫停探索、不搶 E 提示的位置。這個類別只管排隊與時間，畫面上的那一行字由 LanternPrototypeQA 畫。
-    /// 正式場景尚未接上（使用者在字幕 QA 試過後才接；舊的影子殘影字幕仍用原本的樣式）。
+    /// 正式場景：Phase 2 的兩段成長事件（扶手椅、杯子）用它播佔位台詞；舊的影子殘影字幕仍用原本的樣式。
     /// </summary>
     public sealed class LanternSubtitles
     {

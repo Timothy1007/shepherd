@@ -2203,6 +2203,40 @@ namespace Shepherd.Exploration.Tests
         // 側院 → 普通後門 → 走廊 → 店面。
         private static readonly (float, float)[] YardToShop = { (5.25f, 11.2f), (5.1f, 10.6f), (5.1f, 9.4f), (5.07f, 5.5f), (5.07f, 4.3f), (4.9f, 2.6f) };
 
+        /// <summary>Phase 2：客廳扶手椅的成長事件（坐下、記憶播完、E 起身）。</summary>
+        private static void ArmchairGrow(LanternPrototypeQA qa)
+        {
+            var h = qa.World.Home;
+            var c = h.Armchair.GetComponent<Collider>().bounds.center;
+            qa.Player.Teleport(h.StandSpot + Vector3.up * 0.05f, 0f, 0f);
+            qa.Step(Dt, ExploreInput.None);
+            Aim(qa, c); Act(qa, 1, LanternActionInput.None); Aim(qa, c);
+            Act(qa, 1, new LanternActionInput { Interact = true }); Act(qa, 1, LanternActionInput.None);
+            Assert.IsTrue(qa.HomeSeated, "坐進扶手椅");
+            for (int i = 0; i < 1200 && qa.HomePrompt != "E 起身"; i++) qa.Step(Dt, ExploreInput.None);
+            Assert.AreEqual("E 起身", qa.HomePrompt, "記憶播完，可以起身");
+            Act(qa, 1, new LanternActionInput { Interact = true }); Act(qa, 1, LanternActionInput.None);
+            for (int i = 0; i < 60 && qa.HomeStandingUp; i++) qa.Step(Dt, ExploreInput.None);
+        }
+
+        /// <summary>Phase 2：廚房杯子（拿起、放回原處）。</summary>
+        private static void CupGrow(LanternPrototypeQA qa)
+        {
+            var cup = qa.World.Home.Cup;
+            var at = cup.GetComponent<Collider>().bounds.center;
+            var d = qa.World.V2KitchenRoom.center - at; d.y = 0f;
+            d = Mathf.Abs(d.x) >= Mathf.Abs(d.z) ? new Vector3(Mathf.Sign(d.x), 0f, 0f) : new Vector3(0f, 0f, Mathf.Sign(d.z));
+            var stand = at + d * 0.85f; stand.y = LanternGraybox.V2Origin.y + 0.05f;
+            qa.Player.Teleport(stand, 0f, 0f);
+            qa.Step(Dt, ExploreInput.None);
+            Aim(qa, at); Act(qa, 1, LanternActionInput.None); Aim(qa, at);
+            Act(qa, 1, new LanternActionInput { Interact = true }); Act(qa, 1, LanternActionInput.None);
+            Assert.AreSame(cup, qa.Actions.Carrying, "拿起杯子");
+            Aim(qa, cup.HomeCenter); Act(qa, 1, LanternActionInput.None); Aim(qa, cup.HomeCenter);
+            Act(qa, 1, new LanternActionInput { Interact = true }); Act(qa, 1, LanternActionInput.None);
+            Assert.IsTrue(cup.AtHome, "放回原處");
+        }
+
         [Test]
         public void KitchenYardPassage_StartsAsASolidWall_FromBothSides_LanternCannotRevealIt()
         {
@@ -2240,7 +2274,7 @@ namespace Shepherd.Exploration.Tests
         }
 
         [Test]
-        public void RouteA_ChildTakesThreadViaHallDoor_Sews_ThenDiningTeen_KitchenOpensPassage_CrossingMakesAdult()
+        public void RouteA_ChildTakesThreadViaHallDoor_Sews_ArmchairTeen_KitchenOpensPassage_CupMakesAdult()
         {
             var qa = NewQa();
             var w = qa.World;
@@ -2260,15 +2294,20 @@ namespace Shepherd.Exploration.Tests
             Walk(qa, "幼年：側院→店面", YardToShop);
             Sew(qa);
             Assert.AreEqual(LanternPrototypeQA.MemoryAge.Child, qa.Age);
-            // 進餐廳：青春期。回到走廊、側院（普通後門）都不倒退、也不提前成人。
+            // 進餐廳：普通房門不再改變年齡（§16.1）；客廳扶手椅的記憶事件之後才是青春期。回到走廊、側院（普通後門）都不倒退、也不提前成人。
             qa.Player.Teleport(PV(5.07f, 4.3f), 0f, 0f);   // 從縫紉機旁回到店面往走廊的門前（店內動線另有測試）
             qa.Step(Dt, ExploreInput.None);
             Walk(qa, "店面→走廊", (5.07f, 5.5f));
             Walk(qa, "走廊→餐廳", HallToKitchen[0], HallToKitchen[1], HallToKitchen[2]);
             Settle(qa);
-            Assert.AreEqual(LanternPrototypeQA.MemoryAge.Teen, qa.Age, "進餐廳：青春期");
-            Assert.AreEqual(qa.TeenEyeHeight, qa.Player.EyeHeightValue, 1e-4f, "餐廳：青春期眼高");
+            Assert.AreEqual(LanternPrototypeQA.MemoryAge.Child, qa.Age, "進餐廳：還是幼年（普通房門不改變年齡）");
+            ArmchairGrow(qa);
+            Settle(qa);
+            Assert.AreEqual(LanternPrototypeQA.MemoryAge.Teen, qa.Age, "扶手椅起身後：青春期");
+            Assert.AreEqual(qa.TeenEyeHeight, qa.Player.EyeHeightValue, 1e-4f, "青春期眼高");
             Assert.AreEqual(baseR * qa.TeenLanternScale, qa.Rig.TargetRadius, 1e-3f, "青春期：提燈光圈中等");
+            qa.Player.Teleport(PV(HallToKitchen[2].Item1, HallToKitchen[2].Item2), 0f, 0f);   // 回到餐廳入口（從扶手椅走回來的動線不在這裡測）
+            qa.Step(Dt, ExploreInput.None);
             Walk(qa, "餐廳→走廊", HallToKitchen[1], HallToKitchen[0], (5.07f, 7.5f));
             Walk(qa, "走廊→側院", HallToYard);
             Settle(qa);
@@ -2303,11 +2342,21 @@ namespace Shepherd.Exploration.Tests
             Assert.AreEqual(0, LanternReveal.ActiveRooms, "顯現完：門洞回到褪色的樣子（不留永久的真實）");
             Assert.AreEqual(3, ActivePassageTrims(w), "門框出現");
             Assert.AreEqual(qa.TeenEyeHeight, qa.Player.EyeHeightValue, 1e-4f, "廚房：維持青春期（不再直接成人）");
-            Walk(qa, "廚房→通路前", KitchenToPassage);
-            // 第一次從廚房穿過通路進側院：平順地恢復成人。
-            float maxStep = WalkWatchingEye(qa, 4.8f, 13.6f, "廚房→側院（新通路）");
-            Assert.AreEqual(LanternPrototypeQA.MemoryAge.Adult, qa.Age, "從廚房進側院：成人");
+            // 廚房杯子的記憶事件（拿起、放回原處、記憶播完）：平順地長成成人。
+            CupGrow(qa);
+            float maxStep = 0f, lastEye = qa.Player.EyeHeightValue;
+            for (int i = 0; i < 900 && (qa.CupRecalling || Mathf.Abs(qa.Player.EyeHeightValue - LanternPrototypeQA.AdultEyeHeight) > 1e-4f); i++)
+            {
+                qa.Step(Dt, ExploreInput.None);
+                maxStep = Mathf.Max(maxStep, Mathf.Abs(qa.Player.EyeHeightValue - lastEye));
+                lastEye = qa.Player.EyeHeightValue;
+            }
+            Assert.AreEqual(LanternPrototypeQA.MemoryAge.Adult, qa.Age, "杯子放回、記憶播完：成人");
             Assert.LessOrEqual(maxStep, 1.3f * Dt + 1e-4f, "眼高是平順過渡（每格最多 " + maxStep.ToString("0.000") + " m）");
+            qa.Player.Teleport(PV(KitchenToPassage[0].Item1, KitchenToPassage[0].Item2), 0f, 0f);
+            qa.Step(Dt, ExploreInput.None);
+            Walk(qa, "廚房→通路前", KitchenToPassage);
+            Walk(qa, "廚房→側院（新通路）", (4.8f, 13.6f));
             Settle(qa);
             Assert.AreEqual(LanternPrototypeQA.AdultEyeHeight, qa.Player.EyeHeightValue, 1e-4f, "成人眼高");
             Assert.AreEqual(baseR, qa.Rig.TargetRadius, 1e-3f, "成人：提燈光圈恢復原本大小");
@@ -2340,19 +2389,26 @@ namespace Shepherd.Exploration.Tests
             Assert.AreEqual(qa.ChildEyeHeight, qa.Player.EyeHeightValue, 1e-4f, "走廊：幼年");
             Walk(qa, "走廊→餐廳→廚房", HallToKitchen);
             Settle(qa);
+            Assert.AreEqual(LanternPrototypeQA.MemoryAge.Child, qa.Age, "幼年先探索廚房：不會長大");
+            Assert.IsFalse(w.KitchenYardOpen, "幼年進廚房：通路還沒出現");
+            // 客廳扶手椅：青春期；再回到廚房，通路出現（還沒拿線也能開通路，不互相鎖死）。
+            ArmchairGrow(qa);
             Assert.AreEqual(LanternPrototypeQA.MemoryAge.Teen, qa.Age);
+            qa.Player.Teleport(PV(1.6f, 10.6f), 0f, 0f);
+            qa.Step(Dt, ExploreInput.None);
+            Settle(qa);
             Assert.IsTrue(w.KitchenYardOpen, "還沒拿線也能開通路（不互相鎖死）");
             Walk(qa, "廚房→通路前", KitchenToPassage);
             Walk(qa, "廚房→側院（新通路）", (4.8f, 13.6f));
             Settle(qa);
-            Assert.AreEqual(LanternPrototypeQA.MemoryAge.Adult, qa.Age);
-            Assert.AreEqual(LanternPrototypeQA.AdultEyeHeight, qa.Player.EyeHeightValue, 1e-4f, "側院：成人");
+            Assert.AreEqual(LanternPrototypeQA.MemoryAge.Teen, qa.Age, "穿過通路不再自動成年（成年是廚房杯子的事件）");
+            Assert.AreEqual(qa.TeenEyeHeight, qa.Player.EyeHeightValue, 1e-4f, "側院：青春期");
             TakeThread(qa);
             Walk(qa, "側院→普通後門→店面", YardToShop);
             Settle(qa);
-            Assert.AreEqual(LanternPrototypeQA.AdultEyeHeight, qa.Player.EyeHeightValue, 1e-4f, "回到改衣店：成人（不倒退）");
+            Assert.AreEqual(qa.TeenEyeHeight, qa.Player.EyeHeightValue, 1e-4f, "回到改衣店：青春期（不倒退）");
             Sew(qa);
-            Assert.AreEqual(body, qa.Player.Body.height, 1e-4f, "碰撞體沒有變");
+            Assert.AreEqual(LanternPrototypeQA.BodyHeightForEye(qa.TeenEyeHeight), qa.Player.Body.height, 1e-3f, "身體是青春期的大小（穿過通路不會變成人）");
             Assert.AreEqual(LanternPrototypeQA.WalkSpeed, qa.Player.WalkSpeedValue, 1e-3f, "移動速度不變");
         }
 
@@ -2377,6 +2433,7 @@ namespace Shepherd.Exploration.Tests
             qa.CycleViewOverride(); Assert.AreEqual(qa.ChildEyeHeight, qa.ViewOverride.Value, 1e-4f);
             qa.CycleViewOverride(); Assert.IsNull(qa.ViewOverride);
             // 重新開始：房子重建、回到幼年、通路重新封住，正式布局也還在。
+            qa.DebugSetAge(LanternPrototypeQA.MemoryAge.Teen);   // 青春期以後進廚房，通路才出現
             qa.GoTo("V2Kitchen"); Settle(qa);
             Assert.IsTrue(w.KitchenYardOpen);
             qa.StartV2();
