@@ -204,7 +204,6 @@ namespace Shepherd.Exploration.Lantern
             Flow = new LanternFlow(World, Player, Rig, Combat, Audio, Cam);
             Actions.Targets = AllTargets;
             Actions.OnInspect = BeginInspect;
-            Actions.OnPutBack = OnHomePutBack;
             Combat.InShield = Actions.InShield;
             Combat.Erode = Actions.Erode;
             Combat.OnEnergy = v => Actions.AddEnergy(v);
@@ -417,7 +416,7 @@ namespace Shepherd.Exploration.Lantern
             bool jumped = (feet - lastEyeFeet).sqrMagnitude > 1.5f * 1.5f;   // 傳送：直接到位
             lastEyeFeet = feet;
             UpdateMemoryAge(feet, jumped);
-            TargetEyeHeight = ViewOverride ?? MemoryEyeHeightAt(feet);
+            TargetEyeHeight = ViewOverride ?? growEye ?? MemoryEyeHeightAt(feet);   // growEye：踮腳放杯子時慢慢長高
             float next = jumped ? TargetEyeHeight : Mathf.MoveTowards(eyeNow, TargetEyeHeight, dt * 1.3f);   // 穿過記憶門：約半秒的過渡
             bool sewSeat = V2 != null && V2.Seated, seated = sewSeat || HomeSeated;
             if (seated) next = eyeNow;                                  // 坐著的時候不改身體
@@ -630,7 +629,8 @@ namespace Shepherd.Exploration.Lantern
                 act = new LanternActionInput { Interact = true };
             }
             else { inspectInteractWas = act.Interact; inspectPrimaryWas = act.Primary; }
-            Actions.Suspended = Inspecting != null || V2.InputCaptured || HomeSeated;
+            Actions.Suspended = Inspecting != null || V2.InputCaptured || HomeSeated || CupRecalling;
+            Actions.ShowCarriedWhileSuspended = CupRecalling && Inspecting == null;   // 踮腳時杯子還在手上
             Rig.Focus = FocusHeld;
             Rig.HideHands = Inspecting != null || V2.LanternPlaced;   // 提燈放在桌上：手上沒有燈（之後換縫紉的手部動作）
             // 記憶年齡：眼高、身體大小、提燈光圈跟著記憶進度（設計總綱 §10、§11）。
@@ -658,7 +658,7 @@ namespace Shepherd.Exploration.Lantern
                 inp.Move = Vector2.zero;
             }
             // 坐在客廳扶手椅上：可以轉頭看，不能走；要主動按 E 起身。
-            else if (HomeSeated) inp.Move = Vector2.zero;
+            else if (HomeSeated || CupRecalling) inp.Move = Vector2.zero;   // 踮腳放杯子時也不能走
             float carrySlow = V2.CoatHeld && V2.SewAge == 0 ? 0.75f : 1f;   // 小孩抱著外套走得慢一點
             Player.WalkSpeedValue = WalkSpeedNow * Mathf.Lerp(1f, 0.6f, Rig.FocusBlend) * carrySlow;
             Player.RunSpeedValue = BriskSpeedNow * Mathf.Lerp(1f, 0.6f, Rig.FocusBlend) * carrySlow;

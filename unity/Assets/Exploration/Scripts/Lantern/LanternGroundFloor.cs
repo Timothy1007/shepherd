@@ -13,6 +13,9 @@ namespace Shepherd.Exploration.Lantern
     //   模型做不到的：先用灰盒頂替，只驗證玩法（冰箱整台一塊 → 灰盒冰箱＋保鮮盒；鐵盒蓋沒分開 → 灰盒鐵盒＋信封、鑰匙；
     //   炒鍋沒有蓋子 → 灰盒鍋蓋；杯子不存在 → 灰盒杯子）。下一輪美術再換成單獨建模的正式模型。
     //   月曆可以近看；扶手椅可以坐下（客廳的成長事件，事件本身在 LanternPrototypeQA.HomeEvents）。
+    // 第一次試玩之後（2026-12-08，使用者：互動多但沒有參與感）加上三個小謎題的道具：
+    //   杯子真正的位置在最上層的架子（青春期踮腳放上去時長大）；三副碗筷收在下層架上，餐桌四個座位裡只有兩個是對的
+    //   （提燈照到才看得到桌上的碗底痕跡）；鐵盒裡的鑰匙打開餐邊櫃中間的抽屜，裡面有便條。
     // 只在正式布局（餐廳 B、廚房 B）下建；房子重建後再建一次。
     // =====================================================================================
     public sealed partial class LanternGraybox
@@ -20,9 +23,26 @@ namespace Shepherd.Exploration.Lantern
         public sealed class GroundFloorProps
         {
             public LanternToggle FridgeDoor, CupboardHigh, CupboardLow, SinkDoorA, SinkDoorB, SideboardA, SideboardB, TvDoorA, TvDoorB, TinLid, WokLid;
-            public LanternPickup FoodBox, Cup;
-            public LanternInspectable Calendar, Envelope, Key;
+            public LanternPickup FoodBox, Cup, Key;
+            public LanternInspectable Calendar, Envelope;
             public LanternUsable Armchair;
+            /// <summary>杯子真正的位置：廚房牆上最上層的架子（青春期踮腳放上去時長大）。</summary>
+            public LanternPlaceSlot CupShelf;
+            public Vector3 CupShelfSpot;
+            /// <summary>擺碗筷：廚房架上的三副碗筷、餐桌的四個座位（Correct＝那天晚上真的有人坐的位子；提燈照到才看得到桌上的痕跡）。</summary>
+            public readonly List<LanternPickup> Bowls = new List<LanternPickup>();
+            public readonly List<LanternPlaceSlot> Seats = new List<LanternPlaceSlot>();
+            public readonly List<Vector3> SeatSpots = new List<Vector3>();
+            public readonly List<Renderer> SeatRings = new List<Renderer>();
+            public int CorrectSeatMask;
+            /// <summary>餐邊櫃中間的抽屜：上鎖（Lock）→ 用鐵盒裡的鑰匙打開（Keyhole）→ 變成可以拉開的抽屜（Drawer），裡面有便條。</summary>
+            public LanternUsable DrawerLock;
+            public LanternPlaceSlot DrawerKeyhole;
+            public LanternToggle Drawer;
+            public LanternInspectable DrawerNote;
+            public Transform DrawerSlide;
+            public Vector3 DrawerOpenOffset;
+            public Bounds DrawerFront;
             /// <summary>坐在扶手椅上時腳的位置（地面高度）、面向、椅墊頂的高度；起身後站的位置。</summary>
             public Vector3 SeatSpot, StandSpot;
             public float SeatYaw, SeatTopY;
@@ -63,6 +83,7 @@ namespace Shepherd.Exploration.Lantern
             Inspectables.RemoveAll(x => x == null);
             Usables.RemoveAll(x => x == null);
             Pickups.RemoveAll(x => x == null);
+            Slots.RemoveAll(x => x == null);
             var saved = into;
             into = V2Root;
             var h = new GroundFloorProps();
@@ -161,6 +182,7 @@ namespace Shepherd.Exploration.Lantern
                 {
                     h.SideboardA = HingeModelDoor(sb, "Door.002", new[] { "DoorKnob", "DoorPanel" }, "餐邊櫃的門", "living.sideboardA", mCavity);
                     h.SideboardB = HingeModelDoor(sb, "Door.003", new[] { "DoorKnob", "DoorPanel" }, "餐邊櫃的門", "living.sideboardB", mCavity);
+                    BuildLockedDrawer(h, sb, M("DrawerWood", new Color(0.42f, 0.28f, 0.17f)), mPaper);
                     FitBodyCollider(sb);
                 }
                 var tv = Find("V2TVCabinet");
@@ -213,10 +235,14 @@ namespace Shepherd.Exploration.Lantern
                     h.Envelope = AddInspect(env, LanternInspectable.Kind.Pages, "信封", new[] { "（信封裡的信。——佔位，內容待劇本）", "（第二頁。——佔位）" });
                     h.Envelope.EventId = "kitchen.envelope";
                     h.Envelope.Inside = h.TinLid;
-                    var key = Box("GF_Key", P(W * 0.22f, t + 0.016f, W * 0.2f), new Vector3(0.05f, 0.006f, 0.018f), mBrass, true, e + new Vector3(0f, 25f, 0f), g);
-                    h.Key = AddInspect(key, LanternInspectable.Kind.Object, "鑰匙", null);
-                    h.Key.EventId = "kitchen.key";
-                    h.Key.Inside = h.TinLid;
+                    // 鑰匙：拿得起來（拿起來順便轉著看），之後拿去打開餐邊櫃的抽屜。
+                    var key = Box("GF_Key", P(W * 0.22f, t + 0.016f, W * 0.2f), new Vector3(0.05f, 0.012f, 0.03f), mBrass, true, e + new Vector3(0f, 25f, 0f), g);
+                    h.Key = AddPickup(key, "鑰匙", "kitchen.key", h.TinLid);
+                    h.Key.InspectOnPickup = true;
+                    var ki = key.gameObject.AddComponent<LanternInspectable>();   // 只給「拿起來看」用，不登記成近看物件（E＝拿起）
+                    ki.Type = LanternInspectable.Kind.Object;
+                    ki.Title = "鑰匙";
+                    ki.EventId = "kitchen.key";
                     // 原本的鐵盒模型（蓋子沒分開）先藏起來。
                     foreach (var rr in tin.GetComponentsInChildren<Renderer>(true)) if (!rr.transform.IsChildOf(g)) rr.enabled = false;
                     h.TinHomeReach = tin.ReachY;
@@ -268,6 +294,102 @@ namespace Shepherd.Exploration.Lantern
                     var cc = c.gameObject.AddComponent<CapsuleCollider>();
                     cc.center = Vector3.up * 0.05f; cc.radius = 0.045f; cc.height = 0.11f;
                     h.Cup = AddPickup(c, "杯子", "kitchen.cup", null);
+                }
+
+                // ---------- 廚房：杯子真正的位置＝牆上最上層的架子（離罐子最遠的那一端）----------
+                Transform Named(string n) => V2Root.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == n);
+                var shelfTop = Named("KT_PlateShelf2");
+                if (shelfTop != null && h.Cup != null)
+                {
+                    var s2 = shelfTop.GetComponent<Renderer>().bounds;
+                    var jars = V2Root.GetComponentsInChildren<Renderer>(true).Where(r => r.name == "KT_ShelfJar" && Mathf.Abs(r.bounds.min.y - s2.max.y) < 0.06f).Select(r => r.bounds.center).ToList();
+                    var spot = ShelfSpots(s2, jars, 1, 0.14f)[0];
+                    h.CupShelfSpot = spot;
+                    var ring = Cyl("GF_CupShelfRing", spot + Vector3.up * 0.0012f, new Vector3(0.085f, 0.0008f, 0.085f), M("ShelfRing", new Color(0.72f, 0.62f, 0.48f)));
+                    ring.SetParent(V2Root, true);
+                    h.CupShelf = new GameObject("GF_CupShelfSlot").AddComponent<LanternPlaceSlot>();
+                    h.CupShelf.transform.SetParent(V2Root, false);
+                    h.CupShelf.transform.position = spot + Vector3.up * 0.05f;
+                    h.CupShelf.Label = "最上層的架子";
+                    h.CupShelf.Radius = 0.18f;
+                    Slots.Add(h.CupShelf);
+                }
+
+                // ---------- 擺碗筷：三副碗筷收在廚房下層的架子上（青春期以後搆得到），餐桌四個座位 ----------
+                var shelfLow = Named("KT_PlateShelf");
+                var table = Named("DN_Table");
+                if (shelfLow != null && table != null)
+                {
+                    var s1 = shelfLow.GetComponent<Renderer>().bounds;
+                    // 原本架上的裝飾碗收起來，換成拿得起來的三副碗筷（放在離盤子最遠的那一端）。
+                    foreach (var r in V2Root.GetComponentsInChildren<Renderer>(true).Where(r => r.name == "KT_ShelfBowl")) r.gameObject.SetActive(false);
+                    var plates = V2Root.GetComponentsInChildren<Renderer>(true).Where(r => r.name == "KT_ShelfPlate" && Mathf.Abs(r.bounds.min.y - s1.max.y) < 0.06f).Select(r => r.bounds.center).ToList();
+                    var mBowl = M("Bowl", new Color(0.92f, 0.9f, 0.84f));
+                    var mBowlIn = M("BowlInside", new Color(0.78f, 0.74f, 0.66f));
+                    var mSticks = M("Chopsticks", new Color(0.55f, 0.36f, 0.2f));
+                    int i = 0;
+                    foreach (var at in ShelfSpots(s1, plates, 3, 0.14f))
+                    {
+                        var b = new GameObject("GF_Bowl" + i).transform;
+                        b.SetParent(V2Root, false);
+                        b.position = at;
+                        Cyl("GF_BowlBody", at + Vector3.up * 0.03f, new Vector3(0.12f, 0.03f, 0.12f), mBowl, null, b);
+                        Cyl("GF_BowlInside", at + Vector3.up * 0.0605f, new Vector3(0.1f, 0.001f, 0.1f), mBowlIn, null, b);
+                        Box("GF_Chopstick", at + new Vector3(0f, 0.064f, 0.012f), new Vector3(0.006f, 0.006f, 0.2f), mSticks, false, null, b);
+                        Box("GF_Chopstick", at + new Vector3(0f, 0.064f, -0.012f), new Vector3(0.006f, 0.006f, 0.2f), mSticks, false, null, b);
+                        var bc = b.gameObject.AddComponent<BoxCollider>();
+                        bc.center = Vector3.up * 0.035f; bc.size = new Vector3(0.12f, 0.07f, 0.12f);
+                        var p = AddPickup(b, "碗筷", "kitchen.bowl" + i, null);
+                        p.ReachY = s1.max.y;
+                        h.Bowls.Add(p);
+                        i++;
+                    }
+                    // 餐桌的四個座位（四張椅子前面）；桌上靠南那一排已經放了醬油、面紙盒，碗放在它們前面。
+                    var top = table.GetComponentsInChildren<Renderer>(true).FirstOrDefault(r => r.name.StartsWith("Top"));
+                    var tb = top != null ? top.bounds : RB(table);
+                    var chairs = new[] { "DN_ChairN1", "DN_ChairN2", "DN_ChairS1", "DN_ChairPushed" }.Select(Named).ToArray();
+                    var pushed = chairs[3];
+                    var offsets = new[] { new Vector2(-0.4f, 0.26f), new Vector2(0.44f, 0.26f), new Vector2(-0.38f, -0.14f), new Vector2(0.4f, -0.14f) };
+                    int pushedSeat = -1; float best = float.MaxValue;
+                    for (int s = 0; s < 4; s++)
+                    {
+                        var spot = new Vector3(tb.center.x + offsets[s].x, tb.max.y, tb.center.z + offsets[s].y);
+                        h.SeatSpots.Add(spot);
+                        if (pushed != null)
+                        {
+                            float d = new Vector2(spot.x - pushed.position.x, spot.z - pushed.position.z).magnitude;
+                            if (d < best) { best = d; pushedSeat = s; }
+                        }
+                    }
+                    // 那天晚上的兩個位子：被推開的那張椅子，和它斜對面的那張（原本桌上那兩副碗筷就是這樣擺的）。
+                    if (pushedSeat < 0) pushedSeat = 3;
+                    int diag = 0; float far = -1f;
+                    for (int s = 0; s < 4; s++) { float d = Vector3.Distance(h.SeatSpots[s], h.SeatSpots[pushedSeat]); if (d > far) { far = d; diag = s; } }
+                    h.CorrectSeatMask = (1 << pushedSeat) | (1 << diag);
+                    var mRing = Mat("GF_MemoryRing", Mode.RealOnly, new Color(1f, 0.82f, 0.5f), new Color(1f, 0.82f, 0.5f), null, null, 0.2f, 0.2f, 0f);
+                    mRing.SetColor("_EmissionColor", new Color(0.9f, 0.6f, 0.25f));
+                    for (int s = 0; s < 4; s++)
+                    {
+                        var slot = new GameObject("GF_Seat" + s).AddComponent<LanternPlaceSlot>();
+                        slot.transform.SetParent(V2Root, false);
+                        slot.transform.position = h.SeatSpots[s] + Vector3.up * 0.04f;
+                        slot.Label = "座位";
+                        slot.Radius = 0.12f;
+                        Slots.Add(slot);
+                        h.Seats.Add(slot);
+                        if ((h.CorrectSeatMask & (1 << s)) != 0)
+                        {
+                            // 提燈照到才看得到：桌面上一圈碗底的痕跡（那天晚上碗放過的地方）。
+                            var rr = Cyl("GF_SeatRing", h.SeatSpots[s] + Vector3.up * 0.0015f, new Vector3(0.13f, 0.0006f, 0.13f), mRing).GetComponent<Renderer>();
+                            rr.transform.SetParent(V2Root, true);
+                            h.SeatRings.Add(rr);
+                        }
+                    }
+                    // 原本桌上的兩副碗筷先收起來（擺回去才算數）。
+                    var setting = Named("V2DiningSetting");
+                    if (setting != null)
+                        foreach (var r in setting.GetComponentsInChildren<Renderer>(true))
+                            if (r.name.StartsWith("Bowl") || r.name.StartsWith("Chopsticks")) r.enabled = false;
                 }
 
                 // ---------- 客廳：月曆（近看）----------
@@ -420,6 +542,95 @@ namespace Shepherd.Exploration.Lantern
             var ls = model.lossyScale;
             var size = Quaternion.Inverse(model.rotation) * b.size;
             box.size = new Vector3(Mathf.Abs(size.x) / ls.x, Mathf.Abs(size.y) / ls.y, Mathf.Abs(size.z) / ls.z);
+        }
+
+        /// <summary>架子上放 n 樣東西的位置：沿著架子長的方向，從離 avoid（罐子、盤子）最遠的那一端開始排，間隔 spacing。</summary>
+        private static List<Vector3> ShelfSpots(Bounds shelf, List<Vector3> avoid, int n, float spacing)
+        {
+            var axis = shelf.size.z >= shelf.size.x ? Vector3.forward : Vector3.right;
+            float half = Along(shelf, axis) - 0.07f;
+            float Clear(Vector3 p) => avoid.Count == 0 ? 9f : avoid.Min(a => new Vector2(a.x - p.x, a.z - p.z).magnitude);
+            var c = new Vector3(shelf.center.x, shelf.max.y, shelf.center.z);
+            var end = Clear(c + axis * half) >= Clear(c - axis * half) ? axis : -axis;
+            var list = new List<Vector3>();
+            for (int k = 0; k < n; k++) list.Add(c + end * (half - spacing * k));
+            return list;
+        }
+
+        /// <summary>
+        /// 餐邊櫃中間的抽屜：抽屜面板（模型原本就分開）掛到一個會滑動的空物件下，後面補一個灰盒抽屜（底、兩側、背板）和一張便條。
+        /// 一開始上鎖：對著它只會說「鎖著」；拿著鐵盒裡的鑰匙對準它按 E → UnlockDrawer（變成可以拉開的抽屜，順便拉開）。
+        /// </summary>
+        private void BuildLockedDrawer(GroundFloorProps h, Transform sb, Material mWood, Material mPaper)
+        {
+            var front = sb.GetComponentsInChildren<Renderer>(true).FirstOrDefault(x => x.name == "Drawer.001");
+            if (front == null) return;
+            var pull = sb.GetComponentsInChildren<Renderer>(true).FirstOrDefault(x => x.name == "DrawerPull.001");
+            Physics.SyncTransforms();
+            var body = RB(sb);
+            var db = front.bounds;
+            bool thinX = db.size.x < db.size.z;
+            var f = thinX ? new Vector3(Mathf.Sign(db.center.x - body.center.x + 1e-5f), 0f, 0f) : new Vector3(0f, 0f, Mathf.Sign(db.center.z - body.center.z + 1e-5f));
+            var w = new Vector3(Mathf.Abs(f.z), 0f, Mathf.Abs(f.x));
+            var d = -f;
+            float width = Along(db, w) * 2f, height = db.size.y;
+            var slide = new GameObject("GF_DrawerSlide").transform;
+            slide.SetParent(sb, false);
+            slide.position = db.center;
+            slide.rotation = Quaternion.identity;
+            var ls = sb.lossyScale;
+            slide.localScale = new Vector3(1f / Mathf.Max(1e-4f, ls.x), 1f / Mathf.Max(1e-4f, ls.y), 1f / Mathf.Max(1e-4f, ls.z));   // 子物件用公尺
+            front.transform.SetParent(slide, true);
+            if (pull != null) pull.transform.SetParent(slide, true);
+            Vector3 S(float dl, float hh, float wl) => new Vector3(Mathf.Abs(d.x) * dl + w.x * wl, hh, Mathf.Abs(d.z) * dl + w.z * wl);
+            const float depth = 0.36f;
+            float inner = width - 0.04f, boxH = height - 0.04f;
+            var back = db.center + d * Along(db, f);
+            float bottomY = db.center.y - height / 2f + 0.02f;
+            Vector3 At(float along, float y, float side) => new Vector3(back.x, y, back.z) + d * along + w * side;
+            Box("GF_DrawerBottom", At(depth / 2f, bottomY, 0f), S(depth, 0.008f, inner), mWood, false, null, slide);
+            Box("GF_DrawerSideA", At(depth / 2f, bottomY + boxH / 2f, inner / 2f - 0.004f), S(depth, boxH, 0.008f), mWood, false, null, slide);
+            Box("GF_DrawerSideB", At(depth / 2f, bottomY + boxH / 2f, -inner / 2f + 0.004f), S(depth, boxH, 0.008f), mWood, false, null, slide);
+            Box("GF_DrawerBack", At(depth, bottomY + boxH / 2f, 0f), S(0.008f, boxH, inner), mWood, false, null, slide);
+            var note = Box("GF_DrawerNote", At(0.12f, bottomY + 0.009f, 0.02f), S(0.12f, 0.01f, 0.16f), mPaper, true, null, slide);
+            h.DrawerNote = AddInspect(note, LanternInspectable.Kind.Pages, "便條", new[] { "（抽屜裡的便條。——佔位，字跡與內容待劇本）", "（背面。——佔位）" });
+            h.DrawerNote.EventId = "living.drawerNote";
+            var lockGo = new GameObject("GF_DrawerLock");
+            lockGo.transform.SetParent(slide, false);
+            lockGo.transform.position = db.center + f * 0.006f;
+            var lc = lockGo.AddComponent<BoxCollider>();
+            lc.size = S(0.02f, height, width);
+            h.DrawerLock = lockGo.AddComponent<LanternUsable>();
+            h.DrawerLock.Label = "抽屜";
+            Usables.Add(h.DrawerLock);
+            h.DrawerKeyhole = new GameObject("GF_DrawerKeyhole").AddComponent<LanternPlaceSlot>();
+            h.DrawerKeyhole.transform.SetParent(V2Root, false);
+            h.DrawerKeyhole.transform.position = (pull != null ? pull.bounds.center : db.center) + f * 0.02f;
+            h.DrawerKeyhole.Label = "抽屜的鑰匙孔";
+            h.DrawerKeyhole.Radius = 0.16f;
+            Slots.Add(h.DrawerKeyhole);
+            h.DrawerSlide = slide;
+            h.DrawerOpenOffset = f * 0.26f;
+            h.DrawerFront = db;
+        }
+
+        /// <summary>用鑰匙打開抽屜：鎖拿掉，換成可以拉開／推回的抽屜，並且直接拉開。</summary>
+        public void UnlockDrawer()
+        {
+            var h = Home;
+            if (h == null || h.Drawer != null || h.DrawerSlide == null) return;
+            var slide = h.DrawerSlide;
+            var lc = h.DrawerLock != null ? h.DrawerLock.GetComponent<BoxCollider>() : null;
+            var col = slide.gameObject.AddComponent<BoxCollider>();
+            if (lc != null) { col.center = slide.InverseTransformPoint(lc.transform.TransformPoint(lc.center)); col.size = lc.size; }
+            if (h.DrawerLock != null) { Usables.Remove(h.DrawerLock); h.DrawerLock.gameObject.SetActive(false); }
+            if (h.DrawerKeyhole != null) { Slots.Remove(h.DrawerKeyhole); h.DrawerKeyhole.gameObject.SetActive(false); }
+            h.Drawer = AddToggle(slide, LanternToggle.Kind.Slide, "抽屜", "living.sideboardDrawer");
+            h.Drawer.OpenVerb = "拉開"; h.Drawer.CloseVerb = "推回";
+            h.Drawer.OpenLocal = h.Drawer.ClosedLocal + slide.parent.InverseTransformVector(h.DrawerOpenOffset);
+            if (h.DrawerNote != null) h.DrawerNote.Inside = h.Drawer;
+            h.Drawer.Toggle();
+            Physics.SyncTransforms();
         }
     }
 }

@@ -404,7 +404,7 @@ namespace Shepherd.Exploration.Lantern
             Aimed = null;
             StruggleProgress = -1f;
             if (Carrying == null) { Carrying = null; if (rig != null) rig.HoldingItem = false; }   // 房子重建時手上的東西被清掉
-            if (Carrying != null) Carrying.SetVisible(!Suspended);   // 近看時手上那個先藏起來（眼前是它的複製品）
+            if (Carrying != null) Carrying.SetVisible(!Suspended || ShowCarriedWhileSuspended);   // 近看時手上那個先藏起來（眼前是它的複製品）
             if (Suspended) { Prompt = ""; Charge = 0f; beam.enabled = false; holdLight.intensity = 0f; Restoring = null; }
             else if (Held != null)
             {
@@ -733,11 +733,58 @@ namespace Shepherd.Exploration.Lantern
             world.Events.Mark("returned:" + p.Id);
         }
 
+        /// <summary>把手上的東西放在指定的點（放置點用：例如擺在餐桌的座位上）。</summary>
+        public void PlaceCarried(Vector3 surface, float yaw)
+        {
+            var p = Carrying;
+            if (p == null) return;
+            Carrying = null;
+            if (rig != null) rig.HoldingItem = false;
+            p.PutDown(surface, yaw);
+            world.Events.Mark("putdown:" + p.Id);
+            Audio?.Play(LanternAudio.Placed, 0.5f);
+        }
+
+        /// <summary>手上的東西用掉了（鑰匙插進鎖裡）：收起來，不能再拿。</summary>
+        public void ConsumeCarried()
+        {
+            var p = Carrying;
+            if (p == null) return;
+            Carrying = null;
+            if (rig != null) rig.HoldingItem = false;
+            p.ReturnHome();
+            p.gameObject.SetActive(false);
+            world.Events.Mark("used:" + p.Id);
+        }
+
+        /// <summary>暫停互動時手上的東西照樣看得到（例如踮腳把杯子放上架子的那幾秒）。</summary>
+        public bool ShowCarriedWhileSuspended;
+
         private void StepCarrying(bool eDown)
         {
             var p = Carrying;
             var eye = cam.transform.position;
             var fwd = cam.transform.forward;
+            // 準心對著放置點（座位、架子上的位置、鑰匙孔）而且這樣東西適用：交給放置點處理。
+            LanternPlaceSlot slot = null; string slotPrompt = null; float bestOff = float.MaxValue;
+            foreach (var s in world.Slots)
+            {
+                if (s == null || !s.isActiveAndEnabled) continue;
+                var to = s.transform.position - eye;
+                float along = Vector3.Dot(to, fwd);
+                if (along < 0.1f || along > InteractReach + 0.4f) continue;
+                float off = Vector3.Cross(fwd, to).magnitude;
+                if (off > s.Radius + along * 0.04f || off >= bestOff) continue;
+                var pr = s.PromptFor(p);
+                if (string.IsNullOrEmpty(pr)) continue;
+                bestOff = off; slot = s; slotPrompt = pr;
+            }
+            if (slot != null)
+            {
+                Prompt = slotPrompt;
+                if (eDown) slot.Place(p);
+                return;
+            }
             // 準心對著原處：放回去（容器要開著、手要搆得到）。
             if (p.HomeKnown && (p.Inside == null || p.Inside.IsOpen) && CanReachY(p.ReachY))
             {

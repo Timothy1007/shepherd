@@ -54,9 +54,12 @@ namespace Shepherd.Exploration.Lantern
 
         public bool Held { get; private set; }
         public bool HomeKnown { get; private set; }
-        public Vector3 HomePosition { get; private set; }
-        public Quaternion HomeRotation { get; private set; }
+        /// <summary>原處記在父物件的座標裡：放在會移動的容器裡（鐵盒裡的鑰匙），原處跟著容器走。</summary>
+        public Vector3 HomePosition => HomeParent != null ? HomeParent.TransformPoint(homeLocalPos) : homeLocalPos;
+        public Quaternion HomeRotation => HomeParent != null ? HomeParent.rotation * homeLocalRot : homeLocalRot;
         public Transform HomeParent { get; private set; }
+        private Vector3 homeLocalPos;
+        private Quaternion homeLocalRot = Quaternion.identity;
         public int Taken { get; private set; }
         public int Returned { get; private set; }
         public string Id => string.IsNullOrEmpty(EventId) ? name : EventId;
@@ -73,15 +76,27 @@ namespace Shepherd.Exploration.Lantern
         {
             if (HomeKnown) return;
             HomeKnown = true;
-            HomePosition = transform.position;
-            HomeRotation = transform.rotation;
             HomeParent = transform.parent;
+            SetHomePose(transform.position, transform.rotation);
             homeScale = transform.localScale;
             shown = new List<Renderer>();
             foreach (var r in GetComponentsInChildren<Renderer>(true)) if (r.enabled) shown.Add(r);
             var b = WorldBounds();
             bottomOffset = transform.position.y - b.min.y;
             footprint = b.size;
+        }
+
+        private void SetHomePose(Vector3 pos, Quaternion rot)
+        {
+            homeLocalPos = HomeParent != null ? HomeParent.InverseTransformPoint(pos) : pos;
+            homeLocalRot = HomeParent != null ? Quaternion.Inverse(HomeParent.rotation) * rot : rot;
+        }
+
+        /// <summary>換一個原處（例如杯子放上架子之後，架子就是它的原處）：用現在的位置。</summary>
+        public void MoveHomeHere()
+        {
+            EnsureHome();
+            if (!Held) SetHomePose(transform.position, transform.rotation);
         }
 
         public Bounds WorldBounds()
@@ -167,6 +182,23 @@ namespace Shepherd.Exploration.Lantern
     }
 
     /// <summary>
+    /// 放置點（2026-12-08 一樓謎題）：手上拿著某樣東西、準心對著它時，取代一般的「放下／放回」。
+    /// 例如：餐桌上的四個座位（擺碗筷）、杯子在最上層架子的位置、抽屜的鑰匙孔。
+    /// PromptFn 回傳空字串或 null＝這樣東西不適用（照一般的放下）；E 時呼叫 OnPlace，放不放由呼叫的地方決定。
+    /// </summary>
+    public sealed class LanternPlaceSlot : MonoBehaviour
+    {
+        public string Label = "";
+        /// <summary>準心離它多近才算對準（公尺，越遠稍微放寬）。</summary>
+        public float Radius = 0.14f;
+        public System.Func<LanternPickup, string> PromptFn;
+        public System.Action<LanternPickup> OnPlace;
+        public int Uses { get; private set; }
+        public string PromptFor(LanternPickup p) => PromptFn != null ? PromptFn(p) : null;
+        public void Place(LanternPickup p) { Uses++; OnPlace?.Invoke(p); }
+    }
+
+    /// <summary>
     /// 純文字字幕（設計總綱 §16.4）：沒有框、底色、陰影、描邊或名字牌；格式「說話者：台詞」；畫面下方中央；淡入淡出；
     /// 不暫停探索、不搶 E 提示的位置。這個類別只管排隊與時間，畫面上的那一行字由 LanternPrototypeQA 畫。
     /// 正式場景：Phase 2 的兩段成長事件（扶手椅、杯子）用它播佔位台詞；舊的影子殘影字幕仍用原本的樣式。
@@ -218,6 +250,7 @@ namespace Shepherd.Exploration.Lantern
     public sealed partial class LanternGraybox
     {
         public readonly List<LanternPickup> Pickups = new List<LanternPickup>();
+        public readonly List<LanternPlaceSlot> Slots = new List<LanternPlaceSlot>();
         /// <summary>互動事件狀態（跨房子重建保留；整個重新開始才清）。</summary>
         public readonly LanternEventState Events = new LanternEventState();
 
