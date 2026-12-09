@@ -1,4 +1,4 @@
-using System.Linq;
+﻿using System.Linq;
 using NUnit.Framework;
 using Shepherd.Exploration.Lantern;
 using UnityEngine;
@@ -1043,19 +1043,13 @@ namespace Shepherd.Exploration.Tests
             Assert.IsTrue(v2.ShopTasks.All(t => t.done), "任務清單全部打勾");
             Assert.IsTrue(w.InSafeRoom(center), "店面仍是安全據點");
 
-            // 牆上的影子殘影＋逐字字幕。
-            var echo = v2.ShopEcho;
-            Assert.IsNotNull(echo);
-            Assert.IsTrue(echo.Armed && !echo.Playing, "牆先亮起來，等玩家看過去");
-            Aim(qa, echo.transform.position);
-            Act(qa, 1, LanternActionInput.None);
-            Assert.IsTrue(echo.Playing, "看過去，影子開始演出");
-            Act(qa, 30, LanternActionInput.None);
+            // 使用者 2026-12-09：拿掉牆上的影子投影，母女的對話只用純文字字幕。
+            Assert.IsNull(v2.ShopEcho, "不再有牆上投影");
+            Assert.AreEqual(LanternV2Puzzles.ShopMemoryLines.Length, v2.MemoryLinesSaid, "六句台詞都排進字幕");
+            Act(qa, 2, LanternActionInput.None);
             StringAssert.StartsWith("媽媽：", qa.SubtitleText, "台詞顯示在字幕");
-            Act(qa, 25 * 30, LanternActionInput.None);
-            Assert.IsTrue(echo.Finished, "演完會結束");
-            echo.Replay.Use();
-            Assert.IsTrue(echo.Playing, "可以再看一次");
+            Act(qa, 60 * 30, LanternActionInput.None);
+            Assert.IsFalse(qa.Subtitles.Showing, "說完就收掉");
         }
 
         /// <summary>用牽引把紙箱從紙箱堆拿下來、移到電箱前放下（幼年）。</summary>
@@ -2074,10 +2068,8 @@ namespace Shepherd.Exploration.Tests
             Assert.IsTrue(v2.TagRead, "S2 看了外套內側的標籤");
             TakeThread(qa);
             Sew(qa);
-            Assert.IsTrue(v2.ShopRepaired, "店面的事都做完了");            var echo = v2.ShopEcho;
-            Aim(qa, echo.transform.position);
-            Act(qa, 1, LanternActionInput.None);
-            Assert.IsTrue(echo.Playing, "影子殘影的牆沒有被家具擋住");
+            Assert.IsTrue(v2.ShopRepaired, "店面的事都做完了");
+            Assert.AreEqual(LanternV2Puzzles.ShopMemoryLines.Length, v2.MemoryLinesSaid, "完成後母女的對話用字幕播出");
         }
 
         [Test]
@@ -2288,6 +2280,10 @@ namespace Shepherd.Exploration.Tests
             Assert.AreEqual(0, ActivePassageTrims(w), "沒有門框（看起來是完整的牆）");
             // 兩側都擋住：從廚房、從側院往門洞打射線，地面到門頂都打在補牆上。
             var seal = w.KitchenYardSeal.GetComponentsInChildren<Collider>();
+            // 2026-12-09：廚房側門前多了一座歪櫃子；這裡只量補牆本身，先把櫃子的碰撞關掉。
+            var cab = w.Home != null && w.Home.YardCabinet != null ? w.Home.YardCabinet.GetComponentsInChildren<Collider>() : new Collider[0];
+            foreach (var cc in cab) cc.enabled = false;
+            Physics.SyncTransforms();
             float zc = (LanternGraybox.KitchenYardZ0 + LanternGraybox.KitchenYardZ1) / 2f;
             foreach (float zz in new[] { LanternGraybox.KitchenYardZ0 + 0.08f, zc, LanternGraybox.KitchenYardZ1 - 0.08f })
                 foreach (float y in new[] { 0.3f, 1.0f, 1.9f, LanternGraybox.DoorClearH - 0.08f })   // 門改成真實尺寸（2.05 m 高）後，門頂以上本來就是牆
@@ -2296,6 +2292,8 @@ namespace Shepherd.Exploration.Tests
                     Assert.IsTrue(Physics.Raycast(k, Vector3.right, out var h1, 2f) && seal.Contains(h1.collider), "廚房側被擋住（z " + zz + "、高 " + y + "）");
                     Assert.IsTrue(Physics.Raycast(yd, Vector3.left, out var h2, 2f) && seal.Contains(h2.collider), "側院側被擋住（z " + zz + "、高 " + y + "）");
                 }
+            foreach (var cc in cab) cc.enabled = true;
+            Physics.SyncTransforms();
             // 補牆和同一面牆用同一種材質（兩個世界都存在），提燈照了也不會顯出門洞。
             Assert.IsTrue(Physics.Raycast(PV(3.4f, 10.8f) + Vector3.up * 1.2f, Vector3.right, out var wall, 2f), "廚房東牆");
             var sealR = w.KitchenYardSeal.GetComponentsInChildren<Renderer>().First(r => r.name == "Wall");
@@ -2356,9 +2354,11 @@ namespace Shepherd.Exploration.Tests
             Walk(qa, "側院→走廊", (5.1f, 10.6f), (5.1f, 9.4f), (5.07f, 6.45f));
             // 進廚房：通路恢復，廚房維持青春期。
             Walk(qa, "走廊→餐廳→廚房", HallToKitchen);
-            Assert.IsTrue(w.KitchenYardOpen, "進廚房後通路恢復");
+            Assert.IsFalse(w.KitchenYardOpen, "2026-12-09：進廚房還不夠，門前有一座歪掉的櫃子擋著");
+            qa.DebugClearYardCabinet();   // 把倒下的櫃子扶起來
+            Assert.IsTrue(w.KitchenYardOpen, "櫃子扶起來後通路恢復");
             // 不是瞬間出現：補牆先變成只存在於異域的牆，從門洞中央慢慢顯現（和提燈照出來的效果一樣），顯現完才拿掉碰撞。
-            Assert.IsTrue(w.KitchenYardRevealing, "正在慢慢顯現");
+            Assert.IsTrue(w.KitchenYardRevealing, "正在慢慢顯現（" + w.KitchenYardRevealDebug + " rooms " + LanternReveal.ActiveRooms + "）");
             var sealWall = w.KitchenYardSeal.GetComponentsInChildren<Renderer>().First(r => r.name == "Wall");
             Assert.AreEqual(LanternReveal.Mode.AnomalyOnly, LanternReveal.GetMode(sealWall.sharedMaterial), "顯現中：補牆只存在於異域（提燈照到也會提早看見）");
             float zc = (LanternGraybox.KitchenYardZ0 + LanternGraybox.KitchenYardZ1) / 2f;
@@ -2442,7 +2442,7 @@ namespace Shepherd.Exploration.Tests
             qa.Player.Teleport(PV(1.6f, 10.6f), 0f, 0f);
             qa.Step(Dt, ExploreInput.None);
             Settle(qa);
-            Assert.IsTrue(w.KitchenYardOpen, "還沒拿線也能開通路（不互相鎖死）");
+            qa.DebugClearYardCabinet();
             Walk(qa, "廚房→通路前", KitchenToPassage);
             Walk(qa, "廚房→側院（新通路）", (4.8f, 13.6f));
             Settle(qa);
@@ -2480,6 +2480,7 @@ namespace Shepherd.Exploration.Tests
             // 重新開始：房子重建、回到幼年、通路重新封住，正式布局也還在。
             qa.DebugSetAge(LanternPrototypeQA.MemoryAge.Teen);   // 青春期以後進廚房，通路才出現
             qa.GoTo("V2Kitchen"); Settle(qa);
+            qa.DebugClearYardCabinet();
             Assert.IsTrue(w.KitchenYardOpen);
             qa.StartV2();
             Settle(qa);

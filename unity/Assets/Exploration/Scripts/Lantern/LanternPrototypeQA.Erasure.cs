@@ -29,7 +29,49 @@ namespace Shepherd.Exploration.Lantern
             ("V2DiningPhoto", 0.20f, LanternErasable.MarkKind.Wall, "電視上方的照片"),
             ("DN_Slippers", 0.15f, LanternErasable.MarkKind.Floor, "拖鞋"),
             ("DN_SideTable", 0.05f, LanternErasable.MarkKind.Floor, "小茶几"),
+            // 使用者 2026-12-09：抹除的東西太少。加到 10 件，都是和艾琳有關、看得出「少了」的東西。
+            ("DN_FamilyFrame", 0.12f, LanternErasable.MarkKind.Wall, "全家福"),
+            ("DN_MantelFrame", 0.18f, LanternErasable.MarkKind.None, "壁爐上的小相框"),
+            ("DN_FloorPlant", 0.08f, LanternErasable.MarkKind.Floor, "她種的盆栽"),
+            ("DN_Award", 0.22f, LanternErasable.MarkKind.Wall, "獎狀"),
+            ("DN_SideboardDressing", 0.14f, LanternErasable.MarkKind.None, "碗櫃上的擺設"),
         };
+
+        /// <summary>相框和裡面的照片（鏡框和鏡面）是分開的方塊：照片收到最近的框底下，一起抹除、一起歪。</summary>
+        private void GroupFramePhotos()
+        {
+            var lists = new Dictionary<string, List<Transform>>();
+            foreach (var t in World.V2Root.GetComponentsInChildren<Transform>(true))
+            {
+                if (!lists.TryGetValue(t.name, out var l)) lists[t.name] = l = new List<Transform>();
+                l.Add(t);
+            }
+            foreach (var (fr, ph) in new[] { ("DN_FamilyFrame", "DN_FamilyPhoto"), ("DN_MantelFrame", "DN_MantelPhoto"), ("DN_OvermantelFrame", "DN_OvermantelMirror") })
+            {
+                if (!lists.TryGetValue(fr, out var frames) || !lists.TryGetValue(ph, out var photos)) continue;
+                foreach (var p in photos)
+                {
+                    if (p.parent != null && p.parent.name == fr) continue;
+                    Transform best = null; float bd = 0.3f;
+                    foreach (var f in frames) { float d = Vector3.Distance(f.position, p.position); if (d < bd) { bd = d; best = f; } }
+                    if (best != null) p.SetParent(best, true);
+                }
+            }
+        }
+
+        /// <summary>沒有碰撞的東西（掛在牆上、擺在架上）：加一個包住它的碰撞，準星才對得到（才能錨定）。</summary>
+        private static void EnsureAimCollider(Transform t)
+        {
+            if (t.GetComponentInChildren<Collider>() != null) return;
+            var rs = t.GetComponentsInChildren<Renderer>(true);
+            if (rs.Length == 0) return;
+            var b = rs[0].bounds; foreach (var r in rs) b.Encapsulate(r.bounds);
+            var bc = t.gameObject.AddComponent<BoxCollider>();
+            var ls = t.lossyScale;
+            bc.center = t.InverseTransformPoint(b.center);
+            var size = t.InverseTransformVector(b.size);
+            bc.size = new Vector3(Mathf.Max(Mathf.Abs(size.x), 0.06f / Mathf.Max(ls.x, 1e-4f)), Mathf.Max(Mathf.Abs(size.y), 0.06f / Mathf.Max(ls.y, 1e-4f)), Mathf.Max(Mathf.Abs(size.z), 0.06f / Mathf.Max(ls.z, 1e-4f)));
+        }
 
         private void SetupErasure()
         {
@@ -38,6 +80,7 @@ namespace Shepherd.Exploration.Lantern
             fadedLights.Clear(); fadedGlow = null; fadedOnWas = false; EraseFast = false;
             if (!ErasureEnabled || World == null) return;
             if (erasedMarkMat == null) erasedMarkMat = MakeErasedMarkMaterial();
+            GroupFramePhotos();
             var all = new Dictionary<string, Transform>();
             foreach (var t in World.V2Root.GetComponentsInChildren<Transform>(true)) if (!all.ContainsKey(t.name)) all[t.name] = t;
             foreach (var (n, start, mark, label) in ErasureTargets)
@@ -51,6 +94,7 @@ namespace Shepherd.Exploration.Lantern
                     // 照片原本沒有碰撞：加一個，準星才對得到（才能錨定）。
                     if (t.GetComponent<Collider>() == null) { var bc = t.gameObject.AddComponent<BoxCollider>(); bc.size = new Vector3(1f, 1f, 3f); }
                 }
+                EnsureAimCollider(t);
                 var e = t.gameObject.AddComponent<LanternErasable>();
                 e.Label = label;
                 e.Mark = mark;
@@ -165,6 +209,7 @@ namespace Shepherd.Exploration.Lantern
                 foreach (var l in World.V2Root.GetComponentsInChildren<Light>(true))
                 {
                     if (World.AnomalyLights.Contains(l) || l.transform.parent != null && l.transform.parent.name.StartsWith("QA_")) continue;
+                    if (l.name.StartsWith(LanternGraybox.NightLightPrefix)) continue;   // 走廊的小夜燈：褪色時才需要它（使用者 2026-12-09）
                     fadedLights[l] = (l.intensity, l.enabled);
                     l.intensity *= FadedStaticLampScale;
                     if (FadedStaticLampScale <= 0f) l.enabled = false;

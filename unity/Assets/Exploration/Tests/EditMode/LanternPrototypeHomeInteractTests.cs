@@ -297,19 +297,20 @@ namespace Shepherd.Exploration.Tests
             Assert.IsFalse(qa.HomeInteractQA);
             Assert.IsNull(qa.World.HomeQA, "正式遊戲沒有 QA 房間");
             var c = tin.WorldBounds().center;
-            var stand = new Vector3(c.x, LanternGraybox.V2Origin.y + 0.05f, c.z - 0.9f);
+            var stand = new Vector3(c.x - 0.9f, LanternGraybox.V2Origin.y + 0.05f, c.z);   // 2026-12-09：鐵盒搬到客廳書櫃頂，從客廳那一側（西邊）拿
             qa.DebugSetAge(LanternPrototypeQA.MemoryAge.Child);
             qa.Player.Teleport(stand, 0f, 0f);
             Settle(qa);
-            Face(qa, c, stand);
-            Assert.IsTrue(qa.Actions.Aimed != tin || qa.Actions.Prompt == LanternActions.TooHighPrompt, "幼年看不到也搆不到高櫃頂");
-            Press(qa);
-            Assert.IsNull(qa.Actions.Carrying, "幼年拿不到");
-            Assert.Greater(c.y, 2.1f, "鐵盒坐在高櫃頂上");
+            // 2026-12-09：鐵盒搬到客廳矮書櫃頂，幼年也搆得到（比較好找）。
+            Assert.IsTrue(qa.Actions.CanReachY(tin.ReachY), "幼年也搆得到書櫃頂");
+            Assert.IsTrue(c.y > 1.0f && c.y < 1.5f, "鐵盒坐在客廳書櫃頂上（" + c.y.ToString("0.00") + " m）");
+            Assert.IsTrue(qa.World.InV2House(c) && qa.World.Home != null, "在正式的房子裡");
             qa.DebugSetAge(LanternPrototypeQA.MemoryAge.Adult);
             Settle(qa);
-            Face(qa, c, stand);
-            StringAssert.Contains("拿起餅乾鐵盒", qa.Actions.Prompt);
+            var tb = tin.WorldBounds();
+            var side = new Vector3(tb.min.x, tb.min.y + 0.012f, c.z);   // 成人從上面看會先對到蓋子：對著盒身靠底的側面拿
+            Face(qa, side, stand);
+            StringAssert.Contains("拿起餅乾鐵盒", qa.Actions.Prompt, "瞄到：" + qa.Actions.Aimed + " 站在 " + qa.Player.transform.position + " 盒 " + tin.WorldBounds());
             Press(qa);
             Assert.AreSame(tin, qa.Actions.Carrying);
             Assert.IsNotNull(qa.Inspecting, "拿下來時拿到眼前看");

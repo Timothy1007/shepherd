@@ -126,9 +126,18 @@ namespace Shepherd.Exploration.Lantern
             if (LanternRenderer != null)
             {
                 if (mpb == null) mpb = new MaterialPropertyBlock();
-                LanternRenderer.GetPropertyBlock(mpb);
-                mpb.SetFloat("_Intensity", Mathf.Lerp(0.18f, 1.5f, Mathf.Clamp01(glow)));
-                LanternRenderer.SetPropertyBlock(mpb);
+                // 提燈的每個零件（燈框、玻璃、火焰）都套同一個亮度：燈火變小時整盞燈看得出來暗下去。
+                foreach (var lr in Renderers)
+                {
+                    if (lr == null) continue;   // 只有發光材質（玻璃、火焰）有 _Intensity；手臂、燈框不受影響
+                    // 提燈是一個網格帶好幾個材質（燈框、玻璃、火焰）：任一個是發光材質就要套。
+                    bool glows = false;
+                    foreach (var sm in lr.sharedMaterials) if (sm != null && sm.HasProperty("_Intensity")) { glows = true; break; }
+                    if (!glows) continue;
+                    lr.GetPropertyBlock(mpb);
+                    mpb.SetFloat("_Intensity", Mathf.Lerp(0.18f, 1.5f, Mathf.Clamp01(glow)));
+                    lr.SetPropertyBlock(mpb);
+                }
             }
         }
 

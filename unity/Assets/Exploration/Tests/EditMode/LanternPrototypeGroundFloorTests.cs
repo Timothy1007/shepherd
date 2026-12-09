@@ -1,4 +1,4 @@
-using System.Linq;
+﻿using System.Linq;
 using NUnit.Framework;
 using Shepherd.Exploration.Lantern;
 using UnityEngine;
@@ -150,6 +150,41 @@ namespace Shepherd.Exploration.Tests
         }
 
         [Test]
+public void KitchenCabinets_EntryCabinetWideAndAdultHeight_FallenYardCabinetLiftedOnce_ChildCannot()
+        {
+            var qa = NewQa();
+            var h = qa.World.Home;
+            Assert.IsNotNull(h.EntryCabinet, "廚房進門右邊有一座擋視線的櫃子");
+            var eb = new Bounds(h.EntryCabinet.position, Vector3.zero);
+            foreach (var r in h.EntryCabinet.GetComponentsInChildren<Renderer>()) eb.Encapsulate(r.bounds);
+            Assert.AreEqual(LanternGraybox.EntryCabinetHeight, eb.size.y, 0.05f, "高度大約成人身高");
+            Assert.Greater(eb.size.z, 0.95f, "往北突出得夠寬（又寬又胖，擋得住視線）");
+            Assert.Greater(eb.size.x, 0.55f, "夠深");
+            Assert.IsNotNull(h.YardCabinet, "側院門前有一座倒下來的高櫃");
+            Assert.AreEqual(0, qa.YardCabinetState, "一開始倒著");
+            Assert.Less(Center(h.YardCabinetUse).y, LanternGraybox.V2Origin.y + 0.6f, "橫躺在地上");
+            qa.GoTo("V2Kitchen");
+            Settle(qa, 30);
+            var c = Center(h.YardCabinetUse);
+            var stand = new Vector3(c.x, LanternGraybox.V2Origin.y + 0.05f, c.z - 1.25f);
+            Face(qa, c, stand);
+            Assert.AreSame(h.YardCabinetUse, qa.Actions.Aimed, "對著櫃子（實際：" + qa.Actions.Aimed + "）");
+            StringAssert.Contains("扶不動", qa.Actions.Prompt, "幼年扶不動");
+            Press(qa);
+            Settle(qa, 40);
+            Assert.AreEqual(0, qa.YardCabinetState);
+            qa.DebugSetAge(LanternPrototypeQA.MemoryAge.Teen);
+            Settle(qa, 40);
+            Face(qa, c, stand);
+            StringAssert.Contains("扶起來", qa.Actions.Prompt);
+            Press(qa);
+            Settle(qa, 60);
+            Assert.AreEqual(2, qa.YardCabinetState, "扶起來、立回角落了");
+            Assert.Greater(Center(h.YardCabinetUse).y, LanternGraybox.V2Origin.y + 0.7f, "立直了");
+            Assert.IsTrue(qa.World.KitchenYardOpen, "櫃子扶起來：門出現");
+        }
+
+        [Test]
         public void CookieTin_LidOpensOnlyWhenReachable_EnvelopeAndKeyInside()
         {
             var qa = NewQa();
@@ -158,7 +193,7 @@ namespace Shepherd.Exploration.Tests
             qa.GoTo("V2Kitchen");
             Settle(qa, 60);
             Assert.AreEqual(qa.ChildEyeHeight, qa.Player.EyeHeightValue, 1e-3f, "在廚房：幼年的身高");
-            Assert.IsFalse(qa.Actions.CanReachY(h.TinLid.ReachY), "鐵盒在高櫃頂上：幼年搆不到蓋子");
+            Assert.IsTrue(qa.Actions.CanReachY(h.TinLid.ReachY), "2026-12-09：鐵盒搬到客廳矮書櫃上，幼年也搆得到");
             Assert.IsFalse(LanternActions.Available(h.Envelope), "蓋子關著：信封碰不到");
             // 拿下來放在地上（成人拿下來之後，誰都打得開）。
             tin.EnsureHome();

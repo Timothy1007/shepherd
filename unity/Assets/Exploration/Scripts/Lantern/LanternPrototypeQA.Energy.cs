@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace Shepherd.Exploration.Lantern
@@ -67,7 +68,12 @@ namespace Shepherd.Exploration.Lantern
         {
             if (Rig.Energy != null)
             {
-                int ev = Energy.Step(dt, Rig.On);
+                int quarterWas = Mathf.CeilToInt(Energy.Value * 4f - 1e-3f);
+                int ev = Energy.Step(dt, Rig.On, Rig.PlacedAt.HasValue);
+                StepEnergyGains(dt);
+                // 燈火每掉一截（75%、50%、25%）：提燈舉進畫面一下，讓玩家看到火變小了（燈本身就是能量表）。
+                int quarter = Mathf.CeilToInt(Energy.Value * 4f - 1e-3f);
+                if (Rig.On && quarter < quarterWas && quarter >= 1 && ev == 0) Rig.ShowLantern(1.6f);
                 if (ev == 1)
                 {
                     // 耗盡：自動熄滅（光圈慢慢收合＋一聲輕輕的熄火聲；不閃、不震、不扣血）。
@@ -91,6 +97,45 @@ namespace Shepherd.Exploration.Lantern
             if (Inspecting != null && Inspecting.HasMemoryLayer && MemoryLayerAlpha > 0.95f && InspectPage < 31)
                 Inspecting.MemorySeenMask |= 1 << InspectPage;
             EnergyQA?.Step(dt, act);
+        }
+
+        /// <summary>
+        /// 在錨定回來的暖光旁邊：每秒補回多少燈火（補一個錨的量 25% 約要 12 秒），最多補到 EnergyRestCap。
+        /// 不能太快：不然「錨定 → 站一下 → 再錨定」會變成無限錨；補滿只能靠解開記憶。
+        /// </summary>
+        public const float EnergyRestGain = 1f / 50f, EnergyRestCap = 0.6f;
+        /// <summary>解開一段記憶：燈火補滿。</summary>
+        public static readonly string[] EnergyMemoryIds = { LanternPrototypeQA.ArmchairMemoryId, LanternPrototypeQA.CupMemoryId, LanternPrototypeQA.TableMemoryId };
+        public const string MemoryRefillToast = "（記憶回來了，燈火也跟著旺了起來）";
+        private readonly HashSet<string> memoryRefilled = new HashSet<string>();
+        /// <summary>現在站在暖光（錨定回來的東西）旁邊嗎：失序在降、燈火在補。</summary>
+        public bool RestingAtAnchor { get; private set; }
+
+        /// <summary>燈火只能靠「做事」回到餘燼以上：在暖光旁休息、解開記憶。</summary>
+        private void StepEnergyGains(float dt)
+        {
+            RestingAtAnchor = false;
+            if (Player != null && ErasureActive && !Returning)
+            {
+                var p = Player.transform.position;
+                foreach (var cp in Checkpoints)
+                {
+                    if (cp.NoRest) continue;
+                    var v = (cp.Visual != null ? cp.Visual.position : cp.Pos) - p; v.y = 0f;
+                    if (v.magnitude < CheckpointRadius) { RestingAtAnchor = true; break; }
+                }
+            }
+            // 在暖光旁：補回來的要比開著燈的消耗多（開著燈也會慢慢變旺）。
+            if (RestingAtAnchor && Energy.Value < EnergyRestCap)
+                Energy.Gain(Mathf.Min(EnergyRestCap - Energy.Value, EnergyRestGain * dt + (Rig.On ? dt / Mathf.Max(0.1f, Energy.DrainSeconds) : 0f)));
+            foreach (var id in EnergyMemoryIds)
+            {
+                if (World.Events.Has(id))
+                {
+                    if (memoryRefilled.Add(id)) { Energy.Gain(1f); Flow?.ShowToast(MemoryRefillToast, 2.5f); if (Rig.On) Rig.ShowLantern(1.6f); }
+                }
+                else memoryRefilled.Remove(id);   // 整個重新開始（事件清掉）：之後解開還會再補
+            }
         }
 
         /// <summary>近看頁面的文字：紙上的字＋（有記憶內容時）只在光下浮現的那幾行。</summary>

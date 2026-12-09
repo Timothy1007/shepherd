@@ -1,4 +1,4 @@
-using System.Linq;
+﻿using System.Linq;
 using NUnit.Framework;
 using Shepherd.Exploration.Lantern;
 using UnityEngine;
@@ -67,7 +67,7 @@ namespace Shepherd.Exploration.Tests
         public void EnergyLogic_DrainsRecoversWithDelay_AutoOffAtZero_RelightThreshold_LowWarnsOnce()
         {
             var e = new LanternEnergy();
-            Assert.AreEqual(45f, e.DrainSeconds); Assert.AreEqual(10f, e.RechargeSeconds); Assert.AreEqual(0.15f, e.LowFraction, 1e-4f);
+            Assert.AreEqual(45f, e.DrainSeconds); Assert.AreEqual(30f, e.RechargeSeconds); Assert.AreEqual(0.15f, e.LowFraction, 1e-4f); Assert.AreEqual(0.25f, e.EmberCap, 1e-4f);
             for (int i = 0; i < 225; i++) e.Step(0.1f, true);    // 22.5 秒
             Assert.AreEqual(0.5f, e.Value, 0.01f, "45 秒從滿到空：22.5 秒剩一半");
             int lowEvents = 0, depleted = 0;
@@ -78,10 +78,20 @@ namespace Shepherd.Exploration.Tests
             e.Step(0.5f, false);
             Assert.AreEqual(0f, e.Value, "關燈後稍等一下才開始恢復");
             for (int i = 0; i < 20; i++) e.Step(0.1f, false);
-            Assert.Greater(e.Value, 0.12f);
+            Assert.Greater(e.Value, 0.01f, "關著慢慢回");
             Assert.AreEqual(e.Value >= e.RelightMin, e.CanLight);
-            for (int i = 0; i < 100; i++) e.Step(0.1f, false);
-            Assert.AreEqual(1f, e.Value, 1e-4f, "10 秒從空到滿（最多到 1）");
+            for (int i = 0; i < 400; i++) e.Step(0.1f, false);
+            Assert.AreEqual(e.EmberCap, e.Value, 1e-4f, "2026-12-09：自然恢復只回到餘燼（30 秒），不會回滿");
+            Assert.IsTrue(e.CanLight);
+            // 再往上只能靠做事（暖光旁休息、解開記憶）；錨定要花一截。
+            e.Gain(0.5f);
+            Assert.AreEqual(0.75f, e.Value, 1e-4f);
+            Assert.IsTrue(e.Spend(0.25f)); Assert.AreEqual(0.5f, e.Value, 1e-4f);
+            e.Value = 0.2f;
+            Assert.IsFalse(e.Spend(0.25f), "不夠就不花"); Assert.AreEqual(0.2f, e.Value, 1e-4f);
+            // 放著（省電）：耗電約三分之一。
+            e.Value = 1f; e.Step(9f, true, true);
+            Assert.AreEqual(1f - 9f * e.PlacedDrainScale / e.DrainSeconds, e.Value, 1e-4f, "放下時省電");
         }
 
         [Test]
@@ -100,6 +110,33 @@ namespace Shepherd.Exploration.Tests
             Assert.AreEqual(1f - 3f / qa.Energy.DrainSeconds, qa.Energy.Value, 0.02f, "開著就消耗");
             Run(qa, 43f);
             Assert.IsFalse(qa.Rig.On, "耗盡會自己熄");
+        }
+
+        [Test]
+        public void Hud_LanternIconTracksEnergy_OldCombatUiHidden_ShopRewardsGiveFire()
+        {
+            var qa = NewQa(false);
+            qa.BuildUiForTest();
+            Run(qa, 0.2f);
+            Assert.IsTrue(qa.LanternHudVisible, "正式遊戲左下角有提燈圖示");
+            qa.Energy.Value = 0.6f;
+            Run(qa, 0.1f);
+            Assert.AreEqual(qa.Energy.Value, qa.LanternHudFill, 0.02f, "圖示的火光＝燈火剩多少");
+            qa.Energy.Value = 0.2f;
+            Run(qa, 0.1f);
+            Assert.AreEqual(qa.Energy.Value, qa.LanternHudFill, 0.02f);
+            var all = qa.GetComponentsInChildren<Transform>(true);
+            foreach (var n in new[] { "HealthBack", "EnergyBack" })
+                Assert.IsFalse(all.First(t => t.name == n).gameObject.activeSelf, n + "（戰鬥原型的舊 UI）在正式遊戲裡藏起來");
+            Assert.IsFalse(all.First(t => t.name == "Progress").GetComponent<UnityEngine.UI.Text>().enabled, "修復 x/y 藏起來");
+            foreach (var n in new[] { "PromptBack", "ToastBack", "SubtitleBand" })
+                Assert.IsFalse(all.First(t => t.name == n).GetComponent<UnityEngine.UI.Image>().enabled, n + "：文字不要背景");
+            // 改衣店：開燈、縫紉機各給一截燈火（大衣不給）。
+            qa.Energy.Value = 0.2f;
+            qa.V2.Reward(LanternV2Puzzles.PowerReward);
+            Assert.AreEqual(0.5f, qa.Energy.Value, 1e-3f, "開燈 +30%");
+            qa.V2.Reward(LanternV2Puzzles.SewReward);
+            Assert.AreEqual(0.8f, qa.Energy.Value, 1e-3f, "縫紉機 +30%");
         }
 
         [Test]
@@ -132,13 +169,13 @@ namespace Shepherd.Exploration.Tests
             Assert.IsTrue(qa.V2.LanternPlaced); Assert.IsTrue(qa.Rig.PlacedAt.HasValue);
             float v = qa.Energy.Value;
             Run(qa, 3f);
-            Assert.AreEqual(v - 3f / qa.Energy.DrainSeconds, qa.Energy.Value, 0.02f, "放在地上：照樣消耗");
+            Assert.AreEqual(v - 3f * qa.Energy.PlacedDrainScale / qa.Energy.DrainSeconds, qa.Energy.Value, 0.01f, "放在地上：省電模式，消耗比較慢");
             qa.ToggleLantern();
             Assert.IsFalse(qa.Rig.On, "放著也能直接關（不用先拿回來）");
             Assert.IsTrue(qa.V2.LanternPlaced);
             v = qa.Energy.Value;
             Run(qa, 2.6f);
-            Assert.AreEqual(Mathf.Min(1f, v + 0.2f), qa.Energy.Value, 0.03f, "關著就恢復（0.6 秒後開始，10 秒滿）");
+            Assert.AreEqual(Mathf.Max(v, Mathf.Min(qa.Energy.EmberCap, v + 2f * qa.Energy.EmberCap / qa.Energy.RechargeSeconds)), qa.Energy.Value, 0.01f, "關著只會回到餘燼（現在比餘燼多：不會再回）");
             qa.ToggleLantern();
             Assert.IsTrue(qa.Rig.On, "放著也能直接開");
 
@@ -151,7 +188,7 @@ namespace Shepherd.Exploration.Tests
             Assert.Less((qa.V2.LanternSpot - p.TableSpotAt).sqrMagnitude, 0.01f, "放在桌上");
             v = qa.Energy.Value;
             Run(qa, 3f);
-            Assert.AreEqual(v - 3f / qa.Energy.DrainSeconds, qa.Energy.Value, 0.02f, "放在桌上：照樣消耗");
+            Assert.AreEqual(v - 3f * qa.Energy.PlacedDrainScale / qa.Energy.DrainSeconds, qa.Energy.Value, 0.01f, "放在桌上：一樣省電");
             qa.V2.PickUpLantern();
             v = qa.Energy.Value;
             qa.GoTo("HomeQA");   // 不存在的標記：不動
@@ -177,7 +214,7 @@ namespace Shepherd.Exploration.Tests
             qa.ToggleLantern();
             Assert.IsFalse(qa.Rig.On, "能量太低：點不亮");
             Assert.AreEqual(1, qa.RelightRefused);
-            Run(qa, 2.5f);   // 恢復到 20% 以上（0.6 秒延遲＋2 秒）
+            Run(qa, 0.6f + qa.Energy.RelightMin / qa.Energy.EmberCap * qa.Energy.RechargeSeconds + 0.3f);   // 慢慢回到可以點亮的門檻
             Assert.IsTrue(qa.Energy.CanLight);
             qa.ToggleLantern();
             Assert.IsTrue(qa.Rig.On, "部分恢復後可以重新點亮");

@@ -15,6 +15,9 @@ namespace Shepherd.Exploration.Lantern
     public sealed partial class LanternGraybox
     {
         public static readonly Vector3 V2Origin = new Vector3(130f, 0f, 0f);
+        /// <summary>走廊小夜燈（白光、很弱；褪色時也亮著）。</summary>
+        public const string NightLightPrefix = "V2NightLight";
+        public const float NightLightIntensity = 0.45f;
         public const float V2Scale = 1.3f;
         public const float V2Width = 6.5f, V2Main = 10f, V2Depth = 15f, V2Ground = 3.0f, V2Upper = 2.8f, V2ExtWidth = 4.0f;
 
@@ -649,6 +652,16 @@ namespace Shepherd.Exploration.Lantern
             Box("V2UnderStairDoor", HP(5.55f, 0f, 8.9f) + new Vector3(0.06f, 0.85f, 0f), new Vector3(0.03f, 1.7f, 0.7f), closetM, false);
             Ball("V2UnderStairKnob", HP(5.55f, 0f, 8.9f) + new Vector3(0.03f, 0.9f, -0.26f), Vector3.one * 0.05f, hTrim);
             Box("V2HallRunner", HP(5.05f, 0f, 7.5f) + Vector3.up * 0.006f, new Vector3(0.8f, 0.012f, 4.6f * V2Scale), hRug, false);
+            // 使用者 2026-12-09：「走廊會不會太暗？加一點點地板燈，白光、不要太強」——牆腳插座上的小夜燈，三盞，避開餐廳門。
+            var nightM = Mat("V2_NightLight", Mode.Dual, new Color(0.95f, 0.97f, 1f), new Color(0.95f, 0.97f, 1f), null, null, 0.5f, 0.5f, 0f);
+            nightM.SetColor("_EmissionColor", new Color(1.1f, 1.15f, 1.25f));
+            nightM.SetColor("_AnomalyEmission", new Color(1.1f, 1.15f, 1.25f));
+            foreach (var z in new[] { 5.75f, 7.9f, 9.6f })
+            {
+                var at = HP(4.6f, 0f, z) + new Vector3(intw + 0.015f, 0.24f, 0f);
+                Box(NightLightPrefix + "Plate", at, new Vector3(0.03f, 0.07f, 0.06f), nightM, false);
+                AddLight(NightLightPrefix, LightType.Point, at + new Vector3(0.08f, 0f, 0f), new Color(0.88f, 0.93f, 1f), NightLightIntensity, 1.9f, false, LightShadows.None);
+            }
             // 樓梯牆上一路往上的家庭照（四個框）。
             var frame = Mat("V2_PhotoFrame", Mode.Dual, new Color(0.3f, 0.2f, 0.12f), new Color(0.5f, 0.5f, 0.5f), null, null, 0.4f, 0.4f, 0f);
             var photoM = Mat("V2_StairPhoto", Mode.Dual, Color.white, new Color(0.6f, 0.6f, 0.6f), LanternReveal.Photo(true), null, 0.3f, 0.3f, 0f);

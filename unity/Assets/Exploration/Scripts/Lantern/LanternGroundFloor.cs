@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using System.Linq;
 using Shepherd.Battle.UI.Arena;
 using UnityEngine;
@@ -56,6 +56,86 @@ namespace Shepherd.Exploration.Lantern
             /// <summary>鐵盒在高櫃頂上時，手要伸到的高度（拿下來之後就不限）。</summary>
             public float TinHomeReach = float.NegativeInfinity;
             public readonly List<LanternToggle> Doors = new List<LanternToggle>();
+            /// <summary>使用者 2026-12-09：廚房進門右邊擋視線的胖櫃子；側院門前倒下來的高櫃（扶起來 → 門才出現，幼年扶不動）。</summary>
+            public Transform EntryCabinet, YardCabinet;
+            public LanternUsable YardCabinetUse;
+            public Vector3 YardCabinetUprightPos, YardCabinetPushedPos;
+            public Quaternion YardCabinetUprightRot, YardCabinetLeanRot;
+            public Vector3 YardCabinetLeanPos;
+            /// <summary>0＝倒著（擋住門）、1＝正在扶起來、2＝立回角落了（門出現）。</summary>
+            public int YardCabinetState;
+            public float YardCabinetAnim = 1f;
+            /// <summary>地下室（使用者 2026-12-09，LanternBasement.cs）。</summary>
+            public BasementProps Basement;
+        }
+
+        /// <summary>
+        /// 廚房兩個大櫃子（使用者 2026-12-09）：
+        ///   進門右邊一座高櫃，側面朝門口突出來，擋住看向冰箱那一側的視線（走道照留）。
+        ///   側院門前一座倒下來橫躺的高櫃（原本立在門邊角落）；扶起來立回角落之後，櫃子後面的門才會出現（外面進不來，幼年扶不動）。
+        /// 模型先借用廚房原本的乾貨高櫃（v2_tall_cupboard），之後美術再換成各自的模型。
+        /// </summary>
+        /// <summary>進門右邊的胖櫃子：往北突出的寬度、東西向的深度、高度（約成人身高）。</summary>
+        public const float EntryCabinetWide = 1.05f, EntryCabinetDeep = 0.62f, EntryCabinetHeight = 1.75f;
+
+        private void BuildKitchenCabinets(GroundFloorProps h)
+        {
+            if (V2KitchenRoom.size.sqrMagnitude <= 0f) return;
+            var door = V2Root.GetComponentsInChildren<Transform>(true).Where(t => t.name == "DN_ThresholdN").Select(t => t.position).DefaultIfEmpty(new Vector3(V2KitchenRoom.center.x, 0f, V2KitchenRoom.min.z)).First();
+            // 進門右邊（東側）：又寬又胖的櫃子（使用者 2026-12-09 第二輪：原本太細長，擋不到視線）。
+            // 正面朝西（朝門口的走道），背靠廚房南牆、往北突出 EntryCabinetWide，高度大約成人身高。
+            var entry = CustomModel("V2EntryCabinet", "v2_tall_cupboard", Vector3.zero, -90f, true);
+            if (entry != null)
+            {
+                var b = RB(entry);
+                // 轉了 -90°：世界的 x 是模型的 z、世界的 z 是模型的 x。
+                var ls = entry.localScale;
+                entry.localScale = new Vector3(ls.x * EntryCabinetWide / b.size.z, ls.y * EntryCabinetHeight / b.size.y, ls.z * EntryCabinetDeep / b.size.x);
+                b = RB(entry);
+                float x0 = door.x + 0.47f + 0.33f;        // 門洞東緣再留 0.33 m（走道照留）
+                float z0 = V2KitchenRoom.min.z + 0.08f;   // 貼著南牆
+                entry.position += new Vector3(x0 - b.min.x, V2Origin.y - b.min.y, z0 - b.min.z);
+                h.EntryCabinet = entry;
+                // 米袋原本在冰箱西側（現在被胖櫃子占了）：移到門洞西邊的牆角。
+                var rice = V2Root.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == "V2RiceSack");
+                if (rice != null)
+                {
+                    var rb = RB(rice);
+                    rice.position += new Vector3(V2KitchenRoom.min.x + 0.85f - rb.center.x, 0f, V2KitchenRoom.min.z + 0.42f - rb.center.z);
+                }
+            }
+            // 側院門：東牆封住的那段牆（KitchenYardSeal）就是門洞的位置（這裡不能用 HP，房子蓋完 HP 已經換回別的座標）。
+            if (KitchenYardSeal == null) return;
+            var sealB = RB(KitchenYardSeal);
+            var yard = CustomModel("V2YardCabinet", "v2_tall_cupboard", Vector3.zero, -90f, true);
+            if (yard != null)
+            {
+                var b = RB(yard);
+                float wallIn = sealB.min.x - 0.02f;
+                yard.position += new Vector3(wallIn - b.max.x, V2Origin.y - b.min.y, sealB.center.z - b.center.z);
+                b = RB(yard);
+                h.YardCabinetUprightPos = yard.position;
+                h.YardCabinetUprightRot = yard.rotation;
+                // 推開：往北滑，讓出門洞（門框外再留一點），但不碰到後牆。
+                float push = sealB.extents.z + b.extents.z + 0.12f;
+                push = Mathf.Min(push, V2KitchenRoom.max.z - 0.05f - b.max.z);
+                h.YardCabinetPushedPos = yard.position + Vector3.forward * Mathf.Max(0.5f, push);
+                // 倒下來（使用者 2026-12-09 第二輪）：原本立在門邊角落的櫃子往旁邊倒，側躺在牆邊、整個擋住門。
+                // 不往房間裡倒：往西倒會橫在水槽、高櫃前的走道上。扶起來＝立回門邊的角落（YardCabinetPushedPos），一步就讓出門洞。
+                var fall = Quaternion.AngleAxis(-90f, Vector3.right);   // 上方往 -z（南）倒（不再斜擺：斜了會擋到側院門前的走道）
+                yard.rotation = fall * yard.rotation;
+                var fb = RB(yard);
+                yard.position += new Vector3(wallIn - fb.max.x, V2Origin.y - fb.min.y, sealB.center.z - fb.center.z);
+                h.YardCabinetLeanRot = yard.rotation;
+                h.YardCabinetLeanPos = yard.position;
+                h.YardCabinet = yard;
+                h.YardCabinetState = 0;
+                h.YardCabinetAnim = 1f;
+                var u = yard.gameObject.AddComponent<LanternUsable>();
+                u.Label = "倒下的櫃子";
+                h.YardCabinetUse = u;
+                Usables.Add(u);
+            }
         }
 
         /// <summary>正式客廳與廚房的互動道具（null＝還沒建，或不是正式布局）。</summary>
@@ -80,6 +160,53 @@ namespace Shepherd.Exploration.Lantern
         }
 
         private static float Along(Bounds b, Vector3 axis) => Mathf.Abs(Vector3.Dot(b.extents, new Vector3(Mathf.Abs(axis.x), Mathf.Abs(axis.y), Mathf.Abs(axis.z))));
+
+        /// <summary>鐵盒放到書櫃頂靠北（靠走廊門那一頭）的空處；原處、搆得到的高度跟著改。</summary>
+        private static void PlaceTinOnBookcase(LanternPickup tin, Transform bookcase)
+        {
+            var bb = RB(bookcase);
+            var tb = RB(tin.transform);
+            // 書櫃頂上有收音機、小檯燈之類的擺設（和書櫃是同一個模型）：用暫時的網格碰撞往下打，
+            // 沿著書櫃長邊找最低（＝沒有擺東西）的那一段，鐵盒放在那裡（一樣低時偏好中間）。
+            var temp = new List<MeshCollider>();
+            foreach (var mf in bookcase.GetComponentsInChildren<MeshFilter>(true))
+                if (mf.sharedMesh != null) { var mc = mf.gameObject.AddComponent<MeshCollider>(); mc.sharedMesh = mf.sharedMesh; temp.Add(mc); }
+            Physics.SyncTransforms();
+            bool alongZ = bb.size.z >= bb.size.x;
+            float half = Mathf.Max(0f, (alongZ ? bb.extents.z : bb.extents.x) - Mathf.Max(tb.extents.x, tb.extents.z) - 0.03f);
+            var spot = new Vector3(bb.center.x, 0f, bb.center.z);
+            float top = bb.max.y, best = float.PositiveInfinity;
+            for (int i = 0; i <= 8; i++)
+            {
+                float k = Mathf.Lerp(-half, half, i / 8f);
+                var p = new Vector3(bb.center.x + (alongZ ? 0f : k), bb.max.y + 0.5f, bb.center.z + (alongZ ? k : 0f));
+                float worst = float.NegativeInfinity;   // 鐵盒底面四個角都要落在平面上
+                foreach (var o in new[] { new Vector2(-1, -1), new Vector2(1, -1), new Vector2(-1, 1), new Vector2(1, 1) })
+                {
+                    var q = p + new Vector3(o.x * tb.extents.x, 0f, o.y * tb.extents.z);
+                    foreach (var hit in Physics.RaycastAll(q, Vector3.down, 2f, ~0, QueryTriggerInteraction.Ignore))
+                        if (hit.collider is MeshCollider mc && temp.Contains(mc)) worst = Mathf.Max(worst, hit.point.y);
+                }
+                if (float.IsNegativeInfinity(worst)) continue;
+                float score = worst + Mathf.Abs(k) * 0.01f;
+                if (score < best) { best = score; top = worst; spot = new Vector3(p.x, 0f, p.z); }
+            }
+            foreach (var mc in temp) Object.DestroyImmediate(mc);
+            // 書櫃的碰撞盒原本連頂上的收音機一起包進去：壓到書櫃頂面，鐵盒才不會埋在碰撞裡瞄不到。
+            foreach (var box in bookcase.GetComponentsInChildren<BoxCollider>(true))
+            {
+                var cb = box.bounds;
+                float sy = Mathf.Abs(box.transform.lossyScale.y);
+                if (cb.max.y <= top + 0.01f || sy < 1e-4f || Vector3.Dot(box.transform.up, Vector3.up) < 0.99f) continue;
+                float cut = (cb.max.y - top) / sy;
+                var size = box.size; size.y = Mathf.Max(0.05f, size.y - cut); box.size = size;
+                var cen = box.center; cen.y -= cut / 2f; box.center = cen;
+            }
+            Physics.SyncTransforms();
+            tin.transform.position += new Vector3(spot.x - tb.center.x, top - tb.min.y + 0.002f, spot.z - tb.center.z);
+            tin.ReachY = RB(tin.transform).min.y;
+            tin.MoveHomeHere();
+        }
 
         public void BuildHomeInteractables()
         {
@@ -203,6 +330,24 @@ namespace Shepherd.Exploration.Lantern
 
                 // ---------- 廚房：灰盒鐵盒（蓋子掀得開，裡面有信封與鑰匙）----------
                 var tin = V2CookieTin;
+                // 使用者 2026-12-09：「找不到鑰匙」——鐵盒從廚房高櫃頂（2 m 高、從地上看不到）搬到客廳風扇旁的矮書櫃上。
+                // 書櫃頂約 1.3 m：成人、青春期拿得到，幼年還是搆不到（要長大才拿得到）。
+                var bookcase = Find("DN_Bookcase");
+                if (tin != null && bookcase != null) PlaceTinOnBookcase(tin, bookcase);
+                // 使用者 2026-12-09：電扇原本塞在走廊門旁的角落（吹不到人）→ 移到電視左邊，朝扶手椅吹；走道不動。
+                var fan = Find("V2Fan");
+                var tvCab = Find("V2TVCabinet");
+                if (fan != null && tvCab != null)
+                {
+                    var fb = RB(fan); var tvb = RB(tvCab);
+                    var at = new Vector3(tvb.max.x + fb.extents.x + 0.18f, fb.min.y, tvb.center.z + 0.08f);
+                    fan.position += new Vector3(at.x - fb.center.x, 0f, at.z - fb.center.z);
+                    var fanAt = Find("DN_Armchair");
+                    var target = fanAt != null ? RB(fanAt).center : at + Vector3.forward;
+                    var d = target - fan.position; d.y = 0f;
+                    fan.rotation = Quaternion.Euler(0f, Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg, 0f);
+                }
+                BuildKitchenCabinets(h);
                 if (tin != null)
                 {
                     var tb = RB(tin.transform);
@@ -474,6 +619,9 @@ namespace Shepherd.Exploration.Lantern
                     h.Armchair.Label = "扶手椅";
                     Usables.Add(h.Armchair);
                 }
+
+                // ---------- 地下室（從廚房地板的活板門下去）----------
+                BuildBasement(h);
             }
             finally { into = saved; }
             Home = h;

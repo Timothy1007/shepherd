@@ -108,7 +108,7 @@ namespace Shepherd.Exploration.Lantern
         private Text tapText, subtitleText;
         private Image subtitleBand;
         /// <summary>畫面下方的字幕（影子殘影、之後的答錄機）；測試用。</summary>
-        public string SubtitleText => subtitleText != null && subtitleText.enabled ? subtitleText.text : CurrentSubtitle();
+        public string SubtitleText => subtitleText != null && subtitleText.enabled ? subtitleText.text : CurrentSubtitle().Length > 0 ? CurrentSubtitle() : Subtitles.Visible;
 
         private string CurrentSubtitle()
         {
@@ -212,6 +212,13 @@ namespace Shepherd.Exploration.Lantern
             Combat.OnMemory = s => Flow.ShowToast(s, 4.5f);
             Flow.ResetState();
             V2 = new LanternV2Puzzles(World, Rig, Cam, Flow, Audio);
+            V2.Say = (who, line) => Subtitles.Say(who, line);   // 改衣店完成的母女回憶：用統一的純文字字幕（§16.4）
+            V2.Reward = amount =>   // 使用者 2026-12-09：開燈、縫紉機完成給一點燈火（大衣不用）
+            {
+                if (!EnergyEnabled || Rig.Energy == null) return;
+                Energy.Gain(amount);
+                Rig.ShowLantern(1.6f);
+            };
             Carry = new LanternCarry(Player, World, Flow, Audio);
             Actions.ReachTop = () => Player.transform.position.y + Player.EyeHeightValue + ReachAboveEye;
             V2.ReachTop = Actions.ReachTop;
@@ -223,6 +230,7 @@ namespace Shepherd.Exploration.Lantern
             SetupEnergy();
             SetupErasure();   // 抹除：進屋門關上後，餐廳裡和艾琳有關的東西開始被抹掉
             SetupDisorder(play);   // 失序值、漂流瓶、回溯點（同樣從門關上後開始）
+            SetupDistortion();   // 錯位：褪色態的漂浮、傾倒、假東西
             Hold = new LanternHold();
             Sandbox = new LanternSandboxRun(World, Player, Hold, Actions, Flow, Audio);
             Market = new LanternMarketRun(World, Player, Sandbox, Flow, Audio, GoTo);
@@ -266,6 +274,7 @@ namespace Shepherd.Exploration.Lantern
             ResetHomeEvents();
             SetupErasure();   // 房子重建了：抹除的東西、漂流瓶、回溯點、錨都重來
             SetupDisorder(Application.isPlaying);
+            SetupDistortion();
             V2.Rebind();
             Market.Bind();
             GoTo("V2Street");
@@ -341,7 +350,9 @@ namespace Shepherd.Exploration.Lantern
             int area = AreaAt(feet);
             // 設計總綱 §16.1（2026-12-07）：普通房門／跨越房間邊界不再改變年齡。
             // 幼年→青春期＝客廳扶手椅的記憶事件；青春期→成人＝廚房杯子的記憶事件（LanternHomeEvents.cs）。
-            if (Age >= MemoryAge.Teen && area == 1 && !World.KitchenYardOpen) World.RevealKitchenYardPassage();   // 青春期以後進廚房：通路慢慢顯現（不等於成年）
+            // 使用者 2026-12-09：通路不再是「青春期進廚房就出現」——要先把倒在門前的櫃子扶起來（LanternPrototypeQA.YardCabinet.cs）。
+            // 沒有正式布局（沒有那座櫃子）時維持舊規則。
+            if (Age >= MemoryAge.Teen && area == 1 && !World.KitchenYardOpen && (World.Home == null || World.Home.YardCabinet == null)) World.RevealKitchenYardPassage();
             World.TickKitchenYardPassage();
             if (jumped || area != 0) lastArea = area;
         }
@@ -627,6 +638,7 @@ namespace Shepherd.Exploration.Lantern
             ResetHomeEvents();
             SetupErasure();
             SetupDisorder(Application.isPlaying);
+            SetupDistortion();
             V2.Rebind();
             Market.Bind();
         }
@@ -761,6 +773,7 @@ namespace Shepherd.Exploration.Lantern
             Cam.backgroundColor = Color.Lerp(Color.black, DaySky, DayLevel);
             Style?.SetDay(DayLevel, indoor);
             ApplyFadedMood(indoor);   // 褪色態：進屋門關上後壓暗＋看不到全景
+            StepDistortion(dt);   // 錯位：跟著失序漂浮／傾倒；提燈照到真的歸位、假的碎掉
         }
 
         public static readonly Color DayIndoorAmbient = new Color(0.58f, 0.56f, 0.53f);
@@ -981,8 +994,8 @@ namespace Shepherd.Exploration.Lantern
             inspectBody = MakeText("InspectBody", font, 25, new Vector2(0, -20), TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f), inspectPanel.transform);
             inspectBody.rectTransform.sizeDelta = new Vector2(660, 420);
             inspectBody.color = new Color(0.2f, 0.15f, 0.1f);
-            Destroy(inspectBody.GetComponent<Shadow>());
-            Destroy(inspectTitle.GetComponent<Shadow>());
+            DestroyImmediate(inspectBody.GetComponent<Shadow>());
+            DestroyImmediate(inspectTitle.GetComponent<Shadow>());
             inspectImage = new GameObject("InspectImage").AddComponent<RawImage>();
             inspectImage.transform.SetParent(inspectPanel.transform, false);
             inspectImage.rectTransform.sizeDelta = new Vector2(600, 450);
@@ -1052,7 +1065,7 @@ namespace Shepherd.Exploration.Lantern
             subtitleBand.enabled = subtitleText.enabled = false;
             // §16.4 純文字字幕：沒有框、底、陰影、描邊；畫面下方中央，和準心下方的 E 提示分開。
             plainSubtitle = MakeText("PlainSubtitle", font, 30, new Vector2(0, 86), TextAnchor.MiddleCenter, new Vector2(0.5f, 0f));
-            Destroy(plainSubtitle.GetComponent<Shadow>());
+            DestroyImmediate(plainSubtitle.GetComponent<Shadow>());
             plainSubtitle.rectTransform.sizeDelta = new Vector2(1500, 96);
             plainSubtitle.horizontalOverflow = HorizontalWrapMode.Wrap;
             plainSubtitle.enabled = false;
@@ -1068,6 +1081,13 @@ namespace Shepherd.Exploration.Lantern
             cursorHintText = MakeText("CursorHint", font, 24, new Vector2(0, -130), TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f));
             cursorHintText.color = new Color(1f, 0.96f, 0.88f, 0.9f);
             cursorHintText.enabled = false;
+            // 使用者 2026-12-09：文字 UI 不要背景（§16.4）——提示、訊息、字幕都只留字本身：沒有底、沒有陰影。
+            foreach (var tx in new[] { promptText, toastText, subtitleText, hintText, cursorHintText })
+            {
+                var sh = tx.GetComponent<Shadow>();
+                if (sh != null) DestroyImmediate(sh);
+            }
+            BuildHud();   // 新的提燈、失序圖示
         }
 
         private Text MakeText(string name, Font font, int size, Vector2 offset, TextAnchor anchor, Vector2 pivot, Transform parent = null)
@@ -1124,6 +1144,9 @@ namespace Shepherd.Exploration.Lantern
             if (seatAnim >= 1f && V2.Seated) V2.BeginSewing();
         }
 
+        /// <summary>測試用：自動測試不建畫面；要檢查畫面圖示時手動建一次。</summary>
+        public void BuildUiForTest() { if (canvasGo == null) BuildUi(); }
+
         private void UpdateUi()
         {
             if (canvasGo == null) return;
@@ -1137,6 +1160,11 @@ namespace Shepherd.Exploration.Lantern
             crosshair.color = Actions.Aimed != null ? new Color(1f, 0.85f, 0.5f, 0.95f)
                 : Actions.Near != null ? new Color(1f, 0.92f, 0.75f, 0.6f + 0.2f * nearPulse) : new Color(1f, 0.95f, 0.85f, 0.55f);
             crosshair.rectTransform.sizeDelta = Actions.Aimed != null ? new Vector2(10, 10) : Actions.Near != null ? new Vector2(8, 8) : new Vector2(6, 6);
+            // 使用者 2026-12-09：舊 UI 拿掉。生命、穩定器能量、擬態錨定、修復進度都是戰鬥原型的東西，正式的新房子／街上不顯示。
+            var feetNow = Player.transform.position;
+            bool formalArea = !World.InAbilitySpace(feetNow);   // 能力測試場（N／M）以外都算正式遊戲
+            healthBack.gameObject.SetActive(!formalArea);
+            energyBack.gameObject.SetActive(!formalArea);
             healthBar.rectTransform.sizeDelta = new Vector2(260f * Combat.Health / LanternCombat.MaxHealth, 0f);
             healthBar.color = Combat.Health < 35f ? new Color(1f, 0.35f, 0.3f, 0.9f) : new Color(0.95f, 0.85f, 0.65f, 0.85f);
             energyBar.rectTransform.sizeDelta = new Vector2(200f * Actions.Energy / LanternActions.MaxEnergy, 0f);
@@ -1145,6 +1173,8 @@ namespace Shepherd.Exploration.Lantern
             float vign = Mathf.Max(Combat.HurtFlash * 0.55f, (1f - Combat.Health / LanternCombat.MaxHealth) * 0.25f);
             hurtOverlay.color = new Color(0.55f, 0f, 0f, Combat.PlayerDown ? 0.75f : vign);
             downText.enabled = Combat.PlayerDown;
+            shieldText.enabled = !formalArea;
+            progressText.enabled = !formalArea;
             progressText.text = Flow.Current == LanternFlow.Phase.Explore ? "修復 " + Flow.Repaired + " / " + Flow.Total + (Combat.MemoriesFound > 0 ? "　記憶碎片 " + Combat.MemoriesFound : "")
                 : "";
             toastText.text = Flow.ToastTimer > 0f ? Flow.Toast : "";
@@ -1166,13 +1196,14 @@ namespace Shepherd.Exploration.Lantern
                 if (!struggleHintShown) { struggleHintShown = true; Flow.ShowToast("（門的另一邊像是有人抵著……連續快按 E，推得比它快才推得開）", 5f); }
             }
             // 提示與訊息的底：跟著字的寬度。
-            promptBack.enabled = !string.IsNullOrEmpty(promptText.text);
-            if (promptBack.enabled) promptBack.rectTransform.sizeDelta = new Vector2(Mathf.Min(1400f, promptText.preferredWidth + 44f), Mathf.Max(40f, promptText.preferredHeight + 14f));
-            toastBack.enabled = !string.IsNullOrEmpty(toastText.text);
-            if (toastBack.enabled) toastBack.rectTransform.sizeDelta = new Vector2(Mathf.Min(1400f, toastText.preferredWidth + 56f), Mathf.Max(46f, toastText.preferredHeight + 16f));
+            // 文字不要背景（§16.4）：提示、訊息、字幕的底都不畫。
+            promptBack.enabled = false;
+            toastBack.enabled = false;
             var sub = CurrentSubtitle();
             subtitleText.text = sub;
-            subtitleBand.enabled = subtitleText.enabled = sub.Length > 0;
+            subtitleText.enabled = sub.Length > 0;
+            subtitleBand.enabled = false;
+            UpdateHud(Time.unscaledDeltaTime);
             plainSubtitle.enabled = Subtitles.Showing && sub.Length == 0;
             if (plainSubtitle.enabled)
             {
@@ -1318,6 +1349,8 @@ namespace Shepherd.Exploration.Lantern
         {
             Shutdown();
             OnDestroyErasure();
+            OnDestroyDistortion();
+            OnDestroyHud();
             OnDestroyDisorder();
             if (inspectClone != null) ArenaArt.Kill(inspectClone.gameObject);
             if (Flow != null) Flow.Destroy();

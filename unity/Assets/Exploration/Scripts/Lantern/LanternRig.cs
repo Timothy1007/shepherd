@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using Shepherd.Battle.UI.Arena;
 using UnityEngine;
 #if SHEPHERD_URP
@@ -449,24 +449,27 @@ namespace Shepherd.Exploration.Lantern
             }
             else Breath = 1f;
             Light.enabled = CurrentRadius > 0.01f;
-            Light.intensity = 0.9f * breathe * Mathf.Clamp01(k) * Mathf.Lerp(1f, 0.35f, fb);
+            float lightLv = Energy != null ? Energy.LightLevel : 1f;
+            Light.intensity = 0.9f * breathe * Mathf.Clamp01(k) * Mathf.Lerp(1f, 0.35f, fb) * lightLv;
             Light.range = Mathf.Max(0.5f, CurrentRadius * 2f);
             Beam.enabled = Light.enabled && PlacedAt == null;
-            Beam.intensity = Mathf.Lerp(0.7f, 2.6f, fb) * breathe * Mathf.Clamp01(k);
+            Beam.intensity = Mathf.Lerp(0.7f, 2.6f, fb) * breathe * Mathf.Clamp01(k) * lightLv;
             Beam.range = CurrentRadius * Mathf.Lerp(NormalShape.x, FocusShape.x, fb) * 1.25f;
             Beam.spotAngle = Mathf.Lerp(95f, 30f, fb);
             Beam.innerSpotAngle = Beam.spotAngle * 0.45f;
-            flame.SetColor("_EmissionColor", new Color(6f, 4.2f, 2.2f) * Mathf.Lerp(0.05f, 1f, Mathf.Clamp01(k)) * Breath);
-            glassMat.SetColor("_EmissionColor", new Color(1.4f, 0.95f, 0.5f) * Mathf.Lerp(0.05f, 1f, Mathf.Clamp01(k)) * Breath);
+            // 燈火有多旺看燈本身（使用者 2026-12-09：燈的 UI 要凸顯燈）：能量越少，火焰和玻璃越暗；光圈不變。
+            float flameLv = Energy != null ? Energy.FlameLevel : 1f;
+            flame.SetColor("_EmissionColor", new Color(6f, 4.2f, 2.2f) * Mathf.Lerp(0.05f, 1f, Mathf.Clamp01(k)) * Breath * flameLv);
+            glassMat.SetColor("_EmissionColor", new Color(1.4f, 0.95f, 0.5f) * Mathf.Lerp(0.05f, 1f, Mathf.Clamp01(k)) * Breath * flameLv);
             // 新版手與提燈：平常垂在畫面外，開關燈或聚光時舉起來（同一個 LanternShown／聚光程度）。
             // 舉燈查看時火苗閃兩下（只有燈本體，房間的光不跟著閃）。
             float sputter = checkT < 0f ? 1f : 1f - 0.45f * CheckBlend * Mathf.Max(0f, Mathf.Sin(checkT * 9.5f)) * Mathf.Max(0f, Mathf.Sin(checkT * 3.1f + 0.4f));
-            if (Model != null) Model.Tick(Camera.transform, player, dt, time, LanternShown, FocusBlend, Mathf.Clamp01(k) * Breath * sputter, CheckBlend, Mathf.Max(0f, checkT));
+            if (Model != null) Model.Tick(Camera.transform, player, dt, time, LanternShown, FocusBlend, Mathf.Clamp01(k) * Breath * sputter * flameLv, CheckBlend, Mathf.Max(0f, checkT));
             if (PlacedGlow != null)
             {
                 if (placedMpb == null) placedMpb = new MaterialPropertyBlock();
                 PlacedGlow.GetPropertyBlock(placedMpb);
-                placedMpb.SetFloat("_Intensity", Mathf.Lerp(0.18f, 1.5f, Mathf.Clamp01(k) * Breath));
+                placedMpb.SetFloat("_Intensity", Mathf.Lerp(0.18f, 1.5f, Mathf.Clamp01(k) * Breath * flameLv));
                 PlacedGlow.SetPropertyBlock(placedMpb);
             }
 

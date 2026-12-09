@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using UnityEngine;
 
 namespace Shepherd.Exploration.Lantern
@@ -122,7 +122,25 @@ namespace Shepherd.Exploration.Lantern
         public bool ShopRepaired { get; private set; }
         public readonly List<string> Notebook = new List<string>();
         public readonly LanternTapJudge Tap = new LanternTapJudge();
+        /// <summary>舊的牆上影子殘影；使用者 2026-12-09 決定拿掉投影、只留文字，所以正式流程不再建立（永遠是 null）。</summary>
         public LanternEcho ShopEcho { get; private set; }
+        /// <summary>說一句字幕（誰、台詞）；由 LanternPrototypeQA 接到統一的純文字字幕（§16.4）。</summary>
+        public System.Action<string, string> Say;
+        /// <summary>完成一件事給燈火（0～1 的量）；由 LanternPrototypeQA 接到提燈能量。</summary>
+        public System.Action<float> Reward;
+        /// <summary>使用者 2026-12-09：「開燈了要給點獎勵，大衣不用，縫衣機也要給一點」。</summary>
+        public const float PowerReward = 0.3f, SewReward = 0.3f;
+        /// <summary>母女回憶已經說出來的台詞數（測試用）。</summary>
+        public int MemoryLinesSaid { get; private set; }
+        public static readonly string[][] ShopMemoryLines =
+        {
+            new[] { "媽媽", "（暫定）站好，別動。" },
+            new[] { "媽媽", "又長高了。" },
+            new[] { "女兒", "媽，你都用看的，不用尺嗎？" },
+            new[] { "媽媽", "我的眼睛比尺準。" },
+            new[] { "女兒", "那明年呢？" },
+            new[] { "媽媽", "明年再改。" },
+        };
         /// <summary>提燈放在縫紉機桌上。</summary>
         public bool LanternPlaced { get; private set; }
         /// <summary>坐在（幼年：爬上）縫紉機前的凳子上。</summary>
@@ -482,7 +500,8 @@ namespace Shepherd.Exploration.Lantern
                 Powered = true;
                 world.V2Powered = true;
                 Note("電來了。燈不再閃了，可是光是冷的，店裡還是灰的。");
-                flow.ShowToast("（電來了，燈穩了下來。光是冷的，店裡還是灰的）", 3.5f);
+                flow.ShowToast("（電來了，燈穩了下來。光是冷的，店裡還是灰的……手裡的燈火旺了一些）", 3.5f);
+                Reward?.Invoke(PowerReward);
             }
             // S2 那件外套：保持平衡 → 取下 → 攤在桌上 → 提燈照，外套打開 → 近看內側的標籤。
             if (Balance.Active)
@@ -535,7 +554,8 @@ namespace Shepherd.Exploration.Lantern
                 {
                     Sewn = true;
                     Note("縫紉機自己動了起來，在布上縫出一筆——像是一個名字的開頭。");
-                    flow.ShowToast(SewAge == 0 ? "（腳都踩痠了。縫紉機終於動了起來……縫出了一筆）" : "（縫紉機動了起來……縫出了一筆）", 3.5f);
+                    flow.ShowToast(SewAge == 0 ? "（腳都踩痠了。縫紉機終於動了起來……縫出了一筆。燈火旺了一些）" : "（縫紉機動了起來……縫出了一筆。燈火旺了一些）", 3.5f);
+                    Reward?.Invoke(SewReward);
                     audio?.Play(LanternAudio.RestoreDone, 0.8f);
                 }
                 else if (tap)
@@ -546,21 +566,7 @@ namespace Shepherd.Exploration.Lantern
             }
             // 店面的事都做完了（不排順序）→ 完成時刻。
             if (!ShopRepaired && Powered && TagRead && Sewn) RepairShop();
-            if (ShopEcho != null)
-            {
-                if (ShopEcho.Armed)
-                {
-                    // 看過去才開始演；太久沒看，再提醒一次。
-                    armedTime += dt;
-                    if (EchoInView()) ShopEcho.Play();
-                    else if (armedTime > 12f && !reminded) { reminded = true; flow.ShowToast("（鏡子旁邊的牆上，好像有人影……）", 4f); }
-                }
-                if (ShopEcho.Playing) ShopEcho.Step(dt, skip);
-            }
         }
-
-        private float armedTime;
-        private bool reminded;
 
         /// <summary>牆上的影子在畫面中間附近、不太遠。</summary>
         public bool EchoInView()
@@ -593,20 +599,11 @@ namespace Shepherd.Exploration.Lantern
             safe.Expand(new Vector3(-0.3f, 0f, -0.3f));
             world.SafeRooms.Add(safe);
             audio?.Play(LanternAudio.RestoreDone, 1f);
-            Note("外套改好了。吊牌上那一行行尺寸，和布上縫出的那一筆對上了。牆上，有兩個人的影子。");
-            flow.ShowToast("（外套改好了……鏡子旁邊的牆上，有影子在動）", 4.5f);
-            armedTime = 0f; reminded = false;
-            ShopEcho = LanternEcho.Create(world.V2Root, world.V2ShopEchoAt, world.V2ShopEchoRot, new[]
-            {
-                new LanternEcho.Beat { T = 0.5f, MotherX = 0.9f, GirlX = -0.35f, MotherPose = 0, GirlPose = 0, Who = "媽媽", Line = "（暫定）站好，別動。" },
-                new LanternEcho.Beat { T = 3.5f, MotherX = 0.25f, GirlX = -0.35f, MotherPose = 1, GirlPose = 0, Who = "媽媽", Line = "又長高了。" },
-                new LanternEcho.Beat { T = 7.0f, MotherX = 0.25f, GirlX = -0.45f, MotherPose = 1, GirlPose = 1, Who = "女兒", Line = "媽，你都用看的，不用尺嗎？" },
-                new LanternEcho.Beat { T = 10.5f, MotherX = 0.35f, GirlX = -0.45f, MotherPose = 0, GirlPose = 1, Who = "媽媽", Line = "我的眼睛比尺準。" },
-                new LanternEcho.Beat { T = 14.0f, MotherX = 0.35f, GirlX = -0.3f, MotherPose = 0, GirlPose = 0, Who = "女兒", Line = "那明年呢？" },
-                new LanternEcho.Beat { T = 17.0f, MotherX = 0.45f, GirlX = -0.3f, MotherPose = 1, GirlPose = 0, Who = "媽媽", Line = "明年再改。" },
-            }, 21f);
-            ShopEcho.Arm();
-            if (!world.Usables.Contains(ShopEcho.Replay)) world.Usables.Add(ShopEcho.Replay);
+            Note("外套改好了。吊牌上那一行行尺寸，和布上縫出的那一筆對上了。耳邊，好像有兩個人在說話。");
+            flow.ShowToast("（外套改好了……耳邊，好像有兩個人在說話）", 3.5f);
+            // 使用者 2026-12-09：拿掉牆壁投影，只留文字——母女的對話用統一的純文字字幕播出（§16.4）。
+            MemoryLinesSaid = 0;
+            foreach (var l in ShopMemoryLines) { Say?.Invoke(l[0], l[1]); MemoryLinesSaid++; }
         }
     }
 }

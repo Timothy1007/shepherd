@@ -403,6 +403,8 @@ namespace Shepherd.Exploration.Lantern
             var h = World.Home;
             if (h == null) { growEye = null; return; }
             BindHomeEvents();
+            StepYardCabinet(dt);
+            StepBasement(dt);
             // 鐵盒在高櫃頂上時，蓋子和裡面的東西也要搆得到高處；拿下來放在別處就不限。
             var tin = World.V2CookieTin;
             if (tin != null)

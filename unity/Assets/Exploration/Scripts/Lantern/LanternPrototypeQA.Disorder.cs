@@ -30,8 +30,16 @@ namespace Shepherd.Exploration.Lantern
         /// </summary>
         public const int AnchorsPerRun = 3;
         public int AnchorsLeft { get; private set; } = AnchorsPerRun;
+        /// <summary>
+        /// 使用者 2026-12-09：拿掉「3 個錨」，改成花燈火——整個遊戲只有一個資源（燈）：照路、照出假的東西、錨定記憶都從這裡出。
+        /// 耗電關掉時（只有自動測試）才回到舊的 3 個錨。
+        /// </summary>
+        public bool AnchorPaysEnergy => EnergyEnabled && Rig != null && Rig.Energy != null;
+        public const float AnchorEnergyCost = 0.25f;
+        /// <summary>這一輪錨定了幾次（看「會不會太頻繁」用）。</summary>
+        public int AnchorsUsed { get; private set; }
         public float Disorder { get; private set; }
-        public sealed class Checkpoint { public string Label; public Vector3 Pos; public float Yaw; public Transform Visual; }
+        public sealed class Checkpoint { public string Label; public Vector3 Pos; public float Yaw; public Transform Visual; public bool NoRest; }
         public readonly List<Checkpoint> Checkpoints = new List<Checkpoint>();
         public Checkpoint LastCheckpoint => Checkpoints.Count > 0 ? Checkpoints[Checkpoints.Count - 1] : null;
         public bool Returning => whiteT >= 0f;
@@ -47,7 +55,7 @@ namespace Shepherd.Exploration.Lantern
 
         private void SetupDisorder(bool play)
         {
-            Disorder = 0f; whiteT = -1f; Checkpoints.Clear(); AnchorsLeft = AnchorsPerRun;
+            Disorder = 0f; whiteT = -1f; Checkpoints.Clear(); AnchorsLeft = AnchorsPerRun; AnchorsUsed = 0;
             if (!ErasureEnabled || World == null) return;
             BuildDriftBottle();
             foreach (var e in Erasables)
@@ -56,6 +64,9 @@ namespace Shepherd.Exploration.Lantern
                 var ee = e;
                 us.Label = e.Label;
                 us.PromptFn = () => ee.Anchored ? "（已經錨定：" + ee.Label + "）"
+                    : AnchorPaysEnergy ? (!ee.Lit ? "（要用提燈照著才能錨定）"
+                        : Energy.Value + 1e-4f < AnchorEnergyCost ? "（燈火不夠，錨不住" + ee.Label + "）"
+                        : "E 錨定" + ee.Label + "（用掉一截燈火）")
                     : AnchorsLeft <= 0 ? "（錨用完了）"
                     : ee.Lit ? "E 錨定" + ee.Label + "（剩 " + AnchorsLeft + " 個錨）" : "（要用提燈照著才能錨定）";
                 us.OnUse = () => AnchorErasable(ee);
@@ -64,27 +75,17 @@ namespace Shepherd.Exploration.Lantern
             UpdateDisorderUi();
         }
 
-        /// <summary>漂流瓶：店門口進來的地方。一開始唯一的回溯點。</summary>
+        /// <summary>
+        /// 漂流瓶：店門口進來的地方，一開始唯一的回溯點。
+        /// 使用者 2026-12-09：漂流瓶是一個「錨點的概念」，不要真的擺一個瓶子在地上——只記住位置，被抹白回來時用字幕說回到哪裡。
+        /// 地上沒有東西，所以這裡也不是「站旁邊失序會降」的休息點（只有錨定回來的東西有那圈暖光、可以休息）。
+        /// </summary>
         private void BuildDriftBottle()
         {
             Transform shop;
             if (!World.Marks.TryGetValue("V2Shop", out shop)) return;
-            var root = new GameObject("QA_DriftBottle").transform;
-            root.SetParent(World.V2Root, false);
-            var right = Vector3.Cross(Vector3.up, shop.forward).normalized;
-            root.position = shop.position + right * 0.7f + shop.forward * 0.3f;
-            root.rotation = Quaternion.Euler(0f, shop.eulerAngles.y + 70f, 0f);
-            // 暫時的灰盒（之後換成正式模型）：躺著的玻璃瓶、軟木塞、裡面一卷紙。
-            var glass = Own(ArenaArt.Mat(new Color(0.55f, 0.75f, 0.72f, 1f), 0.92f, new Color(0.12f, 0.2f, 0.18f)));
-            var cork = Own(ArenaArt.Mat(new Color(0.55f, 0.4f, 0.25f), 0.2f));
-            var paper = Own(ArenaArt.Mat(new Color(0.92f, 0.86f, 0.72f), 0.1f, new Color(0.35f, 0.28f, 0.16f)));
-            ArenaArt.Prim(PrimitiveType.Capsule, root, new Vector3(0f, 0.045f, 0f), new Vector3(0.09f, 0.11f, 0.09f), glass, new Vector3(0f, 0f, 90f), "Glass");
-            ArenaArt.Prim(PrimitiveType.Cylinder, root, new Vector3(0.15f, 0.045f, 0f), new Vector3(0.035f, 0.04f, 0.035f), glass, new Vector3(0f, 0f, 90f), "Neck");
-            ArenaArt.Prim(PrimitiveType.Cylinder, root, new Vector3(0.2f, 0.045f, 0f), new Vector3(0.03f, 0.015f, 0.03f), cork, new Vector3(0f, 0f, 90f), "Cork");
-            ArenaArt.Prim(PrimitiveType.Cylinder, root, new Vector3(0f, 0.045f, 0f), new Vector3(0.035f, 0.07f, 0.035f), paper, new Vector3(0f, 0f, 90f), "Note");
-            var ring = MakeRing(root.position, "QA_BottleRing");
             var f = shop.forward;
-            Checkpoints.Add(new Checkpoint { Label = "漂流瓶", Pos = shop.position, Yaw = Mathf.Atan2(f.x, f.z) * Mathf.Rad2Deg, Visual = ring });
+            Checkpoints.Add(new Checkpoint { Label = "漂流瓶", Pos = shop.position, Yaw = Mathf.Atan2(f.x, f.z) * Mathf.Rad2Deg, Visual = null, NoRest = true });
         }
 
         private T Own<T>(T o) where T : Object { disorderOwned.Add(o); return o; }
@@ -128,8 +129,18 @@ namespace Shepherd.Exploration.Lantern
         /// <summary>錨定一件東西：永遠不再被抹除、失序下降、旁邊變成新的回溯點。</summary>
         public bool AnchorErasable(LanternErasable e)
         {
-            if (e == null || e.Anchored || !e.Lit || AnchorsLeft <= 0) return false;
-            AnchorsLeft--;
+            if (e == null || e.Anchored || !e.Lit) return false;
+            if (AnchorPaysEnergy)
+            {
+                if (!Energy.Spend(AnchorEnergyCost)) { Flow?.ShowToast("（燈火不夠，錨不住" + e.Label + "）", 2f); return false; }
+                AnchorsUsed++;
+                Rig.ShowLantern(1.8f);   // 看得到燈暗了一截
+            }
+            else
+            {
+                if (AnchorsLeft <= 0) return false;
+                AnchorsLeft--;
+            }
             e.Anchor();
             Disorder = Mathf.Max(0f, Disorder - DisorderAnchorDrop);
             // 回溯點：這件東西旁邊、朝玩家那一側的地板（回來時面向它）。
@@ -141,7 +152,8 @@ namespace Shepherd.Exploration.Lantern
             spot.y = Player != null ? Player.transform.position.y : c.y;
             var look = c - spot;
             Checkpoints.Add(new Checkpoint { Label = e.Label, Pos = spot, Yaw = Mathf.Atan2(look.x, look.z) * Mathf.Rad2Deg, Visual = MakeRing(new Vector3(c.x, spot.y, c.z), "QA_AnchorRing_" + e.name) });
-            Flow?.ShowToast("（" + e.Label + "錨定了。這裡成了新的回溯點。還剩 " + AnchorsLeft + " 個錨）", 2.5f);
+            Flow?.ShowToast(AnchorPaysEnergy ? "（" + e.Label + "錨定了。燈火暗了一截；待在這圈暖光旁可以慢慢補回來）"
+                : "（" + e.Label + "錨定了。這裡成了新的回溯點。還剩 " + AnchorsLeft + " 個錨）", 2.5f);
             return true;
         }
 
@@ -155,7 +167,8 @@ namespace Shepherd.Exploration.Lantern
             bool resting = false;
             foreach (var cp in Checkpoints)
             {
-                var v = (cp.Visual != null ? cp.Visual.position : cp.Pos) - p; v.y = 0f;
+                if (cp.NoRest) continue;
+                var v =(cp.Visual != null ? cp.Visual.position : cp.Pos) - p; v.y = 0f;
                 if (v.magnitude < CheckpointRadius) { resting = true; break; }
             }
             if (resting) Disorder = Mathf.Max(0f, Disorder - DisorderRestRate * dt);
@@ -189,7 +202,7 @@ namespace Shepherd.Exploration.Lantern
             seatAnim = 1f;
             Player.Teleport(cp.Pos, cp.Yaw, 0f);
             Rig.Snap();
-            Flow?.ShowToast("（……回過神來，人在" + cp.Label + "旁邊）", 3f);
+            Flow?.ShowToast(cp.NoRest ? "（……回過神來，回到了漂流瓶帶你進來的地方：店門口）" : "（……回過神來，人在" + cp.Label + "旁邊）", 3f);
         }
 
         /// <summary>QA 用：直接觸發 100%（測試與截圖）。</summary>
@@ -229,6 +242,7 @@ namespace Shepherd.Exploration.Lantern
             rt.anchorMin = rt.anchorMax = rt.pivot = Vector2.zero;
             rt.anchoredPosition = new Vector2(24, 90);
             rt.sizeDelta = new Vector2(700, 30);
+            disorderText.enabled = false;   // 使用者 2026-12-09：換成左下角的菱形圖示（Hud.cs）；文字讀數留著給除錯
         }
 
         private Image FullImage(string n, Color c)
@@ -252,12 +266,13 @@ namespace Shepherd.Exploration.Lantern
             vignette.color = new Color(1f, 1f, 1f, Mathf.InverseLerp(30f, 100f, Disorder) * 0.9f);
             whiteout.color = new Color(0.95f, 0.94f, 0.91f, WhiteAmount);
             var cp = LastCheckpoint;
-            disorderText.text = "失序 " + Mathf.RoundToInt(Disorder) + "%　錨 " + AnchorsLeft + "/" + AnchorsPerRun + "　回溯點：" + (cp != null ? cp.Label : "—");
+            // 使用者 2026-12-09：燈和錨的 UI 要重做——能量看燈本身、錨不再有數量，畫面上只剩失序的試玩讀數（之後也會換掉）。
+            disorderText.text = "失序 " + Mathf.RoundToInt(Disorder) + "%" + (AnchorPaysEnergy ? "" : "　錨 " + AnchorsLeft + "/" + AnchorsPerRun) + "　回溯點：" + (cp != null ? cp.Label : "—");
         }
 
         private void ResetDisorder()
         {
-            Disorder = 0f; whiteT = -1f; AnchorsLeft = AnchorsPerRun;
+            Disorder = 0f; whiteT = -1f; AnchorsLeft = AnchorsPerRun; AnchorsUsed = 0;
             for (int i = Checkpoints.Count - 1; i >= 1; i--) { if (Checkpoints[i].Visual != null) { if (Application.isPlaying) Object.Destroy(Checkpoints[i].Visual.gameObject); else Object.DestroyImmediate(Checkpoints[i].Visual.gameObject); } Checkpoints.RemoveAt(i); }
         }
 

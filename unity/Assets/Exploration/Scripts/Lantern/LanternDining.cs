@@ -301,6 +301,10 @@ namespace Shepherd.Exploration.Lantern
             if (sideBulb != null) AddLight("DN_SideLampLight", LightType.Point, sideBulb.position, new Color(1f, 0.74f, 0.48f), 0.8f, 2.4f, false, LightShadows.None);
             foreach (var t in Into.GetComponentsInChildren<Transform>(true))
                 if (t.name == "V2DiningLightBulb" || t.name == "V2DiningLightShade") { var r = t.GetComponent<Renderer>(); if (r != null) r.enabled = false; }
+            // 使用者 2026-12-09：「頭上有個光團，沒有燈」——房間的冷光原本留在藏起來的舊燈泡位置（天花板下、旁邊沒有燈具）。
+            // 改從客廳那盞吊燈的燈罩下面發出來：看得到光是從燈來的，天花板上也不會有一團憑空的亮。
+            foreach (var l in Into.GetComponentsInChildren<Light>(true))
+                if (l.name == "V2DiningLight") l.transform.position = new Vector3(sitPendant.x, H - 1.02f, sitPendant.z);
             // 接觸陰影。
             Blob(table, new Vector2(1.0f, 2.0f), 0f, 0.32f);
             foreach (var c in new[] { chairN1, chairN2, chairS1, pushed })
