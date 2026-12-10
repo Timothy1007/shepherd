@@ -418,10 +418,24 @@ namespace PetProto
                 float t = Mathf.Clamp01(Vector3.Dot(p - a, ab) / len2);
                 float d = (a + ab * t - p).magnitude;
                 float radius = Mathf.Max(r.bounds.extents.x, r.bounds.extents.z) + 0.6f;
-                bool hide = t > 0.02f && d < radius && (p - a).z < 0f;
+                bool hide = t > 0.02f && d < radius;   // 在角色和鏡頭之間（鏡頭那一側）
                 var mode = hide ? UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly : UnityEngine.Rendering.ShadowCastingMode.On;
                 if (r.shadowCastingMode != mode) r.shadowCastingMode = mode;
             }
+        }
+
+        private static readonly int SeeId = Shader.PropertyToID("_PetSee");
+
+        /// <summary>
+        /// 每幀（小區域）：把角色在畫面上的位置交給 shader；擋在前面的樹／小屋只有角色周圍那一圈慢慢變淡（網點），不會整棵消失。
+        /// radius＝0 關掉。
+        /// </summary>
+        public static void SeeThrough(Camera cam, Vector3 player, float radius = 0.13f)
+        {
+            if (cam == null) { Shader.SetGlobalVector(SeeId, Vector4.zero); return; }
+            var focus = player + Vector3.up * 0.8f;
+            var vp = cam.WorldToViewportPoint(focus);
+            Shader.SetGlobalVector(SeeId, new Vector4(vp.x, vp.y, radius, vp.z));
         }
 
         private static void Tree(Transform root, Vector3 p, float s, float yaw, bool a)

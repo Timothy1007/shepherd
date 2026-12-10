@@ -121,9 +121,9 @@ namespace PetProto.Tests
             Assert.Greater(toCam.y, 4f, "鏡頭在上方（拉高）");
             Assert.Less(toCam.z, -4f, "在玩家後方");
             Run(new PetInput { Zoom = 100f }, 1);
-            Assert.AreEqual(PetCameraRig.MinDistance, game.Rig.Distance, 1e-3f);
+            Assert.AreEqual(game.Rig.MinDistance, game.Rig.Distance, 1e-3f);
             Run(new PetInput { Zoom = -100f }, 1);
-            Assert.AreEqual(PetCameraRig.MaxDistance, game.Rig.Distance, 1e-3f);
+            Assert.AreEqual(game.Rig.MaxDistance, game.Rig.Distance, 1e-3f);
             Run(new PetInput { Look = new Vector2(0f, 200f) }, 1);
             Assert.AreEqual(PetCameraRig.DefaultPitch, game.Rig.Pitch, 1e-3f, "角度也固定");
         }

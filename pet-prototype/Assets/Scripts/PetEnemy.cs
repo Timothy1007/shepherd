@@ -45,6 +45,21 @@ namespace PetProto
         public CharacterController Controller { get; private set; }
         public Transform Body { get; private set; }
 
+        /// <summary>變成偏冷的灰（異域裡的失序體沒有顏色）；被打閃白照常。</summary>
+        public void MakeColorless()
+        {
+            var root = Body != null ? Body.gameObject : gameObject;
+            foreach (var r in root.GetComponentsInChildren<Renderer>(true))
+                foreach (var m in r.sharedMaterials)
+                {
+                    if (m == null) continue;
+                    var c = PetRoom.GetColor(m);
+                    float l = c.r * 0.3f + c.g * 0.59f + c.b * 0.11f;
+                    PetRoom.SetColor(m, new Color(l * 0.85f + 0.1f, l * 0.87f + 0.1f, l * 0.95f + 0.14f, c.a));
+                }
+            flash = new PetFlash(root);
+        }
+
         /// <summary>家（閒晃中心）、所屬聚落（沒有＝野生或小房間）、地盤半徑。</summary>
         public Vector3 Home { get; private set; }
         public PetCamp Camp { get; private set; }

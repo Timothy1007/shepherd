@@ -69,7 +69,7 @@ namespace PetProto
                 if (ToScreen(cam, at, out var sp))
                     Shadow(new Rect(sp.x - 30f, sp.y - 20f, 60f, 40f), "▼", new Color(1f, 0.3f, 0.25f), sBig);
             }
-            if (!World.Plate.Pressed) WorldLabel(cam, World.Plate.Center + Vector3.up * 0.6f, "壓力板", new Color(1f, 0.85f, 0.4f));
+            if (!IsGlade && !World.Plate.Pressed) WorldLabel(cam, World.Plate.Center + Vector3.up * 0.6f, "壓力板", new Color(1f, 0.85f, 0.4f));
             foreach (var c in World.Crates)
                 if (!c.Opened) WorldLabel(cam, c.Pos + Vector3.up * 1.4f, c.Big ? "大物資箱" : "物資箱", new Color(0.85f, 0.95f, 1f));
             if (Cleared && !IsWorld) WorldLabel(cam, World.ExitPos + Vector3.up * 2.6f, "出口", new Color(0.5f, 1f, 0.6f));
@@ -131,6 +131,8 @@ namespace PetProto
             Panel(new Rect(12f, H - 66f, 900f, 54f));
             Shadow(new Rect(22f, H - 62f, 1400f, 22f), "提燈會自動對打你的怪放光球（連中 3 下會暈）　左鍵點地面 走過去（按住＝跟著滑鼠）　點怪＝提燈優先打牠　點石頭／箱子 撿／開　拿著東西＝丟　WASD 也能走　空白鍵 閃避（朝滑鼠）", Color.white, sText);
             Shadow(new Rect(22f, H - 38f, 880f, 22f), "右鍵 點怪＝" + PetCompanion.Name + "去咬、點壓力板＝去站　E 撿起／放下／救" + PetCompanion.Name + "　按住 E 開箱　Q 叫回來　滾輪 遠近　R 重來", Color.white, sText);
+
+            if (IsGlade) DrawRealmHud(cam, W, H);
 
             // ── 結束 ──
             if (Won || Lost)

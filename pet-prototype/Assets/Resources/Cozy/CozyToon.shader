@@ -14,6 +14,10 @@ Shader "PetProto/CozyToon"
         _EmitBoost ("Emissive Boost", Float) = 1.0
         _Flash ("Flash", Range(0,1)) = 0
         _FlashColor ("Flash Color", Color) = (1,1,1,1)
+        _Wind ("Wind (樹＝0.02，0＝不動)", Float) = 0
+        _VoidImmune ("Void Immune (角色＝1，不會失色)", Float) = 0
+        _SeeThrough ("See Through (樹、小屋＝1：擋住角色時那一圈變淡)", Float) = 0
+        _Realm ("Realm (1＝只存在現實：異域裡要燈照到才看得到；2＝只存在異域：燈一照就消失)", Float) = 0
     }
     SubShader
     {
@@ -32,7 +36,19 @@ Shader "PetProto/CozyToon"
             half _EmitBoost;
             half _Flash;
             half4 _FlashColor;
+            half _Wind;
+            half _VoidImmune;
+            half _SeeThrough;
+            half _Realm;
         CBUFFER_END
+        #include "PetVoid.hlsl"
+
+        float3 PetObjectWind(float3 ws)
+        {
+            if (_Wind <= 0) return ws;
+            float originY = GetObjectToWorldMatrix()._m13;
+            return ws + PetWind(ws, max(0, ws.y - originY), _Wind);
+        }
         ENDHLSL
 
         Pass
@@ -63,18 +79,21 @@ Shader "PetProto/CozyToon"
             Varyings vert(Attributes v)
             {
                 Varyings o;
-                VertexPositionInputs p = GetVertexPositionInputs(v.positionOS.xyz);
-                o.positionCS = p.positionCS;
-                o.positionWS = p.positionWS;
+                float3 ws = PetObjectWind(TransformObjectToWorld(v.positionOS.xyz));
+                o.positionCS = TransformWorldToHClip(ws);
+                o.positionWS = ws;
                 o.normalWS = TransformObjectToWorldNormal(v.normalOS);
                 o.color = half4(SRGBToLinear(v.color.rgb), v.color.a);
-                o.fog = ComputeFogFactor(p.positionCS.z);
+                o.fog = ComputeFogFactor(o.positionCS.z);
                 return o;
             }
 
             half4 frag(Varyings i) : SV_Target
             {
-                half3 albedo = i.color.rgb * _Tint.rgb;
+                PetSeeThroughClip(i.positionWS, i.positionCS, _SeeThrough);
+                PetRealmClip(i.positionWS, i.positionCS, _Realm);
+                half vm = PetVoidMask(i.positionWS) * (1 - _VoidImmune);
+                half3 albedo = PetVoidDesat(i.color.rgb * _Tint.rgb, vm);
                 float3 n = normalize(i.normalWS);
                 float3 v = normalize(GetWorldSpaceViewDir(i.positionWS));
 
@@ -107,8 +126,11 @@ Shader "PetProto/CozyToon"
                     }
                 #endif
 
-                half rim = pow(1 - saturate(dot(n, v)), 3) * _RimStrength * (0.4 + 0.6 * lit);
+                half rim = pow(1 - saturate(dot(n, v)), 3) * _RimStrength * (0.4 + 0.6 * lit) * (1 - vm * 0.7);
                 col += _RimColor.rgb * rim;
+                // 異域邊界：一圈淡淡的冷光。
+                half edge = vm * (1 - vm) * 4;
+                col += half3(0.55, 0.6, 0.85) * edge * 0.12;
 
                 // alpha 0 = 自己發光
                 half emit = 1 - i.color.a;
@@ -133,7 +155,7 @@ Shader "PetProto/CozyToon"
             struct A { float4 positionOS : POSITION; float3 normalOS : NORMAL; };
             float4 vert(A v) : SV_POSITION
             {
-                float3 ws = TransformObjectToWorld(v.positionOS.xyz);
+                float3 ws = PetObjectWind(TransformObjectToWorld(v.positionOS.xyz));
                 float3 nws = TransformObjectToWorldNormal(v.normalOS);
                 float4 cs = TransformWorldToHClip(ApplyShadowBias(ws, nws, _LightDirection));
                 #if UNITY_REVERSED_Z

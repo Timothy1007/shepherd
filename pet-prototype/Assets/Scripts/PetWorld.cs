@@ -79,6 +79,8 @@ namespace PetProto
         public (Vector3 pos, bool big)[] Crates;
         /// <summary>true＝小房間（北牆上的出口門）；false＝大地圖（撤離點由 PetMap 蓋）。</summary>
         public bool ArenaExitDoor;
+        /// <summary>true＝這張地圖沒有機關（小區域樣品）：壓力板、柵門建好但藏起來。</summary>
+        public bool Hidden;
 
         public static PetWorldLayout Arena => new PetWorldLayout
         {
@@ -106,12 +108,12 @@ namespace PetProto
             var plateMat = PetRoom.Mat("Plate", new Color(0.95f, 0.75f, 0.2f));
             var rim = PetRoom.Mat("PlateRim", new Color(0.2f, 0.2f, 0.22f));
             var cable = PetRoom.Mat("Cable", new Color(0.25f, 0.25f, 0.27f));
-            PetRoom.Part(root, PrimitiveType.Cylinder, L.Plate + Vector3.up * 0.01f, new Vector3(2.3f, 0.01f, 2.3f), rim);
+            var rimGo = PetRoom.Part(root, PrimitiveType.Cylinder, L.Plate + Vector3.up * 0.01f, new Vector3(2.3f, 0.01f, 2.3f), rim);
             var plate = PetRoom.Part(root, PrimitiveType.Cylinder, L.Plate + Vector3.up * 0.05f, new Vector3(2f, 0.03f, 2f), plateMat).transform;
             var b = L.Gate + new Vector3(0f, 0.02f, -0.3f);
             var a = L.Plate + Vector3.up * 0.02f + PetPhys.Flat(b - L.Plate).normalized * 1.1f;
             var mid = (a + b) / 2f; var dir = b - a;
-            PetRoom.Part(root, PrimitiveType.Cube, mid, new Vector3(0.12f, 0.02f, dir.magnitude), cable, Quaternion.LookRotation(dir).eulerAngles);
+            var cableGo = PetRoom.Part(root, PrimitiveType.Cube, mid, new Vector3(0.12f, 0.02f, dir.magnitude), cable, Quaternion.LookRotation(dir).eulerAngles);
             w.Plate = new PetPlate { Center = L.Plate, Visual = plate, Mat = plateMat, CableMat = cable };
 
             // 柵門（往地下降下去打開）。
@@ -128,6 +130,11 @@ namespace PetProto
                 Inside = new Bounds(L.Gate + new Vector3(0.1f, 1f, 1.85f), new Vector3(4.7f, 3f, 3.4f)),
                 Doorway = new Bounds(L.Gate + new Vector3(0f, 1f, 0f), new Vector3(1.8f, 3f, 1.6f)),
             };
+
+            if (L.Hidden)
+            {
+                rimGo.SetActive(false); plate.gameObject.SetActive(false); cableGo.SetActive(false); gate.SetActive(false);
+            }
 
             w.Crates = new PetCrate[L.Crates.Length];
             for (int i = 0; i < L.Crates.Length; i++) w.Crates[i] = MakeCrate(root, L.Crates[i].pos, L.Crates[i].big);

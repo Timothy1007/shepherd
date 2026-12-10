@@ -7,6 +7,8 @@ namespace PetProto
     {
         /// <summary>移動（WASD）：x＝畫面左右、y＝畫面上下。</summary>
         public Vector2 Move;
+        /// <summary>F：提燈開／關（異域裡照出現實）。</summary>
+        public bool Light;
         /// <summary>（固定鏡頭後不再使用）</summary>
         public Vector2 Look;
         /// <summary>這一幀按下閃避（空白鍵）。</summary>

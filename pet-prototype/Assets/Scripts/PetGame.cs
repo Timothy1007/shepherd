@@ -57,7 +57,20 @@ namespace PetProto
             if (FindObjectOfType<PetGame>() != null) return;
             var oldGround = GameObject.Find("Ground");
             if (oldGround != null) oldGround.SetActive(false);   // 場景裡原本的空地板（被地圖取代）
-            CreateWorld(true);
+            CreateGlade(true);
+        }
+
+        /// <summary>true＝小區域樣品（小屋＋森林＋異域）；按 Play 進來的就是這個。</summary>
+        public bool IsGlade { get; private set; }
+
+        /// <summary>小區域樣品（也算大地圖模式：聚落、野生動物、地名照常運作，只是沒有撤離和機關）。</summary>
+        public static PetGame CreateGlade(bool useMainCamera)
+        {
+            var game = new GameObject("PetGame").AddComponent<PetGame>();
+            game.IsWorld = true;
+            game.IsGlade = true;
+            game.Build(useMainCamera);
+            return game;
         }
 
         /// <summary>true＝半開放大地圖（正式玩）；false＝小房間測試場（三波怪）。</summary>
@@ -94,9 +107,10 @@ namespace PetProto
             Vector3 start;
             if (IsWorld)
             {
-                Map = PetMap.Build(transform);
+                Map = IsGlade ? PetGlade.Build(transform) : PetMap.Build(transform);
                 Room = transform.Find("Map");
                 World = PetWorld.Build(Room, Map.World);
+                if (IsGlade) InitRealm();
                 start = Map.PlayerStart;
             }
             else
@@ -150,6 +164,12 @@ namespace PetProto
             Pet.Body = body;
             body.localScale = Vector3.one * (PetCompanion.BodyRadius * 2f);
             Pet.PopTo(start + new Vector3(1.3f, PetCompanion.HoverHeight, -0.9f));
+            // 主角、毛球、提燈走進異域也不會失色。
+            foreach (var t in new[] { pgo.transform, cgo.transform, Lantern != null ? Lantern.transform : null })
+                if (t != null)
+                    foreach (var r in t.GetComponentsInChildren<Renderer>(true))
+                        foreach (var m in r.sharedMaterials)
+                            if (m != null && m.HasProperty("_VoidImmune")) m.SetFloat("_VoidImmune", 1f);
 
             lockRing = PetRoom.Part(transform, PrimitiveType.Cylinder, Vector3.zero, new Vector3(1.9f, 0.01f, 1.9f), PetRoom.Mat("LockRing", new Color(1f, 0.2f, 0.15f))).transform;
             lockRing.gameObject.SetActive(false);
@@ -166,7 +186,12 @@ namespace PetProto
                 {
                     var camp = new PetCamp { Name = def.Name, Center = def.Center, Radius = def.Radius };
                     Camps.Add(camp);
-                    foreach (var m in def.Members) SpawnEnemy(m.kind, m.pos, true).SetCamp(camp);
+                    foreach (var m in def.Members)
+                    {
+                        var e = SpawnEnemy(m.kind, m.pos, true);
+                        e.SetCamp(camp);
+                        if (IsGlade) e.MakeColorless();   // 異域裡的失序體沒有顏色
+                    }
                 }
                 foreach (var g in Map.Grazers) SpawnEnemy(EnemyKind.Grazer, g, true).SetWild(8f);
             }
@@ -188,11 +213,14 @@ namespace PetProto
             cam.nearClipPlane = 0.2f;
             PetLook.Setup(transform, cam);
             Rig = new PetCameraRig { Camera = cam, Target = Player.transform, Yaw = 0f };
+            if (IsGlade) Rig.UseDioramaView();
             Rig.Snap();
             Rig.Follow(0f);
             Physics.SyncTransforms();
 
-            if (IsWorld)
+            if (IsGlade)
+                Banner("東北高台上的「異域」失去了顏色。提燈會照出現實（F 開關燈）：找回 2 樣屬於這裡的東西，放回原位", 12f);
+            else if (IsWorld)
                 Banner("探索地圖：開物資箱、打怪收集材料，到北邊綠色撤離點站 " + ExtractTime.ToString("0") + " 秒撤離。深色地面＝怪物的地盤", 9f);
             else if (AutoWaves)
             {
@@ -208,7 +236,7 @@ namespace PetProto
             if (Input.GetMouseButtonDown(1) && !Player.Dead && !Won) ClickScreen(Input.mousePosition);
             if (Input.GetKeyDown(KeyCode.R))
             {
-                if (IsWorld) CreateWorld(true); else Create(true, AutoWaves);
+                if (IsGlade) CreateGlade(true); else if (IsWorld) CreateWorld(true); else Create(true, AutoWaves);
                 Destroy(gameObject);
                 enabled = false;
                 return;
@@ -221,6 +249,7 @@ namespace PetProto
                 Grab = Input.GetKeyDown(KeyCode.E),
                 GrabHeld = Input.GetKey(KeyCode.E),
                 Call = Input.GetKeyDown(KeyCode.Q),
+                Light = Input.GetKeyDown(KeyCode.F),
                 Primary = Input.GetMouseButtonDown(0),
                 PrimaryHeld = Input.GetMouseButton(0),
             };
@@ -273,6 +302,7 @@ namespace PetProto
             else if (Order != ClickOrder.None) Player.FacePoint = null;
             else Player.FacePoint = input.HasAim ? input.Aim : (Vector3?)null;
             Player.Step(dt, control ? move : Vector3.zero, control && input.Dodge);
+            if (IsGlade) StepRealm(dt, input, control);
             if (Locked != null && !Locked.Active) Locked = null;
             AimPoint = input.HasAim ? input.Aim : (Vector3?)null;
             UpdateMoveMarker();
@@ -313,7 +343,8 @@ namespace PetProto
             if (Locked != null) lockRing.position = Locked.transform.position + Vector3.up * 0.04f;
             if (Player.Dead && !Lost) { Lost = true; Banner(IsWorld && Materials > 0 ? "你倒下了，" + Materials + " 個材料全部掉了　按 R 重來" : "你倒下了　按 R 重來", 999f); }
             Rig.Follow(dt);
-            if (IsWorld && Rig.Camera != null) PetMap.FadeOccluders(Player.transform.position, Rig.Camera.transform.position);
+            if (IsGlade && Rig.Camera != null) PetMap.SeeThrough(Rig.Camera, Player.transform.position);
+            else if (IsWorld && Rig.Camera != null) PetMap.FadeOccluders(Player.transform.position, Rig.Camera.transform.position);
         }
 
         // ───────── 互動（E）─────────

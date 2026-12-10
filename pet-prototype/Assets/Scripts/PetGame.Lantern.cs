@@ -50,7 +50,7 @@ namespace PetProto
         {
             if (Focus != null && !Focus.Active) Focus = null;
             LanternCd = Mathf.Max(0f, LanternCd - dt);
-            if (control && LanternCd <= 0f && Player.Carrying == null && !Player.Dodging)
+            if (control && LanternCd <= 0f && Player.Carrying == null && !Player.Dodging && LanternMayFire())
             {
                 var t = LanternTarget();
                 if (t != null) FireOrb(t);
@@ -79,6 +79,7 @@ namespace PetProto
             var aim = target.transform.position + Vector3.up * 0.8f - from;
             orbs.Add(new Orb { Pos = from, Dir = aim.normalized, Target = target, Vis = vis, Life = 1.5f });
             if (Lantern != null) Lantern.OnFire(aim);
+            OnLanternFired();
             Player.Cozy?.Cast();
         }
 
