@@ -1,0 +1,179 @@
+// 溫馨卡通 shader：顏色來自頂點色（Blender 畫好的），兩階明暗＋偏冷的影子＋柔和輪廓光。
+// 頂點色的 alpha = 0 表示「自己發光、不受光」（眼睛、高光、提燈的燈罩）。
+Shader "PetProto/CozyToon"
+{
+    Properties
+    {
+        _Tint ("Tint", Color) = (1,1,1,1)
+        [HideInInspector] _Color ("Color (舊程式讀寫用，不影響畫面)", Color) = (1,1,1,1)
+        _ShadowColor ("Shadow Color", Color) = (0.62, 0.6, 0.78, 1)
+        _ShadeEdge ("Shade Edge", Range(-1,1)) = 0.05
+        _ShadeSoft ("Shade Softness", Range(0.001,0.5)) = 0.08
+        _RimColor ("Rim Color", Color) = (1, 0.96, 0.88, 1)
+        _RimStrength ("Rim Strength", Range(0,1)) = 0.22
+        _EmitBoost ("Emissive Boost", Float) = 1.0
+        _Flash ("Flash", Range(0,1)) = 0
+        _FlashColor ("Flash Color", Color) = (1,1,1,1)
+    }
+    SubShader
+    {
+        Tags { "RenderType"="Opaque" "RenderPipeline"="UniversalPipeline" "Queue"="Geometry" }
+
+        HLSLINCLUDE
+        #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+        CBUFFER_START(UnityPerMaterial)
+            half4 _Tint;
+            half4 _Color;
+            half4 _ShadowColor;
+            half _ShadeEdge;
+            half _ShadeSoft;
+            half4 _RimColor;
+            half _RimStrength;
+            half _EmitBoost;
+            half _Flash;
+            half4 _FlashColor;
+        CBUFFER_END
+        ENDHLSL
+
+        Pass
+        {
+            Name "ForwardLit"
+            Tags { "LightMode"="UniversalForward" }
+            Cull Back
+            HLSLPROGRAM
+            #pragma vertex vert
+            #pragma fragment frag
+            #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
+            #pragma multi_compile _ _ADDITIONAL_LIGHTS_VERTEX _ADDITIONAL_LIGHTS
+            #pragma multi_compile_fragment _ _SHADOWS_SOFT
+            #pragma multi_compile_fragment _ _SCREEN_SPACE_OCCLUSION
+            #pragma multi_compile_fog
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+
+            struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; half4 color : COLOR; };
+            struct Varyings
+            {
+                float4 positionCS : SV_POSITION;
+                float3 positionWS : TEXCOORD0;
+                float3 normalWS : TEXCOORD1;
+                half4 color : COLOR;
+                half fog : TEXCOORD2;
+            };
+
+            Varyings vert(Attributes v)
+            {
+                Varyings o;
+                VertexPositionInputs p = GetVertexPositionInputs(v.positionOS.xyz);
+                o.positionCS = p.positionCS;
+                o.positionWS = p.positionWS;
+                o.normalWS = TransformObjectToWorldNormal(v.normalOS);
+                o.color = half4(SRGBToLinear(v.color.rgb), v.color.a);
+                o.fog = ComputeFogFactor(p.positionCS.z);
+                return o;
+            }
+
+            half4 frag(Varyings i) : SV_Target
+            {
+                half3 albedo = i.color.rgb * _Tint.rgb;
+                float3 n = normalize(i.normalWS);
+                float3 v = normalize(GetWorldSpaceViewDir(i.positionWS));
+
+                float4 sc = TransformWorldToShadowCoord(i.positionWS);
+                Light L = GetMainLight(sc);
+                half ndl = dot(n, L.direction);
+                half lit = smoothstep(_ShadeEdge - _ShadeSoft, _ShadeEdge + _ShadeSoft, ndl);
+                half sh = smoothstep(0.35, 0.65, L.shadowAttenuation);
+                lit *= sh;
+
+                #if defined(_SCREEN_SPACE_OCCLUSION)
+                    float2 suv = GetNormalizedScreenSpaceUV(i.positionCS);
+                    AmbientOcclusionFactor ao = GetScreenSpaceAmbientOcclusion(suv);
+                    half occ = ao.indirectAmbientOcclusion;
+                #else
+                    half occ = 1;
+                #endif
+
+                half3 ambient = SampleSH(n) * occ;
+                half3 shadowTint = lerp(_ShadowColor.rgb, half3(1,1,1), lit);
+                half3 col = albedo * (L.color * shadowTint * lerp(0.5, 0.82, lit) + ambient * 0.32);
+
+                #if defined(_ADDITIONAL_LIGHTS)
+                    uint count = GetAdditionalLightsCount();
+                    for (uint li = 0; li < count; li++)
+                    {
+                        Light a = GetAdditionalLight(li, i.positionWS);
+                        half d = saturate(dot(n, a.direction) * 0.5 + 0.5);
+                        col += albedo * a.color * a.distanceAttenuation * d;
+                    }
+                #endif
+
+                half rim = pow(1 - saturate(dot(n, v)), 3) * _RimStrength * (0.4 + 0.6 * lit);
+                col += _RimColor.rgb * rim;
+
+                // alpha 0 = 自己發光
+                half emit = 1 - i.color.a;
+                col = lerp(col, albedo * _EmitBoost, emit);
+                col = lerp(col, _FlashColor.rgb, _Flash);
+                col = MixFog(col, i.fog);
+                return half4(col, 1);
+            }
+            ENDHLSL
+        }
+
+        Pass
+        {
+            Name "ShadowCaster"
+            Tags { "LightMode"="ShadowCaster" }
+            ZWrite On ZTest LEqual ColorMask 0 Cull Back
+            HLSLPROGRAM
+            #pragma vertex vert
+            #pragma fragment frag
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+            float3 _LightDirection;
+            struct A { float4 positionOS : POSITION; float3 normalOS : NORMAL; };
+            float4 vert(A v) : SV_POSITION
+            {
+                float3 ws = TransformObjectToWorld(v.positionOS.xyz);
+                float3 nws = TransformObjectToWorldNormal(v.normalOS);
+                float4 cs = TransformWorldToHClip(ApplyShadowBias(ws, nws, _LightDirection));
+                #if UNITY_REVERSED_Z
+                    cs.z = min(cs.z, UNITY_NEAR_CLIP_VALUE);
+                #else
+                    cs.z = max(cs.z, UNITY_NEAR_CLIP_VALUE);
+                #endif
+                return cs;
+            }
+            half4 frag() : SV_Target { return 0; }
+            ENDHLSL
+        }
+
+        Pass
+        {
+            Name "DepthOnly"
+            Tags { "LightMode"="DepthOnly" }
+            ZWrite On ColorMask R Cull Back
+            HLSLPROGRAM
+            #pragma vertex vert
+            #pragma fragment frag
+            struct A { float4 positionOS : POSITION; };
+            float4 vert(A v) : SV_POSITION { return TransformObjectToHClip(v.positionOS.xyz); }
+            half frag() : SV_Target { return 0; }
+            ENDHLSL
+        }
+
+        Pass
+        {
+            Name "DepthNormals"
+            Tags { "LightMode"="DepthNormals" }
+            ZWrite On Cull Back
+            HLSLPROGRAM
+            #pragma vertex vert
+            #pragma fragment frag
+            struct A { float4 positionOS : POSITION; float3 normalOS : NORMAL; };
+            struct V { float4 positionCS : SV_POSITION; float3 n : TEXCOORD0; };
+            V vert(A v) { V o; o.positionCS = TransformObjectToHClip(v.positionOS.xyz); o.n = TransformObjectToWorldNormal(v.normalOS); return o; }
+            half4 frag(V i) : SV_Target { return half4(NormalizeNormalPerPixel(i.n), 0); }
+            ENDHLSL
+        }
+    }
+}

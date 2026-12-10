@@ -1,0 +1,643 @@
+﻿using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+namespace PetProto
+{
+    /// <summary>
+    /// 原型的進入點：打開 PetPrototype 場景按 Play，就會自動蓋出房間、玩家、寵物、鏡頭，4 秒後第 1 波怪出現。
+    /// 一趟：三波怪 → 走到發光的出口。核心：你丟東西／引誘衝撞怪撞牆，製造「破綻」；毛球咬破綻中的怪傷害加倍。
+    /// 操作見 PetGame.Hud.cs 左下角的說明。
+    /// </summary>
+    public sealed partial class PetGame : MonoBehaviour
+    {
+        public const float ZoomSensitivity = 8f;
+        public const int WaveCount = 3;
+        public const float FirstWaveDelay = 4f, BreakTime = 5f;
+        public const float PickupReach = 1.6f, ReviveReach = 2.2f;
+        public const float SmallCrateHeal = 40f, BigCratePetHp = 20f;
+
+        private static readonly EnemyKind[][] WavePlan =
+        {
+            new[] { EnemyKind.Charger, EnemyKind.Charger },
+            new[] { EnemyKind.Spitter, EnemyKind.Spitter, EnemyKind.Charger },
+            new[] { EnemyKind.Charger, EnemyKind.Charger, EnemyKind.Spitter, EnemyKind.Spitter },
+        };
+
+        public PetPlayer Player { get; private set; }
+        public PetCompanion Pet { get; private set; }
+        public PetLantern Lantern { get; private set; }
+        public PetCameraRig Rig { get; private set; }
+        public Transform Room { get; private set; }
+        public PetWorld World { get; private set; }
+        public readonly List<PetEnemy> Enemies = new List<PetEnemy>();
+        public readonly List<PetProp> Props = new List<PetProp>();
+        private readonly List<PetSpit> spits = new List<PetSpit>();
+        private readonly List<(Transform t, float age, float radius)> booms = new List<(Transform, float, float)>();
+
+        public bool AutoWaves { get; private set; }
+        public int Wave { get; private set; }
+        public bool WaveActive { get; private set; }
+        public bool Cleared { get; private set; }
+        public bool Won { get; private set; }
+        public bool Lost { get; private set; }
+        public int Kills { get; private set; }
+        public float Clock { get; private set; }
+        public string Prompt { get; private set; }
+        public PetCrate CrateInRange { get; private set; }
+        public bool AnyActiveEnemy { get { foreach (var e in Enemies) if (e.Active) return true; return false; } }
+        /// <summary>有怪正在打（聚落被惹到、草食獸生氣）。毛球沒在打仗時回血比較快。</summary>
+        public bool AnyFighting { get { foreach (var e in Enemies) if (e.Active && e.Aggro) return true; return false; } }
+        private float waveTimer;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        private static void Boot()
+        {
+            if (SceneManager.GetActiveScene().name != "PetPrototype") return;
+            if (FindObjectOfType<PetGame>() != null) return;
+            var oldGround = GameObject.Find("Ground");
+            if (oldGround != null) oldGround.SetActive(false);   // 場景裡原本的空地板（被地圖取代）
+            CreateWorld(true);
+        }
+
+        /// <summary>true＝半開放大地圖（正式玩）；false＝小房間測試場（三波怪）。</summary>
+        public bool IsWorld { get; private set; }
+        public PetMap.Layout Map { get; private set; }
+        public readonly List<PetCamp> Camps = new List<PetCamp>();
+        /// <summary>這一趟收集到的材料（物資箱、打怪）；撤離才算數，倒下就掉光。</summary>
+        public int Materials { get; private set; }
+        public const float ExtractTime = 3f;
+        public float ExtractProgress { get; private set; }
+
+        /// <summary>小房間測試場。</summary>
+        /// <param name="useMainCamera">true＝用場景裡的主鏡頭；false＝自己建一個（測試用）。</param>
+        /// <param name="autoWaves">true＝自動出三波怪；false＝不出怪（測試自己放）。</param>
+        public static PetGame Create(bool useMainCamera, bool autoWaves = true)
+        {
+            var game = new GameObject("PetGame").AddComponent<PetGame>();
+            game.AutoWaves = autoWaves;
+            game.Build(useMainCamera);
+            return game;
+        }
+
+        /// <summary>半開放大地圖（按 Play 進來的就是這個）。</summary>
+        public static PetGame CreateWorld(bool useMainCamera)
+        {
+            var game = new GameObject("PetGame").AddComponent<PetGame>();
+            game.IsWorld = true;
+            game.Build(useMainCamera);
+            return game;
+        }
+
+        private void Build(bool useMainCamera)
+        {
+            Vector3 start;
+            if (IsWorld)
+            {
+                Map = PetMap.Build(transform);
+                Room = transform.Find("Map");
+                World = PetWorld.Build(Room, Map.World);
+                start = Map.PlayerStart;
+            }
+            else
+            {
+                Room = PetRoom.Build(transform);
+                World = PetWorld.Build(Room, PetWorldLayout.Arena);
+                start = PetRoom.PlayerStart;
+            }
+
+
+            // 玩家：膠囊身體＋一個「鼻子」看得出面向。
+            var pgo = new GameObject("Player");
+            pgo.transform.SetParent(transform, false);
+            pgo.AddComponent<CharacterController>();
+            Player = pgo.AddComponent<PetPlayer>();
+            Player.Init();
+            var pbody = new GameObject("Body").transform;
+            pbody.SetParent(pgo.transform, false);
+            Player.Cozy = PetCozyHero.Create(pbody);
+            if (Player.Cozy == null) Player.Visual = PetKnight.Create(pbody);
+            if (Player.Cozy == null && Player.Visual == null)
+            {
+                PetRoom.Part(pbody, PrimitiveType.Capsule, new Vector3(0f, 0.9f, 0f), new Vector3(0.8f, 0.9f, 0.8f), PetRoom.Mat("Player", new Color(0.2f, 0.62f, 0.55f)));
+                PetRoom.Part(pbody, PrimitiveType.Cube, new Vector3(0f, 1.35f, 0.38f), new Vector3(0.3f, 0.16f, 0.2f), PetRoom.Mat("PlayerFace", new Color(0.12f, 0.3f, 0.28f)));
+            }
+            Player.Body = pbody;
+            Player.Teleport(start, 0f);
+            Lantern = PetLantern.Create(transform, Player);
+
+            // 寵物：圓滾滾的身體、兩個耳朵、兩隻眼睛（飄在離地一點的地方）。
+            var cgo = new GameObject("Pet");
+            cgo.transform.SetParent(transform, false);
+            Pet = cgo.AddComponent<PetCompanion>();
+            Pet.Player = Player;
+            Pet.Game = this;
+            var bodyMat = PetRoom.Mat("Pet", new Color(0.98f, 0.74f, 0.42f));
+            var body = new GameObject("Body").transform;
+            body.SetParent(cgo.transform, false);
+            // 自己做的毛球（Blender）。Body 的縮放＝直徑 0.64，模型原本寬約 0.85 m，再放大 1.35 倍才配得上主角。
+            var mofu = PetCozy.Spawn("CozyMofu", body, cgo.transform.position, 1.35f / (PetCompanion.BodyRadius * 2f), 0f, true);
+            if (mofu != null) { mofu.localPosition = new Vector3(0f, -0.05f, 0f); mofu.localRotation = Quaternion.identity; }
+            else
+            {
+                PetRoom.Part(body, PrimitiveType.Sphere, Vector3.zero, Vector3.one, bodyMat);
+                PetRoom.Part(body, PrimitiveType.Sphere, new Vector3(-0.28f, 0.42f, 0f), new Vector3(0.28f, 0.42f, 0.2f), bodyMat);
+                PetRoom.Part(body, PrimitiveType.Sphere, new Vector3(0.28f, 0.42f, 0f), new Vector3(0.28f, 0.42f, 0.2f), bodyMat);
+                var eye = PetRoom.Mat("PetEye", new Color(0.08f, 0.07f, 0.06f));
+                PetRoom.Part(body, PrimitiveType.Sphere, new Vector3(-0.17f, 0.1f, 0.44f), Vector3.one * 0.13f, eye);
+                PetRoom.Part(body, PrimitiveType.Sphere, new Vector3(0.17f, 0.1f, 0.44f), Vector3.one * 0.13f, eye);
+            }
+            Pet.Body = body;
+            body.localScale = Vector3.one * (PetCompanion.BodyRadius * 2f);
+            Pet.PopTo(start + new Vector3(1.3f, PetCompanion.HoverHeight, -0.9f));
+
+            lockRing = PetRoom.Part(transform, PrimitiveType.Cylinder, Vector3.zero, new Vector3(1.9f, 0.01f, 1.9f), PetRoom.Mat("LockRing", new Color(1f, 0.2f, 0.15f))).transform;
+            lockRing.gameObject.SetActive(false);
+            aimRing = PetRoom.Part(transform, PrimitiveType.Cylinder, Vector3.zero, new Vector3(1.2f, 0.01f, 1.2f), PetRoom.Mat("AimRing", new Color(1f, 0.95f, 0.6f))).transform;
+            aimRing.gameObject.SetActive(false);
+            slash = PetRoom.Part(transform, PrimitiveType.Cube, Vector3.zero, new Vector3(1.6f, 0.08f, 0.25f), PetRoom.Mat("Slash", new Color(0.95f, 0.98f, 1f))).transform;
+            slash.gameObject.SetActive(false);
+
+            if (IsWorld)
+            {
+                foreach (var p in Map.Rocks) Props.Add(PetProp.Create(this, PropKind.Rock, p));
+                foreach (var p in Map.Barrels) Props.Add(PetProp.Create(this, PropKind.Barrel, p));
+                foreach (var def in Map.Camps)
+                {
+                    var camp = new PetCamp { Name = def.Name, Center = def.Center, Radius = def.Radius };
+                    Camps.Add(camp);
+                    foreach (var m in def.Members) SpawnEnemy(m.kind, m.pos, true).SetCamp(camp);
+                }
+                foreach (var g in Map.Grazers) SpawnEnemy(EnemyKind.Grazer, g, true).SetWild(8f);
+            }
+            else
+            {
+                foreach (var p in PetRoom.RockSpots) Props.Add(PetProp.Create(this, PropKind.Rock, p));
+                foreach (var p in PetRoom.BarrelSpots) Props.Add(PetProp.Create(this, PropKind.Barrel, p));
+            }
+
+            // 鏡頭。
+            var cam = useMainCamera ? Camera.main : null;
+            if (cam == null)
+            {
+                cam = new GameObject("PetCamera").AddComponent<Camera>();
+                cam.transform.SetParent(transform, false);
+                if (useMainCamera) cam.tag = "MainCamera";
+            }
+            cam.fieldOfView = 50f;
+            cam.nearClipPlane = 0.2f;
+            PetLook.Setup(transform, cam);
+            Rig = new PetCameraRig { Camera = cam, Target = Player.transform, Yaw = 0f };
+            Rig.Snap();
+            Rig.Follow(0f);
+            Physics.SyncTransforms();
+
+            if (IsWorld)
+                Banner("探索地圖：開物資箱、打怪收集材料，到北邊綠色撤離點站 " + ExtractTime.ToString("0") + " 秒撤離。深色地面＝怪物的地盤", 9f);
+            else if (AutoWaves)
+            {
+                waveTimer = FirstWaveDelay;
+                Banner("第 1 波 " + FirstWaveDelay.ToString("0") + " 秒後出現：走到石頭旁按 E 撿起來，左鍵丟向滑鼠位置", FirstWaveDelay + 1f);
+            }
+        }
+
+        private void Update()
+        {
+            if (!Application.isPlaying) return;
+            // 滑鼠右鍵：點怪＝毛球去咬；點壓力板＝毛球去站；點空地＝取消。左鍵在 Step 裡（攻擊／丟）。
+            if (Input.GetMouseButtonDown(1) && !Player.Dead && !Won) ClickScreen(Input.mousePosition);
+            if (Input.GetKeyDown(KeyCode.R))
+            {
+                if (IsWorld) CreateWorld(true); else Create(true, AutoWaves);
+                Destroy(gameObject);
+                enabled = false;
+                return;
+            }
+            var input = new PetInput
+            {
+                Move = new Vector2(Input.GetAxisRaw("Horizontal"), Input.GetAxisRaw("Vertical")),
+                Dodge = Input.GetKeyDown(KeyCode.Space),
+                Zoom = Input.GetAxis("Mouse ScrollWheel") * ZoomSensitivity,
+                Grab = Input.GetKeyDown(KeyCode.E),
+                GrabHeld = Input.GetKey(KeyCode.E),
+                Call = Input.GetKeyDown(KeyCode.Q),
+                Primary = Input.GetMouseButtonDown(0),
+                PrimaryHeld = Input.GetMouseButton(0),
+            };
+            // 滑鼠指著的地面（以玩家腳下的高度算）。
+            var ray = Rig.Camera.ScreenPointToRay(Input.mousePosition);
+            if (new Plane(Vector3.up, Player.transform.position).Raycast(ray, out float t)) { input.HasAim = true; input.Aim = ray.GetPoint(t); }
+            // 滑鼠指在怪的身上（畫面上 60 像素內）：當作點那隻怪（怪比較高，地面上的點會偏）。
+            if (input.Primary)
+            {
+                PetEnemy best = null; float bestD = 60f;
+                foreach (var e in Enemies)
+                {
+                    if (!e.Active) continue;
+                    var sp = Rig.Camera.WorldToScreenPoint(e.transform.position + Vector3.up * 0.8f);
+                    if (sp.z <= 0f) continue;
+                    float d = Vector2.Distance(Input.mousePosition, sp);
+                    if (d < bestD) { bestD = d; best = e; }
+                }
+                if (best != null) { input.HasAim = true; input.Aim = best.transform.position; }
+            }
+            Step(Mathf.Min(Time.deltaTime, 0.05f), input);
+        }
+
+        /// <summary>一幀的遊戲邏輯（測試直接呼叫）。</summary>
+        public void Step(float dt, PetInput input)
+        {
+            Clock += dt;
+            Rig.ApplyInput(input.Look, input.Zoom);
+            bool control = !Player.Dead && !Won;
+            var keys = Rig.YawRotation * new Vector3(input.Move.x, 0f, input.Move.y);
+            if (keys.sqrMagnitude > 1f) keys.Normalize();
+            var move = keys;
+            if (!control) CancelOrder();
+            else
+            {
+                if (input.Primary && input.HasAim) OnLeftClick(input);
+                else if (input.PrimaryHeld && input.HasAim) OnLeftHeld(input);
+                if (keys.sqrMagnitude > 0.01f) CancelOrder();          // 按 WASD＝取消點擊指令
+                else if (Order != ClickOrder.None) move = StepOrder(dt);
+                // 閃避：有按方向鍵＝往那邊；沒有＝往滑鼠的方向。
+                if (input.Dodge && keys.sqrMagnitude < 0.01f && input.HasAim && Player.CanDodge)
+                {
+                    CancelOrder();
+                    var toAim = PetPhys.Flat(input.Aim - Player.transform.position);
+                    if (toAim.sqrMagnitude > 0.01f) move = toAim.normalized;
+                }
+            }
+            // 面向：打怪＝面向那隻怪；點擊走路＝面向前進方向；其他＝面向滑鼠。
+            if (Order == ClickOrder.Attack && OrderEnemy != null) Player.FacePoint = OrderEnemy.transform.position;
+            else if (Order != ClickOrder.None) Player.FacePoint = null;
+            else Player.FacePoint = input.HasAim ? input.Aim : (Vector3?)null;
+            Player.Step(dt, control ? move : Vector3.zero, control && input.Dodge);
+            if (Locked != null && !Locked.Active) Locked = null;
+            AimPoint = input.HasAim ? input.Aim : (Vector3?)null;
+            UpdateMoveMarker();
+            if (control)
+            {
+                Interact(dt, input);
+                if (input.Call) CallPet();
+            }
+            else Prompt = null;
+            // 揮擊的白色弧光。
+            slash.gameObject.SetActive(Player.SwingT > 0f && Player.Visual == null && Player.Cozy == null);
+            if (Player.SwingT > 0f)
+            {
+                float k = 1f - Player.SwingT / 0.15f;
+                slash.position = Player.transform.position + Vector3.up * 0.9f + Player.transform.forward * 1.0f;
+                slash.rotation = Player.transform.rotation * Quaternion.Euler(0f, Mathf.Lerp(-50f, 50f, k), 0f);
+            }
+            aimRing.gameObject.SetActive(control && Player.Carrying != null && AimPoint.HasValue && PetPhys.FlatDist(AimPoint.Value, Player.transform.position) <= MaxThrowRange);
+            if (aimRing.gameObject.activeSelf) aimRing.position = ThrowTarget(AimPoint.Value, out _) + Vector3.down * 0.65f;
+
+            StepLantern(dt, control);
+            Pet.Step(dt);
+            for (int i = Enemies.Count - 1; i >= 0; i--)
+            {
+                var e = Enemies[i];
+                e.Step(dt);
+                if (e.Gone) { Enemies.RemoveAt(i); Kill(e.gameObject); }
+            }
+            foreach (var p in Props) p.Step(dt);
+            StepSpits(dt);
+            StepBooms(dt);
+            World.Plate.Step(this);
+            World.Gate.Step(dt, this, World.Plate);
+            StepWaves(dt);
+            StepPopups(dt);
+            // 鎖定目標腳下的紅圈。
+            lockRing.gameObject.SetActive(Locked != null);
+            if (Locked != null) lockRing.position = Locked.transform.position + Vector3.up * 0.04f;
+            if (Player.Dead && !Lost) { Lost = true; Banner(IsWorld && Materials > 0 ? "你倒下了，" + Materials + " 個材料全部掉了　按 R 重來" : "你倒下了　按 R 重來", 999f); }
+            Rig.Follow(dt);
+            if (IsWorld && Rig.Camera != null) PetMap.FadeOccluders(Player.transform.position, Rig.Camera.transform.position);
+        }
+
+        // ───────── 互動（E）─────────
+        private void Interact(float dt, PetInput input)
+        {
+            Prompt = null;
+            CrateInRange = null;
+            Player.Interacting = false;
+            var pp = Player.transform.position;
+            if (Player.Carrying != null)
+            {
+                // 左鍵＝丟向滑鼠位置（在 Primary 處理）；E＝放下。
+                Prompt = AimPoint.HasValue && PetPhys.FlatDist(AimPoint.Value, pp) > MaxThrowRange ? "太遠丟不到：左鍵＝走過去　E 放下" : "左鍵 丟向滑鼠位置　E 放下";
+                if (input.Grab)
+                {
+                    var held = Player.Carrying;
+                    Player.Carrying = null;
+                    held.Drop(pp + Player.transform.forward * 0.8f);
+                }
+                return;
+            }
+            PetCrate crate = null;
+            foreach (var c in World.Crates)
+            {
+                if (c.Opened) continue;
+                if (PetPhys.FlatDist(c.Pos, pp) < PetCrate.Reach && Mathf.Abs(c.Pos.y - pp.y) < 0.6f) crate = c;
+                else c.Progress = Mathf.Max(0f, c.Progress - dt * 3f);
+            }
+            PetProp prop = null; float bestD = PickupReach;
+            foreach (var p in Props)
+            {
+                if (p.State != PropState.Ground) continue;
+                float d = PetPhys.FlatDist(p.transform.position, pp);
+                if (d < bestD && Mathf.Abs(p.transform.position.y - pp.y) < 1.2f) { bestD = d; prop = p; }
+            }
+
+            if (Pet.Mode == PetMode.Downed && PetPhys.FlatDist(Pet.transform.position, pp) < ReviveReach)
+            {
+                Prompt = "E 救起" + PetCompanion.Name;
+                if (input.Grab) RevivePet();
+            }
+            else if (prop != null)
+            {
+                Prompt = prop.Kind == PropKind.Rock ? "E 撿起石頭" : "E 撿起桶子（丟出去會爆炸）";
+                if (input.Grab) { prop.PickUp(); Player.Carrying = prop; }
+            }
+            else if (crate != null)
+            {
+                CrateInRange = crate;
+                Prompt = "按住 E 開箱";
+                if (input.GrabHeld || input.Grab || (Order == ClickOrder.Crate && orderCrate == crate))
+                {
+                    crate.Progress += dt;
+                    Player.Interacting = true;
+                    if (Player.HurtGrace > PetPlayer.HurtGraceTime - 0.1f) { crate.Progress = 0f; Popup("被打斷了！", pp + Vector3.up * 2.2f, new Color(1f, 0.5f, 0.4f)); }
+                    if (crate.Progress >= PetCrate.OpenTime) { OpenCrate(crate); if (orderCrate == crate) CancelOrder(); }
+                }
+                else crate.Progress = Mathf.Max(0f, crate.Progress - dt * 3f);
+            }
+        }
+
+        private void OpenCrate(PetCrate c)
+        {
+            c.Open();
+            var at = c.Pos + Vector3.up * 1.6f;
+            if (IsWorld)
+            {
+                int gain = c.Big ? 6 : 3;
+                Materials += gain;
+                Popup("材料 +" + gain, at + Vector3.up * 0.6f, new Color(1f, 0.9f, 0.5f), 1.1f);
+            }
+            if (c.Big)
+            {
+                Player.Heal(PetPlayer.MaxHealth);
+                Pet.GrowMaxHealth(BigCratePetHp);
+                Popup(PetCompanion.Name + "變壯了！血量上限 +" + BigCratePetHp.ToString("0") + "，你也回滿血", at, new Color(1f, 0.85f, 0.3f), 1.2f);
+            }
+            else
+            {
+                Player.Heal(SmallCrateHeal);
+                Pet.Health.Heal(SmallCrateHeal);
+                Popup("你和" + PetCompanion.Name + "回復 " + SmallCrateHeal.ToString("0"), at, new Color(0.5f, 1f, 0.6f), 1.1f);
+            }
+        }
+
+        // ───────── 滑鼠點選 ─────────
+        /// <summary>目前鎖定的怪（滑鼠點的）：毛球去咬牠，E 丟東西也丟向牠。</summary>
+        public PetEnemy Locked { get; private set; }
+        private Transform lockRing;
+
+        /// <summary>滑鼠點在畫面上：點到怪（游標附近 70 像素內）就鎖定，否則當作點地面。</summary>
+        public void ClickScreen(Vector2 screen)
+        {
+            var cam = Rig.Camera;
+            PetEnemy best = null; float bestD = 70f;
+            foreach (var e in Enemies)
+            {
+                if (!e.Active) continue;
+                var sp = cam.WorldToScreenPoint(e.transform.position + Vector3.up * 0.8f);
+                if (sp.z <= 0f) continue;
+                float d = Vector2.Distance(screen, sp);
+                if (d < bestD) { bestD = d; best = e; }
+            }
+            if (best != null) { Lock(best); return; }
+            var ray = cam.ScreenPointToRay(screen);
+            if (new Plane(Vector3.up, Vector3.zero).Raycast(ray, out float t)) ClickGround(ray.GetPoint(t));
+        }
+
+        public void Lock(PetEnemy e)
+        {
+            if (e == null || !e.Active) return;
+            Locked = e;
+            if (Pet.Mode == PetMode.Downed) return;
+            Pet.CommandAttack(e);
+            Popup(PetCompanion.Name + "，咬牠！", Player.transform.position + Vector3.up * 2.3f, new Color(1f, 0.85f, 0.4f));
+        }
+
+        /// <summary>點地面：點壓力板＝叫毛球去站；其他地方＝取消鎖定。</summary>
+        public void ClickGround(Vector3 point)
+        {
+            if (PetPhys.FlatDist(point, World.Plate.Center) < PetPlate.Radius + 0.6f && Pet.Mode != PetMode.Downed)
+            {
+                Pet.CommandStay(World.Plate.Center + Vector3.up * PetCompanion.HoverHeight);
+                Popup(PetCompanion.Name + "，站上去！", Player.transform.position + Vector3.up * 2.3f, new Color(1f, 0.85f, 0.4f));
+                return;
+            }
+            Locked = null;
+        }
+
+        // ───────── 左鍵：普通攻擊／丟東西 ─────────
+        public Vector3? AimPoint { get; private set; }
+        private Transform slash, aimRing;
+
+        /// <summary>丟東西的落點：滑鼠點在怪附近（1.6 m 內）就瞄準那隻怪的身體，否則丟到地上那一點。</summary>
+        public Vector3 ThrowTarget(Vector3 aim, out PetEnemy enemy)
+        {
+            enemy = null; float best = 1.6f;
+            foreach (var e in Enemies)
+            {
+                if (!e.Active) continue;
+                float d = PetPhys.FlatDist(e.transform.position, aim);
+                if (d < best) { best = d; enemy = e; }
+            }
+            if (enemy != null) return enemy.transform.position + Vector3.up * 0.7f;
+            var p = aim; p.y = PetPhys.GroundY(aim) + 0.7f;
+            return p;
+        }
+
+        private void ThrowAt(Vector3 aim)
+        {
+            var prop = Player.Carrying;
+            Player.Carrying = null;
+            var target = ThrowTarget(aim, out _);
+            var to = PetPhys.Flat(target - Player.transform.position);
+            if (to.sqrMagnitude > 0.01f) Player.transform.rotation = Quaternion.LookRotation(to);
+            prop.Throw(target);
+        }
+
+        // ───────── 叫寵物回來（Q）─────────
+        private void CallPet()
+        {
+            if (Pet.Mode == PetMode.Downed) { Popup(PetCompanion.Name + "倒下了，走過去按 E 救牠", Player.transform.position + Vector3.up * 2.3f, new Color(1f, 0.6f, 0.5f)); return; }
+            Locked = null;
+            Pet.Recall();
+            Popup(PetCompanion.Name + "，回來！", Player.transform.position + Vector3.up * 2.3f, new Color(1f, 0.85f, 0.4f));
+        }
+
+        // ───────── 怪物、口水、爆炸 ─────────
+        public PetEnemy SpawnEnemy(EnemyKind kind, Vector3 pos, bool instant = false)
+        {
+            var e = PetEnemy.Create(this, kind, pos, instant);
+            Enemies.Add(e);
+            return e;
+        }
+
+        public PetProp SpawnProp(PropKind kind, Vector3 groundPos)
+        {
+            var p = PetProp.Create(this, kind, groundPos);
+            Props.Add(p);
+            return p;
+        }
+
+        public void OnEnemyKilled(PetEnemy e)
+        {
+            Kills++;
+            if (IsWorld)
+            {
+                int gain = e.Kind == EnemyKind.Grazer ? 2 : 1;
+                Materials += gain;
+                Popup("打倒了！材料 +" + gain, e.transform.position + Vector3.up * 1.8f, new Color(0.7f, 1f, 0.6f));
+            }
+            else Popup("打倒了！", e.transform.position + Vector3.up * 1.8f, new Color(0.7f, 1f, 0.6f));
+        }
+
+        public void SpawnSpit(Vector3 from, Vector3 target, PetEnemy owner = null)
+        {
+            var go = PetRoom.Part(transform, PrimitiveType.Sphere, from, Vector3.one * 0.32f, PetRoom.Mat("Spit", new Color(0.55f, 1f, 0.3f)));
+            var dir = target - from;
+            spits.Add(new PetSpit { Owner = owner, T = go.transform, Velocity = (dir.sqrMagnitude > 1e-4f ? dir.normalized : Vector3.forward) * PetEnemy.SpitSpeed });
+        }
+
+        private void StepSpits(float dt)
+        {
+            for (int i = spits.Count - 1; i >= 0; i--)
+            {
+                var s = spits[i];
+                s.Age += dt;
+                var pos = s.T.position;
+                var next = pos + s.Velocity * dt;
+                bool done = s.Age > 3f;
+                if (!done && !Player.Dead && Vector3.Distance(next, Player.transform.position + Vector3.up) < 0.7f && Player.TryHurt(PetEnemy.SpitDamage, pos))
+                {
+                    Popup("-" + PetEnemy.SpitDamage.ToString("0"), Player.transform.position + Vector3.up * 2.2f, new Color(1f, 0.35f, 0.3f));
+                    done = true;
+                }
+                if (!done && Pet.Mode != PetMode.Downed && Vector3.Distance(next, Pet.transform.position) < 0.55f)
+                {
+                    Pet.Hurt(PetEnemy.SpitPetDamage, pos, s.Owner);
+                    done = true;
+                }
+                if (!done && PetPhys.LineBlocked(pos, next)) done = true;
+                if (done) { Kill(s.T.gameObject); spits.RemoveAt(i); }
+                else s.T.position = next;
+            }
+        }
+
+        public void Boom(Vector3 at, float radius)
+        {
+            var go = PetRoom.Part(transform, PrimitiveType.Sphere, at, Vector3.one * 0.5f, PetRoom.Mat("Boom", new Color(1f, 0.6f, 0.15f)));
+            booms.Add((go.transform, 0f, radius));
+            Popup("轟！", at + Vector3.up * 1.5f, new Color(1f, 0.6f, 0.2f), 1.3f);
+        }
+
+        private void StepBooms(float dt)
+        {
+            for (int i = booms.Count - 1; i >= 0; i--)
+            {
+                var b = booms[i];
+                b.age += dt;
+                booms[i] = b;
+                b.t.localScale = Vector3.one * Mathf.Lerp(0.5f, b.radius * 2f, Mathf.Clamp01(b.age / 0.2f));
+                if (b.age > 0.32f) { Kill(b.t.gameObject); booms.RemoveAt(i); }
+            }
+        }
+
+        // ───────── 大地圖：撤離 ─────────
+        private void StepExtraction(float dt)
+        {
+            bool inZone = PetPhys.FlatDist(Player.transform.position, World.ExitPos) < PetMap.ExtractRadius;
+            if (!inZone) { if (ExtractProgress > 0f) Banner("離開撤離點了", 1.5f); ExtractProgress = 0f; return; }
+            if (Pet.Mode == PetMode.Downed) { ExtractProgress = 0f; Banner(PetCompanion.Name + "倒下了，先回去救牠才能撤離", 1f); return; }
+            ExtractProgress += dt;
+            Banner("撤離中… " + Mathf.Max(0f, ExtractTime - ExtractProgress).ToString("0.0") + " 秒（被打會中斷）", 0.5f);
+            if (Player.HurtGrace > PetPlayer.HurtGraceTime - 0.1f) ExtractProgress = 0f;
+            if (ExtractProgress >= ExtractTime)
+            {
+                Won = true;
+                Banner("撤離成功！帶回 " + Materials + " 個材料　打倒 " + Kills + " 隻　按 R 再玩一次", 999f);
+            }
+        }
+
+        // ───────── 三波怪 ─────────
+        private void StepWaves(float dt)
+        {
+            if (Lost || Won) return;
+            if (IsWorld) { StepExtraction(dt); return; }
+            if (Cleared)
+            {
+                if (PetPhys.FlatDist(Player.transform.position, World.ExitPos) < 1.8f)
+                {
+                    Won = true;
+                    Banner("通關！　打倒 " + Kills + " 隻　按 R 再玩一次", 999f);
+                }
+                return;
+            }
+            if (!AutoWaves) return;
+            if (WaveActive)
+            {
+                foreach (var e in Enemies) if (e.Alive) return;
+                WaveActive = false;
+                foreach (var p in Props) if (p.Kind == PropKind.Barrel && p.State == PropState.Gone) p.Respawn();
+                if (Wave >= WaveCount)
+                {
+                    Cleared = true;
+                    PetRoom.SetColor(World.ExitMat, new Color(0.35f, 1f, 0.55f));
+                    Banner("清空了！走到北邊發光的出口", 6f);
+                }
+                else
+                {
+                    waveTimer = BreakTime;
+                    Banner("第 " + Wave + " 波清空！第 " + (Wave + 1) + " 波 " + BreakTime.ToString("0") + " 秒後（桶子補回來了）", BreakTime);
+                }
+                return;
+            }
+            waveTimer -= dt;
+            if (waveTimer <= 0f) SpawnWave();
+        }
+
+        private void SpawnWave()
+        {
+            Wave++;
+            WaveActive = true;
+            var plan = WavePlan[Mathf.Clamp(Wave - 1, 0, WavePlan.Length - 1)];
+            // 出生點：離玩家最遠的那幾個。
+            var pts = new List<Vector3>(PetRoom.SpawnPoints);
+            var pp = Player.transform.position;
+            pts.Sort((a, b) => PetPhys.FlatDist(b, pp).CompareTo(PetPhys.FlatDist(a, pp)));
+            for (int i = 0; i < plan.Length; i++) SpawnEnemy(plan[i], pts[i % pts.Count]);
+            Banner("第 " + Wave + " 波！" + WaveHint(Wave), 4f);
+        }
+
+        private static string WaveHint(int wave)
+        {
+            switch (wave)
+            {
+                case 1: return "紅色衝撞怪：牠蓄力時往旁邊閃讓牠撞牆，再右鍵點牠叫毛球趁破綻咬";
+                case 2: return "紫色遠程怪會吐口水：提燈的光球打中可以打斷牠，也可以拿石頭丟";
+                default: return "全部一起來！把桶子丟進怪堆裡";
+            }
+        }
+
+        private static void Kill(Object o)
+        {
+            if (Application.isPlaying) Destroy(o); else DestroyImmediate(o);
+        }
+    }
+}
