@@ -61,6 +61,7 @@ Shader "PetProto/CozyToon"
             #pragma fragment frag
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
             #pragma multi_compile _ _ADDITIONAL_LIGHTS_VERTEX _ADDITIONAL_LIGHTS
+            #pragma multi_compile_fragment _ _ADDITIONAL_LIGHT_SHADOWS
             #pragma multi_compile_fragment _ _SHADOWS_SOFT
             #pragma multi_compile_fragment _ _SCREEN_SPACE_OCCLUSION
             #pragma multi_compile_fog
@@ -120,9 +121,9 @@ Shader "PetProto/CozyToon"
                     uint count = GetAdditionalLightsCount();
                     for (uint li = 0; li < count; li++)
                     {
-                        Light a = GetAdditionalLight(li, i.positionWS);
+                        Light a = GetAdditionalLight(li, i.positionWS, half4(1, 1, 1, 1));
                         half d = saturate(dot(n, a.direction) * 0.5 + 0.5);
-                        col += albedo * a.color * a.distanceAttenuation * d;
+                        col += albedo * a.color * a.distanceAttenuation * a.shadowAttenuation * d;
                     }
                 #endif
 
@@ -137,6 +138,7 @@ Shader "PetProto/CozyToon"
                 col = lerp(col, albedo * _EmitBoost, emit);
                 col = lerp(col, _FlashColor.rgb, _Flash);
                 col = MixFog(col, i.fog);
+                col = PetDarken(col, i.positionWS);
                 return half4(col, 1);
             }
             ENDHLSL
@@ -151,13 +153,20 @@ Shader "PetProto/CozyToon"
             #pragma vertex vert
             #pragma fragment frag
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+            #pragma multi_compile_vertex _ _CASTING_PUNCTUAL_LIGHT_SHADOW
             float3 _LightDirection;
+            float3 _LightPosition;
             struct A { float4 positionOS : POSITION; float3 normalOS : NORMAL; };
             float4 vert(A v) : SV_POSITION
             {
                 float3 ws = PetObjectWind(TransformObjectToWorld(v.positionOS.xyz));
                 float3 nws = TransformObjectToWorldNormal(v.normalOS);
-                float4 cs = TransformWorldToHClip(ApplyShadowBias(ws, nws, _LightDirection));
+                #if defined(_CASTING_PUNCTUAL_LIGHT_SHADOW)
+                    float3 ld = normalize(_LightPosition - ws);
+                #else
+                    float3 ld = _LightDirection;
+                #endif
+                float4 cs = TransformWorldToHClip(ApplyShadowBias(ws, nws, ld));
                 #if UNITY_REVERSED_Z
                     cs.z = min(cs.z, UNITY_NEAR_CLIP_VALUE);
                 #else

@@ -64,6 +64,7 @@ namespace PetProto
             bloom.threshold.Override(0.95f);
             bloom.intensity.Override(0.45f);
             bloom.scatter.Override(0.6f);
+            bloom.clamp.Override(8f);   // 保險：某個像素算爆（NaN／超亮）也不會擴散成整片白（使用者 2026-12-10 遇過）
             var ca = profile.Add<ColorAdjustments>(true);
             ca.postExposure.Override(0.15f);
             ca.contrast.Override(14f);

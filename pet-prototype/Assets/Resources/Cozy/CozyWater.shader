@@ -59,6 +59,7 @@ Shader "PetProto/CozyWater"
                 half vm = PetVoidMask(i.ws);
                 col = PetVoidDesat(col, vm);
                 col = MixFog(col, i.fog);
+                col = PetDarken(col, i.ws);
                 return half4(col, saturate(c.a + spark * 0.5 + band * 0.15));
             }
             ENDHLSL

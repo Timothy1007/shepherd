@@ -1,4 +1,4 @@
-﻿using UnityEngine;
+using UnityEngine;
 
 namespace PetProto
 {
@@ -9,6 +9,8 @@ namespace PetProto
     public sealed class PetPlayer : MonoBehaviour
     {
         public const float WalkSpeed = 5.5f, Accel = 45f, Decel = 60f;
+        /// <summary>小空間走慢一點（使用者 2026-12-10：廢墟很小，不能太快）。1＝正常。</summary>
+        public float SpeedScale = 1f;
         public const float DodgeSpeed = 13f, DodgeTime = 0.22f, DodgeCooldown = 0.55f;
         public const float Gravity = 25f, TurnRate = 14f;
         public const float MaxHealth = 100f, HurtGraceTime = 0.6f, KnockSpeed = 8f;
@@ -74,6 +76,8 @@ namespace PetProto
         public int Swings { get; private set; }
         /// <summary>面向滑鼠指的地方（null＝面向移動方向）。</summary>
         public Vector3? FacePoint;
+        /// <summary>轉身速度倍率（抓著重物時調慢）。</summary>
+        public float TurnScale = 1f;
 
         /// <summary>開始一次揮擊（冷卻中回傳 false）；打到誰由 PetGame 判斷。</summary>
         public bool TrySwing()
@@ -112,11 +116,11 @@ namespace PetProto
                 flat = dodgeDir * DodgeSpeed;
                 dodgeLeft -= dt;
                 // 閃避結束：保留一點走路速度，不會突然停住。
-                if (!Dodging) flat = dodgeDir * Mathf.Min(WalkSpeed, moveWorld.magnitude * WalkSpeed);
+                if (!Dodging) flat = dodgeDir * Mathf.Min(WalkSpeed * SpeedScale, moveWorld.magnitude * WalkSpeed * SpeedScale);
             }
             else
             {
-                var target = moveWorld * WalkSpeed;
+                var target = moveWorld * WalkSpeed * SpeedScale;
                 float rate = target.sqrMagnitude > flat.sqrMagnitude ? Accel : Decel;
                 flat = Vector3.MoveTowards(flat, target, rate * dt);
             }
@@ -135,7 +139,7 @@ namespace PetProto
                 if (toAim.sqrMagnitude > 0.04f) face = toAim;
             }
             if (!Dead && face.sqrMagnitude > 0.04f)
-                transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(Flat(face)), 1f - Mathf.Exp(-(FacePoint.HasValue ? 25f : TurnRate) * dt));
+                transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(Flat(face)), 1f - Mathf.Exp(-(FacePoint.HasValue ? 25f : TurnRate) * TurnScale * dt));
 
             if (Body != null)
             {

@@ -57,6 +57,7 @@ Shader "PetProto/CozyGrass"
                 half3 col = albedo * (L.color * tint * lerp(0.5, 0.86, sh) + SampleSH(half3(0, 1, 0)) * 0.34);
                 col *= lerp(0.75, 1.05, i.uv.y);   // 根部暗一點
                 col = MixFog(col, i.fog);
+                col = PetDarken(col, i.positionWS);
                 return half4(col, 1);
             }
             ENDHLSL

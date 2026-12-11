@@ -1,4 +1,4 @@
-﻿using UnityEngine;
+using UnityEngine;
 
 namespace PetProto
 {
@@ -80,12 +80,12 @@ namespace PetProto
             return go;
         }
 
-        public static Color GetColor(Material m) => m.HasProperty("_BaseColor") ? m.GetColor("_BaseColor") : m.color;
+        public static Color GetColor(Material m) => m.HasProperty("_BaseColor") ? m.GetColor("_BaseColor") : m.HasProperty("_Color") ? m.color : Color.white;
 
         public static void SetColor(Material m, Color c)
         {
             if (m.HasProperty("_BaseColor")) { if (m.GetColor("_BaseColor") != c) m.SetColor("_BaseColor", c); }
-            else m.color = c;
+            else if (m.HasProperty("_Color")) m.color = c;
         }
 
         public static Material Mat(string name, Color c)

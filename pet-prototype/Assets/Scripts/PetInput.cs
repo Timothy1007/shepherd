@@ -1,4 +1,4 @@
-﻿using UnityEngine;
+using UnityEngine;
 
 namespace PetProto
 {
@@ -21,6 +21,10 @@ namespace PetProto
         public bool GrabHeld;
         /// <summary>這一幀按下 Q（叫寵物回來）。</summary>
         public bool Call;
+        /// <summary>這一幀按下 F（三顆球：拆開＝最上面那顆跳下來）。</summary>
+        public bool Split;
+        /// <summary>這一幀按下 Tab（三顆球：改操控另一疊）。</summary>
+        public bool Switch;
         /// <summary>這一幀按下 R（重來）。</summary>
         public bool Restart;
         /// <summary>滑鼠指著的地面位置（角色面向這裡；攻擊、丟東西的方向）。</summary>

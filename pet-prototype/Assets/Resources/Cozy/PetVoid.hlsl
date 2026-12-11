@@ -86,6 +86,26 @@ void PetSeeThroughClip(float3 ws, float4 positionCS, half enabled)
     clip(PetDither(positionCS) - a * 0.82);
 }
 
+// 黑暗圈（開場廢墟，使用者 2026-12-10：小景浮在黑暗裡，點火後光往外推）：
+// _PetDark：xyz＝光的中心，w＝看得到的半徑（0＝關掉，其他場景不受影響）。圈外慢慢暗到全黑，邊緣像火光一樣微微晃動。
+float4 _PetDark;
+
+half PetDarkAmt(float3 ws)
+{
+    float r = _PetDark.w;
+    if (r < 0.01) return 1;
+    // 球形（使用者 2026-12-11）：連高度一起算，開場頭頂的屋頂落在圈外、是黑的。中心抬到身體中間的高度。
+    float3 dv = ws - (_PetDark.xyz + float3(0, 0.4, 0));
+    dv.y *= 1.2;
+    float d = length(dv);
+    float a = atan2(ws.z - _PetDark.z, ws.x - _PetDark.x);
+    r += sin(a * 4 + _Time.y * 1.7) * 0.25 + sin(a * 7 - _Time.y * 2.6) * 0.12 + sin(_Time.y * 9.0) * 0.06;
+    half k = saturate((r - d) / (1.5 + r * 0.25));
+    return k * k * (3 - 2 * k);
+}
+
+half3 PetDarken(half3 col, float3 ws) { return col * PetDarkAmt(ws); }
+
 // 失色：轉成偏冷的灰。
 half3 PetVoidDesat(half3 c, half m)
 {

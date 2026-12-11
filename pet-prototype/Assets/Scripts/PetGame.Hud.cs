@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace PetProto
@@ -49,6 +49,7 @@ namespace PetProto
             Styles();
             var cam = Rig.Camera;
             float W = Screen.width, H = Screen.height;
+            if (IsRuins) { DrawRuinsHud(cam, W, H); return; }
 
             // ── 世界上的標記 ──
             foreach (var e in Enemies)

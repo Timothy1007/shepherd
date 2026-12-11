@@ -187,10 +187,22 @@ namespace PetProto
 
         private void LateUpdate() => Step(Time.deltaTime);
 
+        /// <summary>還沒點亮：放在這個位置（開場廢墟裡的舊提燈），不跟著主角、不發光。null＝正常飄在主角身邊。</summary>
+        public Vector3? Rest;
+
         public void Step(float dt)
         {
             if (Player == null) return;
             t += dt;
+            if (Rest.HasValue)
+            {
+                transform.position = Rest.Value;
+                transform.rotation = Quaternion.Euler(0f, 30f, 0f);
+                if (glow != null) glow.enabled = false;
+                if (mat != null) mat.SetFloat("_EmitBoost", 0.35f);
+                return;
+            }
+            if (glow != null) glow.enabled = true;
             dash = Mathf.Max(0f, dash - dt); pulse = Mathf.Max(0f, pulse - dt * 3f);
             var target = Home();
             if (dash > 0f) target += dashDir * Mathf.Sin((1f - dash / 0.22f) * Mathf.PI);

@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -27,6 +27,8 @@ namespace PetProto
         public PetPlayer Player { get; private set; }
         public PetCompanion Pet { get; private set; }
         public PetLantern Lantern { get; private set; }
+        /// <summary>試做的三顆陶土球主角（只有開場廢墟有）。</summary>
+        public PetTrio Trio { get; private set; }
         public PetCameraRig Rig { get; private set; }
         public Transform Room { get; private set; }
         public PetWorld World { get; private set; }
@@ -57,7 +59,7 @@ namespace PetProto
             if (FindObjectOfType<PetGame>() != null) return;
             var oldGround = GameObject.Find("Ground");
             if (oldGround != null) oldGround.SetActive(false);   // 場景裡原本的空地板（被地圖取代）
-            CreateGlade(true);
+            CreateRuins(true);   // 開場：在廢墟裡醒來（走出去才到小區域）
         }
 
         /// <summary>true＝小區域樣品（小屋＋森林＋異域）；按 Play 進來的就是這個。</summary>
@@ -107,10 +109,11 @@ namespace PetProto
             Vector3 start;
             if (IsWorld)
             {
-                Map = IsGlade ? PetGlade.Build(transform) : PetMap.Build(transform);
+                Map = IsRuins ? PetRuins.Build(transform) : IsGlade ? PetGlade.Build(transform) : PetMap.Build(transform);
                 Room = transform.Find("Map");
                 World = PetWorld.Build(Room, Map.World);
                 if (IsGlade) InitRealm();
+                if (IsRuins) InitRuins();
                 start = Map.PlayerStart;
             }
             else
@@ -129,16 +132,23 @@ namespace PetProto
             Player.Init();
             var pbody = new GameObject("Body").transform;
             pbody.SetParent(pgo.transform, false);
-            Player.Cozy = PetCozyHero.Create(pbody);
-            if (Player.Cozy == null) Player.Visual = PetKnight.Create(pbody);
-            if (Player.Cozy == null && Player.Visual == null)
+            // 三顆疊在一起的陶土球主角：廢墟（2026-12-10）＋大世界／小區域（使用者 2026-12-11）都用它；舊的競技場測試還是 Q 版主角。
+            if (IsWorld)
+            {
+                Trio = PetTrio.Create(pbody, Player, transform);
+                if (!IsRuins) Trio.Ignite();   // 走出廢墟時火已經在身體裡了
+            }
+            else Player.Cozy = PetCozyHero.Create(pbody);
+            if (Trio == null && Player.Cozy == null) Player.Visual = PetKnight.Create(pbody);
+            if (Trio == null && Player.Cozy == null && Player.Visual == null)
             {
                 PetRoom.Part(pbody, PrimitiveType.Capsule, new Vector3(0f, 0.9f, 0f), new Vector3(0.8f, 0.9f, 0.8f), PetRoom.Mat("Player", new Color(0.2f, 0.62f, 0.55f)));
                 PetRoom.Part(pbody, PrimitiveType.Cube, new Vector3(0f, 1.35f, 0.38f), new Vector3(0.3f, 0.16f, 0.2f), PetRoom.Mat("PlayerFace", new Color(0.12f, 0.3f, 0.28f)));
             }
             Player.Body = pbody;
             Player.Teleport(start, 0f);
-            Lantern = PetLantern.Create(transform, Player);
+            // 廢墟裡不用提燈（火在身體裡）；外面的戰鬥還靠提燈自動射光球，先留著。
+            Lantern = IsRuins ? null : PetLantern.Create(transform, Player);
 
             // 寵物：圓滾滾的身體、兩個耳朵、兩隻眼睛（飄在離地一點的地方）。
             var cgo = new GameObject("Pet");
@@ -218,7 +228,8 @@ namespace PetProto
             Rig.Follow(0f);
             Physics.SyncTransforms();
 
-            if (IsGlade)
+            if (IsRuins) SetupRuinsLook();
+            else if (IsGlade)
                 Banner("東北高台上的「異域」失去了顏色。提燈會照出現實（F 開關燈）：找回 2 樣屬於這裡的東西，放回原位", 12f);
             else if (IsWorld)
                 Banner("探索地圖：開物資箱、打怪收集材料，到北邊綠色撤離點站 " + ExtractTime.ToString("0") + " 秒撤離。深色地面＝怪物的地盤", 9f);
@@ -236,7 +247,7 @@ namespace PetProto
             if (Input.GetMouseButtonDown(1) && !Player.Dead && !Won) ClickScreen(Input.mousePosition);
             if (Input.GetKeyDown(KeyCode.R))
             {
-                if (IsGlade) CreateGlade(true); else if (IsWorld) CreateWorld(true); else Create(true, AutoWaves);
+                if (IsRuins) CreateRuins(true); else if (IsGlade) CreateGlade(true); else if (IsWorld) CreateWorld(true); else Create(true, AutoWaves);
                 Destroy(gameObject);
                 enabled = false;
                 return;
@@ -250,6 +261,8 @@ namespace PetProto
                 GrabHeld = Input.GetKey(KeyCode.E),
                 Call = Input.GetKeyDown(KeyCode.Q),
                 Light = Input.GetKeyDown(KeyCode.F),
+                Split = Input.GetKeyDown(KeyCode.F),
+                Switch = Input.GetKeyDown(KeyCode.Tab),
                 Primary = Input.GetMouseButtonDown(0),
                 PrimaryHeld = Input.GetMouseButton(0),
             };
@@ -285,8 +298,9 @@ namespace PetProto
             if (!control) CancelOrder();
             else
             {
-                if (input.Primary && input.HasAim) OnLeftClick(input);
-                else if (input.PrimaryHeld && input.HasAim) OnLeftHeld(input);
+                // 廢墟（序章）不能點地面走路（使用者 2026-12-11：點視窗、放大視窗時角色會亂跑）。滑鼠照常可以移動。
+                if (!IsRuins && input.Primary && input.HasAim) OnLeftClick(input);
+                else if (!IsRuins && input.PrimaryHeld && input.HasAim) OnLeftHeld(input);
                 if (keys.sqrMagnitude > 0.01f) CancelOrder();          // 按 WASD＝取消點擊指令
                 else if (Order != ClickOrder.None) move = StepOrder(dt);
                 // 閃避：有按方向鍵＝往那邊；沒有＝往滑鼠的方向。
@@ -300,8 +314,17 @@ namespace PetProto
             // 面向：打怪＝面向那隻怪；點擊走路＝面向前進方向；其他＝面向滑鼠。
             if (Order == ClickOrder.Attack && OrderEnemy != null) Player.FacePoint = OrderEnemy.transform.position;
             else if (Order != ClickOrder.None) Player.FacePoint = null;
-            else Player.FacePoint = input.HasAim ? input.Aim : (Vector3?)null;
-            Player.Step(dt, control ? move : Vector3.zero, control && input.Dodge);
+            // 探索地圖（廢墟、林地、世界）：往哪走就面向哪（使用者 2026-12-10）；拿著東西要丟時才面向滑鼠。
+            else Player.FacePoint = input.HasAim && (!IsWorld || Player.Carrying != null) ? input.Aim : (Vector3?)null;
+            // 抓著重物（使用者 2026-12-11）：跟平常一樣面向移動方向（只是轉得慢）；只有往正後方走才算「拉」，面對箱子倒退。
+            if (IsRuins && HeldBox != null)
+            {
+                var toBox = PetPhys.Flat(HeldBox.position - Player.transform.position);
+                bool pull = move.sqrMagnitude > 0.01f && toBox.sqrMagnitude > 1e-4f && Vector3.Dot(move.normalized, toBox.normalized) < -0.82f;
+                Player.FacePoint = pull ? HeldBox.position : (Vector3?)null;
+            }
+            if (IsRuins) { if (RuinsLock) move = Vector3.zero; lastMoveWorld = control ? move : Vector3.zero; }
+            Player.Step(dt, control ? move : Vector3.zero, control && input.Dodge && !IsRuins);
             if (IsGlade) StepRealm(dt, input, control);
             if (Locked != null && !Locked.Active) Locked = null;
             AimPoint = input.HasAim ? input.Aim : (Vector3?)null;
@@ -309,11 +332,12 @@ namespace PetProto
             if (control)
             {
                 Interact(dt, input);
-                if (input.Call) CallPet();
+                if (input.Call && PetFree) CallPet();
             }
             else Prompt = null;
+            if (IsRuins) StepRuins(dt, input, control);
             // 揮擊的白色弧光。
-            slash.gameObject.SetActive(Player.SwingT > 0f && Player.Visual == null && Player.Cozy == null);
+            slash.gameObject.SetActive(Player.SwingT > 0f && Player.Visual == null && Player.Cozy == null && Trio == null);
             if (Player.SwingT > 0f)
             {
                 float k = 1f - Player.SwingT / 0.15f;
@@ -324,7 +348,7 @@ namespace PetProto
             if (aimRing.gameObject.activeSelf) aimRing.position = ThrowTarget(AimPoint.Value, out _) + Vector3.down * 0.65f;
 
             StepLantern(dt, control);
-            Pet.Step(dt);
+            if (PetFree) Pet.Step(dt);
             for (int i = Enemies.Count - 1; i >= 0; i--)
             {
                 var e = Enemies[i];
@@ -343,8 +367,9 @@ namespace PetProto
             if (Locked != null) lockRing.position = Locked.transform.position + Vector3.up * 0.04f;
             if (Player.Dead && !Lost) { Lost = true; Banner(IsWorld && Materials > 0 ? "你倒下了，" + Materials + " 個材料全部掉了　按 R 重來" : "你倒下了　按 R 重來", 999f); }
             Rig.Follow(dt);
-            if (IsGlade && Rig.Camera != null) PetMap.SeeThrough(Rig.Camera, Player.transform.position);
-            else if (IsWorld && Rig.Camera != null) PetMap.FadeOccluders(Player.transform.position, Rig.Camera.transform.position);
+            // 虛化遮罩全部拿掉（使用者 2026-12-11：不要讓物件消失，樹也一樣）。
+            PetMap.SeeThrough(null, Vector3.zero);
+            if (!IsRuins) Trio?.Step(dt);
         }
 
         // ───────── 互動（E）─────────

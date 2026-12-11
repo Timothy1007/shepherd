@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace PetProto
@@ -324,7 +324,7 @@ namespace PetProto
         }
 
         // ───────── 小網格工具：頂點色方塊（用溫馨 shader）─────────
-        private static void AddBox(List<Vector3> v, List<Color> c, List<int> tr, Vector3 center, Vector3 size, Quaternion rot, Color col)
+        internal static void AddBox(List<Vector3> v, List<Color> c, List<int> tr, Vector3 center, Vector3 size, Quaternion rot, Color col)
         {
             var e = size * 0.5f;
             Vector3[] n = { Vector3.up, Vector3.down, Vector3.forward, Vector3.back, Vector3.right, Vector3.left };
@@ -343,7 +343,7 @@ namespace PetProto
             }
         }
 
-        private static GameObject MeshObject(Transform root, string name, List<Vector3> v, List<Color> c, List<int> tr, Material mat)
+        internal static GameObject MeshObject(Transform root, string name, List<Vector3> v, List<Color> c, List<int> tr, Material mat)
         {
             var mesh = new Mesh { name = name, indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
             mesh.SetVertices(v); mesh.SetColors(c); mesh.SetTriangles(tr, 0);

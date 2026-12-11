@@ -18,6 +18,9 @@ namespace PetProto
         public Transform Target;
         public float Yaw, Pitch = DefaultPitch, Distance = DefaultDistance;
         public float MinDistance = 7f, MaxDistance = 16f;
+        /// <summary>箱庭鏡頭：畫面固定看著這個點（整塊小景），只稍微跟著主角（AnchorPull＝跟多少）。</summary>
+        public Vector3? Anchor;
+        public float AnchorPull = 0.3f;
         private Vector3 focus;
         private bool snapped;
 
@@ -42,6 +45,7 @@ namespace PetProto
         {
             if (Camera == null || Target == null) return;
             var want = Target.position + Vector3.up * LookHeight;
+            if (Anchor.HasValue) want = Vector3.Lerp(Anchor.Value, want, AnchorPull);
             focus = snapped ? Vector3.Lerp(focus, want, 1f - Mathf.Exp(-FollowSharpness * dt)) : want;
             snapped = true;
             var rot = Quaternion.Euler(Pitch, Yaw, 0f);
