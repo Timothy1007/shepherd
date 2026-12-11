@@ -23,6 +23,8 @@ namespace PetProto
         public const int SelfLayer = 30;
         /// <summary>身上的火要不要照亮周圍（工坊裡關掉，地下室打開）。</summary>
         public bool CastLight = true;
+        /// <summary>照亮範圍的倍率（地窖裡縮小，光才有「一盞一盞」的感覺）。</summary>
+        public float LightRangeScale = 1f;
         public const float FootDrop = 0.03f, Sink = 0.015f;
 
         public enum Pose { Normal, Shelf, Buried }
@@ -33,6 +35,7 @@ namespace PetProto
             public Transform Root;
             public CharacterController CC;
             public bool Lost, Called;
+            public Vector3 SteerWp; public float SteerT;
             public Pose Pose;
             public Vector3 Vel;
             public float WalkPhase, Stuck, HopT = 9f;
@@ -373,6 +376,65 @@ namespace PetProto
         }
 
         /// <summary>呼喚：其他疊自己走回來，走到身邊就疊上來。</summary>
+        /// <summary>繞路用（地窖裡有翻倒的櫃子擋路）：給起點、終點，回下一個要走去的點；null 就直直走。</summary>
+        public System.Func<Vector3, Vector3, Vector3> Steer;
+        /// <summary>
+        /// 呼喚時自動拆開鑽縫（使用者 2026-12-11）：遊戲說「這段路要鑽窄縫」，被呼喚的那一疊就拆成一顆一顆，各自鑽過去再找主角合體。
+        /// SqueezeAt＝窄縫的位置；被呼喚的單顆走到附近時，暫時不跟 SqueezeCols（縫兩邊的牆、縫本身）碰撞。只有「自己走回來」的時候有效，操控中還是只有小寶鑽得過。
+        /// </summary>
+        public System.Func<Vector3, Vector3, bool> NeedSqueeze;
+        public Vector3? SqueezeAt;
+        public readonly List<Collider> SqueezeCols = new List<Collider>();
+
+        /// <summary>
+        /// 合體順序（使用者 2026-12-11）：大的墊在下面，所以大的要先到。還有「比我最小那顆更大」的球在路上（被呼喚、還沒合體），我就先等。
+        /// </summary>
+        bool MayMerge(Group g, out Group bigger)
+        {
+            bigger = null;
+            int mine = int.MaxValue; foreach (var i in g.M) mine = Mathf.Min(mine, i);
+            foreach (var o in Groups)
+            {
+                if (o == g || o.Active || o.Lost || !o.Called) continue;
+                foreach (var i in o.M) if (i < mine) { bigger = o; return false; }
+            }
+            return true;
+        }
+
+        /// <summary>把一疊拆成一顆一顆（排在原地附近），保留呼喚狀態。</summary>
+        public void Scatter(Group g)
+        {
+            if (g == null || g.Active || g.Lost || g.M.Count < 2) return;
+            var c = g.Root.position; var rot = g.Root.rotation; bool called = g.Called;
+            var ms = new List<int>(g.M);
+            foreach (var i in ms) balls[i].T.SetParent(World, true);
+            Kill(g);
+            var made = new List<Group>();
+            for (int k = 0; k < ms.Count; k++)
+            {
+                // 一顆一顆分開放：彼此間隔＝兩顆半徑加一點，找沒有東西擋的位置
+                var pos = c;
+                if (k > 0)
+                {
+                    float dist = balls[ms[0]].R + balls[ms[k]].R + 0.08f;
+                    foreach (float ang in new[] { 120f * k, 120f * k + 60f, 120f * k - 60f, 180f, 0f, 90f, -90f })
+                    {
+                        var cand = c + rot * Quaternion.Euler(0f, ang, 0f) * Vector3.forward * dist;
+                        float r = balls[ms[k]].R;
+                        if (!Physics.CheckSphere(cand + Vector3.up * (r + 0.06f), r * 0.9f, ~(1 << SelfLayer), QueryTriggerInteraction.Ignore)) { pos = cand; break; }
+                    }
+                    if (pos == c) pos = c + rot * Quaternion.Euler(0f, 120f * k, 0f) * Vector3.forward * dist;
+                }
+                var ng = NewParked(new List<int> { ms[k] }, pos, rot);
+                ng.Called = called;
+                var b = balls[ms[k]];
+                Attach(b, ng);
+                Fly(b, 0.3f + k * 0.08f);
+                made.Add(ng);
+            }
+            // 拆開的幾顆是各自獨立的身體，彼此照樣會碰撞（使用者 2026-12-11：不要黏在一起／穿模）；鑽洞時靠排隊，不靠穿過彼此
+        }
+
         public int CallAll()
         {
             int n = 0;
@@ -415,12 +477,57 @@ namespace PetProto
                 var g = Groups[gi];
                 if (g.Active || g.Lost || g.CC == null) continue;
                 var want = Vector3.zero;
+                if (g.Called && !Busy && g.M.Count > 1 && NeedSqueeze != null && NeedSqueeze(g.Root.position, pp)) { Scatter(g); continue; }
+                if (SqueezeAt.HasValue && g.M.Count == 1)
+                {
+                    bool near = g.Called && PetPhys.FlatDist(g.Root.position, SqueezeAt.Value) < 0.8f;
+                    foreach (var sc in SqueezeCols) if (sc != null) Physics.IgnoreCollision(g.CC, sc, near || (g.M[0] == 2 && Gates.Contains(sc)));
+                }
                 if (g.Called && !Busy)
                 {
                     var to = PetPhys.Flat(pp - g.Root.position);
                     float reach = StackRadius(g.M) + StackRadius(Active.M) + 0.3f;
-                    if (to.magnitude < reach) { g.Called = false; Merge(g); continue; }
+                    bool wait = false;
+                    if (to.magnitude < reach + 0.6f && !MayMerge(g, out var bigger))
+                    {
+                        // 比我大的還在路上：退到主角側邊等（讓出它過來的路），等它先疊上去
+                        var inDir = PetPhys.Flat(pp - bigger.Root.position); inDir = inDir.sqrMagnitude > 1e-4f ? inDir.normalized : Vector3.forward;
+                        var side = Vector3.Cross(Vector3.up, inDir);
+                        if (Vector3.Dot(side, g.Root.position - pp) < 0f) side = -side;
+                        var spot = pp + side * (reach + 0.15f) - inDir * 0.1f;
+                        to = PetPhys.Flat(spot - g.Root.position);
+                        if (to.magnitude < 0.08f) to = Vector3.zero;
+                        wait = true;
+                    }
+                    else if (to.magnitude < reach) { g.Called = false; Merge(g); continue; }
+                    if (Steer != null && !wait)
+                    {
+                        g.SteerT -= dt;
+                        if (g.SteerT <= 0f) { g.SteerT = 0.25f; g.SteerWp = Steer(g.Root.position, pp); }
+                        var ws = PetPhys.Flat(g.SteerWp - g.Root.position);
+                        if (ws.sqrMagnitude > 0.0025f) to = ws.normalized * to.magnitude;
+                    }
                     want = to.normalized * PetPlayer.WalkSpeed * Mathf.Max(0.3f, Player.SpeedScale) * 0.8f;
+                    // 鑽洞排隊：離洞口比我近、也在洞口附近的另一顆先過，我在後面等
+                    if (SqueezeAt.HasValue && g.M.Count == 1)
+                    {
+                        float myD = PetPhys.FlatDist(g.Root.position, SqueezeAt.Value);
+                        if (myD < 1.1f)
+                            foreach (var o in Groups)
+                            {
+                                if (o == g || o.Active || o.Lost || !o.Called || o.CC == null) continue;
+                                float od = PetPhys.FlatDist(o.Root.position, SqueezeAt.Value);
+                                if (od < myD && od < 0.9f && PetPhys.FlatDist(o.Root.position, g.Root.position) < StackRadius(o.M) + StackRadius(g.M) + 0.35f) { want = Vector3.zero; break; }
+                            }
+                    }
+                    // 互相讓開：太靠近別疊（或主角）就往旁邊推一點，不要貼在一起
+                    foreach (var o in Groups)
+                    {
+                        if (o == g || o.Lost || o.CC == null || o.Active) continue;
+                        var away = PetPhys.Flat(g.Root.position - o.Root.position);
+                        float minD = StackRadius(o.M) + StackRadius(g.M) + 0.06f;
+                        if (away.magnitude < minD && away.magnitude > 1e-4f) want += away.normalized * (minD - away.magnitude) * 6f;
+                    }
                 }
                 g.Vel = Vector3.MoveTowards(g.Vel, want, 20f * dt);
                 var before = g.Root.position;
@@ -430,7 +537,8 @@ namespace PetProto
                     g.Root.rotation = Quaternion.Slerp(g.Root.rotation, Quaternion.LookRotation(g.Vel), 1f - Mathf.Exp(-10f * dt));
                     float moved = PetPhys.FlatDist(before, g.Root.position);
                     g.Stuck = moved < g.Vel.magnitude * dt * 0.2f ? g.Stuck + dt : 0f;
-                    if (g.Stuck > 1.2f) { g.Called = false; g.Vel = Vector3.zero; }
+                    if (Steer != null && g.Called && g.Stuck > 0.5f && g.Stuck < 4f) g.SteerT = Mathf.Min(g.SteerT, 0f);   // 有繞路的地方：卡住就重新找路，多試幾次再放棄
+                    if (g.Stuck > (Steer != null ? 4f : 1.2f)) { g.Called = false; g.Vel = Vector3.zero; }
                 }
             }
 
@@ -652,8 +760,8 @@ namespace PetProto
                 {
                     b.Glow.enabled = CastLight && big > 0.01f;
                     b.Glow.color = new Color(1f, 0.66f, 0.34f);
-                    b.Glow.intensity = 0.62f * Mathf.Pow(big, 0.6f) * flick;
-                    b.Glow.range = 1.0f + 1.8f * big;
+                    b.Glow.intensity = 0.62f * Mathf.Pow(big, 0.6f) * flick * Mathf.Lerp(0.55f, 1f, (LightRangeScale - 0.6f) / 0.4f);   // 地窖裡範圍小，亮度也收一點，不然貼近的東西會曝白
+                    b.Glow.range = (1.0f + 1.8f * big) * LightRangeScale;
                 }
                 // 白霧：只有這一疊完全沒有火的時候才有（有一顆有火，大家就靠那顆的火光，不再發白光）
                 bool mine = b.G != null && b.G.Active && !b.Flying;

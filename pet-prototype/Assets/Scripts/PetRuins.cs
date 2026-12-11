@@ -61,11 +61,10 @@ namespace PetProto
 
         // 地窖：放在很遠的地方（另一個房間），下去時鏡頭跟著換過去。
         public static readonly Vector3 CellarO = new Vector3(40f, 0f, 0f);
-        public static Vector3 CellarArrive => CellarO + new Vector3(-1.6f, 0f, 0.95f);
-        public static Vector3 LadderPos => CellarO + new Vector3(-2.05f, 0f, 1.3f);
-        public static Vector3 MofuNook => CellarO + new Vector3(2.0f, 0f, 0.5f);
-        public static Vector3 MofuOut => CellarO + new Vector3(0.55f, 0f, 0.5f);
-        public static Vector3 GapPos => CellarO + new Vector3(1.3f, 0f, 0.5f);
+        public static Vector3 CellarArrive => CellarO + new Vector3(-3.55f, 0f, 0.85f);
+        public static Vector3 LadderPos => CellarO + new Vector3(-4.05f, 0f, 1.3f);
+        public static Vector3 MofuNook => CellarO + new Vector3(3.75f, 0f, 0.35f);
+        public static Vector3 GapPos => CellarO + new Vector3(2.65f, 0f, 0.5f);   // 往東挪：西邊過道寬一點，合體推箱子才轉得過身
         public static bool InCellar(Vector3 p) => p.x > 30f;
 
         /// <summary>走出缺口了（轉場）。</summary>
@@ -93,7 +92,7 @@ namespace PetProto
             public Vector3[] BrickFrom;
             public ParticleSystem Embers;
             public Material MoteMat;
-            public Pushable Crate, Bundle;
+            public Pushable Crate, Bundle, CellarCrate;
             public readonly List<Pushable> Pushables = new List<Pushable>();
         }
         public static Refs Built { get; private set; }
@@ -871,22 +870,50 @@ namespace PetProto
             R.Bread.rotation = Quaternion.Euler(0f, 20f, 0f);
         }
 
-        // ───────── 地窖：一間小小的陶土窖（全黑，只有自己身上的火）。兩個大陶缸中間一條窄縫，毛球卡在後面 ─────────
+        // ───────── 地窖（使用者 2026-12-11 重新規劃）：三段——梯子下的儲藏區、滴水的走道、大缸窄縫和毛球的窩。
+        // 全黑，只有身上的火和活板門透下來的一點月光。毛球怕黑，只跟著光走。
+        public const float CellarX0 = -4.5f, CellarX1 = 4.5f, CellarZ0 = -1.8f, CellarZ1 = 1.8f;
+        // 滴水的角落：轉角一灘不規則的水坑＋兩小灘（使用者 2026-12-11：不要方的，要像真的水坑）
+        // x, z = 中心（地窖座標），y, w = 半徑
+        private static readonly Vector4[] Puddles = { new Vector4(-0.1f, -1.5f, 0.55f, 0.36f), new Vector4(0.28f, -1.22f, 0.14f, 0.1f), new Vector4(-0.62f, -1.62f, 0.13f, 0.09f) };
+        private static float PuddleShape(float th, int k) { float s = 1.3f + k * 2.1f; return 1f + 0.16f * Mathf.Sin(3f * th + s) + 0.09f * Mathf.Sin(5f * th + 2f * s) + 0.05f * Mathf.Sin(8f * th + 3f * s); }
+        public static Vector3 MoonSpot => CellarO + new Vector3(-3.7f, 0f, 0.9f);
+        public const float MoonSpotR = 1.15f;
+        /// <summary>隔間牆南段塌矮的那截：長度（從南牆量）、高度。墊一個箱子就翻得過去。</summary>
+        public const float LowWallLen = 0.65f, LowWallH = 0.56f, EPlatW = 0.62f, EPlatH = 0.3f;
+        public static Vector3 CellarCrateStart => CellarO + new Vector3(2.22f, 0f, 0.02f);   // 靠著隔間牆，洞口南邊一點；往南推到矮牆邊就能墊腳
+        public static Vector3 BirdBench => CellarO + new Vector3(-2.33f, 0f, 1.15f);   // 小陶鳥擺在素坯架最下層
+        /// <summary>腳下是水（陶土會變軟）：站在地上、在水灘範圍裡。木箱上面不算。</summary>
+        public static bool InWater(Vector3 p)
+        {
+            var l = p - CellarO;
+            if (!InCellar(p) || p.y > 0.15f) return false;
+            for (int k = 0; k < Puddles.Length; k++)
+            {
+                var q = Puddles[k];
+                float dx = (l.x - q.x) / q.z, dz = (l.z - q.y) / q.w;
+                if (Mathf.Sqrt(dx * dx + dz * dz) < PuddleShape(Mathf.Atan2(dz, dx), k) * 0.9f) return true;
+            }
+            return false;
+        }
+
         private static void BuildCellar(Transform root, Material wallMat, Material mat, System.Random rng, Refs R)
         {
             var o = CellarO;
+            System.Func<float, float, float> Rn = (a, b) => a + (float)rng.NextDouble() * (b - a);
             var v = new List<Vector3>(); var c = new List<Color>(); var tr = new List<int>();
             var e1 = new Color(0.4f, 0.3f, 0.24f); var e2 = new Color(0.34f, 0.25f, 0.2f); var floor = new Color(0.3f, 0.24f, 0.2f);
-            float x0 = -2.5f, x1 = 2.5f, z0 = -1.8f, z1 = 1.8f;
+            float x0 = CellarX0, x1 = CellarX1, z0 = CellarZ0, z1 = CellarZ1;
             PetGlade.AddBox(v, c, tr, o + new Vector3(0f, -0.1f, 0f), new Vector3(x1 - x0 + 0.6f, 0.2f, z1 - z0 + 0.6f), Quaternion.identity, floor);
-            for (int i = 0; i < 30; i++)
-                PetGlade.AddBox(v, c, tr, o + new Vector3(x0 + (float)rng.NextDouble() * (x1 - x0), 0.005f, z0 + (float)rng.NextDouble() * (z1 - z0)), new Vector3(0.3f, 0.01f, 0.22f), Quaternion.Euler(0f, (float)rng.NextDouble() * 180f, 0f), floor * (0.85f + (float)rng.NextDouble() * 0.25f));
-            BrickWall(v, c, tr, rng, o.x + x0 - 0.3f, o.x + x1 + 0.3f, o.z + z1, o.z + z1 + 0.3f, 0f, 1.5f, null, e1, e2);
-            BrickWall(v, c, tr, rng, o.x + x1, o.x + x1 + 0.3f, o.z + z0, o.z + z1, 0f, 1.5f, null, e1, e2);
-            BrickWall(v, c, tr, rng, o.x + x0 - 0.3f, o.x + x0, o.z + z0, o.z + z1, 0f, 0.9f, null, e1, e2);
-            BrickWall(v, c, tr, rng, o.x + x0 - 0.3f, o.x + x1 + 0.3f, o.z + z0 - 0.3f, o.z + z0, 0f, 0.25f, null, e1, e2);
-            var walls = PetGlade.MeshObject(root, "CellarWalls", v, c, tr, wallMat);
-            PetMap.Occluders.AddRange(walls.GetComponentsInChildren<Renderer>());
+            for (int i = 0; i < 60; i++)
+                PetGlade.AddBox(v, c, tr, o + new Vector3(Rn(x0, x1), 0.005f, Rn(z0, z1)), new Vector3(0.3f, 0.01f, 0.22f), Quaternion.Euler(0f, Rn(0f, 180f), 0f), floor * Rn(0.85f, 1.1f));
+            // 牆頂不切齊（使用者 2026-12-11：要有活人感、錯落堆疊）。遠的兩面高、只在頂上缺幾塊；近的西牆、南牆矮，起伏大，兩牆交接的角落高度接得上
+            float lenX = x1 - x0 + 0.6f, lenZ = z1 - z0;
+            BrickWall(v, c, tr, rng, o.x + x0 - 0.3f, o.x + x1 + 0.3f, o.z + z1, o.z + z1 + 0.3f, 0f, 1.62f, RaggedTop(u => 1.42f + 0.1f * Mathf.Sin(u * 1.9f + 0.4f) + 0.06f * Mathf.Sin(u * 5.3f)), e1, e2);
+            BrickWall(v, c, tr, rng, o.x + x1, o.x + x1 + 0.3f, o.z + z0, o.z + z1, 0f, 1.62f, RaggedTop(u => Mathf.Lerp(0.5f, 1.42f + 0.08f * Mathf.Sin(u * 2.3f), Mathf.SmoothStep(0f, 1f, u / 1.1f))), e1, e2);
+            BrickWall(v, c, tr, rng, o.x + x0 - 0.3f, o.x + x0, o.z + z0, o.z + z1, 0f, 1.62f, RaggedTop(u => Mathf.Lerp(0.42f, Mathf.Lerp(0.85f + 0.22f * Mathf.Sin(u * 2.1f + 1.2f), 1.42f, Mathf.SmoothStep(0f, 1f, (u - lenZ + 0.8f) / 0.8f)), Mathf.SmoothStep(0f, 1f, u / 1.0f))), e1, e2);
+            BrickWall(v, c, tr, rng, o.x + x0 - 0.3f, o.x + x1 + 0.3f, o.z + z0 - 0.3f, o.z + z0, 0f, 0.95f, RaggedTop(u => 0.3f + 0.42f * Mathf.Exp(-Mathf.Pow((u - (GapPos.x - CellarO.x - x0 + 0.3f)) / 0.55f, 2f)) + 0.13f * Mathf.Sin(u * 1.35f + 0.8f) + 0.08f * Mathf.Sin(u * 3.9f + 2f) + (u < 0.8f ? 0.12f * (0.8f - u) / 0.8f : 0f) + (u > lenX - 0.8f ? 0.2f * (u - lenX + 0.8f) / 0.8f : 0f)), e1, e2);
+            Opaque(c); PetGlade.MeshObject(root, "CellarWalls", v, c, tr, wallMat);
             PetArt.Solid(root, "CellarFloor", o + new Vector3(0f, -0.1f, 0f), new Vector3(x1 - x0 + 0.6f, 0.2f, z1 - z0 + 0.6f));
             PetArt.Solid(root, "CellarN", o + new Vector3(0f, 1.5f, z1 + 0.15f), new Vector3(x1 - x0 + 0.6f, 3f, 0.3f));
             PetArt.Solid(root, "CellarS", o + new Vector3(0f, 1.5f, z0 - 0.15f), new Vector3(x1 - x0 + 0.6f, 3f, 0.3f));
@@ -895,51 +922,342 @@ namespace PetProto
 
             v = new List<Vector3>(); c = new List<Color>(); tr = new List<int>();
             var wood = new Color(0.42f, 0.3f, 0.21f); var jar = new Color(0.55f, 0.36f, 0.26f); var jar2 = new Color(0.48f, 0.31f, 0.23f);
-            // 梯子（通到上面的活板門）
-            var lad = LadderPos;
-            foreach (float dx in new[] { -0.2f, 0.2f }) PetGlade.AddBox(v, c, tr, lad + new Vector3(dx, 1.15f, 0.25f), new Vector3(0.05f, 2.4f, 0.05f), Quaternion.Euler(-12f, 0f, 0f), wood);
-            for (int k = 0; k < 7; k++) PetGlade.AddBox(v, c, tr, lad + new Vector3(0f, 0.2f + k * 0.3f, 0.21f + k * 0.064f), new Vector3(0.42f, 0.04f, 0.04f), Quaternion.identity, wood);
-            PetArt.Solid(root, "LadderCol", lad + new Vector3(0f, 1f, 0.35f), new Vector3(0.5f, 2f, 0.25f));
-            PetGlade.MeshObject(root, "CellarProps", v, c, tr, mat);
-            // 兩個大陶缸，中間一條窄縫；兩邊是疊起來的陶土塊，繞不過去（擋在主角前面時會變透明）
+            var green = new Color(0.66f, 0.55f, 0.44f);   // 還沒燒的素坯（顏色淡）
+            var parts = new GameObject("CellarClay").transform; parts.SetParent(root, false);
+
+            // ── 1. 梯子下的儲藏區 ──
+            // 豎梯：直直貼著西牆，梯頂兩根側柱彎過牆頭勾住（爬上去就是出口）
+            float ladX = x0 + 0.08f, lz = 1.3f, ltop = 1.75f;
+            foreach (float dz in new[] { -0.2f, 0.2f })
+            {
+                PetGlade.AddBox(v, c, tr, o + new Vector3(ladX, ltop / 2f, lz + dz), new Vector3(0.05f, ltop, 0.05f), Quaternion.identity, wood * 1.05f);
+                PetGlade.AddBox(v, c, tr, o + new Vector3(ladX - 0.17f, ltop - 0.02f, lz + dz), new Vector3(0.3f, 0.05f, 0.05f), Quaternion.identity, wood);   // 勾在牆頭上
+            }
+            for (int k = 0; k < 6; k++)
+                PetGlade.AddBox(v, c, tr, o + new Vector3(ladX + 0.01f, 0.24f + k * 0.27f, lz), new Vector3(0.04f, 0.035f, 0.44f), Quaternion.identity, wood * (k % 2 == 0 ? 0.95f : 1f));
+            PetArt.Solid(root, "LadderCol", o + new Vector3(x0 + 0.08f, 0.9f, 1.3f), new Vector3(0.14f, 1.8f, 0.5f));
+            // 活板門透下來的月光：地上一小塊冷光（回去的路，也是毛球最後敢待的地方）
+            var moon = new GameObject("CellarMoon").AddComponent<Light>();
+            moon.transform.SetParent(root, false);
+            moon.transform.position = MoonSpot + new Vector3(0f, 2.2f, 0f);
+            moon.type = LightType.Point; moon.color = new Color(0.62f, 0.72f, 1f); moon.intensity = 1.1f; moon.range = 2.6f; moon.shadows = LightShadows.None;
+            // 北牆：兩層架子，擺滿還沒燒的素坯
+            for (int s = 0; s < 2; s++)
+            {
+                float sx0 = -3.65f + s * 0.9f;
+                for (int tier = 0; tier < 3; tier++)
+                    PetGlade.AddBox(v, c, tr, o + new Vector3(sx0 + 0.42f, 0.25f + tier * 0.38f, 1.55f), new Vector3(0.88f, 0.04f, 0.4f), Quaternion.identity, wood * 0.95f);
+                foreach (float lx in new[] { 0.02f, 0.82f })
+                    PetGlade.AddBox(v, c, tr, o + new Vector3(sx0 + lx, 0.52f, 1.55f), new Vector3(0.04f, 1.04f, 0.4f), Quaternion.identity, wood * 0.85f);
+                for (int tier = 0; tier < 3; tier++)
+                    for (int k = 0; k < 3; k++)
+                    {
+                        if (s == 1 && tier == 0 && k == 1) continue;   // 小陶鳥的位置
+                        if (rng.NextDouble() < 0.12) continue;
+                        var p = o + new Vector3(sx0 + 0.16f + k * 0.26f, 0.27f + tier * 0.38f, 1.55f + Rn(-0.05f, 0.05f));
+                        Greenware(parts, mat, p, (s * 9 + tier * 3 + k * 2 + rng.Next(3)) % 6, green * Rn(0.93f, 1.04f), (float)rng.NextDouble());
+                    }
+                PetArt.Solid(root, "ShelfCol" + s, o + new Vector3(sx0 + 0.42f, 0.55f, 1.55f), new Vector3(0.9f, 1.1f, 0.42f));
+            }
+            // 南邊角落：一大堆乾稻草（有高度，堆得鬆鬆的），旁邊散了一地草屑
+            var strawC = new Color(0.8f, 0.68f, 0.4f);
+            var hay = o + new Vector3(-3.45f, 0f, -1.1f);
+            // 草堆：裡面一團暗的芯（填縫），外面一根一根稻草沿著土丘表面亂插、亂躺 → 鬆鬆的、毛毛的輪廓
+            PetClay.Blob(parts, "HayCore", hay + new Vector3(0f, 0.12f, 0f), new Vector3(0.92f, 0.36f, 0.7f), strawC * 0.62f, mat);
+            for (int i = 0; i < 700; i++)
+            {
+                float th = Rn(0f, Mathf.PI * 2f), rr = Mathf.Sqrt(Rn(0f, 1f));
+                float px = Mathf.Cos(th) * rr * 0.55f, pz = Mathf.Sin(th) * rr * 0.42f;
+                float dome = 0.44f * Mathf.Sqrt(Mathf.Max(0f, 1f - rr * rr)) * (0.85f + 0.15f * Mathf.Sin(th * 3f + 1f));   // 土丘高度，頂上有點不平
+                float len = Rn(0.14f, 0.3f);
+                var q = Quaternion.Euler(Rn(-35f, 35f) + (1f - rr) * Rn(-40f, 40f), Rn(0f, 180f), Rn(-35f, 35f));
+                var sc = strawC * Rn(0.72f, 1.12f); sc = Color.Lerp(sc, new Color(0.62f, 0.52f, 0.3f), Rn(0f, 0.3f));
+                PetGlade.AddBox(v, c, tr, hay + new Vector3(px, dome + Rn(-0.03f, 0.02f), pz), new Vector3(len, 0.009f, 0.009f), q, sc);
+            }
+            for (int i = 0; i < 40; i++)   // 掉在地上的草屑
+            {
+                float th = Rn(0f, Mathf.PI * 2f), rr = Rn(0.95f, 1.5f);
+                PetGlade.AddBox(v, c, tr, hay + new Vector3(Mathf.Cos(th) * rr * 0.55f, 0.012f, Mathf.Sin(th) * rr * 0.42f), new Vector3(Rn(0.12f, 0.26f), 0.012f, 0.014f), Quaternion.Euler(0f, Rn(0f, 180f), Rn(-4f, 4f)), strawC * Rn(0.7f, 1.05f));
+            }            PetArt.Solid(root, "HayCol", hay + new Vector3(0f, 0.24f, 0f), new Vector3(1.0f, 0.48f, 0.76f));            // 南牆邊：一堆南瓜（下面一排、上面再疊幾顆），一顆滾進稻草堆
+            void Pumpkin(Vector3 bottom, float s, float yaw)
+            {
+                var pc = new Color(0.8f, 0.46f, 0.18f) * Rn(0.88f, 1.05f);
+                var q = Quaternion.Euler(0f, yaw, 0f);
+                for (int i = 0; i < 4; i++)   // 四瓣：四顆扁扁的橢球繞一圈，接縫就是瓣紋
+                {
+                    var off = Quaternion.Euler(0f, yaw + i * 45f, 0f) * new Vector3(0.06f * s, 0f, 0f);
+                    PetClay.Blob(parts, "Pumpkin", bottom + Vector3.up * 0.12f * s + off * 0.3f, new Vector3(0.34f * s, 0.24f * s, 0.2f * s), pc * (i % 2 == 0 ? 1f : 0.93f), mat, Quaternion.Euler(0f, yaw + i * 45f, 0f));
+                }
+                PetClay.Blob(parts, "PumpkinStem", bottom + Vector3.up * 0.25f * s, new Vector3(0.05f, 0.08f, 0.05f) * s, new Color(0.38f, 0.33f, 0.18f), mat, q * Quaternion.Euler(12f, 0f, 8f));
+            }
+            // 堆成一小座：下面四顆、中間兩顆、頂上一顆，靠著南牆
+            Pumpkin(o + new Vector3(-2.62f, 0f, -1.55f), 1f, 10f);
+            Pumpkin(o + new Vector3(-2.28f, 0f, -1.6f), 1.08f, 40f);
+            Pumpkin(o + new Vector3(-1.93f, 0f, -1.56f), 0.98f, 75f);
+            Pumpkin(o + new Vector3(-2.3f, 0f, -1.28f), 0.92f, 120f);
+            Pumpkin(o + new Vector3(-2.45f, 0.22f, -1.56f), 0.9f, 25f);
+            Pumpkin(o + new Vector3(-2.1f, 0.23f, -1.55f), 0.88f, 60f);
+            Pumpkin(o + new Vector3(-2.28f, 0.43f, -1.57f), 0.78f, 5f);            PetArt.Solid(root, "PumpkinCol", o + new Vector3(-2.28f, 0.6f, -1.48f), new Vector3(1.0f, 1.2f, 0.6f));   // 做高一點：南瓜堆不能爬（爬上去會懸空）            // 素坯架最下層：一隻做到一半的小陶鳥（翅膀還是一團土），月光剛好照得到
+            var birdC = new Color(0.82f, 0.56f, 0.4f);
+            var bird = o + new Vector3(-2.33f, 0.27f, 1.47f);
+            var birdRot = Quaternion.Euler(0f, 200f, 0f);
+            PetClay.Blob(parts, "BirdBody", bird + new Vector3(0f, 0.07f, 0f), new Vector3(0.16f, 0.13f, 0.22f), birdC, mat, birdRot);
+            PetClay.Blob(parts, "BirdHead", bird + birdRot * new Vector3(0f, 0.16f, 0.09f), new Vector3(0.1f, 0.1f, 0.1f), birdC, mat);
+            PetClay.Blob(parts, "BirdBeak", bird + birdRot * new Vector3(0f, 0.16f, 0.15f), new Vector3(0.03f, 0.03f, 0.06f), birdC * 0.8f, mat, birdRot);
+            PetClay.Blob(parts, "BirdWingLump", bird + birdRot * new Vector3(0.11f, 0.05f, -0.02f), new Vector3(0.08f, 0.05f, 0.1f), birdC * 0.95f, mat);
+
+            // ── 2. 中段：從北牆往前倒下來的高櫃、一排疊起來的木箱，擋出一條 S 形的路；轉角滴水積了一灘 ──
+            // 木箱：外框四根角柱，四面和頂上釘橫木條，條與條之間有縫
+            void Crate(Vector3 bottom, Vector3 size, float yaw, float roll, Color col)
+            {
+                var q = Quaternion.Euler(0f, yaw, roll);
+                Vector3 P(Vector3 local) => bottom + q * local;
+                float hx = size.x / 2f, hz = size.z / 2f, hy = size.y;
+                PetGlade.AddBox(v, c, tr, P(new Vector3(0f, hy / 2f, 0f)), new Vector3(size.x - 0.04f, hy - 0.02f, size.z - 0.04f), q, col * 0.45f);   // 縫裡看到的暗處
+                int n = 3; float sh = hy / n;
+                for (int i = 0; i < n; i++)
+                {
+                    float y = sh * (i + 0.5f); var cc = col * Rn(0.88f, 1.05f);
+                    PetGlade.AddBox(v, c, tr, P(new Vector3(0f, y, hz - 0.012f)), new Vector3(size.x - 0.06f, sh * 0.78f, 0.024f), q, cc);
+                    PetGlade.AddBox(v, c, tr, P(new Vector3(0f, y, -hz + 0.012f)), new Vector3(size.x - 0.06f, sh * 0.78f, 0.024f), q, cc * 0.97f);
+                    PetGlade.AddBox(v, c, tr, P(new Vector3(hx - 0.012f, y, 0f)), new Vector3(0.024f, sh * 0.78f, size.z - 0.06f), q, cc * 0.94f);
+                    PetGlade.AddBox(v, c, tr, P(new Vector3(-hx + 0.012f, y, 0f)), new Vector3(0.024f, sh * 0.78f, size.z - 0.06f), q, cc * 0.92f);
+                }
+                for (int i = 0; i < 3; i++)
+                    PetGlade.AddBox(v, c, tr, P(new Vector3(-hx + size.x * (i + 0.5f) / 3f, hy - 0.012f, 0f)), new Vector3(size.x / 3f * 0.8f, 0.024f, size.z - 0.02f), q, col * Rn(0.95f, 1.1f));
+                foreach (float sx in new[] { -1f, 1f }) foreach (float sz in new[] { -1f, 1f })
+                    PetGlade.AddBox(v, c, tr, P(new Vector3(sx * (hx - 0.025f), hy / 2f, sz * (hz - 0.025f))), new Vector3(0.05f, hy, 0.05f), q, col * 0.75f);
+            }
+            // 高櫃：原本靠北牆站著，往前倒、正面朝下趴在地上 → 看得到背板的直條木板、兩側板、頂上的線板；
+            // 一扇門被壓得脫落，斜斜地翹在旁邊；櫃子裡的碗罐從底下摔出來
+            var cab = o + new Vector3(-1.05f, 0f, 0.35f);
+            var cabC = new Color(0.4f, 0.28f, 0.2f);
+            var cq = Quaternion.Euler(0f, 3f, 0f);
+            Vector3 CP(float x, float y, float z) => cab + cq * new Vector3(x, y, z);
+            PetGlade.AddBox(v, c, tr, CP(0f, 0.22f, 0f), new Vector3(0.84f, 0.4f, 1.96f), cq, cabC * 0.5f);
+            for (int i = 0; i < 4; i++)   // 背板：四條直的木板，條間有細縫
+                PetGlade.AddBox(v, c, tr, CP(-0.315f + i * 0.21f, 0.44f, 0f), new Vector3(0.2f, 0.025f, 1.94f), cq, cabC * Rn(0.9f, 1.08f));
+            foreach (float sx in new[] { -0.44f, 0.44f })   // 側板
+                PetGlade.AddBox(v, c, tr, CP(sx, 0.225f, 0f), new Vector3(0.03f, 0.45f, 2.0f), cq, cabC * 0.88f);
+            PetGlade.AddBox(v, c, tr, CP(0f, 0.23f, -1.02f), new Vector3(0.96f, 0.5f, 0.07f), cq, cabC * 1.05f);   // 頂上的線板（倒下後朝南）
+            PetGlade.AddBox(v, c, tr, CP(0f, 0.2f, -1.07f), new Vector3(0.92f, 0.36f, 0.03f), cq, cabC * 0.8f);
+            PetGlade.AddBox(v, c, tr, CP(0f, 0.2f, 1.0f), new Vector3(0.9f, 0.4f, 0.05f), cq, cabC * 0.7f);         // 底座（倒下後朝北，靠牆那頭）
+            var door = CP(0.62f, 0.12f, -0.2f);
+            PetGlade.AddBox(v, c, tr, door, new Vector3(0.42f, 0.025f, 0.92f), Quaternion.Euler(0f, 18f, 16f), cabC * 0.95f);
+            PetGlade.AddBox(v, c, tr, door + new Vector3(0.0f, 0.03f, 0.0f), new Vector3(0.3f, 0.012f, 0.76f), Quaternion.Euler(0f, 18f, 16f), cabC * 0.78f);   // 門板的框
+            PetGlade.AddBox(v, c, tr, CP(0.7f, 0.08f, -0.55f), new Vector3(0.04f, 0.16f, 0.04f), Quaternion.Euler(0f, 18f, 16f), cabC * 0.7f);   // 撐住門的那截斷木
+            for (int i = 0; i < 9; i++)   // 從底下摔出來的碗罐碎片
+            {
+                bool west = i % 3 == 0;
+                PetGlade.AddBox(v, c, tr, CP(west ? Rn(-0.62f, -0.5f) : Rn(0.5f, 0.85f), 0.015f, Rn(-0.95f, 0.8f)), new Vector3(Rn(0.05f, 0.11f), 0.02f, Rn(0.04f, 0.09f)), Quaternion.Euler(Rn(-15f, 15f), Rn(0f, 180f), 0f), (i % 2 == 0 ? jar : green) * Rn(0.85f, 1f));
+            }
+            PetClay.Blob(parts, "RolledBowl", CP(0.82f, 0.06f, 0.55f), new Vector3(0.2f, 0.09f, 0.2f), green, mat, Quaternion.Euler(70f, 30f, 0f));   // 一個沒破、滾出來的碗
+            PetArt.Solid(root, "FallenCabinet", cab + new Vector3(0f, 0.25f, 0.2f), new Vector3(0.92f, 0.5f, 2.4f), 3f);   // 一路接到北牆：後面的縫被東西塞住了
+            // 木箱：靠南牆往北排成一列（儲物），下層四個、上面疊幾個；最北那個塌了，稻草漏出來
+            var crateC = new Color(0.5f, 0.37f, 0.25f);
+            float[] cz = { -1.5f, -0.97f, -0.44f, 0.08f };
+            for (int i = 0; i < 4; i++)
+                Crate(o + new Vector3(0.62f + Rn(-0.03f, 0.03f), 0f, cz[i]), new Vector3(0.6f, 0.5f, 0.5f), Rn(-4f, 4f), 0f, crateC * Rn(0.9f, 1.05f));
+            Crate(o + new Vector3(0.61f, 0.5f, -1.48f), new Vector3(0.52f, 0.42f, 0.46f), Rn(-8f, 8f), 0f, crateC * 0.95f);
+            Crate(o + new Vector3(0.64f, 0.5f, -0.94f), new Vector3(0.5f, 0.4f, 0.44f), Rn(-10f, 10f), 0f, crateC * 1.02f);
+            Crate(o + new Vector3(0.63f, 0.92f, -1.46f), new Vector3(0.4f, 0.32f, 0.38f), 12f, 0f, crateC * 1.08f);
+            Crate(o + new Vector3(0.67f, 0.5f, -0.4f), new Vector3(0.48f, 0.38f, 0.44f), -6f, -9f, crateC * 0.92f);   // 歪歪的、快滑下來
+            var straw = new Color(0.66f, 0.57f, 0.36f);
+            for (int i = 0; i < 6; i++)
+                PetGlade.AddBox(v, c, tr, o + new Vector3(0.62f + Rn(-0.3f, 0.3f), 0.015f, 0.42f + Rn(0f, 0.22f)), new Vector3(Rn(0.15f, 0.28f), 0.02f, Rn(0.08f, 0.16f)), Quaternion.Euler(0f, Rn(0f, 180f), 0f), straw * Rn(0.85f, 1.05f));
+            PetArt.Solid(root, "CrateWall", o + new Vector3(0.62f, 0.5f, -0.72f), new Vector3(0.64f, 1f, 2.2f));
+            // 倒下的掃把（竹柄＋一束草）
+            var broomQ = Quaternion.Euler(0f, 35f, 0f);
+            PetGlade.AddBox(v, c, tr, o + new Vector3(0.05f, 0.025f, 1.25f), new Vector3(0.9f, 0.03f, 0.03f), broomQ, new Color(0.62f, 0.5f, 0.3f));
+            PetClay.Blob(parts, "BroomHead", o + new Vector3(0.05f, 0f, 1.25f) + broomQ * new Vector3(0.52f, 0.04f, 0f), new Vector3(0.22f, 0.06f, 0.16f), straw * 0.95f, mat, broomQ);
+
+            // 轉角滴水：積了一灘不規則的水坑（邊緣一圈濕地，顏色比較深）。南牆是切開的矮牆，所以不畫牆上的水痕
+            var water = new Color(0.11f, 0.15f, 0.2f);   // 深一點的藍灰：在暗處是一塊比地板更暗、更冷的形狀
+            for (int k = 0; k < Puddles.Length; k++)
+            {
+                var q = Puddles[k];
+                Puddle(v, c, tr, o + new Vector3(q.x, 0.007f, q.y), q.z * 1.2f, q.w * 1.25f, k, floor * 0.62f);
+                Puddle(v, c, tr, o + new Vector3(q.x, 0.013f, q.y), q.z, q.w, k, water);
+            }
+            for (int i = 0; i < 4; i++)   // 水面上幾道細細的反光（alpha < 1 = 自己微微發亮）
+                PetGlade.AddBox(v, c, tr, o + new Vector3(-0.1f + Rn(-0.3f, 0.3f), 0.016f, -1.5f + Rn(-0.15f, 0.15f)), new Vector3(Rn(0.12f, 0.26f), 0.004f, 0.012f), Quaternion.Euler(0f, Rn(-20f, 20f), 0f), new Color(0.45f, 0.55f, 0.7f, 0.75f));
+            Opaque(c); PetGlade.MeshObject(root, "CellarProps", v, c, tr, mat);
+
+            // ── 3. 磚砌的隔間牆：底下塌了一個小洞，只有最小的那顆鑽得過；牆後是毛球躲著的角落 ──
             v = new List<Vector3>(); c = new List<Color>(); tr = new List<int>();
             var gap = GapPos;
-            var vatRoot = new GameObject("CellarVatJars").transform; vatRoot.SetParent(root, false);
-            foreach (float dz in new[] { 0.55f, -0.55f })
+            float gz = gap.z - o.z, gx = gap.x - o.x, ga = gz - z0;   // ga：洞在牆上的位置（沿著牆量）
+            BrickWall(v, c, tr, rng, o.x + gx - 0.15f, o.x + gx + 0.15f, o.z + z0, o.z + z1, 0f, 1.62f,
+                (u, y) =>
+                {
+                    // 牆頂高高低低；兩頭一階一階接到外牆（南邊接矮牆、北邊接高牆），不要突然一個落差
+                    float mid = 1.0f + 0.12f * Mathf.Sin(u * 3.3f) + 0.07f * Mathf.Sin(u * 7.9f + 1f);
+                    // 南段塌矮了（第二條路：推箱子墊腳翻過去）；往北一階一階升高到洞口那段
+                    float northH = 1.45f;
+                    // 可以站的那段（使用者 2026-12-11：臉會卡進凸起的磚）：磚頂只能比碰撞面低、不能高；碰撞箱結束之後才開始往上升
+                    if (u < LowWallLen + 0.03f) return y > LowWallH - 0.06f - Jag(u) * 0.08f;
+                    float top = Mathf.Lerp(LowWallH, mid, Mathf.SmoothStep(0f, 1f, (u - LowWallLen - 0.03f) / 0.5f));
+                    top = Mathf.Lerp(top, northH, Mathf.SmoothStep(0f, 1f, (u - (z1 - z0) + 0.7f) / 0.7f));
+                    if (y > top + (Jag(u) - 0.5f) * 0.24f) return true;
+                    float half = 0.21f + 0.05f * Mathf.Sin(y * 23f);   // 洞口邊緣參差
+                    return Mathf.Abs(u - ga) < half && y < 0.46f + 0.06f * Mathf.Cos(u * 19f);
+                }, e1, e2);
+            for (int i = 0; i < 12; i++)   // 洞口兩邊掉下來的磚
             {
-                var p = gap + new Vector3(0f, 0f, dz);
-                PetClay.Blob(vatRoot, "Vat", p + Vector3.up * 0.52f, new Vector3(0.8f, 1.06f, 0.8f), jar, wallMat);
-                PetClay.Blob(vatRoot, "VatRim", p + Vector3.up * 1.02f, new Vector3(0.5f, 0.1f, 0.5f), jar * 0.7f, wallMat);
-                PetArt.SolidCylinder(root, "CellarVat", p, 0.36f, 1.2f);
+                float side = i % 2 == 0 ? -1f : 1f;
+                float zz = gz + (i % 4 < 2 ? 1f : -1f) * Rn(0.3f, 0.8f);
+                PetGlade.AddBox(v, c, tr, o + new Vector3(gx + side * Rn(0.32f, 0.65f), 0.05f, zz), new Vector3(0.24f, 0.1f, 0.12f), Quaternion.Euler(Rn(-10f, 10f), Rn(0f, 180f), Rn(-12f, 12f)), Color.Lerp(e1, e2, Rn(0f, 1f)));
             }
-            var blk = new Color(0.5f, 0.34f, 0.25f);
-            for (float z = z0 + 0.1f; z < 1.65f - 0.55f - 0.4f + 0.01f && z < -0.45f; z += 0.32f)
-                for (int r = 0; r < 3; r++)
-                    PetGlade.AddBox(v, c, tr, o + new Vector3(1.3f + (r % 2) * 0.04f, 0.15f + r * 0.3f, z + 0.15f), new Vector3(0.42f, 0.28f, 0.3f), Quaternion.Euler(0f, (r - 1) * 4f, 0f), blk * (0.9f + r * 0.05f));
-            for (int r = 0; r < 3; r++)
-                PetGlade.AddBox(v, c, tr, o + new Vector3(1.3f, 0.15f + r * 0.3f, 1.62f), new Vector3(0.42f, 0.28f, 0.34f), Quaternion.Euler(0f, r * 5f, 0f), blk);
-            PetArt.Solid(root, "CellarBlocksS", o + new Vector3(1.3f, 0.6f, (z0 + (gap.z - o.z) - 0.9f) / 2f), new Vector3(0.44f, 1.2f, (gap.z - o.z) - 0.9f - z0));
-            PetArt.Solid(root, "CellarBlocksN", o + new Vector3(1.3f, 0.6f, ((gap.z - o.z) + 0.9f + z1) / 2f), new Vector3(0.44f, 1.2f, z1 - (gap.z - o.z) - 0.9f));
-            R.GapGate = PetArt.Solid(root, "GapGate", gap + new Vector3(0f, 0.6f, 0f), new Vector3(0.44f, 1.2f, 0.34f)).GetComponent<Collider>();
-            var vats = PetGlade.MeshObject(root, "CellarVats", v, c, tr, wallMat);
-            PetMap.Occluders.AddRange(vats.GetComponentsInChildren<Renderer>());
-            PetMap.Occluders.AddRange(vatRoot.GetComponentsInChildren<Renderer>());
+            float lowZ = z0 + LowWallLen;
+            PetArt.Solid(root, "LowWallLip", o + new Vector3(gx - 0.19f, LowWallH + 0.5f, (z0 + lowZ) / 2f), new Vector3(0.06f, 1.0f, LowWallLen));   // 沒有箱子墊腳時，從牆頭往西跳不下去（遊戲邏輯開關它）
+            PetArt.Solid(root, "CellarBlocksLow", o + new Vector3(gx, LowWallH / 2f, (z0 + lowZ) / 2f), new Vector3(0.32f, LowWallH, LowWallLen));
+            PetArt.Solid(root, "CellarBlocksS", o + new Vector3(gx, 0.6f, (lowZ + gz - 0.19f) / 2f), new Vector3(0.32f, 1.2f, gz - 0.19f - lowZ));
+            // 牆另一邊：塌下來的磚堆成一坡（靠牆高、往外低，表面高低不平）→ 一階一階踩上去就翻得回去
+            // 碰撞分兩排：靠牆那排高、外面那排低；每排再切三段，高度各差一點
+            float px0 = gx + 0.16f;
+            float[] segH0 = { 0.36f, 0.4f, 0.34f }, segH1 = { 0.2f, 0.17f, 0.23f };
+            float segL = (lowZ - z0) / 3f;
+            for (int sgi = 0; sgi < 3; sgi++)
+            {
+                float za = z0 + sgi * segL;
+                PetArt.Solid(root, "EastHeapHi", o + new Vector3(px0 + 0.13f, segH0[sgi] / 2f, za + segL / 2f), new Vector3(0.26f, segH0[sgi], segL));
+                PetArt.Solid(root, "EastHeapLo", o + new Vector3(px0 + 0.4f, segH1[sgi] / 2f, za + segL / 2f), new Vector3(0.28f, segH1[sgi], segL));
+                // 磚：照那一段的高度亂疊，最上面一層歪歪斜斜
+                foreach (var (cx, hh, w) in new[] { (px0 + 0.13f, segH0[sgi], 0.26f), (px0 + 0.4f, segH1[sgi], 0.28f) })
+                {
+                    int rows = Mathf.Max(1, Mathf.RoundToInt(hh / 0.11f));
+                    for (int r = 0; r < rows; r++)
+                        for (int n = 0; n < 2; n++)
+                        {
+                            bool top = r == rows - 1;
+                            float y = 0.055f + r * 0.11f;
+                            if (top) y = hh - 0.05f;
+                            // 磚長邊沿 x、只微微轉一點（使用者 2026-12-11：亂轉的磚會插進隔間牆／南牆裡）
+                            float bz = Mathf.Clamp(za + segL * (n + 0.5f) / 2f + Rn(-0.03f, 0.03f), z0 + 0.09f, 99f);
+                            var bp = o + new Vector3(cx + Rn(-0.02f, 0.02f), y, bz);
+                            PetGlade.AddBox(v, c, tr, bp, new Vector3(w - 0.03f, 0.1f, 0.12f), Quaternion.Euler(top ? Rn(-5f, 5f) : Rn(-2f, 2f), Rn(-7f, 7f), top ? Rn(-6f, 6f) : Rn(-2f, 2f)), Color.Lerp(e1, e2, Rn(0f, 1f)) * (top ? 1.05f : 0.95f));
+                        }
+                }
+            }
+            for (int i = 0; i < 9; i++)   // 坡腳散開的碎磚
+                PetGlade.AddBox(v, c, tr, o + new Vector3(px0 + Rn(0.58f, 0.95f), 0.04f + (i % 3 == 0 ? 0.06f : 0f), Rn(z0 + 0.1f, lowZ + 0.15f)), new Vector3(Rn(0.12f, 0.25f), 0.08f, Rn(0.08f, 0.12f)), Quaternion.Euler(Rn(-10f, 10f), Rn(0f, 180f), Rn(-12f, 12f)), Color.Lerp(e1, e2, Rn(0f, 1f)));            PetArt.Solid(root, "CellarBlocksN", o + new Vector3(gx, 0.6f, (gz + 0.19f + z1) / 2f), new Vector3(0.32f, 1.2f, z1 - gz - 0.19f));
+            R.GapGate = PetArt.Solid(root, "GapGate", gap + new Vector3(0f, 0.6f, 0f), new Vector3(0.32f, 1.2f, 0.38f)).GetComponent<Collider>();
+            Opaque(c); PetGlade.MeshObject(root, "CellarPartition", v, c, tr, wallMat);
             v = new List<Vector3>(); c = new List<Color>(); tr = new List<int>();
-            // 牆邊的罐子、一個舊架子
-            for (int k = 0; k < 5; k++)
+            // 牆後的小間（使用者 2026-12-11：只留矮木架，其他換成幾個小箱子疊在北牆邊）            // 東牆邊的矮木架：兩層，放小罐子、一卷麻繩
+            var lowShelf = o + new Vector3(4.28f, 0f, -0.55f);
+            foreach (float tier in new[] { 0.22f, 0.5f })
+                PetGlade.AddBox(v, c, tr, lowShelf + new Vector3(0f, tier, 0f), new Vector3(0.36f, 0.035f, 0.9f), Quaternion.identity, wood * 0.95f);
+            foreach (float dz in new[] { -0.43f, 0.43f })
+                PetGlade.AddBox(v, c, tr, lowShelf + new Vector3(0f, 0.27f, dz), new Vector3(0.36f, 0.54f, 0.035f), Quaternion.identity, wood * 0.82f);
+            for (int k = 0; k < 4; k++)
+                PetClay.Blob(parts, "SmallJar", lowShelf + new Vector3(Rn(-0.05f, 0.05f), 0.24f + 0.08f, -0.3f + k * 0.2f), new Vector3(0.12f, 0.15f, 0.12f), (k % 2 == 0 ? jar : jar2) * Rn(0.9f, 1.05f), mat);
+            for (int k = 0; k < 2; k++)
+                PetClay.Blob(parts, "SmallJar", lowShelf + new Vector3(0f, 0.52f + 0.07f, -0.2f + k * 0.35f), new Vector3(0.11f, 0.13f, 0.11f), jar2 * Rn(0.9f, 1.05f), mat);
+            PetClay.Blob(parts, "Rope", lowShelf + new Vector3(0f, 0.56f, 0.28f), new Vector3(0.2f, 0.07f, 0.2f), new Color(0.6f, 0.5f, 0.34f), mat);
+            PetArt.Solid(root, "LowShelfCol", lowShelf + new Vector3(0f, 0.3f, 0f), new Vector3(0.38f, 0.6f, 0.92f));
+            var smallBox = new Color(0.52f, 0.39f, 0.26f);
+            Crate(o + new Vector3(3.3f, 0f, 1.45f), new Vector3(0.42f, 0.34f, 0.36f), 8f, 0f, smallBox);
+            Crate(o + new Vector3(3.74f, 0f, 1.5f), new Vector3(0.38f, 0.3f, 0.34f), -5f, 0f, smallBox * 0.92f);
+            Crate(o + new Vector3(3.5f, 0.34f, 1.48f), new Vector3(0.34f, 0.28f, 0.3f), 18f, 0f, smallBox * 1.05f);
+            Crate(o + new Vector3(3.08f, 0f, 1.05f), new Vector3(0.3f, 0.24f, 0.28f), 32f, 0f, smallBox * 0.88f);
+            PetArt.Solid(root, "SmallCratesCol", o + new Vector3(3.5f, 0.32f, 1.47f), new Vector3(0.92f, 0.64f, 0.42f));
+            PetArt.Solid(root, "SmallCrateCol2", o + new Vector3(3.08f, 0.12f, 1.05f), new Vector3(0.34f, 0.24f, 0.32f), 32f);
+            for (int k = 0; k < 4; k++)
+                PetGlade.AddBox(v, c, tr, MofuNook + new Vector3(0.2f - k * 0.15f, 0.02f, -0.1f + k * 0.12f), new Vector3(0.38f, 0.03f, 0.3f), Quaternion.Euler(0f, k * 40f, 0f), new Color(0.62f, 0.55f, 0.36f) * (0.9f + k * 0.05f));
+            for (int i = 0; i < 6; i++)   // 碎陶片
+                PetGlade.AddBox(v, c, tr, o + new Vector3(Rn(2.7f, 4.3f), 0.02f, Rn(-1.6f, 0f)), new Vector3(Rn(0.06f, 0.12f), 0.02f, Rn(0.05f, 0.1f)), Quaternion.Euler(0f, Rn(0f, 180f), 0f), jar * Rn(0.8f, 1f));
+            Opaque(c); PetGlade.MeshObject(root, "CellarProps", v, c, tr, mat);
+            // 推得動的空木箱（地窖這個）：推到矮牆邊墊腳
             {
-                var p = o + new Vector3(-1.2f + k * 0.42f, 0f, 1.5f - (k % 2) * 0.08f);
-                float s = 0.26f + (k % 3) * 0.06f;
-                PetGlade.AddBox(v, c, tr, p + Vector3.up * s * 0.5f, new Vector3(s * 0.8f, s, s * 0.8f), Quaternion.Euler(0f, k * 30f, 0f), k % 2 == 0 ? jar : jar2);
-                PetGlade.AddBox(v, c, tr, p + Vector3.up * s, new Vector3(s * 0.5f, s * 0.14f, s * 0.5f), Quaternion.Euler(0f, k * 30f + 45f, 0f), jar * 0.85f);
-                PetArt.SolidCylinder(root, "CellarJar", p, s * 0.42f, s);
+                var cv = new List<Vector3>(); var cc = new List<Color>(); var ct = new List<int>();
+                float cs = CrateSize, hh = cs / 2f; var col = new Color(0.56f, 0.42f, 0.28f);
+                PetGlade.AddBox(cv, cc, ct, Vector3.zero, Vector3.one * (cs - 0.03f), Quaternion.identity, col * 0.45f);
+                for (int i = 0; i < 3; i++)
+                {
+                    float y = -hh + cs * (i + 0.5f) / 3f, sh = cs / 3f * 0.78f;
+                    PetGlade.AddBox(cv, cc, ct, new Vector3(0f, y, hh - 0.01f), new Vector3(cs - 0.05f, sh, 0.02f), Quaternion.identity, col);
+                    PetGlade.AddBox(cv, cc, ct, new Vector3(0f, y, -hh + 0.01f), new Vector3(cs - 0.05f, sh, 0.02f), Quaternion.identity, col * 0.96f);
+                    PetGlade.AddBox(cv, cc, ct, new Vector3(hh - 0.01f, y, 0f), new Vector3(0.02f, sh, cs - 0.05f), Quaternion.identity, col * 0.93f);
+                    PetGlade.AddBox(cv, cc, ct, new Vector3(-hh + 0.01f, y, 0f), new Vector3(0.02f, sh, cs - 0.05f), Quaternion.identity, col * 0.9f);
+                    PetGlade.AddBox(cv, cc, ct, new Vector3(-hh + cs * (i + 0.5f) / 3f, hh - 0.01f, 0f), new Vector3(cs / 3f * 0.8f, 0.02f, cs - 0.02f), Quaternion.identity, col * 1.05f);
+                }
+                foreach (float sx in new[] { -1f, 1f }) foreach (float sz in new[] { -1f, 1f })
+                    PetGlade.AddBox(cv, cc, ct, new Vector3(sx * (hh - 0.02f), 0f, sz * (hh - 0.02f)), new Vector3(0.045f, cs, 0.045f), Quaternion.identity, col * 0.72f);
+                Opaque(cc);
+                R.CellarCrate = MakePushable(root, "CellarCrate", CellarCrateStart, Vector3.one * cs, cv, cc, ct, mat);
+                R.Pushables.Add(R.CellarCrate);
             }
-            for (int k = 0; k < 3; k++)   // 毛球後面的角落：碎布、乾草（牠躲進來的窩）
-                PetGlade.AddBox(v, c, tr, MofuNook + new Vector3(0.2f - k * 0.15f, 0.02f, 0.25f + k * 0.1f), new Vector3(0.36f, 0.03f, 0.28f), Quaternion.Euler(0f, k * 40f, 0f), new Color(0.62f, 0.55f, 0.36f) * (0.9f + k * 0.05f));
-            PetGlade.MeshObject(root, "CellarProps", v, c, tr, mat);
+            // 南瓜、小陶鳥、罐子那些 Blob：顏色乘亮度時 alpha 也被乘小了，一樣補回 1
+            foreach (var mf in parts.GetComponentsInChildren<MeshFilter>())
+            {
+                var m = mf.sharedMesh; if (m == null) continue;
+                var cols = m.colors; for (int i = 0; i < cols.Length; i++) cols[i].a = 1f; m.colors = cols;
+            }
         }
+        /// <summary>還沒燒的素坯：幾種常見的器形，用幾顆 Blob 拼（瓶身＋瓶頸＋口沿、碗、杯、蓋罐、疊盤、長頸瓶）。</summary>
+        private static void Greenware(Transform parts, Material mat, Vector3 p, int kind, Color g, float r)
+        {
+            var inner = g * 0.62f;   // 器物裡面（看得出是空的）
+            float s = 0.9f + r * 0.25f;
+            switch (kind)
+            {
+                case 0:   // 圓肚瓶
+                    PetClay.Blob(parts, "Vase", p + Vector3.up * 0.09f * s, new Vector3(0.17f, 0.17f, 0.17f) * s, g, mat);
+                    PetClay.Blob(parts, "VaseNeck", p + Vector3.up * 0.2f * s, new Vector3(0.07f, 0.09f, 0.07f) * s, g, mat);
+                    PetClay.Blob(parts, "VaseLip", p + Vector3.up * 0.25f * s, new Vector3(0.1f, 0.025f, 0.1f) * s, g * 0.97f, mat);
+                    break;
+                case 1:   // 碗（口朝上，裡面暗一點）
+                    PetClay.Blob(parts, "Bowl", p + Vector3.up * 0.04f, new Vector3(0.22f, 0.08f, 0.22f) * s, g, mat);
+                    PetClay.Blob(parts, "BowlIn", p + Vector3.up * 0.075f, new Vector3(0.17f, 0.012f, 0.17f) * s, inner, mat);
+                    break;
+                case 2:   // 兩個直身杯
+                    for (int i = 0; i < 2; i++)
+                    {
+                        var q = p + new Vector3(-0.05f + i * 0.1f, 0f, i * 0.03f);
+                        PetClay.Blob(parts, "Cup", q + Vector3.up * 0.055f, new Vector3(0.075f, 0.11f, 0.075f), g, mat);
+                        PetClay.Blob(parts, "CupIn", q + Vector3.up * 0.105f, new Vector3(0.055f, 0.01f, 0.055f), inner, mat);
+                    }
+                    break;
+                case 3:   // 帶蓋的罐子
+                    PetClay.Blob(parts, "Jar", p + Vector3.up * 0.08f * s, new Vector3(0.18f, 0.16f, 0.18f) * s, g, mat);
+                    PetClay.Blob(parts, "JarLid", p + Vector3.up * 0.16f * s, new Vector3(0.13f, 0.03f, 0.13f) * s, g * 0.96f, mat);
+                    PetClay.Blob(parts, "JarKnob", p + Vector3.up * 0.185f * s, new Vector3(0.035f, 0.03f, 0.035f) * s, g * 0.96f, mat);
+                    break;
+                case 4:   // 一疊盤子
+                    for (int i = 0; i < 3; i++)
+                        PetClay.Blob(parts, "Plate", p + new Vector3(r * 0.01f * i, 0.012f + i * 0.022f, 0f), new Vector3(0.22f, 0.02f, 0.22f), g * (0.97f + i * 0.02f), mat);
+                    break;
+                default:  // 長頸瓶（瘦高）
+                    PetClay.Blob(parts, "Bottle", p + Vector3.up * 0.07f * s, new Vector3(0.12f, 0.14f, 0.12f) * s, g, mat);
+                    PetClay.Blob(parts, "BottleNeck", p + Vector3.up * 0.19f * s, new Vector3(0.045f, 0.14f, 0.045f) * s, g, mat);
+                    PetClay.Blob(parts, "BottleLip", p + Vector3.up * 0.26f * s, new Vector3(0.065f, 0.02f, 0.065f) * s, g * 0.97f, mat);
+                    break;
+            }
+        }
+        /// <summary>牆頂錯落：每一塊磚依它在牆上的位置決定牆頂高度（平滑起伏＋每塊自己差一點），超過就不砌 → 一階一階、偶爾缺一塊。</summary>
+        private static float Jag(float u) { float h = Mathf.Sin(u * 127.1f + 311.7f) * 43758.5453f; return h - Mathf.Floor(h); }
+        private static System.Func<float, float, bool> RaggedTop(System.Func<float, float> top) => (u, y) => y > top(u) + (Jag(u) - 0.5f) * 0.2f;
 
-        // ───────── 月光：從屋頂破洞、北牆的窗透進來 ─────────
+        /// <summary>CozyToon 把 vertex alpha 當自發光（1 - a）：顏色 * 0.6 會連 alpha 一起變 0.6 → 東西發白。地窖裡全部補回不透明，只留刻意的反光（alpha 0.75）。</summary>
+        private static void Opaque(List<Color> c) { for (int i = 0; i < c.Count; i++) if (Mathf.Abs(c[i].a - 0.75f) > 0.001f) { var x = c[i]; x.a = 1f; c[i] = x; } }
+        /// <summary>不規則的一灘（扇形網格，邊緣半徑用幾個正弦疊出來）。</summary>
+        private static void Puddle(List<Vector3> v, List<Color> c, List<int> tr, Vector3 center, float rx, float rz, int k, Color col)
+        {
+            const int N = 32;
+            int c0 = v.Count;
+            v.Add(center); c.Add(col);
+            for (int i = 0; i < N; i++)
+            {
+                float th = i * Mathf.PI * 2f / N, r = PuddleShape(th, k);
+                v.Add(center + new Vector3(Mathf.Cos(th) * rx * r, 0f, Mathf.Sin(th) * rz * r)); c.Add(col);
+            }
+            for (int i = 0; i < N; i++)
+            {
+                int a = c0 + 1 + i, b = c0 + 1 + (i + 1) % N;
+                tr.Add(c0); tr.Add(b); tr.Add(a);   // 從上往下看是順時針＝正面朝上（兩面都畫的話法線會互相抵消，水面變成一片灰白）
+            }
+        }        // ───────── 月光：從屋頂破洞、北牆的窗透進來 ─────────
         // 主光有影子，所以地上的光斑是真的；看得到的光柱＝破洞的形狀沿著光的方向投到地上（方洞就是方的光），邊緣柔和淡出。
         private static void BuildMoonlight(Transform root, Refs R)
         {
