@@ -142,7 +142,7 @@ namespace PetProto
             }
             lastPos = Player.transform.position;
             Fade = 1f;
-            Banner("……好暗。這是哪裡？", 7f);
+            Banner("……好暗。這裡是……哪裡？", 7f);
             ApplyDark();
         }
 
@@ -150,10 +150,12 @@ namespace PetProto
 
         private void ApplyDark()
         {
-            if (Trio != null) { Trio.CastLight = InCellar; Trio.LightRangeScale = InCellar ? 0.6f : 1f; Trio.Steer = InCellar ? CellarSteer : (System.Func<Vector3, Vector3, Vector3>)null;
-                Trio.NeedSqueeze = InCellar ? AcrossPartition : (System.Func<Vector3, Vector3, bool>)null;
-                Trio.SqueezeAt = InCellar ? PetRuins.GapPos : (Vector3?)null;
-                if (Trio.SqueezeCols.Count == 0) foreach (var nm in new[] { "CellarBlocksS", "CellarBlocksN", "GapGate" }) { var go = GameObject.Find(nm); if (go != null) Trio.SqueezeCols.Add(go.GetComponent<Collider>()); } }   // 使用者 2026-12-11：工坊裡不要打光（窯火已經照亮了），只有地下室靠身上的火照路
+            if (Trio != null) { Trio.CastLight = InCellar; Trio.LightRangeScale = InCellar ? 0.6f : 1f; Trio.Steer = InCellar ? CellarSteer : KilnSteer;
+                // 窄縫（使用者 2026-12-11）：地下室的牆洞、樓上窯的煙道。叫回來時隔著縫就拆開，一顆一顆擠過去再疊回來
+                Trio.NeedSqueeze = InCellar ? AcrossPartition : AcrossKiln;
+                Trio.SqueezeAt = InCellar ? PetRuins.GapPos : PetRuins.FluePos;
+                Trio.SqueezeCols.Clear();
+                foreach (var nm in InCellar ? new[] { "CellarBlocksS", "CellarBlocksN", "GapGate" } : new[] { "KilnWestA", "KilnWestB", "FlueGate" }) { var go = GameObject.Find(nm); if (go != null) Trio.SqueezeCols.Add(go.GetComponent<Collider>()); } }   // 使用者 2026-12-11：工坊裡不要打光（窯火已經照亮了），只有地下室靠身上的火照路
             if (InCellar) { Shader.SetGlobalVector(DarkId, Vector4.zero); return; }
             var c = WoodIn ? PetRuins.FirePos : Player.transform.position;
             Shader.SetGlobalVector(DarkId, new Vector4(c.x, c.y, c.z, DarkRadius));
@@ -202,13 +204,14 @@ namespace PetProto
             if (free && input.Split)
             {
                 if (Trio.Split(out var why)) { if (!firstSplitShown) { firstSplitShown = true; Banner("最上面那顆跳了下來。其他的會留在原地（Tab 切換、Q 呼喚）", 7f); } }
-                else if (why != null) Popup(why, pp + Vector3.up * (Trio.Height + 0.4f), new Color(1f, 0.92f, 0.8f), 0.85f);
+                else if (why != null) Banner(why, 4f);
             }
             if (free && input.Switch) Trio.SwitchNext();
             if (control && input.Call && Trio.CallAll() > 0) Popup("♪", pp + Vector3.up * (Trio.Height + 0.35f), new Color(1f, 0.9f, 0.6f), 1.2f);
 
             StepAbsorb(dt, control && input.GrabHeld);
             StepFeed(dt);
+            StepFuse(dt);
             if (free || held != null) StepHold(dt);
             StepHop(dt, free);
             if (InCellar) { StepWater(); StepMofuFollow(dt); StepWallLip(dt); }
@@ -223,8 +226,8 @@ namespace PetProto
                 {
                     whimperT = 6.5f;
                     var at = InCellar ? mofuSpot + Vector3.up * 0.7f : PetRuins.TrapPos + Vector3.up * 0.5f;
-                    Popup("嗚……", at, new Color(1f, 0.92f, 0.8f), 0.8f);
-                    if (!heardWhimper && !InCellar) { heardWhimper = true; Banner("……地板下面好像有聲音？", 5f); }
+                    Noise("～～", at);   // 看不到是誰，只聽到聲音：發抖的符號
+                    if (!heardWhimper && !InCellar) { heardWhimper = true; Banner("……地板下面，好像有什麼聲音？", 5f); }
                 }
             }
 
@@ -238,8 +241,8 @@ namespace PetProto
                 if (!MidFound)
                 {
                     var below = new Vector3(PetRuins.MidShelf.x - 0.5f, 0f, PetRuins.MidShelf.z);
-                    if (CrateReady) Act(below, 0.4f, "E 叫它下來", RescueMid);
-                    else Act(below, 0.4f, "E 叫它", () => Banner("牠卡在架子最上層，下不來。……要是下面有東西墊腳就好了", 6f));
+                    // 木箱墊好、放開以後，架上那顆會自己跳下來（StepFuse），不用再按 E
+                    if (!CrateReady || held != null) Act(below, 0.4f, "E 叫它", () => Banner("太高了……牠自己下不來。要是下面有東西能墊腳就好了。", 6f));
                 }
                 // 窯外才會跳碎磚／窯口的提示（使用者 2026-12-11：在窯裡面別跳）
                 bool inKiln = pp.x > 0.2f && pp.x < 3.3f && pp.z > 1.5f;
@@ -247,27 +250,31 @@ namespace PetProto
                 else if (!BigFound)
                 {
                     if (n >= 2) Act(PetRuins.BrickPos, 0.3f, "E 一起推開碎磚", ClearBricks);
-                    else Act(PetRuins.BrickPos, 0.3f, "E 推推看", () => Banner("磚太重了，一顆推不動。……底下好像有誰在動", 6f));
+                    else Act(PetRuins.BrickPos, 0.3f, "E 推推看", () => Banner("推不動……底下好像有什麼在動？", 6f));
                 }
-                else if (!WoodIn) Act(PetRuins.MouthPos, 0.1f, "E 看看窯口", () => Banner("窯裡只剩一點餘燼，得餵點柴", 5f));
-                else if (!Roaring) Act(PetRuins.MouthPos, 0.1f, "E 看看窯口", () => Banner("火太小了。……旁邊的風箱也許有用", 5f));
+                else if (!WoodIn) Act(PetRuins.MouthPos, 0.1f, "E 看看窯口", () => Banner("只剩一點餘燼了……得餵點柴。", 5f));
+                else if (!Roaring) Act(PetRuins.MouthPos, 0.1f, "E 看看窯口", () => Banner("火還太小……旁邊那個風箱，也許有用？", 5f));
                 else if (!FireAbsorbed)
                 {
                     if (Trio.AllTogether) Act(PetRuins.MouthPos, 0.3f, absorbP > 0f ? "E 按住 繼續吸" : "E 按住 把火吸進身體", () => StartAbsorb(false));
-                    else Act(PetRuins.MouthPos, 0.3f, "E 吸火", () => Banner("火燒得很旺。……要三個一起才吸得進去", 5f));
+                    else Act(PetRuins.MouthPos, 0.3f, "E 吸火", () => Banner("火好旺……一個吸不動，要三個一起。", 5f));
                 }
                 // 風箱：站在踏板上才踩得到
                 if (PetPhys.FlatDist(pp, PetRuins.PedalPos) < 0.65f)
                 {
                     if (n == 3) Act(PetRuins.PedalPos, 0f, "E 踩風箱", Pump, -1f);
-                    else Act(PetRuins.PedalPos, 0f, "E 踩踩看", () => { Trio.Stomp(); Banner(n == 1 ? "踏板很重，一顆壓不下去" : "還差一點點，壓不到底", 5f); }, -1f);
+                    else Act(PetRuins.PedalPos, 0f, "E 踩踩看", () => { Trio.Stomp(); Banner(n == 1 ? "踏板好重……一個壓不下去。" : "還差一點點……", 5f); }, -1f);
                 }
-                else Act(PetRuins.PedalPos + new Vector3(0.3f, 0f, 0.7f), 0f, "E 看看風箱", () => Banner("一個大風箱。前面的踏板很重……要夠重才踩得下去", 6f), 0.3f);
+                else Act(PetRuins.PedalPos + new Vector3(0.3f, 0f, 0.7f), 0f, "E 看看風箱", () => Banner("好大的風箱……踏板這麼重，要夠重才踩得下去吧。", 6f), 0.3f);
                 if (!HatchOpen) Act(PetRuins.TrapPos, 0.1f, "E 打開活板門", OpenHatch);
                 else Act(PetRuins.TrapPos, 0.1f, "E 下去", GoDown);
                 if (!HasBread && !Fed) Act(PetRuins.BreadPos, 0.2f, "E 頂在頭上", TakeBread);
+                // 剛拿了東西（麵包）還沒走開：先不跳附近的「看看」（使用者 2026-12-11：拿完麵包提示又貼臉）
+                bool quietLooks = lookQuietAt.HasValue && PetPhys.FlatDist(Player.transform.position, lookQuietAt.Value) < 0.9f;
+                if (!quietLooks) lookQuietAt = null;
                 foreach (var (pos, text) in PetRuins.Looks)
                 {
+                    if (quietLooks) break;
                     if (inKiln && pos.x > 3.3f) continue;   // 使用者 2026-12-11：在窯裡面別跳牆外東西（水缸、外套）的提示
                     Act(pos, 0.1f, "E 看看", () => Banner(text, 6f), 0.6f);
                 }
@@ -276,24 +283,24 @@ namespace PetProto
             {
                 Act(PetRuins.LadderPos, 0.2f, "E 爬上去", () =>
                 {
-                    if (!Trio.AllTogether) { Banner("還有人沒跟上。（Q 呼喚）", 5f); return; }
+                    if (!Trio.AllTogether) { Banner("還有人沒跟上……（Q 呼喚）", 5f); return; }
                     Transit(ExitCellar);
                 }, -1f);   // 毛球就躺在梯子旁邊，爬梯子優先
                 if (!MofuOut)
                 {
                     bool inside = pp.x > PetRuins.GapPos.x + 0.25f;
                     if (inside) Act(mofuSpot, 0.3f, "E 靠近牠", CoaxMofu, -1f);
-                    else Act(PetRuins.GapPos, 0.1f, "E 看看縫隙", () => Banner(Trio.SmallOnly ? "鑽進去看看吧" : "縫隙很窄，只有最小的那顆鑽得進去。（F 拆開）", 6f));
+                    else Act(PetRuins.GapPos, 0.1f, "E 看看縫隙", () => Banner(Trio.SmallOnly ? "這個大小……應該鑽得過去。" : "縫隙好窄……只有最小的鑽得進去。（F 拆開）", 6f));
                 }
-                Act(PetRuins.BirdBench, 0.3f, "E 看看", () => Banner("架子最下層，一隻做到一半的小陶鳥，翅膀還只是一團土", 6f), 0.4f);
-                Act(PetRuins.CellarO + new Vector3(-0.1f, 0f, -1.05f), 0.1f, "E 看看", () => Banner("牆上一直在滲水，地上積了一灘。陶土碰到水會軟掉，別踩進去", 6f), 0.8f);
+                Act(PetRuins.BirdBench, 0.3f, "E 看看", () => Banner("一隻做到一半的小陶鳥……翅膀還只是一團土。", 6f), 0.4f);
+                Act(PetRuins.CellarO + new Vector3(-0.1f, 0f, -1.05f), 0.1f, "E 看看", () => Banner("牆在滲水……地上積了一灘。", 6f), 0.8f);
             }
             if (MofuFreed && !Fed && InCellar == PetRuins.InCellar(mofuSpot))
             {
                 if (HasBread) Act(Pet.transform.position, 0.3f, "E 把麵包給牠", FeedPet, -0.5f);
             }
             foreach (var p in ruin.Pushables)
-                if (CanGrab(p, pp))
+                if (CanGrab(p, pp) && !(p == ruin.Crate && CrateReady && !MidFound))   // 木箱墊好了就先不能抓，只留「叫它下來」一個 E
                 {
                     var box = p;
                     Act(p.T.position, 0.6f, "E 抓住" + BoxName(p), () => GrabBox(box), -0.5f);
@@ -301,7 +308,7 @@ namespace PetProto
             var near = Trio.Nearest(1.3f);
             if (near != null) Act(near.Root.position, 0f, "E 疊在一起", () => Trio.Merge(near), -0.4f);
             if (feedT >= 0f) acts.Clear();
-            if (absorbing || Trio.PuffT > 0f) { acts.Clear(); if (absorbing) Act(PetRuins.MouthPos, 9f, "E 按住 吸……", () => { }, -9f); }
+            if (absorbing || Trio.PuffT > 0f) { acts.Clear(); if (absorbing) Act(absorbEmber ? PetRuins.FirePos : PetRuins.MouthPos, 9f, "E 按住 吸……", () => { }, -9f); }   // 按住時 E 留在原本的位置
             if (held != null) { acts.Clear(); Act(pp, 9f, "E 放開" + BoxName(held), ReleaseBox, -9f); }
 
             int best = -1; float bestD = float.MaxValue;
@@ -342,15 +349,17 @@ namespace PetProto
                 if (vel.sqrMagnitude > 100f) vel = Vector3.zero;   // 瞬移不算
                 float spd = PetPhys.Flat(vel).magnitude;
                 float hover = (mofuScared ? 0.1f : 0.22f) + Mathf.Sin(Clock * 2.2f) * 0.035f;
-                float hop = hover;
-                Pet.transform.position = mofuSpot + Vector3.up * (0.28f + hop);
+                float hop = hover + mofuAnimOff.y;
+                Pet.transform.position = mofuSpot + new Vector3(mofuAnimOff.x, 0.28f + hop, mofuAnimOff.z);
                 if (mofuFace.sqrMagnitude > 0.01f) Pet.transform.rotation = Quaternion.Slerp(Pet.transform.rotation, Quaternion.LookRotation(mofuFace), 1f - Mathf.Exp(-6f * dt));
                 float lean = Mathf.Clamp(spd / MofuSpeed, 0f, 1f) * 12f;
                 var localV = Pet.transform.InverseTransformDirection(PetPhys.Flat(vel));
                 float bank = Mathf.Clamp(-localV.x * 6f, -14f, 14f);
-                var wantRot = mofuScared ? Quaternion.Euler(Mathf.Sin(Clock * 40f) * 3f, 0f, Mathf.Sin(Clock * 33f) * 3f) : Quaternion.Euler(lean, 0f, bank + Mathf.Sin(Clock * 1.7f) * 3f);
-                Pet.Body.localRotation = Quaternion.Slerp(Pet.Body.localRotation, wantRot, 1f - Mathf.Exp(-8f * dt));
-                Pet.Body.localScale = Vector3.one * (mofuScared ? 0.9f : 1f + Mathf.Sin(Clock * 3f) * 0.02f);                GroundMofu(mofuSpot.y + hop);
+                var wantRot = mofuScared ? Quaternion.Euler(Mathf.Sin(Clock * 40f) * 3f, 0f, Mathf.Sin(Clock * 33f) * 3f) : Quaternion.Euler(lean + mofuSniff * 28f, 0f, bank + Mathf.Sin(Clock * 1.7f) * 3f);
+                mofuBodyRot = Quaternion.Slerp(mofuBodyRot, wantRot, 1f - Mathf.Exp(-8f * dt));
+                Pet.Body.localRotation = Quaternion.Euler(0f, mofuSpin, 0f) * mofuBodyRot;   // 轉圈直接疊上去（不能拿去 Slerp，轉一整圈會被當成沒轉）
+                Pet.Body.localScale = Vector3.one * (mofuScared ? 0.9f : 1f + Mathf.Sin(Clock * 3f) * 0.02f);
+                GroundMofu(mofuSpot.y + hop);
             }
             else if (!Fed)
             {
@@ -410,7 +419,9 @@ namespace PetProto
             var dir = to.sqrMagnitude > 1e-4f ? to.normalized : Player.transform.forward;
             // 貼到箱子邊上（使用者 2026-12-11：中間空太多）：主角半徑＋箱子在這個方向的半寬＋一點點
             var h = p.Size * 0.5f;
-            float ext = Mathf.Abs(Vector3.Dot(dir, p.T.right)) * h.x + Mathf.Abs(Vector3.Dot(dir, p.T.forward)) * h.z;
+            // 從箱子中心沿 dir 走到箱面的距離（斜著抓長條的柴綑時，舊算法會多算一大截 → 中間有空隙）
+            float dx = Mathf.Abs(Vector3.Dot(dir, p.T.right)), dz = Mathf.Abs(Vector3.Dot(dir, p.T.forward));
+            float ext = Mathf.Min(dx > 1e-3f ? h.x / dx : 99f, dz > 1e-3f ? h.z / dz : 99f);
             holdDist = Player.Controller.radius + ext + 0.03f;
             if (holdDist < to.magnitude)
             {
@@ -547,27 +558,98 @@ namespace PetProto
             }
         }
 
-        // ───────── 毛球上樓：活板門 → 窯口旁邊（飛得比桌子、雜物高，不會穿過去）─────────
-        public static readonly Vector3 MofuWarmSpot = new Vector3(0.42f, 0f, 0.9f);   // 窯口西邊，不擋推柴、吸火的路
-        private Vector3 mofuFlyFrom, mofuFlyTo; private float mofuFlyT = -1f;
+        // ───────── 毛球上樓（使用者 2026-12-11）：從活板門飛出來，先去聞聞木箱、看看桌上的麵包，再飛到窯口（柴推進去的那個拱門）旁邊取暖；到了也不會乾等，會轉圈、繞圈、湊近火 ─────────
+        public static readonly Vector3 MofuWarmSpot = new Vector3(1.95f, 0.18f, 1.08f);   // 窯口拱門東側（y＝底下的高度）
+        private struct MofuStop { public Vector3 P; public float Pause; public string Say; }
+        private readonly List<MofuStop> mofuRoute = new List<MofuStop>();
+        private int mofuLeg = -1; private float mofuLegT, mofuPauseT; private Vector3 mofuLegFrom;
+        private Vector3 mofuAnimOff; private float mofuSpin, mofuSniff; private Quaternion mofuBodyRot = Quaternion.identity;
+        private float mofuIdleT = 2.5f, mofuActT = -1f; private int mofuAct;
+        private void StartMofuFlyUp()
+        {
+            mofuRoute.Clear();
+            var cb = ruin.Crate.Col.bounds;
+            mofuRoute.Add(new MofuStop { P = new Vector3(cb.center.x, cb.max.y, cb.center.z), Pause = 1.3f, Say = "？" });
+            mofuRoute.Add(new MofuStop { P = new Vector3(PetRuins.BreadPos.x + 0.32f, PetRuins.BreadPos.y - 0.02f, PetRuins.BreadPos.z + 0.05f), Pause = 1.6f, Say = "♪" });
+            mofuRoute.Add(new MofuStop { P = MofuWarmSpot, Pause = 0f, Say = null });
+            mofuLegFrom = PetRuins.TrapPos + Vector3.down * 0.5f;
+            mofuSpot = mofuLegFrom; mofuPrevSpot = mofuSpot;
+            mofuLeg = 0; mofuLegT = 0f; mofuPauseT = -1f;
+        }
         private void StepMofuFlyUp(float dt)
         {
-            if (mofuFlyT < 0f || Fed || !MofuOut) return;
-            float dist = PetPhys.FlatDist(mofuFlyFrom, mofuFlyTo) + 1f;
-            mofuFlyT = Mathf.Min(1f, mofuFlyT + dt * MofuSpeed * 0.7f / dist);
-            float k = Mathf.SmoothStep(0f, 1f, mofuFlyT);
-            var p = Vector3.Lerp(new Vector3(mofuFlyFrom.x, 0f, mofuFlyFrom.z), mofuFlyTo, Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.12f, 1f, mofuFlyT)));
-            // 先從洞口直直升上來，再畫一道高高的弧線飛過去，最後慢慢降到窯口旁邊
-            float rise = Mathf.Lerp(mofuFlyFrom.y, 0f, Mathf.Clamp01(mofuFlyT / 0.12f));
-            float arc = Mathf.Sin(Mathf.Clamp01((mofuFlyT - 0.05f) / 0.95f) * Mathf.PI) * 1.0f;
-            p.y = rise + arc;
-            var d = PetPhys.Flat(mofuFlyTo - p);
-            if (d.sqrMagnitude > 0.01f && mofuFlyT > 0.1f) mofuFace = d.normalized;
-            mofuSpot = p;
-            if (mofuFlyT >= 1f) { mofuFlyT = -1f; mofuSpot = mofuFlyTo; mofuFace = Vector3.forward; }   // 到了：面向窯火
-            _ = k;
+            mofuAnimOff = Vector3.zero; mofuSniff = 0f;
+            if (Fed || !MofuOut || !MofuFreed) { mofuSpin = 0f; return; }
+            if (mofuLeg >= 0 && mofuLeg < mofuRoute.Count)
+            {
+                var stop = mofuRoute[mofuLeg];
+                if (mofuPauseT >= 0f)
+                {
+                    // 停在那裡東聞西聞：頭往下點、左右晃
+                    mofuPauseT += dt;
+                    mofuSniff = Mathf.Max(0f, Mathf.Sin(mofuPauseT * 9f)) * 0.8f;
+                    mofuAnimOff = new Vector3(Mathf.Sin(mofuPauseT * 4f) * 0.05f, 0f, 0f);
+                    if (mofuPauseT >= stop.Pause) { mofuLegFrom = mofuSpot; mofuLeg++; mofuLegT = 0f; mofuPauseT = -1f; }
+                    return;
+                }
+                bool first = mofuLeg == 0;
+                float dist = PetPhys.FlatDist(mofuLegFrom, stop.P);
+                mofuLegT = Mathf.Min(1f, mofuLegT + dt / Mathf.Max(0.9f, dist / 1.7f + (first ? 0.5f : 0f)));
+                float tt = mofuLegT;
+                // 第一段先從洞口直直升上來
+                float h0 = first ? Mathf.Clamp01(tt / 0.18f) : 1f;
+                float th = first ? Mathf.InverseLerp(0.12f, 1f, tt) : tt;
+                var p = Vector3.Lerp(mofuLegFrom, stop.P, Mathf.SmoothStep(0f, 1f, th));
+                float baseY = first ? Mathf.Lerp(mofuLegFrom.y, Mathf.Lerp(0f, stop.P.y, Mathf.SmoothStep(0f, 1f, th)), h0) : Mathf.Lerp(mofuLegFrom.y, stop.P.y, Mathf.SmoothStep(0f, 1f, th));
+                p.y = baseY + Mathf.Sin(Mathf.Clamp01(th) * Mathf.PI) * (0.45f + dist * 0.08f);
+                var d = PetPhys.Flat(stop.P - p);
+                if (d.sqrMagnitude > 0.004f && th > 0.02f) mofuFace = d.normalized;
+                mofuSpot = p;
+                if (mofuLegT >= 1f)
+                {
+                    mofuSpot = stop.P;
+                    if (stop.Say != null) Popup(HasBread && stop.Say == "♪" ? "……？" : stop.Say, Pet.transform.position + Vector3.up * 0.55f, new Color(1f, 0.9f, 0.7f), 1f);
+                    if (mofuLeg == mofuRoute.Count - 1) { mofuLeg = -1; mofuFace = PetPhys.Flat(PetRuins.FirePos - stop.P).normalized; mofuIdleT = 1.2f; }
+                    else mofuPauseT = 0f;
+                }
+                return;
+            }
+            if (mofuLeg == -1 && PetPhys.FlatDist(mofuSpot, MofuWarmSpot) < 0.05f) StepMofuWarmIdle(dt);
         }
-
+        /// <summary>在窯口旁邊取暖：隔幾秒做個小動作（原地轉一圈／繞個小圈／湊近火光再縮回來）。</summary>
+        private void StepMofuWarmIdle(float dt)
+        {
+            var toFire = PetPhys.Flat(PetRuins.FirePos - MofuWarmSpot).normalized;
+            mofuFace = Vector3.Slerp(mofuFace.sqrMagnitude > 0.01f ? mofuFace : toFire, toFire, dt * 2f);
+            if (mofuActT < 0f)
+            {
+                mofuSpin = Mathf.MoveTowards(mofuSpin, 0f, dt * 400f);
+                if ((mofuIdleT -= dt) <= 0f) { mofuAct = Random.Range(0, 3); mofuActT = 0f; }
+                return;
+            }
+            mofuActT += dt;
+            float dur = mofuAct == 0 ? 0.9f : mofuAct == 1 ? 1.6f : 1.4f;
+            float k = Mathf.Clamp01(mofuActT / dur);
+            switch (mofuAct)
+            {
+                case 0:   // 開心地原地轉一圈、跳高一點
+                    mofuSpin = Mathf.SmoothStep(0f, 360f, k);
+                    mofuAnimOff = Vector3.up * Mathf.Sin(k * Mathf.PI) * 0.12f;
+                    break;
+                case 1:   // 繞一個小圈
+                    float a = k * Mathf.PI * 2f;
+                    var side = Vector3.Cross(Vector3.up, toFire);
+                    mofuAnimOff = (side * Mathf.Sin(a) + toFire * (1f - Mathf.Cos(a)) * -0.5f) * 0.24f + Vector3.up * Mathf.Sin(a * 2f) * 0.04f;
+                    break;
+                default:   // 湊近火光取暖，再縮回來抖一抖
+                    float n = Mathf.Sin(k * Mathf.PI);
+                    mofuAnimOff = toFire * n * 0.2f;
+                    mofuSniff = n * 0.6f;
+                    mofuAnimOff += Vector3.up * n * 0.04f;   // 湊過去時微微浮高（原本最後會快速抖一下，看起來像抽搐 → 拿掉）
+                    break;
+            }
+            if (k >= 1f) { mofuActT = -1f; mofuSpin = 0f; mofuIdleT = Random.Range(2.8f, 5.5f); }
+        }
         // ───────── 矮牆頭（使用者 2026-12-11）：從另一邊爬上牆頭可以，但沒有箱子墊腳就跳不下來 ─────────
         private Collider wallLip; private float lipMsgT;
         private void StepWallLip(float dt)
@@ -582,8 +664,7 @@ namespace PetProto
             if (onTop && lastMoveWorld.x < -0.3f)
             {
                 lipMsgT = 6f;
-                Popup("太高了……", pp + Vector3.up * (Trio.Height + 0.4f), new Color(1f, 0.92f, 0.8f), 1f);
-                Banner("太高了，跳不下去。得找些墊腳的東西", 5f);
+                Banner("太高了，跳不下去……得找些墊腳的東西。", 5f);
             }
         }
 
@@ -597,20 +678,59 @@ namespace PetProto
             PuffSparks(10);
             afterPuff = () =>
             {
-                Popup("……暖暖的", Player.transform.position + Vector3.up * 0.8f, new Color(1f, 0.75f, 0.45f));
-                Banner("灰燼深處還有一點紅光。……暖暖的", 6f);
+                Banner("這點火……似乎藏著什麼力量。", 6f);
             };
         }
 
         private void RescueMid()
         {
             MidFound = true;
-            Trio.Found(midLost);
-            var crateTop = ruin.Crate.T.position + Vector3.up * (PetRuins.CrateSize / 2f + PetTrio.Radius(1) * 0.97f + PetTrio.FootDrop);
-            Trio.Merge(midLost, crateTop);
+            // 跳到木箱上、再跳到地上，然後像 Q 呼喚一樣自己走過來疊上（使用者 2026-12-11：瞬間合體太快）
+            var cp = ruin.Crate.T.position;
+            var crateTop = new Vector3(cp.x, cp.y + PetRuins.CrateSize / 2f, cp.z);
+            var toMe = PetPhys.Flat(Player.transform.position - cp); toMe = toMe.sqrMagnitude > 1e-4f ? toMe.normalized : Vector3.right;
+            var floor = PetRuins.OnGround(cp + toMe * (PetRuins.CrateSize / 2f + PetTrio.Radius(1) + 0.12f));
+            Trio.HopThenCall(midLost, crateTop, floor);
+            fuseG = midLost;
             midLost = null;
             Reach(RuinStage.MidFound);
-            Banner("牠跳了下來，晃了兩下，站穩了。你們疊在一起了", 7f);
+            fuseMsg = "好熟悉的感覺……"; fuseWait = 0.35f;
+        }
+
+        // ───────── 重新疊在一起（使用者 2026-12-11）：三顆本來是一體，分開後忘了，可是身體記得 ─────────
+        // 木箱墊好放開 → 架上那顆冒「？」→ 自己跳下來疊上；磚堆推開 → 最大那顆冒「♥」→ 疊上去。疊好以後才出字幕。
+        private float midCueT = -1f, bigCueT = -1f, fuseWait;
+        private string fuseMsg;
+        private PetTrio.Group fuseG;   // 正在走回來的那一疊：疊上去（不在 Groups 裡了）才出字幕
+        private void StepFuse(float dt)
+        {
+            if (!MidFound && midLost != null && CrateReady && held == null && midCueT < 0f)
+            {
+                midCueT = 0f;
+                Popup("？", midLost.Root.position + Vector3.up * (PetTrio.Radius(1) + 0.3f), new Color(1f, 0.92f, 0.8f), 1f);
+            }
+            if (midCueT >= 0f && !MidFound) { midCueT += dt; if (midCueT > 1.1f) RescueMid(); }
+            if (bigCueT >= 0f && bigLost != null && clearT >= 1f)
+            {
+                float was = bigCueT; bigCueT += dt;
+                if (was < 0.45f && bigCueT >= 0.45f) Popup("♥", bigLost.Root.position + Vector3.up * (PetTrio.Radius(0) + 0.35f), new Color(1f, 0.55f, 0.6f), 1.2f);   // 磚停穩再等一下
+                if (bigCueT > 1.55f) FuseBig();
+            }
+            if (fuseG != null && Trio.Groups.Contains(fuseG))
+            {
+                if (!fuseG.Called && !Trio.Hopping) { fuseG.Called = true; fuseG.Stuck = 0f; }   // 卡住放棄了就再叫一次
+                return;
+            }
+            fuseG = null;
+            if (fuseMsg != null && !Trio.Busy) { fuseWait -= dt; if (fuseWait <= 0f) { Banner(fuseMsg, 6f); fuseMsg = null; } }
+        }
+        private void FuseBig()
+        {
+            bigCueT = -1f;
+            Trio.HopThenCall(bigLost, bigLost.Root.position + PetPhys.Flat(Player.transform.position - bigLost.Root.position).normalized * 0.25f);   // 從碎磚裡跳出來一下，再走過來
+            fuseG = bigLost;
+            bigLost = null;
+            fuseMsg = "原來我們……有三個？"; fuseWait = 0.3f;
         }
 
         private void ClearBricks()
@@ -620,10 +740,8 @@ namespace PetProto
             ruin.BrickCol.enabled = false;
             Trio.Stomp();
             Trio.Found(bigLost);
-            Trio.Merge(bigLost, bigLost.Root.position + Vector3.up * 0.35f);
-            bigLost = null;
             Reach(RuinStage.BigFound);
-            Banner("磚塊滾開了。底下是最大的那顆。……三個都到齊了", 7f);
+            bigCueT = 0f;   // 碎磚滾完（clearT 跑完）才冒愛心，再停一下疊上去（StepFuse → FuseBig）
         }
 
         // ───────── 餵柴（使用者 2026-12-11：不要直接吸進去）：把柴綑轉直，對準窯口，一下、兩下、三下推進去 ─────────
@@ -635,7 +753,7 @@ namespace PetProto
             feedT = 0f;
             feedP0 = ruin.Bundle.T.position; feedR0 = ruin.Bundle.T.rotation;
             ruin.Bundle.Col.enabled = false;
-            Banner("柴綑太寬了，轉直了才塞得進窯口……一、二、三！", 4f);
+            Banner("轉個方向……一、二、三，推！", 4f);
         }
         private void StepFeed(float dt)
         {
@@ -690,7 +808,7 @@ namespace PetProto
             ruin.FireFx.gameObject.SetActive(true);
             darkTarget = PetRuins.DarkSmall;
             Reach(RuinStage.WoodIn);
-            Popup("柴碰到餘燼，冒出一點小火", PetRuins.MouthPos + Vector3.up * 1.0f, new Color(1f, 0.8f, 0.45f));
+            Banner("劈啪……燒起來了。", 5f);
         }
 
         private void Pump()
@@ -698,8 +816,8 @@ namespace PetProto
             if (pumpCd > 0f) return;
             pumpCd = 0.65f; pumpT = 0.001f;
             Trio.Stomp();
-            Popup("呼——", PetRuins.PedalPos + new Vector3(0.6f, 0.9f, 0.6f), new Color(1f, 0.92f, 0.8f), 0.9f);
-            if (!WoodIn) { Banner("風箱呼呼地吹，可是窯裡沒有柴", 5f); return; }
+            Noise("呼~", PetRuins.PedalPos + new Vector3(0.6f, 0.9f, 0.6f));
+            if (!WoodIn) { Banner("窯裡什麼都沒有……吹了也沒用。", 5f); return; }
             if (Pumps >= 3) return;
             Pumps++;
             fireTarget = 0.4f + 0.6f * Pumps / 3f;
@@ -707,9 +825,9 @@ namespace PetProto
             {
                 darkTarget = PetRuins.DarkLit;
                 Reach(RuinStage.Roaring);
-                Banner("火燒旺了！整間工坊都亮了起來", 6f);
+                Banner("火燒得更旺了……整間工坊都亮了起來。", 6f);
             }
-            else Banner("火往上竄了一下", 3f);
+            else Banner("火又竄高了一點……", 3f);
         }
 
         /// <summary>按下 E：開始吸（之後要一直按住）。</summary>
@@ -794,8 +912,7 @@ namespace PetProto
             Reach(RuinStage.Absorbed);
             afterPuff = () =>   // 等吐完那口氣、互看完再說
             {
-                Popup("身體裡暖起來了", Player.transform.position + Vector3.up * (Trio.Height + 0.4f), new Color(1f, 0.85f, 0.5f));
-                Banner("火住進了你們的身體裡，花紋一條一條亮了起來", 7f);
+                Banner("身體裡……暖暖的。花紋一條一條亮了起來。", 7f);
             };
         }
 
@@ -816,13 +933,13 @@ namespace PetProto
         {
             HatchOpen = true; hatchT = 0.001f;
             ruin.HatchHole.gameObject.SetActive(true);
-            Banner("下面黑漆漆的。……聲音是從這裡傳來的", 6f);
+            Banner("黑漆漆的……聲音是從下面傳來的。", 6f);
         }
 
         private void GoDown()
         {
-            if (!FireAbsorbed) { Banner("太黑了，什麼都看不見。身體裡要有火才行", 6f); return; }
-            if (!Trio.AllTogether) { Banner("大家要一起下去（Q 呼喚）", 5f); return; }
+            if (!FireAbsorbed) { Banner("太黑了，什麼都看不見……身體裡要先有火才行。", 6f); return; }
+            if (!Trio.AllTogether) { Banner("大家要一起下去才行。（Q 呼喚）", 5f); return; }
             Transit(EnterCellar);
         }
 
@@ -837,7 +954,7 @@ namespace PetProto
             RenderSettings.ambientSkyColor = new Color(0.03f, 0.03f, 0.045f);
             RenderSettings.ambientEquatorColor = new Color(0.025f, 0.025f, 0.03f);
             RenderSettings.ambientGroundColor = new Color(0.02f, 0.02f, 0.02f);
-            if (!MofuFreed) Banner("……好暗。只有你們身上的光", 5f);
+            if (!MofuFreed) Banner("好暗……只能靠身上這點光了。", 5f);
         }
 
         private void ExitCellar()
@@ -850,13 +967,7 @@ namespace PetProto
             foreach (var l in FindObjectsOfType<Light>()) if (l.type == LightType.Directional) { l.intensity = moonInt; l.color = moonCol; }
             RenderSettings.ambientSkyColor = ambSky; RenderSettings.ambientEquatorColor = ambEq; RenderSettings.ambientGroundColor = ambGround;
             // 救出來的毛球跟著上來（使用者 2026-12-11）：從活板門口飛出來，飛到窯口旁邊取暖，在那裡等你拿吃的
-            if (MofuFreed && !Fed && PetRuins.InCellar(mofuSpot))
-            {
-                mofuFlyFrom = PetRuins.TrapPos + Vector3.down * 0.5f;
-                mofuFlyTo = MofuWarmSpot;
-                mofuSpot = mofuFlyFrom; mofuPrevSpot = mofuSpot;
-                mofuFlyT = 0f;
-            }
+            if (MofuFreed && !Fed && PetRuins.InCellar(mofuSpot)) StartMofuFlyUp();
         }
 
         // ───────── 地窖：毛球怕黑，只跟著光走（使用者 2026-12-11） ─────────
@@ -899,7 +1010,11 @@ namespace PetProto
         private void GroundMofu(float groundY)
         {
             if (mofuRends == null) return;
+            // 用「站直、沒縮放」時的腳底來算（使用者 2026-12-11：轉身、前傾時外框跟著變，每一格位置上下跳，看起來像在抽搐）
+            var rot = Pet.Body.localRotation; var sc = Pet.Body.localScale;
+            Pet.Body.localRotation = Quaternion.identity; Pet.Body.localScale = Vector3.one;
             float b = MofuBottom();
+            Pet.Body.localRotation = rot; Pet.Body.localScale = sc;
             if (b < float.MaxValue) Pet.transform.position += Vector3.up * (groundY - b);
         }
 
@@ -907,7 +1022,7 @@ namespace PetProto
         {
             MofuOut = true;
             mofuSpot = new Vector3(mofuSpot.x, 0f, mofuSpot.z);
-            Banner("毛球縮在角落發抖。你靠過去，牠才敢抬頭……牠會跟著你，可是只敢走在有光的地方", 8f);
+            Banner("是一隻毛球……牠在發抖。", 8f);
             Popup("……？", Pet.transform.position + Vector3.up * 0.6f, new Color(1f, 0.92f, 0.8f), 0.9f);
         }
 
@@ -945,7 +1060,38 @@ namespace PetProto
                 }
         }
         /// <summary>A*（八方向）：從 from 走到 to 附近；to 走不到就走到最接近的格子。</summary>
-        /// <summary>兩點在隔間牆的兩邊（地窖裡）：要鑽縫。</summary>
+        /// <summary>窯裡面（四面牆圍起來的地方）。</summary>
+        private static bool InKilnRoom(Vector3 p) => p.x > PetRuins.KilnX0 + PetRuins.KilnWall - 0.05f && p.x < PetRuins.KilnX1 - PetRuins.KilnWall + 0.05f && p.z > PetRuins.MouthWallFront + PetRuins.KilnWall - 0.05f;
+        private static bool AcrossKiln(Vector3 a, Vector3 b) => !PetRuins.InCellar(a) && !PetRuins.InCellar(b) && InKilnRoom(a) != InKilnRoom(b);
+        /// <summary>
+        /// 樓上繞路（使用者 2026-12-11：叫回來時要能擠過煙道）：窯裡 ↔ 煙道外的小角落 ↔ 窯西邊那條走道 ↔ 大廳，一區一區走過去。
+        /// 0＝窯裡、1＝煙道外的角落、2＝西邊走道、3＝大廳。
+        /// </summary>
+        private static int KilnZone(Vector3 p)
+        {
+            if (InKilnRoom(p)) return 0;
+            if (p.z > 2.25f && p.x > -1.0f && p.x < 0.6f) return 1;
+            if (p.x < -0.95f && p.z > 0.95f) return 2;
+            return 3;
+        }
+        private static Vector3 KilnSteer(Vector3 from, Vector3 to)
+        {
+            int zf = KilnZone(from), zt = KilnZone(to);
+            if (zf == zt) return to;
+            var f = PetRuins.FluePos;
+            var outer = new Vector3(f.x - 0.6f, 0f, f.z); var inner = new Vector3(f.x + 0.6f, 0f, f.z);
+            var laneTop = new Vector3(-1.25f, 0f, 2.6f); var laneBot = new Vector3(-1.25f, 0f, 0.85f);
+            if (zf < zt)   // 往外走
+            {
+                if (zf == 0) return Mathf.Abs(from.z - f.z) < 0.25f && from.x < inner.x + 0.15f ? outer : inner;
+                if (zf == 1) return laneTop;
+                return laneBot;
+            }
+            // 往裡走
+            if (zf == 3) return laneBot;
+            if (zf == 2) return from.z > 2.3f ? outer : laneTop;
+            return Mathf.Abs(from.z - f.z) < 0.25f && from.x > outer.x - 0.15f ? inner : outer;
+        }        /// <summary>兩點在隔間牆的兩邊（地窖裡）：要鑽縫。</summary>
         private static bool AcrossPartition(Vector3 a, Vector3 b)
         {
             if (!PetRuins.InCellar(a) || !PetRuins.InCellar(b)) return false;
@@ -1070,7 +1216,7 @@ namespace PetProto
             if (mofuScared)
             {
                 scaredPopT -= dt;
-                if (scaredPopT <= 0f) { scaredPopT = 5f; Popup("嗚……（太暗了）", m + Vector3.up * 0.7f, new Color(1f, 0.92f, 0.8f), 0.8f); }
+                if (scaredPopT <= 0f) { scaredPopT = 5f; Popup("(>_<)", Pet.transform.position + Vector3.up * 0.7f, new Color(1f, 0.92f, 0.8f), 0.8f); }
             }
             // 腳下的高度：地板、箱子、矮牆頂、磚台（翻牆時一跳一跳地上下）
             float gy = 0f;
@@ -1097,15 +1243,17 @@ namespace PetProto
             if (lastDry == Vector3.zero || !PetRuins.InCellar(lastDry)) lastDry = PetRuins.CellarArrive;
             Player.Teleport(lastDry, Player.transform.eulerAngles.y);
             Trio.Stomp();
-            Popup("嘶——", pp + Vector3.up * (Trio.Height + 0.3f), new Color(0.8f, 0.9f, 1f), 0.9f);
-            if (!wetShown) { wetShown = true; Banner("腳一碰到水，陶土就軟了一點。……繞過去吧", 5f); }
+            Noise("嘶~", pp + Vector3.up * (Trio.Height + 0.3f));
+            if (!wetShown) { wetShown = true; Banner("陶土碰到水會軟掉……還是繞過去吧。", 5f); }
         }
+        private Vector3? lookQuietAt;
         private void TakeBread()
         {
+            lookQuietAt = Player.transform.position;
             HasBread = true;
             breadBall = Trio.Active.M[Trio.Active.M.Count - 1];
             Reach(RuinStage.HasBread);
-            Banner(MofuFreed ? "一塊用布包著的麵包，有點硬了。拿去給牠吧" : "一塊用布包著的麵包，有點硬了", 5f);
+            Banner(MofuFreed ? "一塊麵包……有點硬了。牠應該會喜歡吧。" : "一塊麵包……有點硬了。", 5f);
         }
 
         private void FeedPet()
@@ -1116,7 +1264,7 @@ namespace PetProto
             Pet.PopTo(Pet.transform.position + Vector3.up * 0.3f);
             Popup("♥", Pet.transform.position + Vector3.up * 1.0f, new Color(1f, 0.55f, 0.6f), 1.6f);
             Reach(RuinStage.Fed);
-            Banner(FireAbsorbed ? "牠吃得好開心，想跟著你們。東邊牆上的缺口通到外面" : "牠吃得好開心，想跟著你們", 7f);
+            Banner("吃得好香……牠好像想跟著我們。", 7f);
         }
 
         /// <summary>弱提示：只在「現在做了會有進展」的東西旁邊飄灰塵。</summary>
@@ -1238,7 +1386,7 @@ namespace PetProto
             if (!WoodIn) return "窯裡只剩餘燼了。把柴綑推進窯口";
             if (!Roaring) return Trio.AllTogether ? "火太小了。疊在一起去踩窯邊的風箱" : "火太小了。先疊在一起，再去踩風箱（Q 呼喚）";
             if (!FireAbsorbed) return "火燒旺了。三個一起到窯口，把火吸進身體";
-            if (!MofuFreed && InCellar && MofuOut) return "帶牠到梯子下的月光裡。牠只敢走在光裡——走太快牠會跟丟，可以把大家留在路上當燈";
+            if (!MofuFreed && InCellar && MofuOut) return "帶牠到梯子下的月光裡。牠只敢走在光裡，走太快會跟丟";
             if (!MofuFreed) return InCellar ? "陶缸後面有東西在發抖。只有最小的鑽得進去（F 拆開）" : "地板下面有聲音。打開活板門下去看看";
             if (InCellar && !Trio.AllTogether) return "把大家叫回來（Q 呼喚），再爬上去";
             if (InCellar) return "爬上去吧";
@@ -1247,48 +1395,125 @@ namespace PetProto
             return Trio.AllTogether ? "從東牆的缺口出去" : "先把大家叫回來（Q 呼喚）";
         }
 
-        private GUIStyle sSubtitle;
+        private GUIStyle sSubtitle, sSubtitleL;
 
+        public const float RuinPopLife = 2.0f;
+        /// <summary>說話者頭頂上方一小段（主角＝整疊的高度、毛球＝模型的頂）。</summary>
+        private Vector3 PopHead(Transform t)
+        {
+            if (t == Player.transform) return t.position + Vector3.up * (Trio.Height + 0.3f);
+            if (t == Pet.transform && mofuRends != null)
+            {
+                float top = float.MinValue; foreach (var r in mofuRends) if (r.enabled && !(r is ParticleSystemRenderer)) top = Mathf.Max(top, r.bounds.max.y);
+                if (top > float.MinValue) return new Vector3(t.position.x, top + 0.2f, t.position.z);
+            }
+            return t.position + Vector3.up * 0.6f;
+        }
+        /// <summary>左上角的方位標（使用者 2026-12-11：方便描述位置）：北＝窯那邊、東＝出口那邊。跟著鏡頭轉。</summary>
+        private void DrawCompass(Camera cam)
+        {
+            var f = PetPhys.Flat(cam.transform.forward); var rgt = PetPhys.Flat(cam.transform.right);
+            if (f.sqrMagnitude < 1e-4f) return;
+            f.Normalize(); rgt.Normalize();
+            var ctr = new Vector2(52f, 92f);
+            GUI.color = new Color(0f, 0f, 0f, 0.28f);
+            GUI.DrawTexture(new Rect(ctr.x - 36f, ctr.y - 36f, 72f, 72f), Texture2D.whiteTexture);
+            GUI.color = Color.white;
+            int old = sText.fontSize; var oa = sText.alignment;
+            sText.fontSize = 13; sText.alignment = TextAnchor.MiddleCenter;
+            foreach (var (d, name, col) in new[] { (Vector3.forward, "北", new Color(1f, 0.55f, 0.45f)), (Vector3.right, "東", Color.white), (Vector3.back, "南", Color.white), (Vector3.left, "西", Color.white) })
+            {
+                var s = new Vector2(Vector3.Dot(d, rgt), -Vector3.Dot(d, f)) * 25f;
+                Shadow(new Rect(ctr.x + s.x - 12f, ctr.y + s.y - 10f, 24f, 20f), name, col, sText);
+            }
+            Shadow(new Rect(ctr.x - 6f, ctr.y - 9f, 12f, 18f), "·", new Color(1f, 1f, 1f, 0.8f), sText);
+            sText.fontSize = old; sText.alignment = oa;
+        }
+        private void DrawBubble(Camera cam, Pop p)
+        {
+            var at = p.Follow != null ? PopHead(p.Follow) : p.Pos;
+            if (!ToScreen(cam, at, out var tip)) return;
+            float age = p.Age;
+            float pop = age < 0.12f ? Mathf.Lerp(0.3f, 1.15f, age / 0.12f) : age < 0.22f ? Mathf.Lerp(1.15f, 1f, (age - 0.12f) / 0.1f) : 1f;
+            float a = Mathf.Clamp01((RuinPopLife - age) / 0.45f);
+            if (a <= 0f) return;
+            if (p.Noise) { DrawNoise(cam, p, a); return; }
+            bool emote = p.Text.Length <= 5;
+            int old = sWorld.fontSize; var oldStyle = sWorld.fontStyle;
+            sWorld.fontSize = emote ? 17 : 13; sWorld.fontStyle = emote ? FontStyle.Bold : FontStyle.Normal;
+            var size = sWorld.CalcSize(new GUIContent(p.Text));
+            float h = emote ? 28f : 24f, w = emote ? Mathf.Max(h, size.x + 12f) : size.x + 20f;
+            var oldM = GUI.matrix;
+            GUIUtility.ScaleAroundPivot(new Vector2(pop, pop), tip);
+            var box = new Rect(tip.x - w / 2f, tip.y - h - 6f, w, h);
+            var fill = new Color(1f, 0.96f, 0.88f, 0.88f * a);
+            // 尖角：一個轉 45° 的小方塊，壓在泡泡下緣
+            var m2 = GUI.matrix;
+            GUIUtility.RotateAroundPivot(45f, new Vector2(tip.x, tip.y - 7f));
+            GUI.DrawTexture(new Rect(tip.x - 4.5f, tip.y - 11.5f, 9f, 9f), Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0f, fill, 0f, 1.5f);
+            GUI.matrix = m2;
+            GUI.DrawTexture(box, Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0f, fill, 0f, h / 2f);
+            var ink = p.Text.Contains("♥") ? new Color(0.9f, 0.35f, 0.42f, a) : new Color(0.32f, 0.22f, 0.15f, a);
+            var oc = sWorld.normal.textColor; sWorld.normal.textColor = ink;
+            GUI.Label(new Rect(box.x, box.y - 1f, box.width, box.height), p.Text, sWorld);
+            sWorld.normal.textColor = oc; sWorld.fontSize = old; sWorld.fontStyle = oldStyle;
+            GUI.matrix = oldM;
+        }
+        private void DrawNoise(Camera cam, Pop p, float a)
+        {
+            if (!ToScreen(cam, p.Pos, out var sp)) return;
+            float fadeIn = Mathf.Clamp01(p.Age / 0.2f);
+            // 微微發抖：左右小幅抖動＋慢慢晃
+            sp += new Vector2(Mathf.Sin(p.Age * 47f) * 1.6f + Mathf.Sin(p.Age * 3f) * 3f, Mathf.Sin(p.Age * 39f) * 1.0f);
+            int old = sWorld.fontSize; var oldStyle = sWorld.fontStyle;
+            sWorld.fontSize = 16; sWorld.fontStyle = FontStyle.Normal;
+            Shadow(new Rect(sp.x - 60f, sp.y - 12f, 120f, 24f), p.Text, new Color(1f, 0.95f, 0.85f, 0.7f * a * fadeIn), sWorld);
+            sWorld.fontSize = old; sWorld.fontStyle = oldStyle;
+        }
         private void DrawRuinsHud(Camera cam, float W, float H)
         {
-            foreach (var p in pops)
-            {
-                if (!ToScreen(cam, p.Pos, out var sp)) continue;
-                var c = p.Color; c.a = Mathf.Clamp01(1.6f - p.Age * 1.2f);
-                int old = sWorld.fontSize;
-                sWorld.fontSize = Mathf.RoundToInt(18 * p.Size);
-                Shadow(new Rect(sp.x - 200f, sp.y - 16f, 400f, 32f), p.Text, c, sWorld);
-                sWorld.fontSize = old;
-            }
+            // 表情泡泡（使用者 2026-12-11：飄字效果不好 → 改成一般遊戲的做法）：
+            // 說話者頭上一個奶油色圓角泡泡＋往下的小尖角；短的符號（？ ♪ ♥ ……）用圓泡泡、字大一點，句子用長條泡泡。
+            // 彈出來（放大到 1.15 再回 1）、停一下、原地淡出。
+            foreach (var p in pops) DrawBubble(cam, p);            DrawCompass(cam);
             // 文案（使用者 2026-12-11）：像對話字幕一樣放在畫面中下，白字、小一點、不要黑底；出現和消失時淡入淡出。
             if (BannerText != null)
             {
                 if (sSubtitle == null) sSubtitle = new GUIStyle(sCenter) { fontSize = 17, fontStyle = FontStyle.Normal, wordWrap = true };
                 float a = Mathf.Clamp01(bannerLeft / 0.5f);
-                var r = new Rect(W / 2f - 380f, H * 0.72f, 760f, 52f);
-                Shadow(r, BannerText, new Color(1f, 1f, 1f, a), sSubtitle);
+                // 打字時字不要跟著置中亂跳：用整句的寬度定好起點，靠左一個字一個字長出來
+                if (sSubtitleL == null) sSubtitleL = new GUIStyle(sSubtitle) { alignment = TextAnchor.MiddleLeft, wordWrap = false };
+                float fw = Mathf.Min(760f, sSubtitleL.CalcSize(new GUIContent(BannerText)).x);
+                var r = new Rect(W / 2f - fw / 2f, H * 0.72f, 760f, 52f);
+                Shadow(r, BannerTyped, new Color(1f, 1f, 1f, a), sSubtitleL);
             }
             // 互動提示（使用者 2026-12-11）：交互物旁邊一個小標籤「[E] 抓住木箱」，不用底下的大框。
             if (!string.IsNullOrEmpty(Prompt) && promptAt.HasValue && ToScreen(cam, promptAt.Value, out var ps))
             {
+                // 只留 E（使用者 2026-12-11）：同一個東西只有一種互動，看到 E 就知道能按；方塊縮小 15%。
+                // 要「按住」的互動：E 底下多一條細細的進度條，還沒按時是空的，提示這要按住。
                 bool key = Prompt.StartsWith("E ");
-                string text = key ? Prompt.Substring(2) : Prompt;
-                int old = sWorld.fontSize; sWorld.fontSize = 14;   // 小標籤再縮約 8%
-                float tw = sWorld.CalcSize(new GUIContent(text)).x;
-                float w = tw + (key ? 31f : 13f), x = ps.x - w / 2f, y = ps.y - 12f;
-                // 不畫黑底（使用者 2026-12-11），只留 E 方塊和帶陰影的字。
+                const float s = 15f;
+                float x = ps.x - s / 2f, y = ps.y - s / 2f;
                 if (key)
                 {
-                    GUI.color = new Color(0.95f, 0.93f, 0.88f, 1f);
-                    GUI.DrawTexture(new Rect(x + 4f, y + 3f, 18f, 18f), Texture2D.whiteTexture);
+                    GUI.color = new Color(0.95f, 0.93f, 0.88f, 0.95f);
+                    GUI.DrawTexture(new Rect(x, y, s, s), Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0f, GUI.color, 0f, 3f);
                     GUI.color = new Color(0.15f, 0.12f, 0.1f, 1f);
-                    int oc = sCenter.fontSize; sCenter.fontSize = 13;
-                    GUI.Label(new Rect(x + 4f, y + 3f, 18f, 18f), "E", sCenter);
+                    int oc = sCenter.fontSize; sCenter.fontSize = 11;
+                    GUI.Label(new Rect(x, y, s, s), "E", sCenter);
                     sCenter.fontSize = oc;
+                    if (Prompt.Contains("按住"))
+                    {
+                        float prog = !EmberTaken ? emberP : absorbP;
+                        GUI.color = new Color(0f, 0f, 0f, 0.45f);
+                        GUI.DrawTexture(new Rect(x - 2f, y + s + 3f, s + 4f, 3f), Texture2D.whiteTexture);
+                        GUI.color = new Color(1f, 0.72f, 0.35f, 1f);
+                        GUI.DrawTexture(new Rect(x - 2f, y + s + 3f, (s + 4f) * Mathf.Clamp01(prog), 3f), Texture2D.whiteTexture);
+                    }
+                    GUI.color = Color.white;
                 }
-                GUI.color = Color.white;
-                Shadow(new Rect(x + (key ? 26f : 6f), y, tw + 4f, 24f), text, Color.white, sWorld);
-                sWorld.fontSize = old;
+                else Shadow(new Rect(ps.x - 150f, ps.y - 12f, 300f, 24f), Prompt, Color.white, sWorld);
             }            var goal = Objective();
             if (goal != null)
             {

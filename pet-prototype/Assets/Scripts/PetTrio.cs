@@ -458,6 +458,51 @@ namespace PetProto
         public void Stomp() => stompT = 0.55f;
         public float StompT => stompT;
 
+        // ───────── 自己跳下來再走回來（使用者 2026-12-11：重逢要跟 Q 呼喚一樣，走到身邊才疊上去）─────────
+        class GroupHop { public Group G; public Vector3[] Pts; public Vector3 From; public int Leg; public float T; }
+        readonly List<GroupHop> hops = new List<GroupHop>();
+        public bool Hopping => hops.Count > 0;
+        /// <summary>這一疊沿著 pts（腳底的位置）一跳一跳過去，跳完就像被呼喚一樣自己走回主角身邊。pts 可以是空的＝直接走。</summary>
+        public void HopThenCall(Group g, params Vector3[] pts)
+        {
+            if (g == null || g.Active) return;
+            g.Lost = false; g.Pose = Pose.Normal;
+            if (pts.Length == 0) { EnsureCC(g); g.Called = true; g.Stuck = 0f; return; }
+            if (g.CC != null) g.CC.enabled = false;
+            hops.Add(new GroupHop { G = g, Pts = pts, From = g.Root.position });
+        }
+        /// <summary>被困住的球（Strand）沒有碰撞體；要自己走路時補上。</summary>
+        void EnsureCC(Group g)
+        {
+            if (g.CC != null) { g.CC.enabled = true; return; }
+            g.Root.name = "Stack";
+            g.CC = g.Root.gameObject.AddComponent<CharacterController>();
+            SetupCC(g.CC, StackHeight(g.M), StackRadius(g.M));
+            foreach (var gate in Gates) if (gate != null) Physics.IgnoreCollision(g.CC, gate, g.M.Count == 1 && g.M[0] == 2);
+        }
+        void StepHops(float dt)
+        {
+            for (int i = hops.Count - 1; i >= 0; i--)
+            {
+                var h = hops[i];
+                var a = h.From; var b = h.Pts[h.Leg];
+                float dur = 0.42f + 0.12f * Vector3.Distance(a, b);
+                h.T += dt / dur;
+                float k = Mathf.Clamp01(h.T);
+                var p = Vector3.Lerp(a, b, k);
+                p.y = Mathf.Lerp(a.y, b.y, k) + Mathf.Sin(k * Mathf.PI) * (0.22f + Mathf.Max(0f, b.y - a.y));
+                h.G.Root.position = p;
+                var d = PetPhys.Flat(b - a);
+                if (d.sqrMagnitude > 1e-4f) h.G.Root.rotation = Quaternion.Slerp(h.G.Root.rotation, Quaternion.LookRotation(d), 1f - Mathf.Exp(-10f * dt));
+                if (h.T < 1f) continue;
+                h.From = b; h.T = 0f; h.Leg++;
+                if (h.Leg < h.Pts.Length) { stompT = Mathf.Max(stompT, 0.2f); continue; }
+                EnsureCC(h.G);
+                h.G.Called = true; h.G.Stuck = 0f; h.G.Vel = Vector3.zero;
+                hops.RemoveAt(i);
+            }
+        }
+
         // ───────── 每幀 ─────────
         public void Step(float dt)
         {
@@ -470,12 +515,13 @@ namespace PetProto
             if (Player.Hits != lastHits) hurtT = 0.35f;
             lastHits = Player.Hits; hurtT = Mathf.Max(0f, hurtT - dt);
 
+            StepHops(dt);
             // 被呼喚的疊走回來。
             var pp = Player.transform.position;
             for (int gi = Groups.Count - 1; gi >= 0; gi--)
             {
                 var g = Groups[gi];
-                if (g.Active || g.Lost || g.CC == null) continue;
+                if (g.Active || g.Lost || g.CC == null || !g.CC.enabled) continue;   // 正在跳（HopThenCall）的先不管
                 var want = Vector3.zero;
                 if (g.Called && !Busy && g.M.Count > 1 && NeedSqueeze != null && NeedSqueeze(g.Root.position, pp)) { Scatter(g); continue; }
                 if (SqueezeAt.HasValue && g.M.Count == 1)

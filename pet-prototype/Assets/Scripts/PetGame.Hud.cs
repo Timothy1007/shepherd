@@ -6,7 +6,7 @@ namespace PetProto
     /// <summary>畫面上的字：血條、波數、提示、浮動數字、「破綻！」標記、操作說明。</summary>
     public sealed partial class PetGame
     {
-        private struct Pop { public string Text; public Vector3 Pos; public Color Color; public float Age, Size; }
+        private struct Pop { public string Text; public Vector3 Pos; public Color Color; public float Age, Size; public Transform Follow; public bool Noise; }
         private readonly List<Pop> pops = new List<Pop>();
         private string bannerText;
         private float bannerLeft;
@@ -14,21 +14,55 @@ namespace PetProto
 
         public void Popup(string text, Vector3 world, Color color, float size = 1f)
         {
-            pops.Add(new Pop { Text = text, Pos = world, Color = color, Size = size });
+            // 遺跡（使用者 2026-12-11）：飄字黏在說話的那個東西頭上（牠移動字就跟著），不往上飄
+            Transform follow = null;
+            if (IsRuins && Player != null && PetPhys.FlatDist(world, Player.transform.position) < 0.35f) follow = Player.transform;
+            else if (IsRuins && Pet != null && PetPhys.FlatDist(world, Pet.transform.position) < 0.35f) follow = Pet.transform;
+            if (follow != null) pops.RemoveAll(q => q.Follow == follow);   // 同一個說話者一次只留一句
+            pops.Add(new Pop { Text = text, Pos = world, Color = color, Size = size, Follow = follow });
             if (pops.Count > 40) pops.RemoveAt(0);
         }
 
-        public void Banner(string text, float seconds) { bannerText = text; bannerLeft = seconds; }
+        /// <summary>聲音（不是誰在說話）：不畫泡泡，只有一個會微微發抖的符號，例如地板下的「～～」、風箱的「呼~」。</summary>
+        public void Noise(string text, Vector3 world)
+        {
+            pops.Add(new Pop { Text = text, Pos = world, Color = Color.white, Size = 1f, Noise = true });
+            if (pops.Count > 40) pops.RemoveAt(0);
+        }
+
+        // 打字機（使用者 2026-12-11）：字幕一個字一個字出來，讓玩家停一下讀；標點和刪節號會多停一下。
+        private float bannerCursor, bannerWait;
+        public string BannerTyped => BannerText == null ? null : bannerText.Substring(0, Mathf.Min(bannerText.Length, Mathf.FloorToInt(bannerCursor)));
+        public void Banner(string text, float seconds)
+        {
+            if (text == bannerText && bannerLeft > 0f) { bannerLeft = Mathf.Max(bannerLeft, seconds * 0.6f); return; }   // 同一句重複觸發：不重打
+            bannerText = text; bannerCursor = 0f; bannerWait = 0.1f;
+            bannerLeft = seconds + TypeTime(text);
+        }
+        private static float CharCost(char c) => c == '…' ? 0.13f : c == '，' || c == '、' ? 0.16f : c == '。' || c == '？' || c == '！' ? 0.28f : 0.055f;
+        private static float TypeTime(string s) { float t = 0.1f; foreach (var c in s) t += CharCost(c); return t; }
+        private void StepTyping(float dt)
+        {
+            if (bannerText == null || bannerCursor >= bannerText.Length) return;
+            bannerWait -= dt;
+            while (bannerWait <= 0f && bannerCursor < bannerText.Length)
+            {
+                char c = bannerText[Mathf.FloorToInt(bannerCursor)];
+                bannerCursor += 1f;
+                bannerWait += CharCost(c);
+            }
+        }
 
         private void StepPopups(float dt)
         {
             bannerLeft -= dt;
+            StepTyping(dt);
             for (int i = pops.Count - 1; i >= 0; i--)
             {
                 var p = pops[i];
                 p.Age += dt;
-                p.Pos += Vector3.up * dt * 0.9f;
-                if (p.Age > 1.3f) pops.RemoveAt(i); else pops[i] = p;
+                if (!IsRuins) p.Pos += Vector3.up * dt * 0.9f;
+                if (p.Age > (IsRuins ? RuinPopLife : 1.3f)) pops.RemoveAt(i); else pops[i] = p;
             }
         }
 

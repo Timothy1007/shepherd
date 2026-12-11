@@ -24,7 +24,8 @@ namespace PetProto
         // 北牆的窗
         private const float WinX0 = -0.6f, WinX1 = 0f, WinSill = 1.3f, WinTop = 2.3f;
         // 窯（北牆中間偏東）：外牆範圍、窯口、煙道
-        private const float KX0 = 0.2f, KX1 = 3.3f, KZ0 = 1.5f, KWall = 0.3f;   // 使用者 2026-12-11：窯太小，往東擴大
+        private const float KX0 = 0.2f, KX1 = 3.3f, KZ0 = 1.5f, KWall = 0.3f;
+        public const float KilnX0 = KX0, KilnX1 = KX1, KilnWall = KWall;   // 使用者 2026-12-11：窯太小，往東擴大
         private const float MouthX0 = 1.15f, MouthX1 = 1.65f, MouthH = 0.55f;
         // 窯口是空的拱門（使用者 2026-12-11）：兩側直到 MouthSpring，上面半圓。
         private const float MouthSpring = 0.3f;
@@ -53,6 +54,8 @@ namespace PetProto
         public static readonly Vector3 PedalPos = new Vector3(-0.78f, 0f, 1.2f);
         public static readonly Vector3 TrapPos = new Vector3(0.5f, 0f, -1.9f);
         public static readonly Vector3 TablePos = new Vector3(-1.7f, 0f, -2.1f);
+        /// <summary>書桌（原本揉土台的位置往窯那側挪）。</summary>
+        public static readonly Vector3 DeskPos = new Vector3(-1.62f, 0f, -0.66f);   // 使用者 2026-12-11：離麵包桌近一點，北邊的路要讓出來
         public static readonly Vector3 BreadPos = new Vector3(-1.95f, 0.8f, -1.98f);
         public static readonly Vector3 ExitPos = new Vector3(5.6f, 0f, 0.6f);
         public const float DarkStart = 2.4f, DarkSmall = 5.5f, DarkLit = 9.5f;
@@ -100,17 +103,35 @@ namespace PetProto
         /// <summary>可以「看看」的東西（不必要）。</summary>
         public static readonly (Vector3 Pos, string Text)[] Looks =
         {
-            (new Vector3(-0.3f, 0f, 0.25f), "轆轤上還有一團沒拉完的陶土，已經乾裂了。"),
-            (new Vector3(3.55f, 0f, -2.3f), "一排排還沒燒過的陶坯。有幾個，形狀跟你們很像。"),
+            (new Vector3(-0.3f, 0f, 0.25f), "轆轤上還有一團沒拉完的陶土……已經乾裂了。"),
+            (new Vector3(3.55f, 0f, -2.3f), "一排還沒燒過的陶坯……有幾個，長得跟我們好像。"),
             (new Vector3(-3.55f, 0f, -1.1f), "釉缸都乾了，只剩一層灰灰的粉。"),
-            (new Vector3(-1.1f, 0f, 2.75f), "刮刀、線鋸、木拍子，都掛在固定的位置。"),
-            (new Vector3(3.9f, 0f, 2.05f), "水還是滿的。陶土碰到水會變軟，最好別靠太近。"),
-            (new Vector3(-3.3f, PlatH, 2.5f), "架上排滿燒好的碗和罐子，旁邊的木箱裡塞著稻草，像是正要出貨。"),
-            (TablePos, "桌上擺著兩個杯子，其中一個倒扣著。"),
-            (new Vector3(3.6f, 0f, 2.2f), "牆上掛著一件沾滿陶土的舊外套。"),
-            (new Vector3(-1.2f, 0f, -0.7f), "揉土台上留著一塊揉到一半的陶土，上面還有手掌的印子。"),
+            (new Vector3(-1.1f, 0f, 2.75f), "刮刀、線鋸、木拍子……都掛在固定的位置。"),
+            (new Vector3(3.9f, 0f, 2.05f), "水缸還是滿的……陶土最怕水了。"),
+            (new Vector3(-3.3f, PlatH, 2.5f), "燒好的碗和罐子……像是正要出貨。"),
+            (TablePos, "一杯茶……早就涼了。"),
+            (DeskPos, "書疊得亂七八糟……有一本還攤開著。"),
+            (new Vector3(3.6f, 0f, 2.2f), "一件沾滿陶土的舊外套。"),
         };
 
+        /// <summary>直立的圓柱（可上下不同半徑）：杯子、壺、盤子用。bottom＝底面中心。</summary>
+        private static void AddCyl(List<Vector3> v, List<Color> c, List<int> tr, Vector3 bottom, float r, float h, Color col, int sides = 10, float rTop = -1f)
+        {
+            if (rTop < 0f) rTop = r;
+            for (int i = 0; i < sides; i++)
+            {
+                float a0 = i * Mathf.PI * 2f / sides, a1 = (i + 1) * Mathf.PI * 2f / sides;
+                var d0 = new Vector3(Mathf.Cos(a0), 0f, Mathf.Sin(a0)); var d1 = new Vector3(Mathf.Cos(a1), 0f, Mathf.Sin(a1));
+                int s = v.Count;   // 側面
+                v.Add(bottom + d0 * r); v.Add(bottom + d1 * r); v.Add(bottom + d1 * rTop + Vector3.up * h); v.Add(bottom + d0 * rTop + Vector3.up * h);
+                for (int k = 0; k < 4; k++) c.Add(col * (0.92f + 0.08f * Mathf.Cos(a0 - 0.8f)));
+                tr.AddRange(new[] { s, s + 2, s + 1, s, s + 3, s + 2 });
+                s = v.Count;   // 頂面
+                v.Add(bottom + Vector3.up * h); v.Add(bottom + d0 * rTop + Vector3.up * h); v.Add(bottom + d1 * rTop + Vector3.up * h);
+                for (int k = 0; k < 3; k++) c.Add(col * 1.04f);
+                tr.AddRange(new[] { s, s + 2, s + 1 });
+            }
+        }
         private static float RectIn(float x, float z, float x0, float x1, float z0, float z1) => Mathf.Min(Mathf.Min(x - x0, x1 - x), Mathf.Min(z - z0, z1 - z));
         /// <summary>地板範圍（大廳＋出口的一小段）；正＝在裡面。</summary>
         private static float FloorIn(float x, float z) => Mathf.Max(RectIn(x, z, X0 - 0.45f, X1 + 0.45f, Z0 - 0.45f, Z1 + 0.45f), RectIn(x, z, X1, 7.3f, BreachZ0 - 0.2f, BreachZ1 + 0.2f));
@@ -711,11 +732,13 @@ namespace PetProto
             PetGlade.AddBox(v, c, tr, table + new Vector3(0f, 0.72f, 0f), new Vector3(1.15f, 0.08f, 0.7f), Quaternion.Euler(0f, -4f, 0f), wood2);
             foreach (var o in new[] { new Vector3(-0.48f, 0f, -0.27f), new Vector3(0.48f, 0f, -0.27f), new Vector3(-0.48f, 0f, 0.27f), new Vector3(0.48f, 0f, 0.27f) })
                 PetGlade.AddBox(v, c, tr, table + Quaternion.Euler(0f, -4f, 0f) * o + Vector3.up * 0.34f, new Vector3(0.08f, 0.68f, 0.08f), Quaternion.Euler(0f, -4f, 0f), dark);
-            var cup = new Color(0.82f, 0.78f, 0.7f);
-            PetGlade.AddBox(v, c, tr, table + new Vector3(0.1f, 0.82f, 0.12f), new Vector3(0.09f, 0.12f, 0.09f), Quaternion.identity, cup);
-            PetGlade.AddBox(v, c, tr, table + new Vector3(0.28f, 0.81f, -0.1f), new Vector3(0.09f, 0.1f, 0.09f), Quaternion.Euler(0f, 0f, 180f), cup * 0.92f);
-            PetGlade.AddBox(v, c, tr, table + new Vector3(0.42f, 0.86f, 0.14f), new Vector3(0.2f, 0.2f, 0.2f), Quaternion.Euler(0f, 30f, 0f), clay);
-            PetGlade.AddBox(v, c, tr, BreadPos + new Vector3(0f, -0.035f, 0f), new Vector3(0.5f, 0.01f, 0.42f), Quaternion.Euler(0f, 20f, 0f), new Color(0.84f, 0.8f, 0.68f));   // 包麵包的布
+            // 桌上（使用者 2026-12-11：東西不要多）：麵包放在盤子上、一個杯子
+            float ty = 0.76f;
+            var cup = new Color(0.86f, 0.82f, 0.74f);
+            AddCyl(v, c, tr, new Vector3(BreadPos.x, ty, BreadPos.z), 0.2f, 0.018f, new Color(0.66f, 0.46f, 0.32f), 14);   // 盤子（陶盤）
+            AddCyl(v, c, tr, new Vector3(BreadPos.x, ty + 0.018f, BreadPos.z), 0.17f, 0.006f, new Color(0.58f, 0.4f, 0.28f), 14);
+            AddCyl(v, c, tr, table + new Vector3(0.22f, ty, -0.05f), 0.04f, 0.075f, cup, 10, 0.034f);
+            AddCyl(v, c, tr, table + new Vector3(0.22f, ty + 0.07f, -0.05f), 0.03f, 0.006f, new Color(0.35f, 0.24f, 0.14f), 10);   // 杯裡的茶
             PetArt.Solid(root, "TableCol", table + Vector3.up * 0.4f, new Vector3(1.15f, 0.8f, 0.7f), -4f);
             var chairA = table + new Vector3(0.85f, 0f, 0.05f);
             PetGlade.AddBox(v, c, tr, chairA + Vector3.up * 0.42f, new Vector3(0.42f, 0.05f, 0.42f), Quaternion.Euler(0f, 80f, 0f), wood1);
@@ -732,25 +755,54 @@ namespace PetProto
             PetGlade.AddBox(v, c, tr, wheel + new Vector3(0f, 0.17f, 0f), new Vector3(0.5f, 0.34f, 0.5f), Quaternion.Euler(0f, 45f, 0f), wood1);
             for (int k = 0; k < 4; k++)
                 PetGlade.AddBox(v, c, tr, wheel + new Vector3(0f, 0.42f, 0f), new Vector3(0.62f, 0.05f, 0.26f), Quaternion.Euler(0f, k * 45f, 0f), plaster * 0.9f);
-            PetGlade.AddBox(v, c, tr, wheel + new Vector3(0f, 0.5f, 0f), new Vector3(0.26f, 0.13f, 0.26f), Quaternion.Euler(4f, 20f, 3f), clay * 0.95f);
-            PetGlade.AddBox(v, c, tr, wheel + new Vector3(0.02f, 0.58f, 0f), new Vector3(0.18f, 0.05f, 0.18f), Quaternion.Euler(-6f, 50f, 0f), clay * 0.88f);
-            PetGlade.AddBox(v, c, tr, wheel + new Vector3(0.03f, 0.51f, 0.13f), new Vector3(0.012f, 0.1f, 0.012f), Quaternion.identity, clay * 0.6f);   // 裂縫
+            // 拉到一半的陶土（使用者 2026-12-11：方塊看起來像書 → 改成圓圓一團、往一邊歪、口沒拉開，乾裂了）
+            PetClay.Blob(root, "WheelClay", wheel + new Vector3(0f, 0.53f, 0f), new Vector3(0.24f, 0.2f, 0.24f), clay * 0.95f, mat, Quaternion.Euler(6f, 0f, -8f));
+            PetClay.Blob(root, "WheelClayTop", wheel + new Vector3(0.02f, 0.63f, 0f), new Vector3(0.15f, 0.08f, 0.15f), clay * 0.9f, mat, Quaternion.Euler(-6f, 0f, 10f));
+            PetClay.Blob(root, "WheelClayHollow", wheel + new Vector3(0.02f, 0.665f, 0f), new Vector3(0.07f, 0.02f, 0.07f), clay * 0.55f, mat);   // 頂上壓下去一半的凹口
+            PetGlade.AddBox(v, c, tr, wheel + new Vector3(0.03f, 0.53f, 0.115f), new Vector3(0.012f, 0.12f, 0.012f), Quaternion.Euler(0f, 0f, 8f), clay * 0.55f);   // 裂縫
             var seat = wheel + new Vector3(-0.55f, 0f, -0.1f);
             PetGlade.AddBox(v, c, tr, seat + new Vector3(0f, 0.3f, 0f), new Vector3(0.36f, 0.05f, 0.3f), Quaternion.identity, wood2);
             PetGlade.AddBox(v, c, tr, seat + new Vector3(0f, 0.14f, 0f), new Vector3(0.3f, 0.28f, 0.24f), Quaternion.identity, dark);
             PetArt.SolidCylinder(root, "WheelCol", wheel, 0.4f, 0.65f);
             PetArt.Solid(root, "WheelSeatCol", seat + Vector3.up * 0.17f, new Vector3(0.36f, 0.34f, 0.3f));
 
-            // ── 揉土台：石膏台面、一塊揉到一半的陶土、線鋸 ──
-            var wedge = new Vector3(-1.2f, 0f, -0.7f);
-            PetGlade.AddBox(v, c, tr, wedge + new Vector3(0f, 0.74f, 0f), new Vector3(1.1f, 0.1f, 0.6f), Quaternion.identity, plaster);
-            foreach (var o in new[] { new Vector3(-0.48f, 0f, -0.24f), new Vector3(0.48f, 0f, -0.24f), new Vector3(-0.48f, 0f, 0.24f), new Vector3(0.48f, 0f, 0.24f) })
-                PetGlade.AddBox(v, c, tr, wedge + o + Vector3.up * 0.35f, new Vector3(0.09f, 0.7f, 0.09f), Quaternion.identity, dark);
-            PetGlade.AddBox(v, c, tr, wedge + new Vector3(0f, 0.2f, 0f), new Vector3(1.0f, 0.04f, 0.5f), Quaternion.identity, wood1);   // 下面一層板
-            PetGlade.AddBox(v, c, tr, wedge + new Vector3(-0.1f, 0.84f, 0.02f), new Vector3(0.34f, 0.1f, 0.24f), Quaternion.Euler(0f, 15f, 0f), clay);
-            PetGlade.AddBox(v, c, tr, wedge + new Vector3(0.3f, 0.795f, -0.1f), new Vector3(0.3f, 0.01f, 0.01f), Quaternion.Euler(0f, -20f, 0f), new Color(0.3f, 0.3f, 0.3f));
-            for (int k = 0; k < 3; k++) PetGlade.AddBox(v, c, tr, wedge + new Vector3(-0.3f + k * 0.15f, 0.24f, 0.05f), new Vector3(0.14f, 0.08f, 0.14f), Quaternion.Euler(0f, k * 30f, 0f), clay * (0.9f + k * 0.04f));
-            PetArt.Solid(root, "WedgeCol", wedge + Vector3.up * 0.4f, new Vector3(1.1f, 0.8f, 0.6f));
+            // ── 書桌（使用者 2026-12-11：原本的揉土台換成書桌，往窯那側挪，離麵包桌遠一點，拿完麵包時提示不會貼臉）：上面幾疊書錯落堆著 ──
+            {
+                var desk = DeskPos;
+                var dq = Quaternion.Euler(0f, 6f, 0f);
+                PetGlade.AddBox(v, c, tr, desk + new Vector3(0f, 0.74f, 0f), new Vector3(1.1f, 0.08f, 0.6f), dq, wood2);
+                foreach (var o in new[] { new Vector3(-0.48f, 0f, -0.24f), new Vector3(0.48f, 0f, -0.24f), new Vector3(-0.48f, 0f, 0.24f), new Vector3(0.48f, 0f, 0.24f) })
+                    PetGlade.AddBox(v, c, tr, desk + dq * o + Vector3.up * 0.35f, new Vector3(0.08f, 0.7f, 0.08f), dq, dark);
+                PetGlade.AddBox(v, c, tr, desk + new Vector3(0f, 0.2f, 0f), new Vector3(1.0f, 0.04f, 0.5f), dq, wood1);   // 下層板
+                var bookC = new[] { new Color(0.45f, 0.22f, 0.18f), new Color(0.22f, 0.32f, 0.42f), new Color(0.32f, 0.4f, 0.26f), new Color(0.52f, 0.42f, 0.24f), new Color(0.36f, 0.24f, 0.36f) };
+                var page = new Color(0.9f, 0.86f, 0.76f);
+                void Book(Vector3 p, float w, float d, float th, float yaw, int ci, float tilt = 0f)
+                {
+                    var q = dq * Quaternion.Euler(0f, yaw, tilt);
+                    PetGlade.AddBox(v, c, tr, p, new Vector3(w, th, d), q, bookC[ci % bookC.Length]);
+                    PetGlade.AddBox(v, c, tr, p + q * new Vector3(0.006f, 0f, 0f), new Vector3(w - 0.012f, th * 0.75f, d + 0.002f), q, page);
+                }
+                float top = 0.78f;
+                // 左邊一疊高的（五本，越上面越歪）
+                float y = top;
+                for (int k = 0; k < 5; k++) { float th = 0.035f + (k % 2) * 0.01f; Book(desk + dq * new Vector3(-0.32f + k * 0.012f, 0f, -0.05f) + Vector3.up * (y + th / 2f), 0.26f - k * 0.015f, 0.18f, th, -8f + k * 9f, k); y += th; }
+                // 中間兩本，一本攤開
+                Book(desk + dq * new Vector3(0.02f, 0f, 0.1f) + Vector3.up * (top + 0.02f), 0.24f, 0.17f, 0.04f, 20f, 3);
+                {   // 攤開的書：兩片書頁微微翹起
+                    var ob = desk + dq * new Vector3(0.08f, 0f, -0.14f) + Vector3.up * (top + 0.012f);
+                    var oq = dq * Quaternion.Euler(0f, -15f, 0f);
+                    PetGlade.AddBox(v, c, tr, ob, new Vector3(0.34f, 0.012f, 0.22f), oq, bookC[1] * 0.9f);
+                    PetGlade.AddBox(v, c, tr, ob + oq * new Vector3(-0.08f, 0.012f, 0f), new Vector3(0.155f, 0.012f, 0.2f), oq * Quaternion.Euler(0f, 0f, -5f), page);
+                    PetGlade.AddBox(v, c, tr, ob + oq * new Vector3(0.08f, 0.012f, 0f), new Vector3(0.155f, 0.012f, 0.2f), oq * Quaternion.Euler(0f, 0f, 5f), page * 0.97f);
+                }
+                // 右邊一疊矮的，最上面一本斜靠著
+                y = top;
+                for (int k = 0; k < 3; k++) { Book(desk + dq * new Vector3(0.36f, 0f, 0.02f) + Vector3.up * (y + 0.02f), 0.22f, 0.16f, 0.04f, 30f - k * 14f, k + 2); y += 0.04f; }
+                Book(desk + dq * new Vector3(0.44f, 0f, 0.12f) + Vector3.up * (y + 0.07f), 0.2f, 0.15f, 0.035f, 5f, 4, 62f);
+                // 下層板上也塞了幾本
+                for (int k = 0; k < 4; k++) Book(desk + dq * new Vector3(-0.3f + k * 0.2f, 0f, 0.02f) + Vector3.up * 0.24f, 0.2f, 0.15f, 0.04f, k * 23f, k + 1);
+                PetArt.Solid(root, "DeskCol", desk + Vector3.up * 0.4f, new Vector3(1.1f, 0.8f, 0.6f), 6f);
+            }
             // 陶土堆
             var pile = new Vector3(-0.35f, 0f, -1.35f);
             for (int k = 0; k < 6; k++)
@@ -862,10 +914,13 @@ namespace PetProto
             R.Pushables.Add(R.Bundle);
 
             // ── 麵包 ──
-            var brv = new List<Vector3>(); var brc = new List<Color>(); var brt = new List<int>();
-            PetGlade.AddBox(brv, brc, brt, Vector3.zero, new Vector3(0.3f, 0.13f, 0.18f), Quaternion.identity, new Color(0.86f, 0.62f, 0.32f));
-            PetGlade.AddBox(brv, brc, brt, Vector3.up * 0.05f, new Vector3(0.26f, 0.06f, 0.14f), Quaternion.identity, new Color(0.7f, 0.45f, 0.22f));
-            R.Bread = PetGlade.MeshObject(root, "Bread", brv, brc, brt, mat).transform;
+            // 圓圓一條（使用者 2026-12-11：方塊看起來像盒子／書）：麵包體＋烤得比較深的頂＋三道割紋
+            R.Bread = new GameObject("Bread").transform; R.Bread.SetParent(root, false);
+            var crumbC = new Color(0.86f, 0.62f, 0.32f);
+            PetClay.Blob(R.Bread, "Loaf", new Vector3(0f, 0.01f, 0f), new Vector3(0.3f, 0.12f, 0.17f), crumbC, mat);
+            PetClay.Blob(R.Bread, "Crust", new Vector3(0f, 0.04f, 0f), new Vector3(0.26f, 0.08f, 0.14f), new Color(0.68f, 0.42f, 0.2f), mat);
+            for (int k = -1; k <= 1; k++)
+                PetClay.Blob(R.Bread, "Score", new Vector3(k * 0.07f, 0.078f, 0f), new Vector3(0.018f, 0.012f, 0.09f), new Color(0.92f, 0.74f, 0.46f), mat, Quaternion.Euler(0f, 25f, 0f));
             R.Bread.position = BreadPos + Vector3.up * 0.03f;
             R.Bread.rotation = Quaternion.Euler(0f, 20f, 0f);
         }
