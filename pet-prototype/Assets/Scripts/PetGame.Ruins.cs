@@ -212,6 +212,7 @@ namespace PetProto
             if (free || held != null) StepHold(dt);
             StepHop(dt, free);
             if (InCellar) { StepWater(); StepMofuFollow(dt); StepWallLip(dt); }
+            else StepMofuFlyUp(dt);
             pp = Player.transform.position;
 
             // 地板下面的聲音（毛球救出來之前）
@@ -334,7 +335,7 @@ namespace PetProto
                 if (Mathf.Abs(mofuSize - want) > 0.0005f) { mofuSize = Mathf.MoveTowards(mofuSize, want, dt * 0.12f); ApplyMofuSize(); }
             }
             // 毛球：跟著光走的時候站起來、一跳一跳；在暗處縮成一團發抖。
-            if (MofuOut && !Fed && InCellar && PetRuins.InCellar(mofuSpot))   // 到了月光也維持一樣的姿勢（使用者 2026-12-11：不要卡一下、像換了狀態）
+            if (MofuOut && !Fed && InCellar == PetRuins.InCellar(mofuSpot))   // 到了月光也維持一樣的姿勢（使用者 2026-12-11：不要卡一下、像換了狀態）
             {
                 // 飄著飛（使用者 2026-12-11：一跳一跳很怪 → 改成浮在半空、慢慢上下飄，往前飛時身體微微前傾、轉彎時側一點）
                 var vel = (mofuSpot - mofuPrevSpot) / Mathf.Max(dt, 1e-4f); mofuPrevSpot = mofuSpot;
@@ -544,6 +545,27 @@ namespace PetProto
                     if (clear) { hopFrom = pp; hopTo = land; hopT = 0f; }
                 }
             }
+        }
+
+        // ───────── 毛球上樓：活板門 → 窯口旁邊（飛得比桌子、雜物高，不會穿過去）─────────
+        public static readonly Vector3 MofuWarmSpot = new Vector3(0.42f, 0f, 0.9f);   // 窯口西邊，不擋推柴、吸火的路
+        private Vector3 mofuFlyFrom, mofuFlyTo; private float mofuFlyT = -1f;
+        private void StepMofuFlyUp(float dt)
+        {
+            if (mofuFlyT < 0f || Fed || !MofuOut) return;
+            float dist = PetPhys.FlatDist(mofuFlyFrom, mofuFlyTo) + 1f;
+            mofuFlyT = Mathf.Min(1f, mofuFlyT + dt * MofuSpeed * 0.7f / dist);
+            float k = Mathf.SmoothStep(0f, 1f, mofuFlyT);
+            var p = Vector3.Lerp(new Vector3(mofuFlyFrom.x, 0f, mofuFlyFrom.z), mofuFlyTo, Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.12f, 1f, mofuFlyT)));
+            // 先從洞口直直升上來，再畫一道高高的弧線飛過去，最後慢慢降到窯口旁邊
+            float rise = Mathf.Lerp(mofuFlyFrom.y, 0f, Mathf.Clamp01(mofuFlyT / 0.12f));
+            float arc = Mathf.Sin(Mathf.Clamp01((mofuFlyT - 0.05f) / 0.95f) * Mathf.PI) * 1.0f;
+            p.y = rise + arc;
+            var d = PetPhys.Flat(mofuFlyTo - p);
+            if (d.sqrMagnitude > 0.01f && mofuFlyT > 0.1f) mofuFace = d.normalized;
+            mofuSpot = p;
+            if (mofuFlyT >= 1f) { mofuFlyT = -1f; mofuSpot = mofuFlyTo; mofuFace = Vector3.forward; }   // 到了：面向窯火
+            _ = k;
         }
 
         // ───────── 矮牆頭（使用者 2026-12-11）：從另一邊爬上牆頭可以，但沒有箱子墊腳就跳不下來 ─────────
@@ -827,8 +849,14 @@ namespace PetProto
             Rig.Snap();
             foreach (var l in FindObjectsOfType<Light>()) if (l.type == LightType.Directional) { l.intensity = moonInt; l.color = moonCol; }
             RenderSettings.ambientSkyColor = ambSky; RenderSettings.ambientEquatorColor = ambEq; RenderSettings.ambientGroundColor = ambGround;
-            // 救出來的毛球跟著上來（還餓著，躺在活板門旁邊）。
-            if (MofuFreed && !Fed && PetRuins.InCellar(mofuSpot)) mofuSpot = PetRuins.TrapPos + new Vector3(-0.7f, 0f, 0.2f);
+            // 救出來的毛球跟著上來（使用者 2026-12-11）：從活板門口飛出來，飛到窯口旁邊取暖，在那裡等你拿吃的
+            if (MofuFreed && !Fed && PetRuins.InCellar(mofuSpot))
+            {
+                mofuFlyFrom = PetRuins.TrapPos + Vector3.down * 0.5f;
+                mofuFlyTo = MofuWarmSpot;
+                mofuSpot = mofuFlyFrom; mofuPrevSpot = mofuSpot;
+                mofuFlyT = 0f;
+            }
         }
 
         // ───────── 地窖：毛球怕黑，只跟著光走（使用者 2026-12-11） ─────────
