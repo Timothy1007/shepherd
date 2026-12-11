@@ -311,6 +311,11 @@ namespace PetProto
             if (absorbing || Trio.PuffT > 0f) { acts.Clear(); if (absorbing) Act(absorbEmber ? PetRuins.FirePos : PetRuins.MouthPos, 9f, "E 按住 吸……", () => { }, -9f); }   // 按住時 E 留在原本的位置
             if (held != null) { acts.Clear(); Act(pp, 9f, "E 放開" + BoxName(held), ReleaseBox, -9f); }
 
+            // 剛做完一件事（使用者 2026-12-12）：還站在原地時，不要馬上跳出別的 E（例如推完磚，窯口的 E 就亮了）。
+            // 走開一小段再回來才出現；同一件事可以連按（踩風箱、放開又抓住同一個箱子）。抓著／正在吸的強制提示不受影響。
+            if (quietAt.HasValue && PetPhys.FlatDist(pp, quietAt.Value) > QuietLeave) quietAt = null;
+            if (quietAt.HasValue) acts.RemoveAll(a => a.Bias > -9f && !a.Prompt.StartsWith(quietKeep) && !(quietKeep == "E 打開活板門" && a.Prompt == "E 下去"));   // 開門→下去是同一件事的下一步
+
             int best = -1; float bestD = float.MaxValue;
             for (int i = 0; i < acts.Count; i++)
             {
@@ -322,7 +327,16 @@ namespace PetProto
             {
                 Prompt = acts[best].Prompt;
                 promptAt = held != null ? held.T.position + Vector3.up * 0.45f : acts[best].Pos + Vector3.up * 0.55f;
-                if (free && input.Grab) acts[best].Do();
+                if (free && input.Grab)
+                {
+                    var used = acts[best];
+                    used.Do();
+                    if (used.Bias > -9f || used.Prompt.StartsWith("E 放開"))
+                    {
+                        quietAt = Player.transform.position;
+                        quietKeep = used.Prompt.StartsWith("E 放開") ? "E 抓住" + used.Prompt.Substring(4) : used.Prompt.StartsWith("E 按住") ? "E 按住" : used.Prompt;
+                    }
+                }
             }
 
             // 出口
@@ -1246,7 +1260,9 @@ namespace PetProto
             Noise("嘶~", pp + Vector3.up * (Trio.Height + 0.3f));
             if (!wetShown) { wetShown = true; Banner("陶土碰到水會軟掉……還是繞過去吧。", 5f); }
         }
-        private Vector3? lookQuietAt;
+        private Vector3? lookQuietAt, quietAt;
+        private string quietKeep;
+        private const float QuietLeave = 0.7f;
         private void TakeBread()
         {
             lookQuietAt = Player.transform.position;
