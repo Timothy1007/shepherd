@@ -1059,7 +1059,6 @@ namespace PetProto
             Pet.Body.localScale = Vector3.one;
             Reach(RuinStage.MofuFreed);
             Popup("♪", Pet.transform.position + Vector3.up * 0.7f, new Color(1f, 0.85f, 0.6f), 1.2f);
-            Banner("牠跟著光走到了梯子下面的月光裡，安心多了。……肚子咕嚕咕嚕叫，上去找點吃的吧", 8f);
         }
 
         /// <summary>陶土碰到水會軟掉：一踩進水灘就縮回岸上。</summary>
