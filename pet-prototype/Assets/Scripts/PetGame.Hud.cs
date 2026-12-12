@@ -84,7 +84,7 @@ namespace PetProto
             var cam = Rig.Camera;
             float W = Screen.width, H = Screen.height;
             if (IsRuins) { DrawRuinsHud(cam, W, H); return; }
-            if (IsRedEarth) { DrawRedEarthHud(cam, W, H); return; }
+            if (IsRedEarth || IsGreybox) { DrawRedEarthHud(cam, W, H); return; }
 
             // ── 世界上的標記 ──
             foreach (var e in Enemies)

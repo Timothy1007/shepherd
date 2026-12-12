@@ -109,7 +109,7 @@ namespace PetProto
             Vector3 start;
             if (IsWorld)
             {
-                Map = IsRuins ? PetRuins.Build(transform) : IsRedEarth ? PetRedEarth.Build(transform) : IsGlade ? PetGlade.Build(transform) : PetMap.Build(transform);
+                Map = IsRuins ? PetRuins.Build(transform) : IsGreybox ? PetGreybox.Build(transform) : IsRedEarth ? PetRedEarth.Build(transform) : IsGlade ? PetGlade.Build(transform) : PetMap.Build(transform);
                 Room = transform.Find("Map");
                 World = PetWorld.Build(Room, Map.World);
                 if (IsGlade) InitRealm();
@@ -148,7 +148,7 @@ namespace PetProto
             Player.Body = pbody;
             Player.Teleport(start, 0f);
             // 廢墟裡不用提燈（火在身體裡）；外面的戰鬥還靠提燈自動射光球，先留著。
-            Lantern = IsRuins || IsRedEarth ? null : PetLantern.Create(transform, Player);
+            Lantern = IsRuins || IsRedEarth || IsGreybox ? null : PetLantern.Create(transform, Player);
 
             // 寵物：圓滾滾的身體、兩個耳朵、兩隻眼睛（飄在離地一點的地方）。
             var cgo = new GameObject("Pet");
@@ -229,6 +229,7 @@ namespace PetProto
             Physics.SyncTransforms();
 
             if (IsRuins) SetupRuinsLook();
+            else if (IsGreybox) SetupGreyboxLook();
             else if (IsRedEarth) SetupRedEarthLook();
             else if (IsGlade)
                 Banner("東北高台上的「異域」失去了顏色。提燈會照出現實（F 開關燈）：找回 2 樣屬於這裡的東西，放回原位", 12f);
@@ -248,9 +249,11 @@ namespace PetProto
             if (Input.GetMouseButtonDown(1) && !Player.Dead && !Won) ClickScreen(Input.mousePosition);
             // 開發用（使用者 2026-12-12）：工坊裡按 F5 直接走出去到赤土高原，不用玩完序章
             if (IsRuins && Input.GetKeyDown(KeyCode.F5)) { GoOutside(); return; }
+            // 赤土高原再按 F5：整區灰盒（使用者 2026-12-12）
+            if (IsRedEarth && Input.GetKeyDown(KeyCode.F5)) { GoGreybox(); return; }
             if (Input.GetKeyDown(KeyCode.R))
             {
-                if (IsRuins) CreateRuins(true); else if (IsRedEarth) CreateRedEarth(true); else if (IsGlade) CreateGlade(true); else if (IsWorld) CreateWorld(true); else Create(true, AutoWaves);
+                if (IsRuins) CreateRuins(true); else if (IsGreybox) CreateGreybox(true); else if (IsRedEarth) CreateRedEarth(true); else if (IsGlade) CreateGlade(true); else if (IsWorld) CreateWorld(true); else Create(true, AutoWaves);
                 Destroy(gameObject);
                 enabled = false;
                 return;
@@ -269,6 +272,7 @@ namespace PetProto
                 Primary = Input.GetMouseButtonDown(0),
                 PrimaryHeld = Input.GetMouseButton(0),
             };
+            input.Run = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
             if (Input.GetKeyDown(KeyCode.Alpha1) || Input.GetKeyDown(KeyCode.Keypad1)) input.SelectBall = 1;
             if (Input.GetKeyDown(KeyCode.Alpha2) || Input.GetKeyDown(KeyCode.Keypad2)) input.SelectBall = 2;
             if (Input.GetKeyDown(KeyCode.Alpha3) || Input.GetKeyDown(KeyCode.Keypad3)) input.SelectBall = 3;
@@ -343,6 +347,7 @@ namespace PetProto
                 Player.FacePoint = pull ? HeldBox.position : (Vector3?)null;
             }
             if (IsRuins) { if (RuinsLock) move = Vector3.zero; lastMoveWorld = control ? move : Vector3.zero; }
+            if (FireActLock) move = Vector3.zero;   // 傳火：吸火／點火的動作中站著不動
             Player.Step(dt, control ? move : Vector3.zero, control && input.Dodge && !Explore);
             if (IsGlade) StepRealm(dt, input, control);
             if (Locked != null && !Locked.Active) Locked = null;
@@ -356,6 +361,7 @@ namespace PetProto
             else Prompt = null;
             if (IsRuins) StepRuins(dt, input, control);
             if (IsRedEarth) { StepRedEarth(dt, input, control); if (redEarthGone) return; }
+            if (IsGreybox) StepGreybox(dt, input, control);
             // 揮擊的白色弧光。
             slash.gameObject.SetActive(Player.SwingT > 0f && Player.Visual == null && Player.Cozy == null && Trio == null);
             if (Player.SwingT > 0f)

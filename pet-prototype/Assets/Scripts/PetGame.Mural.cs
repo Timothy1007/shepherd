@@ -175,6 +175,7 @@ namespace PetProto
                     GUI.DrawTexture(new Rect(x + 17f - s / 2f, y, s, s), dotTex);
                     GUI.color = Color.white;
                     Shadow(new Rect(x + 17f - 5f, y + s / 2f - 10f, 20f, 20f), (i + 1).ToString(), new Color(0.2f, 0.12f, 0.08f), sText);
+                    DrawFirePips(x + 17f + s / 2f + 3f, y, s, i);
                     y -= 1f;
                 }
                 if (act) Shadow(new Rect(x - 6f, y0 + 62f, 60f, 20f), "操控中", new Color(1f, 0.9f, 0.6f), sText);

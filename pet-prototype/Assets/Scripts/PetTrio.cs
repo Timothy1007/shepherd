@@ -527,6 +527,51 @@ namespace PetProto
         public void Ignite() { foreach (var b in balls) b.HeatTarget = 1f; }
         /// <summary>火已經在身體裡（換場景接著走）：馬上全亮。</summary>
         public void IgniteNow() { foreach (var b in balls) { b.HeatTarget = 1f; b.Heat = 1f; } }
+        // ───────── 傳火（使用者 2026-12-12）─────────
+        // 火是有限的量：每顆最多 FireMax 份。疊在一起時共用，拆開後各自帶走自己的那份。
+        // 火的份數決定亮度：0 份＝只剩一點火星，3 份＝全亮（照亮周圍）。
+        public const int FireMax = 3;
+        private readonly int[] fire = new int[3];
+        private bool fireOn;
+        public bool FireMode => fireOn;
+        public int FireOf(int ball) => fire[ball];
+        public int FireTotal => fire[0] + fire[1] + fire[2];
+        public int GroupFire(Group g) { int s = 0; foreach (int m in g.M) s += fire[m]; return s; }
+        public int GroupFireRoom(Group g) { int s = 0; foreach (int m in g.M) s += FireMax - fire[m]; return s; }
+        private static float FireHeat(int n) => n <= 0 ? 0.14f : 0.5f + 0.15f * n;
+        /// <summary>開始用「火的份數」控制亮度（now＝馬上變過去，不慢慢亮）。</summary>
+        public void InitFire(int each, bool now)
+        {
+            fireOn = true;
+            for (int i = 0; i < 3; i++) { fire[i] = Mathf.Clamp(each, 0, FireMax); balls[i].HeatTarget = FireHeat(fire[i]); if (now) balls[i].Heat = balls[i].HeatTarget; }
+        }
+        public void SetFire(int ball, int n)
+        {
+            fire[ball] = Mathf.Clamp(n, 0, FireMax);
+            if (fireOn) balls[ball].HeatTarget = FireHeat(fire[ball]);
+        }
+        /// <summary>吸一份火：給這一疊裡火最少的那顆（同樣少就從最下面的開始）。回傳 false＝都滿了。</summary>
+        public bool AddOneFire(Group g)
+        {
+            int best = -1;
+            foreach (int m in g.M) if (fire[m] < FireMax && (best < 0 || fire[m] < fire[best])) best = m;
+            if (best < 0) return false;
+            SetFire(best, fire[best] + 1); return true;
+        }
+        /// <summary>吸火：這一疊每顆都裝滿，回傳吸了幾份。</summary>
+        public int FillFire(Group g) { int got = 0; foreach (int m in g.M) { got += FireMax - fire[m]; SetFire(m, FireMax); } return got; }
+        /// <summary>給出 n 份火（從火最多的那顆先拿）；不夠就什麼都不做、回傳 false。</summary>
+        public bool TakeFire(Group g, int n)
+        {
+            if (GroupFire(g) < n) return false;
+            for (int k = 0; k < n; k++)
+            {
+                int best = -1;
+                foreach (int m in g.M) if (best < 0 || fire[m] > fire[best]) best = m;
+                SetFire(best, fire[best] - 1);
+            }
+            return true;
+        }
         /// <summary>吸火（使用者 2026-12-11）：0..1 往前湊的程度，由遊戲每幀設定。</summary>
         public float InhaleLean;
         /// <summary>吸氣的節奏時鐘（按住時才走），決定「一口一口」鼓起來。</summary>
