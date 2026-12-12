@@ -317,13 +317,68 @@ namespace PetProto
             return true;
         }
 
+        /// <summary>
+        /// 再拆一次（使用者 2026-12-12：F 要能拆兩次）：自己已經只剩一顆時，F 把旁邊那一疊（兩顆的）最上面那顆跳下來，
+        /// 操控的還是自己。拆完就是三顆各自一顆。
+        /// </summary>
+        public bool SplitParked(out string why)
+        {
+            why = null;
+            if (Busy) return false;
+            Group g = null; float bd = float.MaxValue; var pp = Player.transform.position;
+            foreach (var x in Groups)
+            {
+                if (x.Active || x.Lost || x.M.Count < 2 || x.Root == null) continue;
+                float d = PetPhys.FlatDist(x.Root.position, pp);
+                if (d < bd) { bd = d; g = x; }
+            }
+            if (g == null) { why = "三顆都已經分開了（Q 呼喚、E 疊回來）"; return false; }
+            int top = g.M[g.M.Count - 1];
+            var rest = new List<int>(g.M); rest.Remove(top);
+            var gp = g.Root.position; var rot = g.Root.rotation;
+            var fwd = pp - gp; fwd.y = 0f; fwd = fwd.sqrMagnitude > 0.01f ? fwd.normalized : g.Root.forward;   // 往主角這邊跳
+            float dist = StackRadius(rest) + balls[top].R + 0.16f;
+            Vector3? spot = null;
+            if (g.CC != null) g.CC.enabled = false;
+            foreach (var d in new[] { fwd, Quaternion.Euler(0f, 60f, 0f) * fwd, Quaternion.Euler(0f, -60f, 0f) * fwd, Quaternion.Euler(0f, 120f, 0f) * fwd, Quaternion.Euler(0f, -120f, 0f) * fwd, -fwd })
+            {
+                var p = gp + d * dist; float r = balls[top].R;
+                if (!Physics.CheckSphere(p + Vector3.up * (r + 0.06f), r * 0.8f, ~(1 << SelfLayer), QueryTriggerInteraction.Ignore)) { spot = p; break; }
+            }
+            if (g.CC != null) g.CC.enabled = true;
+            if (!spot.HasValue) { why = "那裡太擠了，跳不下去"; return false; }
+            foreach (var i in g.M) balls[i].T.SetParent(World, true);
+            Kill(g);
+            var a = NewParked(rest, gp, rot);
+            foreach (var i in rest) { Attach(balls[i], a); balls[i].T.localPosition = new Vector3(0f, SlotY(a.M, a.M.IndexOf(i)), 0f); }
+            var nb = NewParked(new List<int> { top }, spot.Value, rot);
+            var tb = balls[top];
+            tb.G = nb;
+            Fly(tb, 0.38f);
+            return true;
+        }
+
         /// <summary>切換到下一疊（不是操控中、也不是還沒找回來的）。</summary>
         public bool SwitchNext()
         {
             if (Busy) return false;
             Group next = null;
             foreach (var g in Groups) if (!g.Active && !g.Lost) { next = g; break; }
-            if (next == null) return false;
+            return SwitchTo(next);
+        }
+
+        /// <summary>改操控某一顆所在的那一疊（1/2/3 或點它；使用者 2026-12-12）。</summary>
+        public bool Select(int ball)
+        {
+            if (ball < 0 || ball > 2 || Busy) return false;
+            var g = balls[ball].G;
+            if (g == null || g.Active || g.Lost) return false;
+            return SwitchTo(g);
+        }
+
+        public bool SwitchTo(Group next)
+        {
+            if (Busy || next == null || next.Active || next.Lost) return false;
             var pp = Player.transform.position; float yaw = Player.transform.eulerAngles.y;
             var old = NewParked(Active.M, pp, Quaternion.Euler(0f, yaw, 0f));
             foreach (var i in Active.M) Attach(balls[i], old);
@@ -444,8 +499,34 @@ namespace PetProto
 
         public void Found(Group g) { if (g != null) { g.Lost = false; g.Pose = Pose.Normal; } }
 
+        // ── 染色（赤土高原的顏色玩法，使用者 2026-12-12）：陶土本來就能上色。每顆球各自沾一種顏料，碰水洗掉 ──
+        public enum Pigment { None, Red, Yellow, Blue }
+        private readonly Pigment[] paint = new Pigment[3];
+        public Pigment PaintOf(int ball) => paint[ball];
+        public static Color PigmentColor(Pigment p) => p switch
+        {
+            Pigment.Red => new Color(0.84f, 0.24f, 0.18f),
+            Pigment.Yellow => new Color(0.98f, 0.8f, 0.22f),
+            Pigment.Blue => new Color(0.24f, 0.46f, 0.9f),
+            _ => new Color(0.95f, 0.74f, 0.56f),
+        };
+        public void SetPaint(int ball, Pigment p)
+        {
+            paint[ball] = p;
+            var b = balls[ball];
+            if (b.Mat == null) return;
+            // 球的顏色畫在頂點色上（陶土色），Tint 是乘上去的：用「想要的顏色 ÷ 陶土色」算出 Tint
+            var want = PigmentColor(p); var clay = PigmentColor(Pigment.None);
+            var tint = p == Pigment.None ? Color.white : new Color(Mathf.Min(2.2f, want.r / clay.r), Mathf.Min(2.2f, want.g / clay.g), Mathf.Min(2.2f, want.b / clay.b), 1f);
+            b.Mat.SetColor("_Tint", tint);
+        }
+        /// <summary>疊起來的時候只有最下面那顆（最大的）碰得到地。</summary>
+        public static int Bottom(Group g) => g.M.Count > 0 ? g.M[0] : -1;
+
         public void SetHeat(int ball, float h) => balls[ball].HeatTarget = Mathf.Max(balls[ball].HeatTarget, h);
         public void Ignite() { foreach (var b in balls) b.HeatTarget = 1f; }
+        /// <summary>火已經在身體裡（換場景接著走）：馬上全亮。</summary>
+        public void IgniteNow() { foreach (var b in balls) { b.HeatTarget = 1f; b.Heat = 1f; } }
         /// <summary>吸火（使用者 2026-12-11）：0..1 往前湊的程度，由遊戲每幀設定。</summary>
         public float InhaleLean;
         /// <summary>吸氣的節奏時鐘（按住時才走），決定「一口一口」鼓起來。</summary>

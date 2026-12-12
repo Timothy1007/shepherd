@@ -58,6 +58,8 @@ namespace PetProto
         public static readonly Vector3 DeskPos = new Vector3(-1.62f, 0f, -0.66f);   // 使用者 2026-12-11：離麵包桌近一點，北邊的路要讓出來
         public static readonly Vector3 BreadPos = new Vector3(-1.95f, 0.8f, -1.98f);
         public static readonly Vector3 ExitPos = new Vector3(5.6f, 0f, 0.6f);
+        /// <summary>山洞通道（東牆缺口外）：走路的那段、矮管道開始、盡頭；爬到 CutX 時切到高原。</summary>
+        public const float TunnelX0 = 5.0f, DuctX0 = 9.0f, CutX = 12.0f, TunnelX1 = 18.5f;
         public const float DarkStart = 2.4f, DarkSmall = 5.5f, DarkLit = 9.5f;
         public const float CrateSize = 0.42f;
         public static readonly Vector3 BundleSize = new Vector3(0.62f, 0.28f, 0.32f);
@@ -317,7 +319,12 @@ namespace PetProto
             foreach (float z in new[] { BreachZ0 - 0.25f, BreachZ1 + 0.25f })
                 PetArt.Solid(root, "ExitLaneWall", new Vector3(6f, 1.5f, z), new Vector3(3f, 3f, 0.3f));
             R.ExitBlock = PetArt.Solid(root, "ExitBlock", new Vector3(5.0f, 1.5f, ExitPos.z), new Vector3(0.3f, 3f, 2f));
-            PetArt.Solid(root, "ExitEnd", new Vector3(7.4f, 1.5f, ExitPos.z), new Vector3(0.3f, 3f, 2f));
+            // 缺口外面是山洞通道（使用者 2026-12-12）：先走一小段山洞，再鑽一段很矮的管道，管道中間接到高原那一頭
+            PetTunnel.Build(root, new[]
+            {
+                new PetTunnel.Seg { A = new Vector3(TunnelX0, 0f, ExitPos.z), B = new Vector3(DuctX0, 0f, ExitPos.z), W = BreachZ1 - BreachZ0, H = 1.7f },
+                new PetTunnel.Seg { A = new Vector3(DuctX0, 0f, ExitPos.z), B = new Vector3(TunnelX1, 0f, ExitPos.z), W = 0.7f, H = 0.55f, CapB = true },
+            }, Vector3.back, null, 1.2f);   // 剖面上緣不要高過工坊後牆（從工坊裡看不到）
             // 地板以外（大廳前面那一圈岩基）擋住，免得從矮牆的縫走出去
             PetArt.Solid(root, "BaseEdgeS", new Vector3(0f, 1.5f, Z0 - 0.75f), new Vector3(11f, 3f, 0.3f));
             PetArt.Solid(root, "BaseEdgeW", new Vector3(X0 - 0.75f, 1.5f, 0f), new Vector3(0.3f, 3f, 8f));

@@ -141,6 +141,10 @@ namespace PetProto
                 Player.Teleport(PetRuins.OnGround(PetRuins.StartPos, 0.05f), 200f);
             }
             lastPos = Player.transform.position;
+            // 山洞通道：側面鏡頭從南邊看過去（剖面）
+            float x0 = 4.6f; var zc = PetRuins.ExitPos.z;
+            SetupTunnel(new[] { new Vector3(x0, 0f, zc), new Vector3(PetRuins.TunnelX1, 0f, zc) }, PetRuins.ExitPos.x - 0.2f - x0, PetRuins.DuctX0 - x0, PetRuins.TunnelX1 - x0, float.MaxValue, PetRuins.CutX - x0, Vector3.back);
+            TunnelCamBase(15f, 1f);
             Fade = 1f;
             Banner("……好暗。這裡是……哪裡？", 7f);
             ApplyDark();
@@ -150,13 +154,14 @@ namespace PetProto
 
         private void ApplyDark()
         {
-            if (Trio != null) { Trio.CastLight = InCellar; Trio.LightRangeScale = InCellar ? 0.6f : 1f; Trio.Steer = InCellar ? CellarSteer : KilnSteer;
+            bool lit = InCellar || InTunnel;   // 山洞通道（使用者 2026-12-12）跟地下室一樣：靠身上的火照路
+            if (Trio != null) { Trio.CastLight = lit; Trio.LightRangeScale = InCellar ? 0.6f : 1f; Trio.Steer = InCellar ? CellarSteer : KilnSteer;
                 // 窄縫（使用者 2026-12-11）：地下室的牆洞、樓上窯的煙道。叫回來時隔著縫就拆開，一顆一顆擠過去再疊回來
                 Trio.NeedSqueeze = InCellar ? AcrossPartition : AcrossKiln;
                 Trio.SqueezeAt = InCellar ? PetRuins.GapPos : PetRuins.FluePos;
                 Trio.SqueezeCols.Clear();
                 foreach (var nm in InCellar ? new[] { "CellarBlocksS", "CellarBlocksN", "GapGate" } : new[] { "KilnWestA", "KilnWestB", "FlueGate" }) { var go = GameObject.Find(nm); if (go != null) Trio.SqueezeCols.Add(go.GetComponent<Collider>()); } }   // 使用者 2026-12-11：工坊裡不要打光（窯火已經照亮了），只有地下室靠身上的火照路
-            if (InCellar) { Shader.SetGlobalVector(DarkId, Vector4.zero); return; }
+            if (lit) { Shader.SetGlobalVector(DarkId, Vector4.zero); return; }
             var c = WoodIn ? PetRuins.FirePos : Player.transform.position;
             Shader.SetGlobalVector(DarkId, new Vector4(c.x, c.y, c.z, DarkRadius));
         }
@@ -178,7 +183,7 @@ namespace PetProto
                 Fade = transitT < 0.4f ? transitT / 0.4f : Mathf.Clamp01(1f - (transitT - 0.5f) / 0.5f);
                 if (transitT > 1.0f) transitT = -1f;
             }
-            else Fade = Stage == RuinStage.Leaving ? Mathf.Clamp01(leaveT / 1.2f) : Mathf.Max(0f, Fade - dt / 1.6f);
+            else Fade = Stage == RuinStage.Leaving ? Mathf.Clamp01(leaveT / 0.3f) : Mathf.Max(0f, Fade - dt / 1.6f);   // 在管道最暗的地方很快地暗一下就換到高原
             DarkRadius = Mathf.MoveTowards(DarkRadius, darkTarget, dt * (darkTarget > DarkRadius ? 4f : 2f));
             ApplyDark();
             StepFire(dt);
@@ -191,7 +196,7 @@ namespace PetProto
             if (Stage == RuinStage.Leaving)
             {
                 leaveT += dt;
-                if (leaveT >= 1.4f && Application.isPlaying) GoOutside();
+                if (leaveT >= 0.38f && Application.isPlaying) GoOutside();
                 return;
             }
             if (Trio == null) return;
@@ -345,7 +350,7 @@ namespace PetProto
             if (PetRuins.NearExit(pp) && !canLeave) promptAt = pp + Vector3.up * (Trio.Height + 0.35f);
             if (PetRuins.NearExit(pp) && !canLeave)
                 Prompt = !FireAbsorbed ? "外面太暗了。身體裡沒有火，走不出去" : !MofuFreed ? "……好像有什麼聲音。先別走" : !Fed ? "牠還餓著，等等牠" : "大家還沒到齊（Q 呼喚）";
-            if (canLeave && PetRuins.PastExit(pp)) { Stage = RuinStage.Leaving; leaveT = 0f; }
+            if (canLeave && TunnelS >= tunCut) { Stage = RuinStage.Leaving; leaveT = 0f; }   // 爬到管道中間
 
             StepHints();
 
@@ -1384,10 +1389,44 @@ namespace PetProto
         /// <summary>走出廢墟：轉到外面（部落邊緣還沒做，暫時接小區域樣品）。</summary>
         public void GoOutside()
         {
-            CreateGlade(true);
-            Destroy(gameObject);
-            enabled = false;
+            // 使用者 2026-12-12：走出工坊就是赤土高原；工坊不刪掉，只是先收起來，從山洞口按 E 回來時一切都還在。
+            Workshop = this;
+            gameObject.SetActive(false);
+            CreateRedEarth(true);
         }
+
+        /// <summary>收起來的工坊（走到外面時）。</summary>
+        public static PetGame Workshop { get; private set; }
+
+        /// <summary>從高原的山洞口回到工坊：站在東牆缺口裡面，面向大廳。</summary>
+        public void ReenterFromOutside()
+        {
+            Workshop = null;
+            Stage = RuinStage.Fed;
+            leaveT = 0f; transitT = -1f; transitDo = null;
+            var cam = Rig.Camera;
+            if (cam != null)
+            {
+                cam.fieldOfView = 15f; cam.nearClipPlane = 1f; cam.farClipPlane = 250f;
+                cam.clearFlags = CameraClearFlags.SolidColor; cam.backgroundColor = Color.black;
+            }
+            TunnelCamBase(15f, 1f);
+            tunW = 0f; crawlK = 0f; mofuTunK = 0f;
+            RenderSettings.fog = false;
+            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
+            RenderSettings.ambientSkyColor = ambSky; RenderSettings.ambientEquatorColor = ambEq; RenderSettings.ambientGroundColor = ambGround;
+            foreach (var l in FindObjectsOfType<Light>())
+                if (l.type == LightType.Directional) { l.color = moonCol; l.intensity = moonInt; l.shadows = LightShadows.Soft; l.shadowStrength = 1f; l.transform.rotation = PetRuins.MoonRotation; }
+            Shader.SetGlobalVector("_PetVoid", Vector4.zero);
+            Player.Teleport(PetRuins.OnGround(new Vector3(4.0f, 0f, PetRuins.ExitPos.z), 0.05f), 270f);
+            Pet.PopTo(Player.transform.position + new Vector3(0.7f, 0.5f, -0.6f));
+            Rig.Snap(); Rig.Follow(0f);
+            Fade = 1f;
+            quietAt = Player.transform.position; quietKeep = "-";
+        }
+
+        /// <summary>在山洞通道裡（東牆缺口外面）。</summary>
+        private bool InTunnel => !InCellar && Player != null && Player.transform.position.x > PetRuins.ExitPos.x - 0.25f && Player.transform.position.x < 30f;
 
         /// <summary>左上角的目標（使用者 2026-12-11：沒有文字引導很難知道要做什麼）。用自言自語的口氣。</summary>
         public string Objective()

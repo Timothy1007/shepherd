@@ -109,7 +109,7 @@ namespace PetProto
             Vector3 start;
             if (IsWorld)
             {
-                Map = IsRuins ? PetRuins.Build(transform) : IsGlade ? PetGlade.Build(transform) : PetMap.Build(transform);
+                Map = IsRuins ? PetRuins.Build(transform) : IsRedEarth ? PetRedEarth.Build(transform) : IsGlade ? PetGlade.Build(transform) : PetMap.Build(transform);
                 Room = transform.Find("Map");
                 World = PetWorld.Build(Room, Map.World);
                 if (IsGlade) InitRealm();
@@ -148,7 +148,7 @@ namespace PetProto
             Player.Body = pbody;
             Player.Teleport(start, 0f);
             // 廢墟裡不用提燈（火在身體裡）；外面的戰鬥還靠提燈自動射光球，先留著。
-            Lantern = IsRuins ? null : PetLantern.Create(transform, Player);
+            Lantern = IsRuins || IsRedEarth ? null : PetLantern.Create(transform, Player);
 
             // 寵物：圓滾滾的身體、兩個耳朵、兩隻眼睛（飄在離地一點的地方）。
             var cgo = new GameObject("Pet");
@@ -229,6 +229,7 @@ namespace PetProto
             Physics.SyncTransforms();
 
             if (IsRuins) SetupRuinsLook();
+            else if (IsRedEarth) SetupRedEarthLook();
             else if (IsGlade)
                 Banner("東北高台上的「異域」失去了顏色。提燈會照出現實（F 開關燈）：找回 2 樣屬於這裡的東西，放回原位", 12f);
             else if (IsWorld)
@@ -245,9 +246,11 @@ namespace PetProto
             if (!Application.isPlaying) return;
             // 滑鼠右鍵：點怪＝毛球去咬；點壓力板＝毛球去站；點空地＝取消。左鍵在 Step 裡（攻擊／丟）。
             if (Input.GetMouseButtonDown(1) && !Player.Dead && !Won) ClickScreen(Input.mousePosition);
+            // 開發用（使用者 2026-12-12）：工坊裡按 F5 直接走出去到赤土高原，不用玩完序章
+            if (IsRuins && Input.GetKeyDown(KeyCode.F5)) { GoOutside(); return; }
             if (Input.GetKeyDown(KeyCode.R))
             {
-                if (IsRuins) CreateRuins(true); else if (IsGlade) CreateGlade(true); else if (IsWorld) CreateWorld(true); else Create(true, AutoWaves);
+                if (IsRuins) CreateRuins(true); else if (IsRedEarth) CreateRedEarth(true); else if (IsGlade) CreateGlade(true); else if (IsWorld) CreateWorld(true); else Create(true, AutoWaves);
                 Destroy(gameObject);
                 enabled = false;
                 return;
@@ -266,6 +269,22 @@ namespace PetProto
                 Primary = Input.GetMouseButtonDown(0),
                 PrimaryHeld = Input.GetMouseButton(0),
             };
+            if (Input.GetKeyDown(KeyCode.Alpha1) || Input.GetKeyDown(KeyCode.Keypad1)) input.SelectBall = 1;
+            if (Input.GetKeyDown(KeyCode.Alpha2) || Input.GetKeyDown(KeyCode.Keypad2)) input.SelectBall = 2;
+            if (Input.GetKeyDown(KeyCode.Alpha3) || Input.GetKeyDown(KeyCode.Keypad3)) input.SelectBall = 3;
+            // 點一下散在地上的那一疊：改操控它（畫面上 70 像素內）
+            if (input.Primary && Explore && Trio != null)
+            {
+                float best = 70f;
+                foreach (var g in Trio.Groups)
+                {
+                    if (g.Active || g.Lost || g.Root == null || g.M.Count == 0) continue;
+                    var sp = Rig.Camera.WorldToScreenPoint(g.Root.position + Vector3.up * 0.2f);
+                    if (sp.z <= 0f) continue;
+                    float d = Vector2.Distance(sp, Input.mousePosition);
+                    if (d < best) { best = d; input.SelectBall = g.M[0] + 1; }
+                }
+            }
             // 滑鼠指著的地面（以玩家腳下的高度算）。
             var ray = Rig.Camera.ScreenPointToRay(Input.mousePosition);
             if (new Plane(Vector3.up, Player.transform.position).Raycast(ray, out float t)) { input.HasAim = true; input.Aim = ray.GetPoint(t); }
@@ -292,15 +311,15 @@ namespace PetProto
             Clock += dt;
             Rig.ApplyInput(input.Look, input.Zoom);
             bool control = !Player.Dead && !Won;
-            var keys = Rig.YawRotation * new Vector3(input.Move.x, 0f, input.Move.y);
+            var keys = MoveRotation * new Vector3(input.Move.x, 0f, input.Move.y);   // 通道裡（側面視角）換成側面的方向
             if (keys.sqrMagnitude > 1f) keys.Normalize();
             var move = keys;
             if (!control) CancelOrder();
             else
             {
                 // 廢墟（序章）不能點地面走路（使用者 2026-12-11：點視窗、放大視窗時角色會亂跑）。滑鼠照常可以移動。
-                if (!IsRuins && input.Primary && input.HasAim) OnLeftClick(input);
-                else if (!IsRuins && input.PrimaryHeld && input.HasAim) OnLeftHeld(input);
+                if (!Explore && input.Primary && input.HasAim) OnLeftClick(input);
+                else if (!Explore && input.PrimaryHeld && input.HasAim) OnLeftHeld(input);
                 if (keys.sqrMagnitude > 0.01f) CancelOrder();          // 按 WASD＝取消點擊指令
                 else if (Order != ClickOrder.None) move = StepOrder(dt);
                 // 閃避：有按方向鍵＝往那邊；沒有＝往滑鼠的方向。
@@ -324,7 +343,7 @@ namespace PetProto
                 Player.FacePoint = pull ? HeldBox.position : (Vector3?)null;
             }
             if (IsRuins) { if (RuinsLock) move = Vector3.zero; lastMoveWorld = control ? move : Vector3.zero; }
-            Player.Step(dt, control ? move : Vector3.zero, control && input.Dodge && !IsRuins);
+            Player.Step(dt, control ? move : Vector3.zero, control && input.Dodge && !Explore);
             if (IsGlade) StepRealm(dt, input, control);
             if (Locked != null && !Locked.Active) Locked = null;
             AimPoint = input.HasAim ? input.Aim : (Vector3?)null;
@@ -336,6 +355,7 @@ namespace PetProto
             }
             else Prompt = null;
             if (IsRuins) StepRuins(dt, input, control);
+            if (IsRedEarth) { StepRedEarth(dt, input, control); if (redEarthGone) return; }
             // 揮擊的白色弧光。
             slash.gameObject.SetActive(Player.SwingT > 0f && Player.Visual == null && Player.Cozy == null && Trio == null);
             if (Player.SwingT > 0f)
@@ -370,6 +390,8 @@ namespace PetProto
             // 虛化遮罩全部拿掉（使用者 2026-12-11：不要讓物件消失，樹也一樣）。
             PetMap.SeeThrough(null, Vector3.zero);
             if (!IsRuins) Trio?.Step(dt);
+            StepTunnel(dt);
+            if (IsRedEarth) StepMuralCam(dt);   // 站到壁畫前面：鏡頭自動拉近看壁畫
         }
 
         // ───────── 互動（E）─────────

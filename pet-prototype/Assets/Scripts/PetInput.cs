@@ -25,6 +25,8 @@ namespace PetProto
         public bool Split;
         /// <summary>這一幀按下 Tab（三顆球：改操控另一疊）。</summary>
         public bool Switch;
+        /// <summary>這一幀選了哪顆來操控（1＝大、2＝中、3＝小；按 1/2/3 或點那顆球）。0＝沒選。</summary>
+        public int SelectBall;
         /// <summary>這一幀按下 R（重來）。</summary>
         public bool Restart;
         /// <summary>滑鼠指著的地面位置（角色面向這裡；攻擊、丟東西的方向）。</summary>
