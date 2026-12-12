@@ -37,9 +37,15 @@ namespace PetProto
         private static readonly Vector2 RampA0 = new Vector2(-24f, 7f), RampA1 = new Vector2(-18f, 1f);
         private static readonly Vector2 RampB0 = new Vector2(-15f, 3f), RampB1 = new Vector2(-7f, -3f);
         private const float RampHalfW = 1.7f;
-        private static readonly Vector2[] River = { new Vector2(14f, 26f), new Vector2(10.5f, 13f), new Vector2(13f, 3f), new Vector2(9.5f, -7f), new Vector2(12f, -17f), new Vector2(10f, -27f) };
+        // 乾河道（使用者 2026-12-12：整條是「沒有顏色的河」）：上游從大裂谷高牆上的乾瀑布下來（聚落旁邊是一條深溝＝異域，PetRiver），下游往南流出這塊地（之後接壁畫谷）。
+        private static readonly Vector2[] River = { new Vector2(6.0f, 26f), new Vector2(6.4f, 21f), new Vector2(9.6f, 0.5f), new Vector2(10.8f, -3.5f), new Vector2(9.5f, -7f), new Vector2(12f, -17f), new Vector2(10f, -27f) };
+        public static Vector2[] RiverPts => River;
+        /// <summary>河上的斷橋（西端、東端）：河水回來以後要收集漂流木修好它。</summary>
+        public static readonly Vector3 BridgeA = new Vector3(7.0f, 0f, -3.2f), BridgeB = new Vector3(14.6f, 0f, -1.4f);
+        /// <summary>河水回來以後被沖上東岸的漂流木。</summary>
+        public static readonly Vector3[] DriftLogs = { new Vector3(14.6f, 0f, -6.2f), new Vector3(16.4f, 0f, -11.5f), new Vector3(15.6f, 0f, -17.6f), new Vector3(18.6f, 0f, 1.6f) };
         // 腳下的小路（顏色比較淺、被踩實的紅土）：山洞口 → 兩段坡道 → 河邊 → 斷橋 → 對岸聚落。
-        private static readonly Vector2[] Trail = { new Vector2(-22f, 9.6f), new Vector2(-23f, 8.2f), RampA0, RampA1, new Vector2(-16.5f, 2.2f), RampB0, RampB1, new Vector2(2f, -6f), new Vector2(9f, -8f), new Vector2(14.5f, 2f), new Vector2(VillageC.x - 4f, VillageC.z - 3f) };
+        private static readonly Vector2[] Trail = { new Vector2(-22f, 9.6f), new Vector2(-23f, 8.2f), RampA0, RampA1, new Vector2(-16.5f, 2.2f), RampB0, RampB1, new Vector2(2f, -5.5f), new Vector2(6.4f, -3.4f), new Vector2(15.2f, -1.2f), new Vector2(VillageC.x - 4f, VillageC.z - 3f) };
 
         // ── 顏色（設計文件第 3 節）──
         private static readonly Color Earth1 = Hex(0xA8503A), Earth2 = Hex(0x86412E), EarthLit = Hex(0xD9774A), Path1 = Hex(0xC9774A), Path2 = Hex(0xD68A58);
@@ -92,7 +98,7 @@ namespace PetProto
             float h = BaseHeight(x, z);
             h = Ramp(h, new Vector2(x, z), RampA0, RampA1);
             h = Ramp(h, new Vector2(x, z), RampB0, RampB1);
-            return h;
+            return PetRiver.Carve(x, z, h);   // 乾河道上游的深溝（異域）
         }
         public static float Height(Vector3 p) => Height(p.x, p.z);
         public static Vector3 OnGround(Vector3 p, float lift = 0f) => new Vector3(p.x, Height(p.x, p.z) + lift, p.z);
@@ -127,7 +133,7 @@ namespace PetProto
         }
         private static float RiverDist(Vector3 p) => PolyDist(new Vector2(p.x, p.z), River);
         private static float TrailDist(Vector3 p) => PolyDist(new Vector2(p.x, p.z), Trail);
-        private static bool Inside(Vector3 p, float pad) => p.x > -HalfW + pad && p.x < EastEdge - pad && p.z > -HalfD + pad && p.z < HalfD - 4f - pad && !(p.x < 6f && p.z > MouthC.z + 0.4f - pad) && PetMural.Dist(p) > PetMural.ClearR + pad;
+        private static bool Inside(Vector3 p, float pad) => p.x > -HalfW + pad && p.x < EastEdge - pad && p.z > -HalfD + pad && p.z < HalfD - 4f - pad && !(p.x < 6f && p.z > MouthC.z + 0.4f - pad) && PetMural.Dist(p) > PetMural.ClearR + pad && !PetRiver.NearTrench(p, pad);
 
         // ───────── 建場景 ─────────
         public static PetMap.Layout Build(Transform parent)
@@ -153,7 +159,7 @@ namespace PetProto
             // 大山腳下擋起來（山坡不陡、會被走上去）；洞口留一個缺口。走出洞口以後洞口會擋住（要回去按 E）
             float fy = MouthFloor;
             PetArt.Solid(root, "MountainFootW", new Vector3((-HalfW - 1f + MouthC.x - 1.2f) / 2f, fy + 2f, MouthC.z + 0.9f), new Vector3(MouthC.x - 1.2f + HalfW + 1f, 8f, 0.5f));
-            PetArt.Solid(root, "MountainFootE", new Vector3((MouthC.x + 1.2f + 7f) / 2f, 2f, MouthC.z + 0.9f), new Vector3(7f - MouthC.x - 1.2f, 16f, 0.5f));
+            PetArt.Solid(root, "MountainFootE", new Vector3((MouthC.x + 1.2f + 4.4f) / 2f, 2f, MouthC.z + 0.9f), new Vector3(4.4f - MouthC.x - 1.2f, 16f, 0.5f));   // 東端停在深溝的西岸前
             var mb = PetArt.Solid(root, "MouthBlock", new Vector3(MouthC.x, fy + 1.2f, MouthC.z - 0.15f), new Vector3(2.6f, 2.4f, 0.3f));
             mb.GetComponent<Collider>().enabled = false;
             PetTunnel.Build(root, new[]
@@ -166,7 +172,7 @@ namespace PetProto
             var v = new List<Vector3>(); var c = new List<Color>(); var tr = new List<int>();
             // ── 金合歡（平頂的樹）──
             var acacias = new List<Vector3>();
-            foreach (var (x, z, s) in new[] { (-9f, -6f, 1.0f), (2f, -3f, 1.15f), (-1f, 6f, 0.9f), (6f, 10f, 1.2f), (-12f, 3f, 1.05f), (17f, -8f, 1.0f), (21f, 1f, 0.85f), (-3f, -14f, 1.1f), (15f, 15f, 0.95f), (-17f, -3f, 0.9f), (-25f, 3.5f, 0.8f) })
+            foreach (var (x, z, s) in new[] { (-9f, -6f, 1.0f), (2f, -3f, 1.15f), (-1f, 6f, 0.9f), (-12f, 3f, 1.05f), (17f, -8f, 1.0f), (21f, 1f, 0.85f), (-3f, -14f, 1.1f), (15f, 15f, 0.95f), (-17f, -3f, 0.9f), (-25f, 3.5f, 0.8f) })
             {
                 var p = OnGround(new Vector3(x, 0f, z));
                 if (Slope(p) > 0.5f || PetMural.Dist(p) < PetMural.ClearR) continue;   // 斷崖邊、壁畫區不種
@@ -177,7 +183,7 @@ namespace PetProto
             Baobab(v, c, tr, root, OnGround(new Vector3(-3f, 0f, -6.5f)), 1f, rng);
             Baobab(v, c, tr, root, OnGround(new Vector3(-13f, 0f, -16.5f)), 0.8f, rng);
             // ── 白蟻丘 ──
-            foreach (var (x, z, s) in new[] { (0f, -9.5f, 1.0f), (-7.5f, 2.5f, 0.75f), (7f, 4f, 1.25f), (-13f, -6f, 0.9f), (18.5f, -14f, 0.8f), (3.5f, -16f, 0.7f) })
+            foreach (var (x, z, s) in new[] { (0f, -9.5f, 1.0f), (-7.5f, 2.5f, 0.75f), (4.4f, 2.4f, 1.25f), (-13f, -6f, 0.9f), (18.5f, -14f, 0.8f), (3.5f, -16f, 0.7f) })
                 if (Slope(OnGround(new Vector3(x, 0f, z))) < 0.5f && PetMural.Dist(new Vector3(x, 0f, z)) > PetMural.ClearR) Mound(v, c, tr, root, OnGround(new Vector3(x, 0f, z), -0.05f), s, rng);
             // ── 紅砂岩的大石頭堆（kopje）──
             foreach (var (x, z, s) in new[] { (-11f, -11f, 1.0f), (8.5f, -14f, 0.8f), (-2f, 9f, 1.2f), (13f, 8f, 0.7f), (-20f, -8f, 1.1f), (20f, -4f, 0.9f) })
@@ -208,9 +214,13 @@ namespace PetProto
                 if (!Inside(p, 0.5f)) continue;
                 Rock(v, c, tr, p, 0.08f + (float)rng.NextDouble() * 0.12f, rng, true);
             }
-            BrokenBridge(v, c, tr, root);
             Village(v, c, tr, root, rng);
             Mesh(root, "RedEarthProps", v, c, tr);
+            BrokenBridge(v, c, tr, root);
+            Mesh(root, "BrokenBridge", v, c, tr);
+            // 乾河道異域（深溝裡的東西）＋修橋要用的新橋、漂流木
+            PetRiver.BuildInto(root);
+            PetRiver.BuildBridgeRepair(root, BridgeA, BridgeB, DriftLogs);
 
             BuildGrass(root, rng);
             L.World = new PetWorldLayout { Plate = new Vector3(0f, -40f, 300f), Gate = new Vector3(20f, -40f, 300f), Exit = new Vector3(0f, -40f, 999f), Crates = new (Vector3, bool)[0], Hidden = true };
@@ -508,7 +518,7 @@ namespace PetProto
         private static void BrokenBridge(List<Vector3> v, List<Color> c, List<int> tr, Transform root)
         {
             var wood = Hex(0x6A4A32); var wood2 = Hex(0x7E5A3C);
-            var a = new Vector3(8.6f, 0f, -2.5f); var b = new Vector3(15.6f, 0f, -0.9f);
+            var a = BridgeA; var b = BridgeB;
             var dir = (b - a).normalized; var side = Vector3.Cross(Vector3.up, dir);
             // 兩岸各剩一截，中間斷掉、掉在河底
             foreach (var (t0, t1) in new[] { (0f, 0.28f), (0.72f, 1f) })

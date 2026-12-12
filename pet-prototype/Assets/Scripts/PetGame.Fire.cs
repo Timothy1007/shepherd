@@ -31,7 +31,7 @@ namespace PetProto
             fires.Add(PetFire.Campfire(map, G(17.8f, 7.4f)));                     // 聚落裡的爐火（可以再吸）
             var lamp = PetRedEarth.OnGround(PetRedEarth.VillageC + new Vector3(0.6f, 0f, -4.6f));
             fires.Add(PetFire.GreatLamp(map, lamp, lamp.y + 4.7f, 3));             // 大燈
-            if (Trio != null) { Trio.InitFire(0, true); Trio.LightRangeScale = 2.2f; }
+            if (Trio != null) Trio.InitFire(PetTrio.FireMax, true);   // 隧道裡跟原本一樣亮（使用者 2026-12-12：洞裡不要暗）；出洞後才熄
         }
 
         /// <summary>天色：出洞後變成比較暗的傍晚（固定，不會再越來越黑）（劇情控制，不是即時晝夜）。cave＝在洞裡的暗。</summary>
@@ -53,7 +53,13 @@ namespace PetProto
             if (cam != null) cam.backgroundColor = Color.Lerp(new Color(0.93f, 0.78f, 0.62f), NightFog, n);
             // 剛出洞：火快熄了的提示
             if (revealShown && lowT < 0f) lowT = 0f;
-            if (lowT >= 0f && !toldLow) { lowT += dt; if (lowT > 6.5f) { toldLow = true; Banner("身上的火……快熄了。那邊好像有火光。", 6f); } }
+            if (lowT >= 0f && !toldLow)
+            {
+                float was = lowT; lowT += dt;
+                // 出洞後火用完了：慢慢暗下來，只剩一點火星（之後在火堆吸回來）
+                if (was < 1.5f && lowT >= 1.5f && Trio != null) { for (int i = 0; i < 3; i++) Trio.SetFire(i, 0); Trio.LightRangeScale = 2.2f; }
+                if (lowT > 6.5f) { toldLow = true; Banner("身上的火……快熄了。那邊好像有火光。", 6f); }
+            }
             foreach (var f in fires) f.Step(Clock, dt);
         }
 

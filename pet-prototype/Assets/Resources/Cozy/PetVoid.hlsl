@@ -10,8 +10,31 @@ float4 _PetVoid;
 float4 _PetLight;
 float4 _PetFix[4];
 
+// 沿著一條線的異域（使用者 2026-12-12：赤土高原的乾河道＝一條沒有顏色的河）。
+// _PetVoidSeg[k]：一段線（xy＝起點 xz、zw＝終點 xz）；_PetVoidSegR＝帶子的半寬（0＝關掉）。
+float4 _PetVoidSeg[6];
+float _PetVoidSegR;
+
+float PetVoidBand(float3 ws)
+{
+    float r = _PetVoidSegR;
+    if (r < 0.01) return 0;
+    float d = 1e5;
+    [unroll] for (int k = 0; k < 6; k++)
+    {
+        float2 a = _PetVoidSeg[k].xy, ab = _PetVoidSeg[k].zw - a;
+        float L2 = dot(ab, ab);
+        if (L2 < 1e-4) continue;
+        float t = saturate(dot(ws.xz - a, ab) / L2);
+        d = min(d, distance(ws.xz, a + ab * t));
+    }
+    float n = sin(ws.x * 1.3 + ws.z * 0.4) * sin(ws.z * 1.1 - ws.x * 0.3) * 0.25 + sin(ws.x * 0.37 + ws.z * 0.53) * 0.3;
+    return saturate((r + n * min(r, 1.0) - d) / 1.2);
+}
+
 // 在異域範圍裡多少（不管燈）。
-float PetVoidRaw(float3 ws)
+// 圓形的異域（不含帶子）。
+float PetVoidCircle(float3 ws)
 {
     float r = _PetVoid.w;
     if (r < 0.01) return 0;
@@ -23,15 +46,27 @@ float PetVoidRaw(float3 ws)
     return saturate((r + n - d) / 1.6);
 }
 
+float PetVoidRaw(float3 ws) { return max(PetVoidCircle(ws), PetVoidBand(ws)); }
+
+// _PetLights[3]：拆開時每一疊各自的光（使用者 2026-12-12：乾河道異域，三顆球各自是一盞燈）。w＝0 表示沒有。
+float4 _PetLights[3];
+
+float PetLightOne(float3 ws, float4 L)
+{
+    float r = L.w;
+    if (r < 0.01) return 0;
+    float d = distance(ws.xz, L.xz);
+    float a = atan2(ws.z - L.z, ws.x - L.x);
+    r += sin(a * 5 + _Time.y * 2.1) * 0.12 + sin(a * 3 - _Time.y * 1.3) * 0.1;
+    return saturate((r - d) / 1.1);
+}
+
 // 被提燈照到多少（0..1），邊緣柔和、微微晃動像燭光。
 float PetLightAmt(float3 ws)
 {
-    float r = _PetLight.w;
-    if (r < 0.01) return 0;
-    float d = distance(ws.xz, _PetLight.xz);
-    float a = atan2(ws.z - _PetLight.z, ws.x - _PetLight.x);
-    r += sin(a * 5 + _Time.y * 2.1) * 0.12 + sin(a * 3 - _Time.y * 1.3) * 0.1;
-    return saturate((r - d) / 1.1);
+    float a = PetLightOne(ws, _PetLight);
+    [unroll] for (int k = 0; k < 3; k++) a = max(a, PetLightOne(ws, _PetLights[k]));
+    return a;
 }
 
 // 已經修好的地方。

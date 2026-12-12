@@ -130,7 +130,9 @@ Shader "PetProto/CozyToon"
                 half rim = pow(1 - saturate(dot(n, v)), 3) * _RimStrength * (0.4 + 0.6 * lit) * (1 - vm * 0.7);
                 col += _RimColor.rgb * rim;
                 // 異域邊界：一圈淡淡的冷光。
-                half edge = vm * (1 - vm) * 4;
+                // 只畫在異域本身的邊界，不畫在光圈的邊緣（使用者 2026-12-12：暗的異域裡光圈外會多一圈白光）
+                half vr = PetVoidCircle(i.positionWS) * (1 - _VoidImmune);   // 只有圓形的異域有冷光邊（沿著河的帶子沒有，不然整條溝的岩壁都在發光）
+                half edge = vr * (1 - vr) * 4;
                 col += half3(0.55, 0.6, 0.85) * edge * 0.12;
 
                 // alpha 0 = 自己發光

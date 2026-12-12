@@ -73,6 +73,7 @@ namespace PetProto
             if (mb != null) mouthBlock = mb.GetComponent<Collider>();
             SetupMural();
             SetupFires();   // 傳火：火堆、火把、大燈；身上的火快用光了
+            SetupRiver();   // 乾河道異域（沒有顏色的河、深溝裡的謎題、修橋）
             var map = transform.Find("Map");
             if (map != null)
                 foreach (var r in map.GetComponentsInChildren<Renderer>(true))
@@ -106,6 +107,7 @@ namespace PetProto
             // 按住 Shift 奔跑（使用者 2026-12-12：走太慢）
             Player.SpeedScale = RedEarthSpeed * (input.Run && TunnelS < 0f ? 2f : 1f);
             if (Trio == null) return;
+            StepRiver(dt);
             bool free = control;
             // F：自己還是一疊就讓最上面那顆跳下來（改操控它）；自己已經只剩一顆，就把旁邊那疊再拆開（F 可以拆兩次）
             if (free && input.Split)
@@ -142,7 +144,7 @@ namespace PetProto
                 }
             }
             StepPaint(dt);
-            if (!promptAt.HasValue && !StepFireActs(input, free)) StepMuralActs(input, free);
+            if (!promptAt.HasValue && !StepRiverActs(input, free) && !StepFireActs(input, free)) StepMuralActs(input, free);
         }
 
         private void BackToWorkshop()
@@ -151,6 +153,7 @@ namespace PetProto
             if (w != null) { w.gameObject.SetActive(true); w.ReenterFromOutside(); }
             else CreateRuins(true);
             redEarthGone = true;
+            ClearRiverShader();
             if (Application.isPlaying) Destroy(gameObject); else gameObject.SetActive(false);
         }
 
@@ -182,7 +185,7 @@ namespace PetProto
                 GUI.color = Color.white;
             }
             Panel(new Rect(12f, H - 42f, 780f, 30f));
-            Shadow(new Rect(22f, H - 38f, 780f, 22f), IsGreybox ? "WASD 走路　Shift 奔跑　F 拆開　1/2/3 換球　E 疊回去　Q 全部叫回來　滾輪 遠近（可以拉很遠）　R 重來" : "WASD 走路　Shift 奔跑　F 拆開　1/2/3 換球　E 疊回去／蓋章／吸火／點火　Q 全部叫回來　滾輪 遠近", Color.white, sText);
+            Shadow(new Rect(22f, H - 38f, 780f, 22f), IsGreybox ? "WASD 走路　Shift 奔跑　F 拆開　1/2/3 換球　E 疊回去　Q 全部叫回來　滾輪 遠近（可以拉很遠）　R 重來" : "WASD 走路　Shift 奔跑　F 拆開　1/2/3 換球　E 疊回去／蓋章／吸火／點火／撿起　Q 全部叫回來　滾輪 遠近", Color.white, sText);
             if (Fade > 0.001f)
             {
                 GUI.color = new Color(0f, 0f, 0f, Fade);
