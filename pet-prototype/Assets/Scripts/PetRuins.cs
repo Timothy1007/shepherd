@@ -608,6 +608,7 @@ namespace PetProto
             el.transform.localPosition = new Vector3(0f, 0.25f, -0.1f);
             el.type = LightType.Point; el.color = new Color(1f, 0.45f, 0.2f); el.range = 1.6f; el.intensity = 0.5f; el.shadows = LightShadows.None;
             el.cullingMask = ~(1 << PetTrio.SelfLayer);   // 使用者 2026-12-11：餘燼不要把陶土球照成一顆橘球（看起來像已經有火）
+            PetTrio.NoSelfLights.Add(el); PetTrio.PushNoSelf();
             R.EmberLight = el;
 
             // 火（柴推進去之後才出現；風箱踩一下旺一點）

@@ -11,7 +11,9 @@ namespace PetProto
     {
         private readonly List<PetFireSpot> fires = new List<PetFireSpot>();
         public IReadOnlyList<PetFireSpot> Fires => fires;
-        private bool toldAbsorb, toldGive, toldLamp, toldLow;
+        private bool toldAbsorb, toldGive, toldLamp, toldLow, toldBeacon;
+        public const float BeaconX = -5.5f, BeaconZ = -0.8f;
+        public const float BankFireX = 5.6f, BankFireZ = -1.2f;
         private float nightK, lowT = -1f;
         public float NightK => nightK;
         private const float NightMax = 0.6f;
@@ -23,12 +25,14 @@ namespace PetProto
             var map = transform.Find("Map");
             if (map == null) return;
             Vector3 G(float x, float z) => PetRedEarth.OnGround(new Vector3(x, 0f, z));
-            fires.Add(PetFire.Campfire(map, G(-19.5f, 7.0f)));                    // 洞口外：守群者留下的火堆（第一次學吸火）
-            foreach (var (x, z) in new[] { (-16.2f, 1.0f), (-5.5f, -0.8f), (1.5f, -4.4f), (6.8f, -6.0f), (15.3f, 0.8f), (12.0f, 5.8f) })
-                fires.Add(PetFire.Torch(map, G(x, z), false));                     // 往聚落的小路：熄掉的火把
-            fires.Add(PetFire.Torch(map, G(-5.2f, -10.2f), false));                // 壁畫兩邊
-            fires.Add(PetFire.Torch(map, G(4.2f, -10.2f), false));
-            fires.Add(PetFire.Campfire(map, G(17.8f, 7.4f)));                     // 聚落裡的爐火（可以再吸）
+            // 使用者 2026-12-13：點火的東西要多樣、不要太密（一段路 2～3 個，種類不一樣），每一次點火都是一個選擇
+            fires.Add(PetFire.Campfire(map, G(-19.5f, 7.0f)));                    // 0 洞口外：守群者留下的火堆（第一次學吸火）
+            fires.Add(PetFire.PoleLamp(map, G(-16.2f, 1.0f), 200f, false));        // 1 長竿燈：第一次學點火（照路）
+            fires.Add(PetFire.Beacon(map, G(BeaconX, BeaconZ), false));            // 2 半路的烽火石堆：路標，點亮以後可以回來吸火
+            fires.Add(PetFire.Brazier(map, G(-0.8f, -6.4f), false));               // 3 壁畫谷北邊入口的火盆
+            fires.Add(PetFire.Campfire(map, G(BankFireX, BankFireZ)));             // 4 河岸上的火堆：下河道之前先吸滿（使用者 2026-12-13）
+            fires.Add(PetFire.PoleLamp(map, G(12.0f, 5.8f), 20f, false));          // 5 聚落門口的長竿燈
+            fires.Add(PetFire.Campfire(map, G(17.8f, 7.4f)));                     // 6 聚落裡的爐火（可以再吸）
             var lamp = PetRedEarth.OnGround(PetRedEarth.VillageC + new Vector3(0.6f, 0f, -4.6f));
             fires.Add(PetFire.GreatLamp(map, lamp, lamp.y + 4.7f, 3));             // 大燈
             if (Trio != null) Trio.InitFire(PetTrio.FireMax, true);   // 隧道裡跟原本一樣亮（使用者 2026-12-12：洞裡不要暗）；出洞後才熄
@@ -72,7 +76,67 @@ namespace PetProto
         public bool FireActLock => fireAct != null || (IsRedEarth && Trio != null && Trio.PuffT > 0f && fireAfterPuff);
         private bool fireAfterPuff;
         public bool FireActing => fireAct != null;
-        private const float GiveDur = 1.1f;
+        private const float SpitCharge = 0.55f;   // 吐火球前的蓄力
+        private const float SpitReach = 2.2f;     // 吐火球可以從比較遠的地方點（加在點火物的 Reach 上）
+        private Transform fireBall;
+        private Light fireBallLight;
+        private bool fireFlying;
+        private float flyT, flyDur;
+        private Vector3 flyFrom;
+
+        /// <summary>看得到才能點（使用者 2026-12-13：不能隔著牆、隔著溝的岩壁點火）：嘴到火焰之間不能有東西擋住，高低差也不能太大。</summary>
+        private bool CanSeeFire(Vector3 pp, PetFireSpot f)
+        {
+            // 河道深溝裡的火把：要下到溝裡才點得到（不能從岸上丟下去跳過謎題）
+            if (RiverOn && riverFires.Contains(f) != PetRiver.InTrench(pp, 0.3f)) return false;
+            var from = pp + Vector3.up * (Trio.Height * 0.78f);
+            var to = f.FlameAt;
+            if (Mathf.Abs(to.y - from.y) > (f.Type == PetFireSpot.Kind.GreatLamp ? 5.8f : 2.6f)) return false;
+            var dir = to - from; float len = dir.magnitude;
+            if (len < 0.01f) return true;
+            foreach (var h in Physics.RaycastAll(from, dir / len, len, ~(1 << PetTrio.SelfLayer), QueryTriggerInteraction.Ignore))
+            {
+                if (h.distance < 0.45f) continue;                                   // 自己的身體
+                if (PetPhys.FlatDist(h.collider.bounds.center, f.Pos) < 0.35f) continue;                                // 點火物自己（柱子、石堆）
+                if (f.Type == PetFireSpot.Kind.GreatLamp && PetPhys.FlatDist(h.point, f.Pos) < 1.0f) continue;   // 大燈的燈柱
+                if (h.collider.transform.IsChildOf(Player.transform)) continue;
+                return false;
+            }
+            return true;
+        }
+
+        private void EmitOne(Vector3 pos, Vector3 vel, float life, float size)
+        {
+            if (fireFx == null) return;
+            fireFx.Emit(new ParticleSystem.EmitParams
+            {
+                position = pos, velocity = vel, startLifetime = life, startSize = size,
+                startColor = Color.Lerp(new Color(1f, 0.55f, 0.18f), new Color(1f, 0.92f, 0.55f), Random.value),
+            }, 1);
+        }
+        /// <summary>蓄力：火星從身體四周聚到嘴邊。</summary>
+        private void GatherSparks(float n, Vector3 mouth)
+        {
+            fireSpark += n;
+            while (fireSpark >= 1f)
+            {
+                fireSpark -= 1f;
+                var from = mouth + Random.onUnitSphere * Random.Range(0.35f, 0.6f);
+                float life = Random.Range(0.2f, 0.35f);
+                EmitOne(from, (mouth - from) / life, life, Random.Range(0.05f, 0.1f));
+            }
+        }
+        /// <summary>火球飛的時候拖著的火星。</summary>
+        private void TrailSparks(float n, Vector3 at)
+        {
+            fireSpark += n;
+            while (fireSpark >= 1f) { fireSpark -= 1f; EmitOne(at + Random.insideUnitSphere * 0.06f, Random.insideUnitSphere * 0.4f + Vector3.up * 0.3f, Random.Range(0.25f, 0.45f), Random.Range(0.06f, 0.12f)); }
+        }
+        /// <summary>打中點火物：一團火星炸開。</summary>
+        private void BurstSparks(Vector3 at, int n)
+        {
+            for (int i = 0; i < n; i++) EmitOne(at, Random.onUnitSphere * Random.Range(1f, 2.4f) + Vector3.up * 0.8f, Random.Range(0.3f, 0.6f), Random.Range(0.08f, 0.15f));
+        }
 
         /// <summary>每幀：吸火要一直按住，一口一口吸進來（一份一份滿）；點火是一口氣吐出去。</summary>
         private void StepFireAnim(float dt, PetInput input)
@@ -120,20 +184,47 @@ namespace PetProto
             }
             else
             {
-                // 點火：往火把湊過去、吸一口氣、呼地吐出去，火星飛進火把，火把點亮
+                // 點火（使用者 2026-12-13）：小小蓄力（吸一口氣、嘴邊的火球慢慢變大）→ 吐出一顆小火球，拋物線飛到點火物上 → 點亮
                 fireActT += dt;
-                float e = fireActT / GiveDur;
-                Trio.InhaleLean = Mathf.MoveTowards(Trio.InhaleLean, e < 0.75f ? 0.7f : 0f, dt * 3f);
-                if (e < 0.45f) Trio.InhaleClock += dt;   // 先吸一口氣
-                else if (e < 0.85f) EmitSparks(dt * 70f, pp, fireAct.FlameAt, true);   // 吐出去
-                if (fireActT >= GiveDur)
+                var mouth = pp + Vector3.up * (Trio.Height * 0.78f) + Player.transform.forward * 0.3f;
+                if (fireBall == null) fireBall = PetFire.FireBall(transform, out fireBallLight);
+                if (!fireFlying)
                 {
-                    if (Trio.TakeFire(g, fireAct.Cost))
+                    float c = Mathf.Clamp01(fireActT / SpitCharge);
+                    Trio.InhaleLean = Mathf.MoveTowards(Trio.InhaleLean, 0.8f, dt * 3f);
+                    Trio.InhaleClock += dt;
+                    fireBall.gameObject.SetActive(true);
+                    fireBall.position = mouth;
+                    fireBall.localScale = Vector3.one * Mathf.Lerp(0.04f, 0.22f, Mathf.SmoothStep(0f, 1f, c)) * (1f + 0.08f * Mathf.Sin(Clock * 30f));
+                    fireBallLight.intensity = 0.4f + 0.8f * c;
+                    GatherSparks(dt * 40f * c, mouth);   // 火星從身邊聚到嘴邊
+                    if (fireActT >= SpitCharge)
+                    {
+                        Trio.TakeFire(g, fireAct.Cost);   // 吐出去的那一刻，自己就暗一點
+                        fireFlying = true; flyT = 0f; flyFrom = mouth;
+                        flyDur = Mathf.Clamp(Vector3.Distance(mouth, fireAct.FlameAt) / 6.5f, 0.4f, 0.95f);
+                        Trio.PuffT = PetTrio.PuffDur;   // 呼地吐出去（身體壓扁一下）
+                    }
+                }
+                else
+                {
+                    Trio.InhaleLean = Mathf.MoveTowards(Trio.InhaleLean, 0f, dt * 4f);
+                    flyT += dt;
+                    float u = Mathf.Clamp01(flyT / flyDur);
+                    var dest = fireAct.FlameAt;
+                    float apex = 0.5f + 0.22f * Vector3.Distance(flyFrom, dest);
+                    var at = Vector3.Lerp(flyFrom, dest, u) + Vector3.up * (4f * apex * u * (1f - u));
+                    fireBall.position = at;
+                    fireBall.localScale = Vector3.one * 0.22f * (1f + 0.1f * Mathf.Sin(Clock * 25f));
+                    TrailSparks(dt * 60f, at);
+                    if (u >= 1f)
                     {
                         fireAct.SetLit(true);
+                        BurstSparks(at, 26);
                         if (fireAct.Type == PetFireSpot.Kind.GreatLamp) Banner("大燈亮起來了！", 6f);
+                        fireBall.gameObject.SetActive(false);
+                        fireFlying = false; fireAct = null;
                     }
-                    fireAct = null;
                 }
             }
         }
@@ -175,26 +266,28 @@ namespace PetProto
             }
             if (FireActLock) return true;
             var pp = Player.transform.position;
-            PetFireSpot best = null; float bd = 1.5f;
+            PetFireSpot best = null; float bd = float.MaxValue;
             var ag = Trio.Active;
             foreach (var f in fires)
             {
                 if (f.Source ? Trio.GroupFireRoom(ag) <= 0 : f.Lit) continue;   // 只看還能做事的（吸得進去的火堆、還沒點的火把）
-                float d = PetPhys.FlatDist(pp, f.Pos) - (f.Type == PetFireSpot.Kind.GreatLamp ? 0.5f : 0f);
-                if (d < bd) { bd = d; best = f; }
+                float d = PetPhys.FlatDist(pp, f.Pos) - (f.Type == PetFireSpot.Kind.GreatLamp ? 2f : f.Reach) - (f.Source ? 0f : SpitReach);   // 點火是吐火球，可以站遠一點
+                if (d < 0f && d < bd && CanSeeFire(pp, f)) { bd = d; best = f; }
             }
             if (best == null) return false;
             var g = Trio.Active;
             if (best.Source)
             {
                 if (!toldAbsorb) { toldAbsorb = true; Banner("燒著的火堆：按住 E，把火吸進身體裡。", 6f); }
+                else if (best.Type == PetFireSpot.Kind.Beacon && !toldBeacon) { toldBeacon = true; Banner("點亮的烽火會一直燒著……之後可以回來這裡吸火。", 6f); }
                 if (Trio.GroupFireRoom(g) <= 0) return false;
                 Prompt = "E 按住 吸火"; promptAt = best.FlameAt + Vector3.up * 0.7f;
                 if (free && input.Grab) { fireAct = best; fireGive = false; fireUnitP = 0f; }
                 return true;
             }
             if (best.Lit) return false;
-            if (best.Type == PetFireSpot.Kind.Torch && !toldGive) { toldGive = true; Banner("熄掉的火把：按 E 分一份火點亮它（自己會暗一點）。", 6f); }
+            if (best.Type == PetFireSpot.Kind.Beacon) { if (!toldBeacon) { toldBeacon = true; Banner("牧人疊的烽火石堆……點亮了，遠遠就看得到，以後也可以回來吸火。", 6f); } }
+            else if (best.Type != PetFireSpot.Kind.GreatLamp && !toldGive) { toldGive = true; Banner("熄掉的燈：按 E 分一份火點亮它（自己會暗一點）。", 6f); }
             if (best.Type == PetFireSpot.Kind.GreatLamp && !toldLamp) { toldLamp = true; Banner("聚落的大燈……要 " + best.Cost + " 份火才點得亮。", 6f); }
             Prompt = "E 點火"; promptAt = best.FlameAt + Vector3.up * 0.5f;
             if (free && input.Grab)

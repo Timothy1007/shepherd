@@ -23,7 +23,7 @@ namespace PetProto
         private float riverVoidR, riverClearT = -1f, slabY = 1.3f, wetCool, riverDarkW, riverBasePitch;
         private int logCarried = -1;
         private Vector3 riverSafe;
-        private bool toldPlate, toldWet, toldStones, toldBead, toldDark, toldEnter, toldLogs, toldNoCross;
+        private bool toldPlate, toldWet, toldStones, toldBead, toldDark, toldEnter, toldLogs, toldNoCross, toldPuddle, toldBank;
         private readonly List<PetFireSpot> riverFires = new List<PetFireSpot>();
         private readonly List<Transform> streams = new List<Transform>();
         private readonly Vector4[] riverLights = new Vector4[3];
@@ -48,7 +48,7 @@ namespace PetProto
             RiverOn = true;
             riverFires.Clear();
             Vector3 F(Vector3 l) => PetRiver.W(new Vector3(l.x, PetRiver.FloorAt(l.x), l.z));
-            riverFires.Add(PetFire.Campfire(map, F(PetRiver.Campfire1)));
+            // 吸火的火堆在岸上（使用者 2026-12-13：下河道之前就要吸完火）；溝裡只有要點的火把
             riverFires.Add(PetFire.Torch(map, F(PetRiver.Torch1), false));
             riverFires.Add(PetFire.Torch(map, F(PetRiver.Torch2), false));
             // 光收小：照到哪裡，哪裡就是現實（溝只有 4 m 寬）
@@ -155,6 +155,7 @@ namespace PetProto
             }
             if (lowT >= 1.5f) Trio.LightRangeScale = Mathf.Lerp(2.2f, 1f, riverDarkW);
             Rig.Pitch = Mathf.Lerp(riverBasePitch, Mathf.Max(riverBasePitch, 62f), riverDarkW);
+            if (!toldBank && !RiverCleared && PetPhys.FlatDist(pp, new Vector3(BankFireX, 0f, BankFireZ)) < 3.2f) { toldBank = true; Banner("河道那邊好暗……下去之前，先在這裡把火吸滿。", 6f); }
             if (!toldEnter && want > 0.5f) { toldEnter = true; Banner("河道裡……顏色都不見了。光照到的地方，才是原來的樣子。", 7f); }
 
             // 現實的東西：光照到才踩得到
@@ -197,6 +198,9 @@ namespace PetProto
             bool wet;
             if (!RiverCleared) wet = inTrench && lp.x > PetRiver.PoolA + 0.1f && lp.x < PetRiver.PoolB - 0.1f && lp.y < -0.2f && lp.y > -1.2f;
             else wet = (inTrench && lp.x < PetRiver.LedgeB && lp.y < PetRiver.FloodY - 0.05f && riverClearT > 3f) || (riverClearT > 3f && InStream(pp));
+            bool puddle = !RiverCleared && PetRiver.InPuddle(pp);
+            if (puddle && wetCool <= 0f && !toldPuddle) { toldPuddle = true; Banner("小水坑……陶土碰到水會軟掉，繞過去。", 5f); }
+            wet |= puddle;
             if (Player.Controller.isGrounded && !wet && (!inTrench || lp.y > -0.5f)) riverSafe = pp;
             if (wet && wetCool <= 0f)
             {
@@ -204,7 +208,7 @@ namespace PetProto
                 Player.Teleport(riverSafe + Vector3.up * 0.05f, Player.transform.eulerAngles.y);
                 Noise("嘶~", riverSafe + Vector3.up * (Trio.Height + 0.3f));
                 if (RiverCleared && !toldNoCross) { toldNoCross = true; Banner("河水回來了……可是陶土過不了河。斷掉的橋要修好才行。", 6f); }
-                else if (!RiverCleared && !toldWet) { toldWet = true; Banner("陶土碰到水會軟掉……踩著石頭走。", 5f); }
+                else if (!RiverCleared && !puddle && !toldWet) { toldWet = true; Banner("陶土碰到水會軟掉……踩著石頭走。", 5f); }
             }
 
             // 掉進深坑：回到最近的地方
@@ -233,6 +237,7 @@ namespace PetProto
                 foreach (var s in streams) { s.gameObject.SetActive(true); var q = s.position; q.y = Mathf.Lerp(StreamY - 0.8f, StreamY, fk); s.position = q; }
                 if (was < 2.6f && riverClearT >= 2.6f)
                 {
+                    if (PetRiver.PuddleRoot != null) PetRiver.PuddleRoot.SetActive(false);   // 水坑被河水蓋過去
                     if (PetRiver.ExitStairs != null) PetRiver.ExitStairs.SetActive(true);
                     Toggle(PetRiver.FenceExit, false);
                     Physics.SyncTransforms();

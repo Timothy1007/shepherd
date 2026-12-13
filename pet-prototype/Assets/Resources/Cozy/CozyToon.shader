@@ -17,6 +17,7 @@ Shader "PetProto/CozyToon"
         _Wind ("Wind (樹＝0.02，0＝不動)", Float) = 0
         _VoidImmune ("Void Immune (角色＝1，不會失色)", Float) = 0
         _SeeThrough ("See Through (樹、小屋＝1：擋住角色時那一圈變淡)", Float) = 0
+        _SelfLight ("Self Light (陶土球＝1：自己的光、餘燼不照在身上)", Float) = 0
         _Realm ("Realm (1＝只存在現實：異域裡要燈照到才看得到；2＝只存在異域：燈一照就消失)", Float) = 0
     }
     SubShader
@@ -40,7 +41,9 @@ Shader "PetProto/CozyToon"
             half _VoidImmune;
             half _SeeThrough;
             half _Realm;
+            half _SelfLight;
         CBUFFER_END
+        float4 _PetNoSelf[6];   // 不照陶土球的燈的位置（w＝1 有效）
         #include "PetVoid.hlsl"
 
         float3 PetObjectWind(float3 ws)
@@ -61,6 +64,7 @@ Shader "PetProto/CozyToon"
             #pragma fragment frag
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
             #pragma multi_compile _ _ADDITIONAL_LIGHTS_VERTEX _ADDITIONAL_LIGHTS
+            #pragma multi_compile _ _FORWARD_PLUS
             #pragma multi_compile_fragment _ _ADDITIONAL_LIGHT_SHADOWS
             #pragma multi_compile_fragment _ _SHADOWS_SOFT
             #pragma multi_compile_fragment _ _SCREEN_SPACE_OCCLUSION
@@ -117,14 +121,42 @@ Shader "PetProto/CozyToon"
                 half3 shadowTint = lerp(_ShadowColor.rgb, half3(1,1,1), lit);
                 half3 col = albedo * (L.color * shadowTint * lerp(0.5, 0.82, lit) + ambient * 0.32);
 
+                // 點光源（火、球的光）。用 Forward+：不會因為「每個物件最多 4 盞燈」而一閃一閃（使用者 2026-12-13）
                 #if defined(_ADDITIONAL_LIGHTS)
+                    InputData inputData = (InputData)0;
+                    inputData.positionWS = i.positionWS;
+                    inputData.normalizedScreenSpaceUV = GetNormalizedScreenSpaceUV(i.positionCS);
                     uint count = GetAdditionalLightsCount();
-                    for (uint li = 0; li < count; li++)
+                    #if USE_FORWARD_PLUS
+                    for (uint di = 0; di < min(URP_FP_DIRECTIONAL_LIGHTS_COUNT, MAX_VISIBLE_LIGHTS); di++)
                     {
-                        Light a = GetAdditionalLight(li, i.positionWS, half4(1, 1, 1, 1));
-                        half d = saturate(dot(n, a.direction) * 0.5 + 0.5);
-                        col += albedo * a.color * a.distanceAttenuation * a.shadowAttenuation * d;
+                        Light a = GetAdditionalLight(di, i.positionWS, half4(1, 1, 1, 1));
+                        col += albedo * a.color * a.distanceAttenuation * a.shadowAttenuation * saturate(dot(n, a.direction) * 0.5 + 0.5);
                     }
+                    #endif
+                    LIGHT_LOOP_BEGIN(count)
+                        // 陶土球自己發光：球自己的光、餘燼的光不照在球身上（Forward+ 不吃 Light.cullingMask，改用位置比對）
+                        #if USE_FORWARD_PLUS
+                            uint gi = lightIndex;
+                        #else
+                            uint gi = GetPerObjectLightIndex(lightIndex);
+                        #endif
+                        #if USE_STRUCTURED_BUFFER_FOR_LIGHT_DATA
+                            float3 lpos = _AdditionalLightsBuffer[gi].position.xyz;
+                        #else
+                            float3 lpos = _AdditionalLightsPosition[gi].xyz;
+                        #endif
+                        bool skip = false;
+                        if (_SelfLight > 0.5)
+                            for (int k = 0; k < 6; k++)
+                                if (_PetNoSelf[k].w > 0.5 && distance(lpos, _PetNoSelf[k].xyz) < 0.03) skip = true;
+                        if (!skip)
+                        {
+                            Light a = GetAdditionalLight(lightIndex, i.positionWS, half4(1, 1, 1, 1));
+                            half d = saturate(dot(n, a.direction) * 0.5 + 0.5);
+                            col += albedo * a.color * a.distanceAttenuation * a.shadowAttenuation * d;
+                        }
+                    LIGHT_LOOP_END
                 #endif
 
                 half rim = pow(1 - saturate(dot(n, v)), 3) * _RimStrength * (0.4 + 0.6 * lit) * (1 - vm * 0.7);

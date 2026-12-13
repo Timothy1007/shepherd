@@ -45,8 +45,84 @@ namespace PetProto
         /// <summary>河水回來以後被沖上東岸的漂流木。</summary>
         public static readonly Vector3[] DriftLogs = { new Vector3(14.6f, 0f, -6.2f), new Vector3(16.4f, 0f, -11.5f), new Vector3(15.6f, 0f, -17.6f), new Vector3(18.6f, 0f, 1.6f) };
         // 腳下的小路（顏色比較淺、被踩實的紅土）：山洞口 → 兩段坡道 → 河邊 → 斷橋 → 對岸聚落。
-        private static readonly Vector2[] Trail = { new Vector2(-22f, 9.6f), new Vector2(-23f, 8.2f), RampA0, RampA1, new Vector2(-16.5f, 2.2f), RampB0, RampB1, new Vector2(2f, -5.5f), new Vector2(6.4f, -3.4f), new Vector2(15.2f, -1.2f), new Vector2(VillageC.x - 4f, VillageC.z - 3f) };
+        private static readonly Vector2[] Trail = { new Vector2(-22f, 9.6f), new Vector2(-23f, 8.2f), RampA0, RampA1, new Vector2(-16.5f, 2.2f), RampB0, RampB1, new Vector2(2f, -2.4f), new Vector2(6.4f, -3.4f), new Vector2(15.2f, -1.2f), new Vector2(VillageC.x - 4f, VillageC.z - 3f) };
 
+        // ── 壁畫谷西邊的山脊（使用者 2026-12-13）──
+        // 一道南北向的紅砂岩山脊，北端離主路幾公尺，往南一路接到地圖南邊的崖。壁畫谷＝山脊（西）、乾河道（東）、南崖之間，
+        // 只能從北邊主路走進去；鏡頭從西南看，山脊也會擋住一部分谷裡（從坡道下來時看不到壁畫）。
+        private static readonly Vector2[] MuralRidgeLine = { new Vector2(-5.8f, -8.6f), new Vector2(-6.4f, -14f), new Vector2(-6.0f, -19f), new Vector2(-6.6f, -26f) };
+        /// <summary>山脊的高度：北端（主路旁）高、往南斜降（使用者 2026-12-13：太高會把谷裡的顏料坑整個擋住——鏡頭從西南看，高東西會擋住它東北邊）。</summary>
+        public static float MuralRidgeTop(float z) => Mathf.Lerp(6f, 2.9f, Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-9f, -13f, z)));
+        private static float MuralRidge(float x, float z)
+        {
+            float d = PolyDist(new Vector2(x, z), MuralRidgeLine) + (Mathf.PerlinNoise(x * 0.6f + 17f, z * 0.6f + 3f) - 0.5f) * 0.5f;
+            float top = 1f - Smooth(1.5f, 2.6f, d);
+            return MuralRidgeTop(z) * 0.85f * top * (0.88f + 0.22f * Mathf.PerlinNoise(x * 0.3f + 5f, z * 0.3f + 8f));
+        }
+        // ── Blender 做的紅砂岩模型（使用者 2026-12-13：山體太醜 → 一件一件做的分層砂岩；原始腳本 tools/blender/red_earth/build_rocks.py）──
+        // 地形還是負責高低和碰撞，岩壁模型沿著山脊、南邊和西邊的崖排一排，把地形拉出來的「軟軟的布」蓋住。
+        private static void RockModels(Transform root)
+        {
+            if (PetCozy.Load("RedCliff0") == null) return;
+            var rr = new System.Random(5);
+            // 壁畫谷西邊的山脊：岩壁沿著山脊線一段接一段
+            for (int s = 0; s + 1 < MuralRidgeLine.Length; s++)
+                CliffRow(root, MuralRidgeLine[s], MuralRidgeLine[s + 1], 3.6f, new Vector3(1.15f, 1.0f, 1.2f), 3.4f, rr, s == 0, z => MuralRidgeTop(z) / 9f);
+            // 南邊的崖（乾河道出口留開）
+            CliffRow(root, new Vector2(-27f, -23.2f), new Vector2(6.5f, -23.2f), 6.2f, new Vector3(1.25f, 0.36f, 1.0f), 2.2f, rr, true);
+            CliffRow(root, new Vector2(15.5f, -23.2f), new Vector2(23.5f, -23.2f), 6.2f, new Vector3(1.25f, 0.36f, 1.0f), 2.2f, rr, true);
+            // 西邊的崖（北邊接大山）
+            CliffRow(root, new Vector2(-28.8f, -21f), new Vector2(-28.8f, 5f), 6.2f, new Vector3(1.25f, 0.78f, 1.0f), 2.6f, rr, true);
+            // 平原上的岩柱（地標，不多）
+            foreach (var (x, z, s, yaw) in new[] { (-15.5f, -19.5f, 1.0f, 20f), (-23f, -12.5f, 0.8f, 70f) })
+            {
+                var p = OnGround(new Vector3(x, 0f, z), -0.3f);
+                var t = PetCozy.Spawn(x < -20f ? "RedSpire1" : "RedSpire0", root, p, s, yaw);
+                PetArt.SolidCylinder(root, "SpireCol", p, 1.1f * s, 5f * s);
+            }
+        }
+        /// <summary>沿著 a→b 每隔 step 放一段岩壁（模型的長邊順著線），高度、角度一點點亂。底部貼著兩側比較低的地面。</summary>
+        private static void CliffRow(Transform root, Vector2 a, Vector2 b, float step, Vector3 scl, float side, System.Random rr, bool includeStart, System.Func<float, float> yScaleAt = null)
+        {
+            var d = b - a; float len = d.magnitude; var dir = d / len; var perp = new Vector2(-dir.y, dir.x);
+            float yaw = Mathf.Atan2(-dir.y, dir.x) * Mathf.Rad2Deg;
+            for (float u = includeStart ? 0f : step; u <= len + 0.01f; u += step)
+            {
+                var q = a + dir * u;
+                float y = Mathf.Min(Height(q.x + perp.x * side, q.y + perp.y * side), Height(q.x - perp.x * side, q.y - perp.y * side)) - 0.25f;
+                float k = 0.92f + (float)rr.NextDouble() * 0.2f;
+                var t = PetCozy.Spawn("RedCliff" + rr.Next(3), root, new Vector3(q.x, y, q.y), 1f, yaw + ((float)rr.NextDouble() - 0.5f) * 14f + (rr.NextDouble() < 0.5 ? 180f : 0f));
+                if (t != null) t.localScale = new Vector3(scl.x * (0.95f + (float)rr.NextDouble() * 0.1f), (yScaleAt != null ? yScaleAt(q.y) : scl.y) * k, scl.z);
+            }
+        }
+        /// <summary>壁畫谷裡的小東西：石頭、乾灌木、花叢，讓它像一塊有生態的地方，不是空地。</summary>
+        private static void MuralEco(List<Vector3> v, List<Color> c, List<int> tr, Transform root, System.Random rng)
+        {
+            var red = PetMural.Pits[0].P; var yel = PetMural.Pits[1].P; var blu = PetMural.Pits[2].P;
+            // 紅坑：山脊腳下被挖開的地方，崩下來的紅石頭
+            foreach (var (dx, dz, s) in new[] { (-1.3f, 0.5f, 0.45f), (-1.1f, -0.7f, 0.3f), (-0.6f, 1.2f, 0.22f), (-1.7f, -0.1f, 0.6f) }) Rock(v, c, tr, OnGround(red + new Vector3(dx, 0f, dz), -0.05f), s, rng);
+            Shrub(v, c, tr, OnGround(red + new Vector3(0.9f, 0f, 1.3f)), 0.5f, rng);
+            // 黃坑：一片黃花
+            foreach (var (dx, dz, n) in new[] { (-1.2f, 0.6f, 8), (1.1f, 0.9f, 6), (0.3f, -1.4f, 7), (-1.6f, -1.0f, 5), (2.2f, -0.6f, 4) }) PetMural.Flowers(v, c, tr, yel + new Vector3(dx, 0f, dz), n, rng);
+            Shrub(v, c, tr, OnGround(yel + new Vector3(-2.1f, 0f, 1.6f)), 0.45f, rng);
+            // 藍坑：河岸角落的灰石頭裡夾著藍礦
+            foreach (var (dx, dz, s) in new[] { (1.2f, 0.4f, 0.5f), (0.9f, -0.9f, 0.35f), (-0.8f, -1.1f, 0.25f) }) Rock(v, c, tr, OnGround(blu + new Vector3(dx, 0f, dz), -0.05f), s, rng, true);
+            Shrub(v, c, tr, OnGround(blu + new Vector3(-1.5f, 0f, 1.1f)), 0.4f, rng);
+            // 水窪：滲水的石頭
+            var pw = PetMural.PuddleC;
+            foreach (var (dx, dz, s) in new[] { (-1.3f, -0.2f, 0.3f), (-1.0f, 0.8f, 0.22f), (0.9f, 0.9f, 0.18f) }) Rock(v, c, tr, OnGround(pw + new Vector3(dx, 0f, dz), -0.05f), s, rng, true);
+            // 其他：零星的灌木、石頭、花
+            for (int i = 0, made = 0; i < 80 && made < 14; i++)
+            {
+                var p = new Vector3(PetMural.ZoneC.x + ((float)rng.NextDouble() - 0.5f) * 13f, 0f, PetMural.ZoneC.y + ((float)rng.NextDouble() - 0.5f) * 13f);
+                if (PetMural.Dist(p) > PetMural.ClearR || PetMural.Busy(p) || Slope(p) > 0.4f || TrailDist(p) < 1.6f || RiverDist(p) < 3f) continue;
+                p = OnGround(p); made++;
+                double k = rng.NextDouble();
+                if (k < 0.4) Shrub(v, c, tr, p, 0.35f + (float)rng.NextDouble() * 0.25f, rng);
+                else if (k < 0.75) Rock(v, c, tr, OnGround(p, -0.05f), 0.15f + (float)rng.NextDouble() * 0.3f, rng);
+                else PetMural.Flowers(v, c, tr, p, 4, rng, 0.3f);
+            }
+        }
         // ── 顏色（設計文件第 3 節）──
         private static readonly Color Earth1 = Hex(0xA8503A), Earth2 = Hex(0x86412E), EarthLit = Hex(0xD9774A), Path1 = Hex(0xC9774A), Path2 = Hex(0xD68A58);
         private static readonly Color DryGrass = Hex(0xA8863F), Bed1 = Hex(0xB9A390), Bed2 = Hex(0x9C8878);
@@ -76,6 +152,7 @@ namespace PetProto
             // 壁畫謎題那一塊整平（顏料坑、水窪、小島都要平的）
             float pz = 1f - Smooth(PetMural.FlatR, PetMural.FlatR + 1.5f, Vector2.Distance(new Vector2(x, z), PetMural.ZoneC));
             h = Mathf.Lerp(h, 0f, pz);
+            h = Mathf.Max(h, MuralRidge(x, z));   // 壁畫谷西邊的山脊
             // 乾河道
             float d = PolyDist(new Vector2(x, z), River) + (Mathf.PerlinNoise(x * 0.25f, z * 0.25f + 50f) - 0.5f) * 0.8f;
             h -= 1.25f * (1f - Smooth(1.3f, 2.9f, d));
@@ -133,7 +210,7 @@ namespace PetProto
         }
         private static float RiverDist(Vector3 p) => PolyDist(new Vector2(p.x, p.z), River);
         private static float TrailDist(Vector3 p) => PolyDist(new Vector2(p.x, p.z), Trail);
-        private static bool Inside(Vector3 p, float pad) => p.x > -HalfW + pad && p.x < EastEdge - pad && p.z > -HalfD + pad && p.z < HalfD - 4f - pad && !(p.x < 6f && p.z > MouthC.z + 0.4f - pad) && PetMural.Dist(p) > PetMural.ClearR + pad && !PetRiver.NearTrench(p, pad);
+        private static bool Inside(Vector3 p, float pad, bool mural = false) => p.x > -HalfW + pad && p.x < EastEdge - pad && p.z > -HalfD + pad && p.z < HalfD - 4f - pad && !(p.x < 6f && p.z > MouthC.z + 0.4f - pad) && (mural || PetMural.Dist(p) > PetMural.ClearR + pad) && !PetRiver.NearTrench(p, pad);
 
         // ───────── 建場景 ─────────
         public static PetMap.Layout Build(Transform parent)
@@ -170,9 +247,10 @@ namespace PetProto
 
             PetMural.Build(root, propMat);   // 第一個顏色謎題：褪色的壁畫
             var v = new List<Vector3>(); var c = new List<Color>(); var tr = new List<int>();
+            MuralEco(v, c, tr, root, rng);
             // ── 金合歡（平頂的樹）──
             var acacias = new List<Vector3>();
-            foreach (var (x, z, s) in new[] { (-9f, -6f, 1.0f), (2f, -3f, 1.15f), (-1f, 6f, 0.9f), (-12f, 3f, 1.05f), (17f, -8f, 1.0f), (21f, 1f, 0.85f), (-3f, -14f, 1.1f), (15f, 15f, 0.95f), (-17f, -3f, 0.9f), (-25f, 3.5f, 0.8f) })
+            foreach (var (x, z, s) in new[] { (-9f, -6f, 1.0f), (3.6f, -0.1f, 1.15f), (-1f, 6f, 0.9f), (-12f, 3f, 1.05f), (17f, -8f, 1.0f), (21f, 1f, 0.85f), (-3f, -14f, 1.1f), (15f, 15f, 0.95f), (-17f, -3f, 0.9f), (-25f, 3.5f, 0.8f) })
             {
                 var p = OnGround(new Vector3(x, 0f, z));
                 if (Slope(p) > 0.5f || PetMural.Dist(p) < PetMural.ClearR) continue;   // 斷崖邊、壁畫區不種
@@ -180,7 +258,7 @@ namespace PetProto
                 acacias.Add(p);
             }
             // ── 猴麵包樹（地標）──
-            Baobab(v, c, tr, root, OnGround(new Vector3(-3f, 0f, -6.5f)), 1f, rng);
+            Baobab(v, c, tr, root, OnGround(new Vector3(-1.6f, 0f, 2.8f)), 1f, rng);   // 主路北邊（不在鏡頭那一側，不會擋住角色）
             Baobab(v, c, tr, root, OnGround(new Vector3(-13f, 0f, -16.5f)), 0.8f, rng);
             // ── 白蟻丘 ──
             foreach (var (x, z, s) in new[] { (0f, -9.5f, 1.0f), (-7.5f, 2.5f, 0.75f), (4.4f, 2.4f, 1.25f), (-13f, -6f, 0.9f), (18.5f, -14f, 0.8f), (3.5f, -16f, 0.7f) })
@@ -221,7 +299,9 @@ namespace PetProto
             // 乾河道異域（深溝裡的東西）＋修橋要用的新橋、漂流木
             PetRiver.BuildInto(root);
             PetRiver.BuildBridgeRepair(root, BridgeA, BridgeB, DriftLogs);
+            PetRiver.BuildPuddles(root);
 
+            RockModels(root);
             BuildGrass(root, rng);
             L.World = new PetWorldLayout { Plate = new Vector3(0f, -40f, 300f), Gate = new Vector3(20f, -40f, 300f), Exit = new Vector3(0f, -40f, 999f), Crates = new (Vector3, bool)[0], Hidden = true };
             L.Labels.Add(("乾河道", OnGround(new Vector3(11f, 0f, -2f))));
@@ -267,9 +347,6 @@ namespace PetProto
                     // 山洞口：岩壁上挖一個洞（洞口的石頭框住邊緣）
                     float cx = x0 + (i + 0.5f) * step, cz = z0 + (j + 0.5f) * step;
                     float cy = (verts[a].y + verts[b].y + verts[cc].y) / 3f;
-                    // 壁畫謎題的地裂：孤岩四周一圈裂開的深溝
-                    float dI = Vector2.Distance(new Vector2(cx, cz), new Vector2(PetMural.IslandC.x, PetMural.IslandC.z));
-                    if (dI > PetMural.IslandR + 0.05f && dI < PetMural.MoatR - 0.05f) { tris[ti++] = a; tris[ti++] = a; tris[ti++] = a; tris[ti++] = a; tris[ti++] = a; tris[ti++] = a; continue; }
                     if (Mathf.Abs(cx - MouthC.x) < 1.3f && cz > MouthC.z - 0.6f && cz < MouthC.z + 1.9f && cy < MouthFloor + 2.35f) { tris[ti++] = a; tris[ti++] = a; tris[ti++] = a; tris[ti++] = a; tris[ti++] = a; tris[ti++] = a; continue; }
                     tris[ti++] = a; tris[ti++] = cc; tris[ti++] = b;
                     tris[ti++] = b; tris[ti++] = cc; tris[ti++] = d;
@@ -488,7 +565,9 @@ namespace PetProto
                 var size = new Vector3(1.2f + (float)rng.NextDouble(), 0.8f + (float)rng.NextDouble() * 0.9f, 1.0f + (float)rng.NextDouble()) * s * (i == 0 ? 1.3f : 0.8f);
                 var q = OnGround(p + new Vector3(Mathf.Cos(a) * d, 0f, Mathf.Sin(a) * d), size.y * 0.35f);
                 var rot = Quaternion.Euler(((float)rng.NextDouble() - 0.5f) * 14f, (float)rng.NextDouble() * 180f, ((float)rng.NextDouble() - 0.5f) * 14f);
-                Ellipsoid(v, c, tr, q, size * 0.55f, Color.Lerp(r1, r2, (float)rng.NextDouble()), 5, 7, r3, rot);
+                var bt = PetCozy.Load("RedBoulder0") != null ? PetCozy.Spawn("RedBoulder" + rng.Next(4), root, q - Vector3.up * size.y * 0.5f, 1f, rot.eulerAngles.y) : null;   // Blender 做的分層大石頭
+                if (bt != null) bt.localScale = new Vector3(size.x * 0.95f, size.y * 1.55f, size.z * 0.95f);
+                else Ellipsoid(v, c, tr, q, size * 0.55f, Color.Lerp(r1, r2, (float)rng.NextDouble()), 5, 7, r3, rot);
                 if (i == 0) PetArt.Solid(root, "KopjeCol", q, size * 0.95f, rot.eulerAngles.y);
             }
         }
@@ -608,7 +687,7 @@ namespace PetProto
             for (int tries = 0; tries < 80000 && tufts < 12000; tries++)
             {
                 var p = new Vector3(-HalfW + (float)rng.NextDouble() * (EastEdge + HalfW), 0f, -HalfD + (float)rng.NextDouble() * HalfD * 2f);
-                if (!Inside(p, 0.5f)) continue;
+                if (!Inside(p, 0.5f, true) || PetMural.Busy(p)) continue;   // 壁畫谷裡也長草（壁畫前、坑邊除外）
                 float clump = Mathf.PerlinNoise(p.x * 0.11f + 40f, p.z * 0.11f + 40f);
                 if (clump < 0.45f + (float)rng.NextDouble() * 0.12f) continue;
                 if (TrailDist(p) < 1.1f || RiverDist(p) < 2.6f || Slope(p) > 0.5f) continue;

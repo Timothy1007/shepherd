@@ -41,7 +41,6 @@ namespace PetProto
         public static readonly Vector3 PlateA = new Vector3(9.6f, 0f, 1.1f);
         public static readonly Vector3 PlateB = new Vector3(12.4f, 0f, -1.1f);
         public static readonly Vector3 CairnPos = new Vector3(20.1f, LedgeY, 0.9f);
-        public static readonly Vector3 Campfire1 = new Vector3(3.2f, 0f, 1.3f);
         public static readonly Vector3 Torch1 = new Vector3(8.4f, 0f, -1.45f), Torch2 = new Vector3(13.2f, 0f, 1.45f);
         public static readonly float[] Checkpoints = { 3f, 8.4f, 13.2f, 19.9f };
         public const float VoidR = 3f;            // 灰色帶子的半寬
@@ -323,6 +322,56 @@ namespace PetProto
             }
             PetGlade.MeshObject(ExitStairs.transform, "StairsMesh", xv, xc, xt, rockMat);
             ExitStairs.SetActive(false);
+        }
+
+        // ── 乾河道裡的小水坑（使用者 2026-12-13：乾河道也還有一點水）：陶土怕水，要繞過去 ──
+        public sealed class Puddle { public Vector3 At; public float R; }
+        public static readonly List<Puddle> Puddles = new List<Puddle>();
+        public static GameObject PuddleRoot;
+        // 溝裡（溝的座標 x, z, 半徑）、下游的河床（世界座標 x, z, 半徑）
+        static readonly Vector3[] TrenchPuddles = { new Vector3(3.4f, -1.15f, 0.5f) };
+        static readonly Vector3[] BedPuddles = { new Vector3(10.75f, -1.3f, 0.5f), new Vector3(9.7f, -5.6f, 0.65f), new Vector3(10.7f, -10.4f, 0.7f), new Vector3(11.2f, -14.8f, 0.55f) };
+        // 不會害人的濕泥（只是看起來）
+        static readonly Vector3[] TrenchStains = { new Vector3(1.7f, 1.0f, 0.55f), new Vector3(9.0f, -0.6f, 0.5f), new Vector3(12.9f, -1.3f, 0.45f) };
+        static readonly Vector3[] BedStains = { new Vector3(9.6f, -3.6f, 0.6f), new Vector3(10.0f, -8.0f, 0.5f), new Vector3(11.6f, -12.6f, 0.6f) };
+
+        public static void BuildPuddles(Transform map)
+        {
+            Puddles.Clear();
+            var root = new GameObject("Puddles").transform;
+            root.SetParent(map, false);
+            PuddleRoot = root.gameObject;
+            var water = PetRoom.Mat("PuddleWater", new Color(0.3f, 0.4f, 0.5f));
+            var mud = PetRoom.Mat("PuddleMud", new Color(0.33f, 0.22f, 0.17f));
+            Vector3 TW(Vector3 l) => W(new Vector3(l.x, FloorAt(l.x), l.y));
+            Vector3 BW(Vector3 q) => PetRedEarth.OnGround(new Vector3(q.x, 0f, q.y));
+            void Make(Vector3 at, float r, bool wet, int seed)
+            {
+                var rng = new System.Random(seed);
+                float yaw = (float)rng.NextDouble() * 180f;
+                // 濕掉的深色泥（比水大一圈，形狀不圓）
+                for (int i = 0; i < 3; i++)
+                {
+                    var o = Quaternion.Euler(0f, yaw + i * 120f, 0f) * Vector3.forward * r * 0.35f;
+                    PetRoom.Part(root, PrimitiveType.Cylinder, at + o + Vector3.up * 0.015f, new Vector3(r * (wet ? 1.7f : 1.5f), 0.012f, r * (wet ? 1.3f : 1.1f)), mud, new Vector3(0f, yaw + i * 60f, 0f));
+                }
+                if (!wet) return;
+                PetRoom.Part(root, PrimitiveType.Cylinder, at + Vector3.up * 0.04f, new Vector3(r * 2f, 0.01f, r * 1.7f), water, new Vector3(0f, yaw, 0f));
+                Puddles.Add(new Puddle { At = at + Vector3.up * 0.04f, R = r });
+            }
+            int s = 1;
+            foreach (var p in TrenchPuddles) Make(TW(new Vector3(p.x, p.y, 0f)), p.z, true, s++);
+            foreach (var p in BedPuddles) Make(BW(p), p.z, true, s++);
+            foreach (var p in TrenchStains) Make(TW(new Vector3(p.x, p.y, 0f)), p.z, false, s++);
+            foreach (var p in BedStains) Make(BW(p), p.z, false, s++);
+        }
+
+        /// <summary>踩進小水坑（河水回來以前）。</summary>
+        public static bool InPuddle(Vector3 p)
+        {
+            foreach (var q in Puddles)
+                if (PetPhys.FlatDist(p, q.At) < q.R * 0.85f && Mathf.Abs(p.y - q.At.y) < 0.5f) return true;
+            return false;
         }
 
         /// <summary>修橋：新的橋分四段（每送來一根漂流木就多一段），還有散在東岸的漂流木。</summary>

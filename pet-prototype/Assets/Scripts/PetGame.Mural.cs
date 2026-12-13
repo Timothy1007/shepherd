@@ -59,25 +59,14 @@ namespace PetProto
                 }
                 if (best >= 0)
                 {
-                    Prompt = "E 蓋章"; promptAt = PetMural.SlotWorld(best) + new Vector3(0f, PetMural.SlotR(best) + 0.35f, -0.1f);
+                    Prompt = "E 蓋章"; promptAt = PetMural.SlotWorld(best) + new Vector3(0f, PetMural.SlotR(best) + 0.35f, 0f) + PetMural.WallOut * 0.1f;
                     if (free && input.Grab)
                     {
                         var say = mural.Stamp(best, Trio);
-                        var at = PetMural.SlotWorld(best) + Vector3.back * 0.3f;
+                        var at = PetMural.SlotWorld(best) + PetMural.WallOut * 0.3f;
                         if (say != null) Banner(say, 4f);
                         else Popup("✓", at + Vector3.up * 0.3f, PetMural.MixColor(PetMural.Slots[best].Want), 1.3f);
-                        if (mural.Solved && !toldBridge) { toldBridge = true; Banner("壁畫上的橋……出現在水上了！", 6f); }
-                    }
-                    return true;
-                }
-                if (mural.Solved && !mural.BeadTaken && PetPhys.FlatDist(pp, PetMural.IslandC) < 1.2f)
-                {
-                    Prompt = "E 撿起珠子"; promptAt = PetMural.BeadPos + Vector3.up * 0.4f;
-                    if (free && input.Grab)
-                    {
-                        mural.TakeBead();
-                        Popup("●", PetMural.BeadPos + Vector3.up * 0.3f, new Color(0.7f, 0.7f, 0.72f), 1.4f);
-                        Banner("一顆灰色的珠子。握著的時候，好像聽見遠遠的有人在唱歌。", 7f);
+                        if (mural.Solved && !toldBridge) { toldBridge = true; Banner("壁畫的顏色回來了！……歌者停下來看著你。", 6f); }
                     }
                     return true;
                 }
@@ -87,7 +76,14 @@ namespace PetProto
                 Prompt = "E 聽歌"; promptAt = PetMural.SingerPos + Vector3.up * 2.7f;
                 if (free && input.Grab)
                 {
-                    string line = mural.Solved ? "♪「……橋回來了。歌也回來了。」" : SingerLines[singerLine];
+                    if (mural.Solved && !mural.BeadTaken)
+                    {
+                        mural.TakeBead();   // 解完的獎勵：歌者把珠子交給你
+                        Popup("●", PetMural.SingerPos + Vector3.up * 2.3f, new Color(0.7f, 0.7f, 0.72f), 1.6f);
+                        Banner("♪「……畫回來了，歌也回來了。」她把一顆灰色的珠子放到你身上。握著它，好像聽見遠遠的有人在唱歌。", 9f);
+                        return true;
+                    }
+                    string line = mural.Solved ? "♪「……畫回來了。歌也回來了。」" : SingerLines[singerLine];
                     if (!mural.Solved) singerLine = (singerLine + 1) % SingerLines.Length;
                     Banner(line, 8f);
                     Popup("♪", PetMural.SingerPos + Vector3.up * 2.5f, new Color(1f, 0.85f, 0.5f), 1.3f);
@@ -114,9 +110,9 @@ namespace PetProto
             var cam = Rig != null ? Rig.Camera : null;
             if (cam == null || mural == null || Player == null) return;
             var pp = Player.transform.position;
-            float dx = Mathf.Abs(pp.x - PetMural.WallC.x);
-            bool inZone = dx < PetMural.WallW * 0.5f + 0.3f && pp.z > PetMural.FaceZ - 2.4f && pp.z < PetMural.FaceZ + 0.2f;
-            bool outZone = dx > PetMural.WallW * 0.5f + 1.8f || pp.z < PetMural.FaceZ - 4.2f || pp.z > PetMural.FaceZ + 1f;
+            var l = PetMural.ToLocal(pp); float dx = Mathf.Abs(l.x);   // 壁畫自己的座標（畫面朝 -Z）
+            bool inZone = dx < PetMural.WallW * 0.5f + 0.3f && l.z > PetMural.FaceL - 2.4f && l.z < PetMural.FaceL + 0.2f;
+            bool outZone = dx > PetMural.WallW * 0.5f + 1.8f || l.z < PetMural.FaceL - 4.2f || l.z > PetMural.FaceL + 1f;
             if (inZone) muralWant = true; else if (outZone) muralWant = false;
             muralCamW = Mathf.MoveTowards(muralCamW, muralWant ? 1f : 0f, dt * 0.7f);
             float e = Mathf.SmoothStep(0f, 1f, muralCamW);
@@ -124,7 +120,7 @@ namespace PetProto
             var fwd = cam.transform.forward;
             var look = pp + Vector3.up * 0.4f;
             float d0 = Vector3.Dot(look - cam.transform.position, fwd);
-            var target = Vector3.Lerp(look, new Vector3(PetMural.WallC.x - 0.4f, PetMural.Floor + 0.9f, PetMural.FaceZ), 0.35f);
+            var target = Vector3.Lerp(look, PetMural.ToWorld(new Vector3(-0.4f, PetMural.Floor + 0.9f, PetMural.FaceL)), 0.35f);
             var pos = target - fwd * Mathf.Min(d0, 21f);
             cam.transform.position = Vector3.Lerp(cam.transform.position, pos, e);
         }

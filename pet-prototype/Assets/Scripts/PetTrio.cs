@@ -113,6 +113,7 @@ namespace PetProto
                 float r = sp.r, h = r * 0.97f;
                 var b = new Ball { Index = i, R = r, H = h, Rate = 22f - i * 7f, Phase = i * 1.7f, G = tr.Active };
                 b.Mat = PetCozy.NewMaterial("ClayBall" + i);
+                if (b.Mat != null) b.Mat.SetFloat("_SelfLight", 1f);   // 球是自己發光：自己的光不照在身上
                 if (b.Mat != null) { b.Mat.SetFloat("_RimStrength", 0.28f); b.Mat.SetColor("_ShadowColor", new Color(0.72f, 0.6f, 0.68f)); }
                 b.T = new GameObject("Ball" + i).transform;
                 b.T.SetParent(tr.Root, false);
@@ -147,6 +148,7 @@ namespace PetProto
                 lg.transform.SetParent(b.T, false);
                 lg.type = LightType.Point; lg.color = new Color(1f, 0.66f, 0.34f); lg.intensity = 0f; lg.shadows = LightShadows.None;
                 lg.cullingMask = ~(1 << SelfLayer);
+                NoSelfLights.Add(lg); HookNoSelf();
                 lg.enabled = false;
                 b.Glow = lg;
                 if (b.Mat != null && b.Mat.HasProperty("_RimColor")) b.RimBase = b.Mat.GetColor("_RimColor");
@@ -917,12 +919,33 @@ namespace PetProto
             mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; mr.receiveShadows = false;
             b.Halo = go.transform; b.HaloMesh = m;
         }
+        /// <summary>不照在陶土球身上的燈（球自己的光、工坊的餘燼）。Forward+ 不吃 Light.cullingMask，所以把位置交給 shader 比對。</summary>
+        public static readonly List<Light> NoSelfLights = new List<Light>();
+        static readonly Vector4[] noSelf = new Vector4[6];
+        static readonly int NoSelfId = Shader.PropertyToID("_PetNoSelf");
+        static bool noSelfHooked;
+        /// <summary>每次要畫畫面之前才把燈的位置交出去（球動完以後，位置才準）。</summary>
+        static void HookNoSelf()
+        {
+            if (noSelfHooked) return;
+            noSelfHooked = true;
+            UnityEngine.Rendering.RenderPipelineManager.beginContextRendering += (ctx, cams) => PushNoSelf();
+        }
+        public static void PushNoSelf()
+        {
+            NoSelfLights.RemoveAll(l => l == null);
+            int k = 0;
+            foreach (var l in NoSelfLights)
+                if (k < noSelf.Length && l.isActiveAndEnabled) { var p = l.transform.position; noSelf[k++] = new Vector4(p.x, p.y, p.z, 1f); }
+            for (; k < noSelf.Length; k++) noSelf[k] = Vector4.zero;
+            Shader.SetGlobalVectorArray(NoSelfId, noSelf);
+        }
         void Apply()
         {
             foreach (var b in balls)
             {
                 float h = Mathf.SmoothStep(0f, 1f, b.Heat);
-                float flick = 1f + 0.08f * Mathf.Sin(t * 11f + b.Index) + 0.06f * Mathf.Sin(t * 4.3f + 1f + b.Index * 2f);
+                float flick = 1f + 0.05f * Mathf.Sin(t * 6f + b.Index) + 0.04f * Mathf.Sin(t * 2.7f + 1f + b.Index * 2f);   // 身體的火光輕輕呼吸（不要快閃）
                 float hot = Mathf.Clamp01(b.Heat / 0.35f);   // 吸一口餘燼就差不多全亮（使用者 2026-12-11：小寶自己也要夠亮，只比三顆合起來少一點）
                 if (b.Mat != null) b.Mat.SetFloat("_EmitBoost", Mathf.Lerp(0f, 1.3f, Mathf.Max(h, 0.8f * hot)) * flick);   // 沒火的時候身體不透暖光   // 太亮會變成一團白光，看不出陶土色
                 // 不再用點光源照周圍（使用者 2026-12-11：有火的光也要是本體發出來的，不是打光）
@@ -932,7 +955,7 @@ namespace PetProto
                 {
                     b.Glow.enabled = CastLight && big > 0.01f;
                     b.Glow.color = new Color(1f, 0.66f, 0.34f);
-                    b.Glow.intensity = 0.62f * Mathf.Pow(big, 0.6f) * flick * Mathf.Lerp(0.55f, 1f, (LightRangeScale - 0.6f) / 0.4f);   // 地窖裡範圍小，亮度也收一點，不然貼近的東西會曝白
+                    b.Glow.intensity = 0.62f * Mathf.Pow(big, 0.6f) * (1f + 0.03f * Mathf.Sin(t * 2.1f + b.Index)) * Mathf.Lerp(0.55f, 1f, (LightRangeScale - 0.6f) / 0.4f);   // 地窖裡範圍小，亮度也收一點，不然貼近的東西會曝白
                     b.Glow.range = (1.0f + 1.8f * big) * LightRangeScale;
                 }
                 // 白霧：只有這一疊完全沒有火的時候才有（有一顆有火，大家就靠那顆的火光，不再發白光）

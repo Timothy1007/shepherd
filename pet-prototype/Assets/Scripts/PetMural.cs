@@ -11,14 +11,19 @@ namespace PetProto
     /// </summary>
     public sealed class PetMural
     {
-        // ── 位置（南邊對著鏡頭）──
-        public static readonly Vector2 ZoneC = new Vector2(0.5f, -13.5f);
+        // ── 位置（使用者 2026-12-13：壁畫跟乾河道平行＝南北向，畫面朝西；小島、橋拿掉；顏料坑散開）──
+        public static readonly Vector2 ZoneC = new Vector2(1.2f, -13.6f);
         public const float FlatR = 6.5f, ClearR = 7.5f;
-        public static readonly Vector3 WallC = new Vector3(0f, 0f, -8.9f);
+        /// <summary>壁畫中心（靠著河岸那一側）。壁畫在自己的座標裡是「畫面朝 -Z」，轉 WallYaw 以後朝西。</summary>
+        public static readonly Vector3 WallC = new Vector3(5.5f, 0f, -12.6f);
+        public const float WallYaw = 90f;
         public const float WallW = 7.2f, WallH = 2.6f, WallD = 1.2f;
-        public static float FaceZ => WallC.z - WallD * 0.5f;
-        public static readonly Vector3 IslandC = new Vector3(2f, 0f, -17.6f);
-        public const float IslandR = 1.5f, MoatR = 3.0f;
+        public const float FaceL = -WallD * 0.5f;
+        public static Quaternion WallRot => Quaternion.Euler(0f, WallYaw, 0f);
+        /// <summary>畫面朝外的方向（世界座標）。</summary>
+        public static Vector3 WallOut => WallRot * Vector3.back;
+        public static Vector3 ToWorld(Vector3 l) => new Vector3(WallC.x, 0f, WallC.z) + WallRot * l;
+        public static Vector3 ToLocal(Vector3 w) => Quaternion.Inverse(WallRot) * (w - new Vector3(WallC.x, 0f, WallC.z));
 
         public enum Mix { None, Red, Yellow, Blue, Orange, Green, Purple, Mud }
 
@@ -31,23 +36,33 @@ namespace PetProto
             new Slot { X = 1.5f, Y = 0.95f, Size = 0, MinCount = 2, Want = Mix.Orange },   // 疊起來才蓋得到、才混得出橙色
         };
         public struct Pit { public Vector3 P; public float R; public PetTrio.Pigment Paint; }
+        /// <summary>顏料坑散在谷裡不同的地方，各有各的來源：紅＝山脊腳下挖開的紅土、黃＝南邊的黃花叢、藍＝東南角的藍礦石。</summary>
         public static readonly Pit[] Pits =
         {
-            new Pit { P = new Vector3(-3.6f, 0f, -12.0f), R = 0.8f, Paint = PetTrio.Pigment.Red },
-            new Pit { P = new Vector3(-0.6f, 0f, -12.6f), R = 0.8f, Paint = PetTrio.Pigment.Yellow },
-            new Pit { P = new Vector3(2.4f, 0f, -11.8f), R = 0.8f, Paint = PetTrio.Pigment.Blue },
+            new Pit { P = new Vector3(-1.2f, 0f, -12.4f), R = 0.8f, Paint = PetTrio.Pigment.Red },
+            new Pit { P = new Vector3(-1.4f, 0f, -17.4f), R = 0.8f, Paint = PetTrio.Pigment.Yellow },
+            new Pit { P = new Vector3(3.6f, 0f, -18.2f), R = 0.8f, Paint = PetTrio.Pigment.Blue },
         };
-        /// <summary>壁畫旁邊的歌者（長影族・圓潤型；模型還沒做，先借守群者縮小）。</summary>
-        public static readonly Vector3 SingerPos = new Vector3(-6.2f, 0f, -14.9f);
-        public static readonly Vector3 PuddleC = new Vector3(-2.6f, 0f, -15.0f);
+        /// <summary>壁畫旁邊的歌者（長影族・圓潤型；模型還沒做，先借守群者縮小）：站在壁畫北端。</summary>
+        public static readonly Vector3 SingerPos = new Vector3(4.0f, 0f, -8.2f);
+        /// <summary>洗掉顏色的小水窪：山脊腳下滲出來的水。</summary>
+        public static readonly Vector3 PuddleC = new Vector3(-2.0f, 0f, -15.2f);
         public const float PuddleR = 1.0f;
 
         public static float Dist(Vector3 p) => Vector2.Distance(new Vector2(p.x, p.z), ZoneC);
-        public static Vector3 SlotWorld(int i) => new Vector3(WallC.x + Slots[i].X, Floor + Slots[i].Y, FaceZ - 0.03f);
-        public static Vector3 SlotStand(int i) => new Vector3(WallC.x + Slots[i].X, Floor, FaceZ - 0.4f);
+        static Vector3 SlotLocal(int i) => new Vector3(Slots[i].X, Floor + Slots[i].Y, FaceL - 0.03f);
+        public static Vector3 SlotWorld(int i) => ToWorld(SlotLocal(i));
+        public static Vector3 SlotStand(int i) => ToWorld(new Vector3(Slots[i].X, Floor, FaceL - 0.4f));
         public static float Floor => PetRedEarth.Height(ZoneC.x, ZoneC.y);
         public static float SlotR(int i) => PetTrio.Radius(Slots[i].Size) * 1.15f;
-        public static Vector3 BeadPos => new Vector3(IslandC.x, Floor + 0.5f, IslandC.z);
+        /// <summary>壁畫前面、顏料坑、水窪、歌者腳下：不長草、不放東西。</summary>
+        public static bool Busy(Vector3 p)
+        {
+            var l = ToLocal(p);
+            if (Mathf.Abs(l.x) < WallW * 0.5f + 1f && l.z > FaceL - 2.6f && l.z < -FaceL + 0.6f) return true;
+            foreach (var pit in Pits) if (PetPhys.FlatDist(p, pit.P) < pit.R + 0.45f) return true;
+            return PetPhys.FlatDist(p, PuddleC) < PuddleR + 0.45f || PetPhys.FlatDist(p, SingerPos) < 1.2f;
+        }
 
         public static Color MixColor(Mix m) => m switch
         {
@@ -83,8 +98,8 @@ namespace PetProto
             var v = new List<Vector3>(); var c = new List<Color>(); var tr = new List<int>();
             var rng = new System.Random(7);
 
-            // ── 岩壁：紅砂岩，一層一層，上面有一點不平 ──
-            var wc = new Vector3(WallC.x, fy, WallC.z);
+            // ── 岩壁（先在壁畫自己的座標裡蓋，畫面朝 -Z，最後整塊轉到世界）──
+            var wc = new Vector3(0f, fy, 0f);
             for (int k = 0; k < 5; k++)
             {
                 float y0 = k * WallH / 5f, hh = WallH / 5f + 0.02f;
@@ -97,27 +112,26 @@ namespace PetProto
                 float x = -WallW * 0.45f + i * WallW * 0.15f + (float)rng.NextDouble() * 0.3f;
                 PetGlade.AddBox(v, c, tr, wc + new Vector3(x, WallH + 0.12f, (float)rng.NextDouble() * 0.3f - 0.15f), new Vector3(0.6f + (float)rng.NextDouble() * 0.5f, 0.3f, 0.7f), Quaternion.Euler(0f, (float)rng.NextDouble() * 30f - 15f, (float)rng.NextDouble() * 10f - 5f), Hex(0x9A4C34));
             }
-            PetArt.Solid(root, "MuralWall", wc + Vector3.up * WallH * 0.5f, new Vector3(WallW, WallH, WallD));
             // ── 灰泥底：褪色的米黃 ──
-            float fz = FaceZ - 0.02f;
-            PetGlade.AddBox(v, c, tr, new Vector3(WallC.x - 0.4f, fy + 1.05f, FaceZ), new Vector3(5.6f, 1.75f, 0.02f), Quaternion.identity, Hex(0xD8C2A0));   // 灰泥前面在 FaceZ-0.01，線畫和圈圈都在它前面
+            float fz = FaceL - 0.02f;
+            PetGlade.AddBox(v, c, tr, new Vector3(-0.4f, fy + 1.05f, FaceL), new Vector3(5.6f, 1.75f, 0.02f), Quaternion.identity, Hex(0xD8C2A0));
             // ── 線畫（褪色）：底下的水波、一座拱橋、兩端各一個長耳朵的人 ──
             var line = Hex(0x6E5646);
             for (int i = 0; i < 26; i++)   // 水波：鋸齒線
             {
                 float x = -3.1f + i * 0.2f, y = 0.32f + ((i % 2 == 0) ? 0f : 0.07f);
                 float x2 = x + 0.2f, y2 = 0.32f + ((i % 2 == 0) ? 0.07f : 0f);
-                Seg(v, c, tr, new Vector3(WallC.x + x, fy + y - 0.12f, fz - 0.025f), new Vector3(WallC.x + x2, fy + y2 - 0.12f, fz - 0.025f), 0.03f, Faded(Hex(0x4A6C9A)));
+                Seg(v, c, tr, new Vector3(x, fy + y - 0.12f, fz - 0.025f), new Vector3(x2, fy + y2 - 0.12f, fz - 0.025f), 0.03f, Faded(Hex(0x4A6C9A)));
             }
-            Vector3 Arch(float t) => new Vector3(WallC.x + Mathf.Lerp(-2.9f, 1.5f, t), fy + 0.45f + Mathf.Sin(t * Mathf.PI) * 0.75f + (t > 0.85f ? (t - 0.85f) * 3.3f : 0f), fz - 0.025f);
+            Vector3 Arch(float t) => new Vector3(Mathf.Lerp(-2.9f, 1.5f, t), fy + 0.45f + Mathf.Sin(t * Mathf.PI) * 0.75f + (t > 0.85f ? (t - 0.85f) * 3.3f : 0f), fz - 0.025f);
             for (int i = 0; i < 18; i++) Seg(v, c, tr, Arch(i / 18f), Arch((i + 1) / 18f), 0.035f, line);
             for (int i = 0; i < 18; i++) Seg(v, c, tr, Arch(i / 18f) + Vector3.down * 0.16f, Arch((i + 1) / 18f) + Vector3.down * 0.16f, 0.025f, line);
-            Figure(v, c, tr, new Vector3(WallC.x - 3.35f, fy + 0.3f, fz - 0.025f), line, 1f);
-            Figure(v, c, tr, new Vector3(WallC.x + 2.35f, fy + 0.3f, fz - 0.025f), line, -1f);
+            Figure(v, c, tr, new Vector3(-3.35f, fy + 0.3f, fz - 0.025f), line, 1f);
+            Figure(v, c, tr, new Vector3(2.35f, fy + 0.3f, fz - 0.025f), line, -1f);
             // ── 圈圈：褪色的目標顏色當提示（外圈＋淡淡的底）──
             for (int i = 0; i < Slots.Length; i++)
             {
-                var sc = SlotWorld(i); float r = SlotR(i);
+                var sc = SlotLocal(i); float r = SlotR(i);
                 var hint = Faded(MixColor(Slots[i].Want));
                 for (int k = 0; k < 20; k++)
                 {
@@ -125,13 +139,11 @@ namespace PetProto
                     Seg(v, c, tr, sc + new Vector3(Mathf.Cos(a0), Mathf.Sin(a0), 0f) * r, sc + new Vector3(Mathf.Cos(a1), Mathf.Sin(a1), 0f) * r, 0.035f, line);
                 }
                 DiskXY(v, c, tr, sc + Vector3.back * 0.005f, r * 0.92f, Hex(0xB8AA98));   // 褪成灰的底
-                // 圈圈邊上還留著一小塊原本的顏色（「看得出原來是什麼色」）
                 if (Slots[i].Want == Mix.Orange)
                 {
                     Chip(v, c, tr, sc, r, 215f, MixColor(Mix.Red));
                     Chip(v, c, tr, sc, r, 325f, MixColor(Mix.Yellow));
                     Chip(v, c, tr, sc, r, 270f, MixColor(Mix.Orange), 0.7f);
-                    // 圈圈旁邊的小圖：大的紅色在下、中的黃色疊在上面
                     var ic0 = sc + new Vector3(r + 0.38f, -0.42f, -0.006f);
                     float rb = PetTrio.Radius(0) * 0.55f, rm = PetTrio.Radius(1) * 0.55f;
                     DiskXY(v, c, tr, ic0, rb, MixColor(Mix.Red));
@@ -140,98 +152,70 @@ namespace PetProto
                 }
                 else Chip(v, c, tr, sc, r, 250f, MixColor(Slots[i].Want));
             }
+            for (int i = 0; i < v.Count; i++) v[i] = ToWorld(v[i]);   // 整面牆轉到河岸邊、畫面朝西
+            PetArt.Solid(root, "MuralWall", ToWorld(wc + Vector3.up * WallH * 0.5f), new Vector3(WallW, WallH, WallD), WallYaw);
 
-            // ── 歌者：站在壁畫西邊，看著壁畫 ──
+            // ── 歌者：站在壁畫北端，朝西南看著走進來的人 ──
             var sp = new Vector3(SingerPos.x, fy, SingerPos.z);
-            PetCozy.Spawn("LongShadowGuard", root, sp, 0.85f, 170f);   // yaw 0 臉朝 +Z；170＝大致朝南，對著鏡頭
+            PetCozy.Spawn("LongShadowGuard", root, sp, 0.85f, 235f);
             PetArt.SolidCylinder(root, "SingerCol", sp, 0.5f, 2.2f);
-            // ── 顏料坑：凹下去的濕泥，旁邊堆著顏料的來源 ──
+            // ── 顏料坑：不規則的一小灘濕顏料，外面一圈被踩濕的深色泥，旁邊是顏料的來源 ──
             foreach (var pit in Pits)
             {
                 var p = new Vector3(pit.P.x, fy, pit.P.z); var col = PetTrio.PigmentColor(pit.Paint);
-                DiskUp(v, c, tr, p + Vector3.up * 0.015f, pit.R + 0.18f, Color.Lerp(col, Hex(0x6A4030), 0.55f), 14, rng);
-                DiskUp(v, c, tr, p + Vector3.up * 0.03f, pit.R, col * 0.92f, 14, rng);
+                DiskUp(v, c, tr, p + Vector3.up * 0.012f, pit.R + 0.28f, Color.Lerp(col, Hex(0x5A3426), 0.72f), 11, rng);
+                DiskUp(v, c, tr, p + Vector3.up * 0.022f, pit.R * 0.95f, Color.Lerp(col, Hex(0x5A3426), 0.35f), 9, rng);
+                DiskUp(v, c, tr, p + new Vector3(0.12f, 0.03f, -0.08f), pit.R * 0.62f, col * 0.95f, 8, rng);
                 Source(v, c, tr, p, pit, rng);
-                for (int k = 0; k < 5; k++)   // 小泥球
+                for (int k = 0; k < 4; k++)   // 濺出來的小點
                 {
                     float a = (float)rng.NextDouble() * Mathf.PI * 2f;
-                    var q = p + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * (pit.R + 0.25f + (float)rng.NextDouble() * 0.2f);
-                    PetGlade.AddBox(v, c, tr, q + Vector3.up * 0.06f, Vector3.one * (0.1f + (float)rng.NextDouble() * 0.08f), Quaternion.Euler(0f, a * 50f, 20f), col);
+                    var q = p + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * (pit.R + 0.35f + (float)rng.NextDouble() * 0.35f);
+                    DiskUp(v, c, tr, q + Vector3.up * 0.018f, 0.08f + (float)rng.NextDouble() * 0.07f, col * 0.9f, 6, rng);
                 }
             }
-            // ── 洗掉顏色的水窪（淺）──
-            DiskUp(v, c, tr, new Vector3(PuddleC.x, fy + 0.012f, PuddleC.z), PuddleR + 0.2f, Hex(0x7A5444), 16, rng);
-            DiskUp(v, c, tr, new Vector3(PuddleC.x, fy + 0.025f, PuddleC.z), PuddleR, Hex(0x8FB6C8), 16, rng);
-
-            // ── 孤岩和四周的地裂（赤土乾裂出來的深溝，掉不下去：邊上有看不見的牆）──
-            var ic = new Vector3(IslandC.x, fy, IslandC.z);
-            const float deep = 2.4f;
-            Wall(v, c, tr, ic, MoatR, 0.02f, -deep, true, rng);          // 外側的崖壁（往內看）
-            Wall(v, c, tr, ic, IslandR, 0.14f, -deep, false, rng);        // 孤岩的側面（往外看）
-            RingFlat(v, c, tr, ic + Vector3.up * -deep, IslandR, MoatR, Hex(0x2A1812));   // 溝底很暗
-            RingFlat(v, c, tr, ic + Vector3.up * 0.03f, MoatR - 0.08f, MoatR + 0.35f, Hex(0x9A4A32), rng);   // 外緣的裂口
-            for (int k = 0; k < 3; k++)   // 孤岩頂：疊起來的扁石
-            {
-                float r = IslandR + 0.05f - k * 0.25f;
-                DiskUp(v, c, tr, ic + Vector3.up * (0.04f + k * 0.035f), r, k % 2 == 0 ? Hex(0xB06A48) : Hex(0x9A5A3E), 18, null, 0.06f);
-            }
-            PetGlade.AddBox(v, c, tr, ic + Vector3.up * 0.25f, new Vector3(0.36f, 0.22f, 0.36f), Quaternion.Euler(0f, 20f, 0f), Hex(0x8A7060));   // 放珠子的小台
-            const int ringN = 22;
-            for (int k = 0; k < ringN; k++)
-            {
-                float a = (k + 0.5f) / ringN * 360f;
-                if (Mathf.Abs(Mathf.DeltaAngle(a, 90f)) < 14f) continue;   // 北邊留給橋
-                var p = ic + Quaternion.Euler(0f, -a, 0f) * Vector3.right * (MoatR + 0.05f);
-                PetArt.Solid(root, "MoatWall", p + Vector3.up * 0.8f, new Vector3(0.25f, 1.6f, 2f * Mathf.PI * MoatR / ringN + 0.1f), -a);
-            }
-            for (int k = 0; k < ringN; k++)   // 孤岩邊上也圍一圈（橋的地方留開）
-            {
-                float a = (k + 0.5f) / ringN * 360f;
-                if (Mathf.Abs(Mathf.DeltaAngle(a, 90f)) < 22f) continue;
-                var p = ic + Quaternion.Euler(0f, -a, 0f) * Vector3.right * (IslandR + 0.02f);
-                PetArt.Solid(root, "IslandEdge", p + Vector3.up * 0.8f, new Vector3(0.2f, 1.6f, 2f * Mathf.PI * IslandR / ringN + 0.08f), -a);
-            }
-            PetArt.Solid(root, "MoatGate", ic + new Vector3(0f, 0.8f, MoatR + 0.05f), new Vector3(1.4f, 1.6f, 0.25f));
+            // ── 洗掉顏色的水窪：山脊腳下滲出來的水，旁邊長著蘆葦 ──
+            DiskUp(v, c, tr, new Vector3(PuddleC.x, fy + 0.012f, PuddleC.z), PuddleR + 0.3f, Hex(0x6A4434), 13, rng);
+            DiskUp(v, c, tr, new Vector3(PuddleC.x, fy + 0.025f, PuddleC.z), PuddleR, Hex(0x6E8E98), 12, rng);
+            Reeds(v, c, tr, new Vector3(PuddleC.x - 0.7f, fy, PuddleC.z + 0.6f), 7, rng);
+            Reeds(v, c, tr, new Vector3(PuddleC.x + 0.5f, fy, PuddleC.z - 0.85f), 4, rng);
             PetGlade.MeshObject(root, "MuralStatic", v, ForceOpaque(c), tr, mat).GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
             v.Clear(); c.Clear(); tr.Clear();
 
-            // ── 會變的部分：每個圈圈的顏色、橋、珠子 ──
+            // ── 會變的部分：每個圈圈的顏色 ──
             for (int i = 0; i < Slots.Length; i++)
             {
-                DiskXY(v, c, tr, SlotWorld(i) + Vector3.back * 0.012f, SlotR(i) * 0.9f, Color.white);
+                DiskXY(v, c, tr, SlotLocal(i) + Vector3.back * 0.012f, SlotR(i) * 0.9f, Color.white);
+                for (int k = 0; k < v.Count; k++) v[k] = ToWorld(v[k]);
                 var go = PetGlade.MeshObject(root, "MuralFill" + i, v, ForceOpaque(c), tr, PetCozy.NewMaterial("MuralFill" + i));
                 go.SetActive(false);
                 v.Clear(); c.Clear(); tr.Clear();
             }
-            // 橋：從島往北跨過水（木板＋兩邊的繩欄），長出來的時候從島那頭往外伸
-            var bridge = new GameObject("MuralBridge").transform; bridge.SetParent(root, false);
-            bridge.position = ic + new Vector3(0f, 0f, IslandR - 0.2f);
-            float len = MoatR - IslandR + 0.7f;
-            for (int k = 0; k < 7; k++)
+        }
+
+        /// <summary>一叢黃花（細莖＋小花頭）。</summary>
+        public static void Flowers(List<Vector3> v, List<Color> c, List<int> tr, Vector3 p, int n, System.Random rng, float spread = 0.45f)
+        {
+            for (int k = 0; k < n; k++)
             {
-                float z = (k + 0.5f) / 7f * len;
-                var col = k % 2 == 0 ? Hex(0xE08A3A) : Hex(0xD06A2C);   // 畫出來的橋：壁畫上的橙色
-                PetGlade.AddBox(v, c, tr, new Vector3(0f, 0.06f + Mathf.Sin(z / len * Mathf.PI) * 0.1f, z), new Vector3(1.1f, 0.07f, len / 7f - 0.04f), Quaternion.identity, col);
+                var q = p + new Vector3((float)rng.NextDouble() * 2f - 1f, 0f, (float)rng.NextDouble() * 2f - 1f) * spread;
+                q.y = PetRedEarth.Height(q.x, q.z);
+                float h = 0.18f + (float)rng.NextDouble() * 0.12f;
+                PetGlade.AddBox(v, c, tr, q + Vector3.up * h * 0.5f, new Vector3(0.025f, h, 0.025f), Quaternion.identity, Hex(0x6E7A30));
+                PetGlade.AddBox(v, c, tr, q + Vector3.up * (h + 0.03f), new Vector3(0.11f, 0.06f, 0.11f), Quaternion.Euler(0f, k * 30f, 0f), k % 4 == 0 ? Hex(0xE8A020) : Hex(0xF2C41E));
             }
-            foreach (var sx in new[] { -0.6f, 0.6f })
+        }
+        /// <summary>水邊的蘆葦。</summary>
+        public static void Reeds(List<Vector3> v, List<Color> c, List<int> tr, Vector3 p, int n, System.Random rng)
+        {
+            for (int k = 0; k < n; k++)
             {
-                for (int k = 0; k <= 3; k++) PetGlade.AddBox(v, c, tr, new Vector3(sx, 0.25f, k / 3f * len), new Vector3(0.07f, 0.45f, 0.07f), Quaternion.identity, Hex(0x7A5A3E));
-                PetGlade.AddBox(v, c, tr, new Vector3(sx, 0.42f, len * 0.5f), new Vector3(0.05f, 0.05f, len + 0.1f), Quaternion.identity, Hex(0xC9A877));
+                var q = p + new Vector3((float)rng.NextDouble() - 0.5f, 0f, (float)rng.NextDouble() - 0.5f) * 0.6f;
+                float h = 0.45f + (float)rng.NextDouble() * 0.35f;
+                var rot = Quaternion.Euler(((float)rng.NextDouble() - 0.5f) * 16f, 0f, ((float)rng.NextDouble() - 0.5f) * 16f);
+                PetGlade.AddBox(v, c, tr, q + rot * (Vector3.up * h * 0.5f), new Vector3(0.03f, h, 0.03f), rot, Color.Lerp(Hex(0x6E8A3A), Hex(0x8E9A4A), (float)rng.NextDouble()));
+                if (k % 2 == 0) PetGlade.AddBox(v, c, tr, q + rot * (Vector3.up * (h + 0.06f)), new Vector3(0.05f, 0.14f, 0.05f), rot, Hex(0x7A5636));
             }
-            PetGlade.MeshObject(bridge, "BridgeMesh", v, ForceOpaque(c), tr, mat);
-            // 溝是真的挖空的：橋面要有碰撞才走得過去（兩邊欄杆也擋一下）
-            var deck = PetArt.Solid(bridge, "BridgeDeck", bridge.position + new Vector3(0f, -0.1f, len * 0.5f), new Vector3(1.1f, 0.3f, len + 0.4f));
-            PetArt.Solid(bridge, "BridgeRailL", bridge.position + new Vector3(-0.62f, 0.4f, len * 0.5f), new Vector3(0.08f, 0.8f, len));
-            PetArt.Solid(bridge, "BridgeRailR", bridge.position + new Vector3(0.62f, 0.4f, len * 0.5f), new Vector3(0.08f, 0.8f, len));
-            v.Clear(); c.Clear(); tr.Clear();
-            bridge.gameObject.SetActive(false);
-            // 珠子：灰灰的（顏色還沒回來）
-            var bead = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            bead.name = "MuralBead"; bead.transform.SetParent(root, false);
-            bead.transform.position = BeadPos; bead.transform.localScale = Vector3.one * 0.18f;
-            Object.DestroyImmediate(bead.GetComponent<Collider>());
-            var bm = PetCozy.NewMaterial("MuralBead");
-            if (bm != null) { bm.SetColor("_Tint", new Color(0.62f, 0.6f, 0.6f)); bead.GetComponent<MeshRenderer>().sharedMaterial = bm; }
         }
 
         /// <summary>顏料是從哪裡來的：紅坑旁邊是挖開的紅土堆、黃坑旁邊是黃花叢、藍坑旁邊是藍色的礦石。</summary>
@@ -347,9 +331,9 @@ namespace PetProto
         // ───────── 遊戲中 ─────────
         public readonly Mix[] Stamped = new Mix[Slots.Length];
         public bool Solved { get; private set; }
+        /// <summary>解完以後，歌者把灰色的珠子交給你（使用者 2026-12-13：獎勵不要放在小島上、不用跨橋）。</summary>
         public bool BeadTaken { get; private set; }
-        private Renderer[] fills; private Transform bridge; private Collider gate; private GameObject bead;
-        private float bridgeT = -1f;
+        private Renderer[] fills;
 
         public static PetMural Attach(Transform map)
         {
@@ -357,9 +341,6 @@ namespace PetProto
             if (r == null) return null;
             var m = new PetMural { fills = new Renderer[Slots.Length] };
             for (int i = 0; i < Slots.Length; i++) { var f = r.Find("MuralFill" + i); if (f != null) m.fills[i] = f.GetComponent<Renderer>(); }
-            m.bridge = r.Find("MuralBridge");
-            var g = r.Find("MoatGate"); if (g != null) m.gate = g.GetComponent<Collider>();
-            var b = r.Find("MuralBead"); if (b != null) m.bead = b.gameObject;
             return m;
         }
 
@@ -389,21 +370,12 @@ namespace PetProto
             if (mix != s.Want) return "顏色好像不對……（再蓋一次可以蓋掉）";
             bool all = true;
             for (int k = 0; k < Slots.Length; k++) all &= Stamped[k] == Slots[k].Want;
-            if (all && !Solved) { Solved = true; bridgeT = 0f; if (bridge != null) bridge.gameObject.SetActive(true); if (gate != null) gate.enabled = false; }
+            if (all) Solved = true;
             return null;
         }
 
-        public void TakeBead() { BeadTaken = true; if (bead != null) bead.SetActive(false); }
+        public void TakeBead() { BeadTaken = true; }
 
-        public void Step(float dt)
-        {
-            if (bridgeT >= 0f && bridgeT < 1f && bridge != null)
-            {
-                bridgeT = Mathf.Min(1f, bridgeT + dt / 1.6f);
-                float k = Mathf.SmoothStep(0f, 1f, bridgeT);
-                bridge.localScale = new Vector3(1f, Mathf.Max(0.05f, k), Mathf.Max(0.02f, k));
-            }
-            if (bead != null && bead.activeSelf) bead.transform.position = BeadPos + Vector3.up * (Mathf.Sin(Time.realtimeSinceStartup * 2f) * 0.04f);
-        }
+        public void Step(float dt) { }
     }
 }
