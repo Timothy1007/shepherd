@@ -83,3 +83,29 @@ unity/[Aa]ssets/[Aa]ddressable[Aa]ssets[Dd]ata/*/*.bin*
 # Temporary auto-generated Android Assets
 unity/[Aa]ssets/[Ss]treamingAssets/aa.meta
 unity/[Aa]ssets/[Ss]treamingAssets/aa/*
+
+# ------------------------------------------------------------
+# Pet companion prototype (separate Unity project, 2026-12-09)
+# ------------------------------------------------------------
+pet-prototype/[Ll]ibrary/
+pet-prototype/[Tt]emp/
+pet-prototype/[Oo]bj/
+pet-prototype/[Bb]uild/
+pet-prototype/[Bb]uilds/
+pet-prototype/[Ll]ogs/
+pet-prototype/[Uu]ser[Ss]ettings/
+pet-prototype/[Mm]emoryCaptures/
+pet-prototype/[Rr]ecordings/
+pet-prototype/.vs/
+pet-prototype/.vscode/
+pet-prototype/.idea/
+pet-prototype/*.csproj
+pet-prototype/*.sln
+pet-prototype/*.user
+pet-prototype/*.apk
+pet-prototype/*.aab
+
+# Blender auto-backups and Python caches
+*.blend1
+__pycache__/
+*.pyc
