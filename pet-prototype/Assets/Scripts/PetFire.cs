@@ -5,11 +5,11 @@ namespace PetProto
 {
     /// <summary>
     /// 傳火（使用者 2026-12-12）：場景裡燒著的火堆（可以吸火）、熄掉的火把（分一份火點亮）、大燈（要好幾份）。
-    /// 灰盒等級的外觀：石圈＋木柴、木柱＋火盆、發光的火焰＋點光源。
+    /// 赤土高原：石圈＋木柴、木柱＋火盆、發光的火焰＋點光源。
     /// </summary>
     public sealed class PetFireSpot
     {
-        /// <summary>Campfire 火堆（吸火）；Torch 火把／長竿燈（照路）；Beacon 烽火石堆（路標，點亮以後變成可以吸火的休息點）；Brazier 火盆；GreatLamp 大燈。</summary>
+        /// <summary>Campfire 火堆（吸火）；Torch 火把（照路）；Beacon 烽火石堆（路標，點亮以後變成可以吸火的休息點）；Brazier 火盆；GreatLamp 大燈。</summary>
         public enum Kind { Campfire, Torch, GreatLamp, Beacon, Brazier }
         public Kind Type;
         public Vector3 Pos;          // 地面上的位置
@@ -40,34 +40,199 @@ namespace PetProto
             // 火焰形狀輕輕晃；照到地上的光幾乎不閃（使用者 2026-12-13：火一閃一閃不穩定）
             float f = 1f + 0.07f * Mathf.Sin(t * 8f + Pos.x) + 0.05f * Mathf.Sin(t * 3.7f + Pos.z);
             float lf = 1f + 0.035f * Mathf.Sin(t * 2.3f + Pos.x);
-            Flame.localScale = new Vector3(FlameScale, FlameScale * 1.5f * f, FlameScale) * grow;
+            Flame.localScale = new Vector3(FlameScale, FlameScale * f, FlameScale) * grow;
             if (Light != null) { Light.intensity = BaseIntensity * lf * grow; Light.range = BaseRange * Mathf.Lerp(0.3f, 1f, grow); }
         }
     }
 
     public static class PetFire
     {
-        static Material flameMat, stoneMat, woodMat, bowlMat, logMat;
+        static Material flameMat;
 
         static void Mats()
         {
             if (flameMat != null) return;
             flameMat = PetArt.Glow("FireFlame", new Color(1f, 0.42f, 0.1f), 1.25f);
-            stoneMat = PetRoom.Mat("FireStone", new Color(0.36f, 0.25f, 0.2f));
-            woodMat = PetRoom.Mat("TorchWood", new Color(0.36f, 0.24f, 0.16f));
-            bowlMat = PetRoom.Mat("TorchBowl", new Color(0.24f, 0.2f, 0.19f));
-            logMat = PetRoom.Mat("FireLog", new Color(0.3f, 0.2f, 0.13f));
+        }
+
+        // Bevelled rings share one vertex-colour batch per hearth.
+        static Material clay, livingFire;
+        static Mesh plume;
+        static void Hearth(Transform root, Vector3 ground, bool beacon, bool tower=false, bool torch=false)
+        {
+            var v = new List<Vector3>();
+            var c = new List<Color>();
+            var tr = new List<int>();
+            Color Tint(int rgb) => new Color32((byte)(rgb>>16),(byte)(rgb>>8),(byte)rgb,255);
+            var rng = new System.Random(137 + Mathf.RoundToInt(ground.x*13));
+            float R() => (float)rng.NextDouble();
+            var up = Vector3.up;
+            Vector3 Rad(float a) => new Vector3(Mathf.Cos(a),0,Mathf.Sin(a));
+            void Block(Vector3 p, float rx, float rz, float h, int rgb, int n=12, float yaw=0, float taper=.88f)
+            {
+                var rot = Quaternion.Euler(0,yaw,0);
+                Vector3 Pt(int i,float y,float r)
+                {
+                    var d=Rad(2*Mathf.PI*i/n);
+                    return ground+p+rot*new Vector3(rx*r*d.x,h*y,rz*r*d.z);
+                }
+                for(int i=0;i<n;i++)
+                {
+                    void Band(float y,float r,float y2,float r2,float shade)
+                    {
+                        int b=v.Count;
+                        v.Add(Pt(i,y,r)); v.Add(Pt(i,y2,r2)); v.Add(Pt(i+1,y2,r2)); v.Add(Pt(i+1,y,r));
+                        Color col=Tint(rgb)*(shade*(.94f+.1f*R())); col.a=1;
+                        for(int k=0;k<4;k++) c.Add(col);
+                        if(r2>0){tr.Add(b);tr.Add(b+1);tr.Add(b+2);}
+                        tr.Add(b);tr.Add(b+2);tr.Add(b+3);
+                    }
+                    Band(0,.79f,.19f,1,.68f);
+                    Band(.19f,1,.78f,taper,.96f);
+                    Band(.78f,taper,1,taper*.81f,1.12f);
+                    Band(1,taper*.81f,1,0,1.04f);
+                }
+            }
+            void Ring(int count,float r,float y,float h,float width,float depth)
+            {
+                int[] colors={0xa95539,0xd28454,0x874337,0xb46949,0xe19d68};
+                for(int i=0;i<count;i++)
+                {
+                    float a=2*Mathf.PI*i/count+y*3;
+                    Block(Rad(a)*(r+.025f*R())+up*y,depth,width,h*(.89f+.2f*R()),colors[rng.Next(colors.Length)],7,-a*Mathf.Rad2Deg+12*R());
+                }
+            }
+            void Pattern(float y0,float radius,float size)
+            {
+                for(int i=0;i<12;i++)
+                {
+                    float a=(i+.5f)*Mathf.PI/6;
+                    PetGlade.AddBox(v,c,tr,ground+Rad(a)*radius+up*y0,new Vector3(.065f,size,size),
+                        Quaternion.Euler(0,-a*Mathf.Rad2Deg,0)*Quaternion.Euler(45,0,0),Tint(0xffcf80));
+                }
+            }
+            if(torch)
+            {
+                Ring(6,.224f,-.12f,.3f,.146f,.135f);
+                Block(-up*.12f,.126f,.126f,2.08f,0x82432b,8,0,.82f);
+                Block(up*.17f,.15f,.15f,.28f,0x512c23,8);
+                Block(up*1.22f,.128f,.128f,.36f,0x20717a,8);
+                for(int i=0;i<3;i++) Block(up*(1.25f+i*.115f),.143f,.143f,.055f,0xf2b265,8);
+                for(int i=0;i<7;i++)
+                {
+                    float a=360f*i/7;
+                    var rot=Quaternion.Euler(0,a,0);
+                    PetGlade.AddBox(v,c,tr,ground+up*1.88f+rot*Vector3.right*.138f,
+                        new Vector3(.102f,.64f+.14f*R(),.13f),rot*Quaternion.Euler(0,0,-14),Tint(i%2==0?0x663328:0x3a2422));
+                }
+                Block(up*1.65f,.204f,.204f,.37f,0xb44b28,10,0,1.29f);
+                for(int j=0;j<4;j++) Block(up*(1.68f+j*.089f),.217f+j*.019f,.217f+j*.019f,.072f,0xfcbd68,10,.0f,1);
+                Block(up*2,.218f,.218f,.19f,0x382428,9);
+            }
+            else if(tower)
+            {
+                Ring(9,.7f,-.13f,.5f,.29f,.24f);
+                Block(-up*.14f,.81f,.81f,.81f,0xa75335);
+                Block(up*.54f,.83f,.83f,.22f,0xffbb6b);
+                Block(up*.71f,.64f,.64f,1.32f,0xb9512c,12,0,.77f);
+                Block(up*1.92f,.51f,.51f,1.94f,0xc56336,12,0,.8f);
+                for(int k=0;k<3;k++)
+                {
+                    float h=1.01f+k*1.17f, r=.65f-k*.085f;
+                    Block(up*h,r,r,.4f,0x22696b,12,0,.98f);
+                    Pattern(h+.2f,r*.96f,.16f);
+                    for(int i=0;i<2;i++) Block(up*(h-.026f+i*.352f),r+.06f,r+.06f,.105f,0xfbc472);
+                }
+                Block(up*3.77f,.55f,.55f,.35f,0x78362b,12,0,1.24f);
+                Block(up*4,.69f,.69f,.62f,0xb84b2b,12,0,1.45f);
+                Block(up*4.46f,1.035f,1.035f,.22f,0xfebb67);
+            }
+            else if(beacon)
+            {
+                Block(-up*.13f,1.09f,1.09f,.77f,0x713b30);
+                Ring(11,.99f,-.14f,.54f,.35f,.32f);
+                Ring(9,.78f,.28f,.43f,.34f,.31f);
+                Block(up*.56f,.89f,.89f,.28f,0xe8a566);
+                Block(up*.76f,.71f,.71f,1.1f,0xa74427,12,0,.72f);
+                Block(up*.87f,.722f,.722f,.09f,0xffcc83);
+                Block(up*1.02f,.68f,.68f,.36f,0x23686b);
+                Pattern(1.2f,.624f,.17f);
+                Block(up*1.39f,.62f,.62f,.09f,0xffcc83);
+                Block(up*1.61f,.61f,.61f,.22f,0x763329);
+                Block(up*1.76f,.57f,.57f,.42f,0xc06539,12,0,1.48f);
+                Block(up*2.08f,.89f,.89f,.15f,0xf5b258);
+            }
+            if(!torch)
+            {
+                float y=tower?4.64f:beacon?2.2f:0;
+                Block(up*(y-.06f),.69f,.69f,.145f,0x42262a);
+                if(!beacon) Ring(10,.61f,-.08f,.32f,.223f,.178f);
+                for(int i=0;i<18;i++)
+                    Block(up*(y+.067f)+Rad(i*2.4f)*(.16f+.32f*R()),.108f,.08f,.1f*R()+.05f,i%3==0?0xde4920:0x51292a,6);
+                for(int i=0;i<5;i++)
+                {
+                    float a=i*72+14;
+                    var q=Quaternion.Euler(0,a,0)*Quaternion.Euler(0,0,-24);
+                    var p=ground+up*(y+.239f)+Quaternion.Euler(0,a,0)*Vector3.right*.27f;
+                    PetGlade.AddBox(v,c,tr,p,new Vector3(.64f,.14f,.17f),q,Tint(0x713321));
+                    PetGlade.AddBox(v,c,tr,p+q*Vector3.right*.325f,new Vector3(.018f,.107f,.13f),q,Tint(0xefab63));
+                    PetGlade.AddBox(v,c,tr,p-q*Vector3.right*.16f,new Vector3(.33f,.158f,.18f),q,Tint(0x341f24));
+                }
+            }
+            if(!clay) clay=PetCozy.NewMaterial("Hearth");
+            PetGlade.MeshObject(root,"Hearth",v,c,tr,clay);
+        }
+        static Mesh Plume()
+        {
+            if(plume) return plume;
+            var v=new List<Vector3>();
+            var uv=new List<Vector2>();
+            var tr=new List<int>();
+            for(int i=0;i<18;i++)
+            {
+                bool spark=i>=7;
+                int n=spark?4:9;
+                int bands=spark?2:6;
+                float a=i*2.4f;
+                var dir=new Vector3(Mathf.Cos(a),0,Mathf.Sin(a));
+                int start=v.Count;
+                for(int j=0;j<=bands;j++)
+                {
+                    float t=(float)j/bands;
+                    float r=spark?.044f*Mathf.Sin(t*Mathf.PI):
+                        (i==0?.46f:.255f)*Mathf.Pow(1-t,.7f)*(.67f+.67f*Mathf.Sin(t*Mathf.PI));
+                    float h=spark?t*.14f:(i==0?1.72f:1.04f+.28f*Mathf.Cos(a))*t;
+                    var p=dir*(i==0?0:spark?.44f:.33f+t*t*.18f)+Vector3.up*h;
+                    for(int k=0;k<n;k++)
+                    {
+                        float b=k*2*Mathf.PI/n;
+                        int m=v.Count,l=start+j*n+(k+1)%n;
+                        v.Add(p+r*new Vector3(Mathf.Cos(b),0,Mathf.Sin(b)));
+                        uv.Add(new Vector2(t,i));
+                        if(j==bands) continue;
+                        tr.Add(m);tr.Add(m+n);tr.Add(l);
+                        tr.Add(l);tr.Add(m+n);tr.Add(l+n);
+                    }
+                }
+            }
+            plume=new Mesh{name="Fire tongues"};
+            plume.SetVertices(v);plume.SetUVs(0,uv);plume.SetTriangles(tr,0);
+            plume.bounds=new Bounds(Vector3.up*1.4f,Vector3.one*5);
+            return plume;
         }
 
         static Material coreMat;
         static Transform MakeFlame(Transform root, Vector3 at, float s, float range, float intensity, PetFireSpot sp)
         {
-            if (coreMat == null) coreMat = PetArt.Glow("FireCore", new Color(1f, 0.78f, 0.3f), 1.8f);
-            var f = PetRoom.Part(root, PrimitiveType.Sphere, at, Vector3.one * s, flameMat).transform;
-            f.name = "Flame";
-            f.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            var inner = PetRoom.Part(f, PrimitiveType.Sphere, new Vector3(0f, -0.1f, 0f), Vector3.one * 0.6f, coreMat);
-            inner.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            if(!livingFire) livingFire=new Material(Resources.Load<Shader>("Cozy/LivingFire"));
+            var f=new GameObject("Flame").transform;
+            f.SetParent(root,false);
+            f.position=at-Vector3.up*s*.38f;
+            f.localScale=Vector3.one*s;
+            f.gameObject.AddComponent<MeshFilter>().sharedMesh=Plume();
+            var renderer=f.gameObject.AddComponent<MeshRenderer>();
+            renderer.sharedMaterial=livingFire;
+            renderer.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
             var lg = new GameObject("FireLight").AddComponent<Light>();
             lg.transform.SetParent(root, false);
             lg.transform.position = at + Vector3.up * 0.3f;
@@ -102,52 +267,21 @@ namespace PetProto
         {
             Mats();
             var sp = new PetFireSpot { Type = PetFireSpot.Kind.Campfire, Pos = ground, FlameAt = ground + Vector3.up * 0.45f };
-            for (int i = 0; i < 9; i++)
-            {
-                float a = i * 40f * Mathf.Deg2Rad;
-                PetRoom.Part(root, PrimitiveType.Sphere, ground + new Vector3(Mathf.Cos(a) * 0.62f, 0.08f, Mathf.Sin(a) * 0.62f), new Vector3(0.3f, 0.2f, 0.26f), stoneMat);
-            }
-            for (int i = 0; i < 3; i++)
-                PetRoom.Part(root, PrimitiveType.Cylinder, ground + Vector3.up * 0.15f, new Vector3(0.12f, 0.4f, 0.12f), logMat, new Vector3(75f, i * 60f, 0f));
-            MakeFlame(root, sp.FlameAt, 0.55f, 9f, 2.2f, sp);
+            Hearth(root, ground, false);
+            MakeFlame(root, sp.FlameAt, .69f, 9f, 2.2f, sp);
             PetArt.SolidCylinder(root, "CampfireCol", ground, 0.55f, 0.4f);
             sp.SetLit(true);
             return sp;
         }
 
-        /// <summary>火把（木柱＋火盆）。長影族的尺寸：比主角高很多。</summary>
-        public static PetFireSpot Torch(Transform root, Vector3 ground, bool lit)
+        public static PetFireSpot Torch(Transform root, Vector3 ground, bool lit, bool roadside=false)
         {
             Mats();
-            const float h = 2.1f;
-            var sp = new PetFireSpot { Type = PetFireSpot.Kind.Torch, Pos = ground, FlameAt = ground + Vector3.up * (h + 0.32f) };
-            PetRoom.Part(root, PrimitiveType.Cylinder, ground + Vector3.up * h * 0.5f, new Vector3(0.13f, h * 0.5f, 0.13f), woodMat);
-            PetRoom.Part(root, PrimitiveType.Cylinder, ground + Vector3.up * (h + 0.08f), new Vector3(0.48f, 0.08f, 0.48f), bowlMat);
-            PetRoom.Part(root, PrimitiveType.Sphere, ground + Vector3.up * (h + 0.14f), new Vector3(0.36f, 0.12f, 0.36f), logMat);   // 盆裡的炭
-            MakeFlame(root, sp.FlameAt, 0.38f, 7f, 1.7f, sp);
-            PetArt.SolidCylinder(root, "TorchCol", ground, 0.14f, h);
-            sp.SetLit(lit);
-            return sp;
-        }
-
-        /// <summary>長竿燈（長影族牧人的燈）：長竿頂上彎出去，吊著一個陶燈。照路用。</summary>
-        public static PetFireSpot PoleLamp(Transform root, Vector3 ground, float yaw, bool lit)
-        {
-            Mats();
-            const float h = 2.9f;
-            var rot = Quaternion.Euler(0f, yaw, 0f);
-            var fwd = rot * Vector3.forward;
-            var potAt = ground + fwd * 0.7f + Vector3.up * 2.05f;
-            var sp = new PetFireSpot { Type = PetFireSpot.Kind.Torch, Pos = ground, FlameAt = potAt + Vector3.up * 0.2f };
-            PetRoom.Part(root, PrimitiveType.Cylinder, ground + Vector3.up * h * 0.5f, new Vector3(0.11f, h * 0.5f, 0.11f), woodMat);
-            PetRoom.Part(root, PrimitiveType.Cylinder, ground + Vector3.up * (h - 0.05f) + fwd * 0.38f, new Vector3(0.08f, 0.4f, 0.08f), woodMat, new Vector3(90f, yaw, 0f));   // 彎出去的頭
-            PetRoom.Part(root, PrimitiveType.Cylinder, ground + fwd * 0.7f + Vector3.up * 2.55f, new Vector3(0.025f, 0.32f, 0.025f), bowlMat);   // 吊繩
-            PetRoom.Part(root, PrimitiveType.Sphere, potAt, new Vector3(0.42f, 0.34f, 0.42f), stoneMat);                                        // 陶燈
-            PetRoom.Part(root, PrimitiveType.Cylinder, potAt + Vector3.up * 0.15f, new Vector3(0.3f, 0.03f, 0.3f), bowlMat);
-            PetRoom.Part(root, PrimitiveType.Sphere, ground + Vector3.up * 0.1f, new Vector3(0.6f, 0.3f, 0.55f), stoneMat);                     // 壓住竿子的石頭
-            MakeFlame(root, sp.FlameAt, 0.26f, 6.5f, 1.6f, sp);
-            PetArt.SolidCylinder(root, "PoleLampCol", ground, 0.22f, h);
-            sp.Reach = 1.8f;
+            var sp = new PetFireSpot { Type=PetFireSpot.Kind.Torch, Pos=ground,
+                FlameAt=ground+Vector3.up*2.25f, Reach=roadside?1.8f:1.5f };
+            Hearth(root, ground, false, torch:true);
+            MakeFlame(root, sp.FlameAt, .445f, 7f, 1.7f, sp);
+            PetArt.SolidCylinder(root, "TorchCol", ground, roadside?.22f:.14f, 2.2f);
             sp.SetLit(lit);
             return sp;
         }
@@ -157,50 +291,21 @@ namespace PetProto
         {
             Mats();
             var sp = new PetFireSpot { Type = PetFireSpot.Kind.Beacon, Pos = ground, FlameAt = ground + Vector3.up * 2.55f };
-            var rng = new System.Random(Mathf.RoundToInt(ground.x * 31f + ground.z * 7f));
-            float[] ringR = { 1.05f, 0.85f, 0.62f, 0.42f }; int[] ringN = { 10, 8, 6, 5 };
-            for (int k = 0; k < 4; k++)
-                for (int i = 0; i < ringN[k]; i++)
-                {
-                    float a = (i + 0.5f * k) * Mathf.PI * 2f / ringN[k];
-                    float s = 0.6f - 0.09f * k + (float)rng.NextDouble() * 0.12f;
-                    PetRoom.Part(root, PrimitiveType.Sphere, ground + new Vector3(Mathf.Cos(a) * ringR[k], 0.24f + k * 0.5f, Mathf.Sin(a) * ringR[k]), new Vector3(s, s * 0.75f, s * 0.9f), stoneMat, new Vector3(0f, (float)rng.NextDouble() * 180f, 0f));
-                }
-            PetRoom.Part(root, PrimitiveType.Cylinder, ground + Vector3.up * 1.0f, new Vector3(1.3f, 1.0f, 1.3f), stoneMat);    // 石堆的芯
-            PetRoom.Part(root, PrimitiveType.Cylinder, ground + Vector3.up * 2.12f, new Vector3(0.95f, 0.1f, 0.95f), bowlMat);   // 頂上的火盆
-            for (int i = 0; i < 4; i++)
-                PetRoom.Part(root, PrimitiveType.Cylinder, ground + Vector3.up * 2.28f, new Vector3(0.1f, 0.32f, 0.1f), logMat, new Vector3(70f, i * 45f, 0f));
-            MakeFlame(root, sp.FlameAt, 0.6f, 13f, 2.4f, sp);
+            Hearth(root, ground, true);
+            MakeFlame(root, sp.FlameAt, .87f, 13f, 2.4f, sp);
             PetArt.SolidCylinder(root, "BeaconCol", ground, 1.1f, 2.2f);
             sp.Reach = 2.1f;
             sp.SetLit(lit);
             return sp;
         }
 
-        /// <summary>火盆（三隻腳的陶盆，矮矮的）。</summary>
-        public static PetFireSpot Brazier(Transform root, Vector3 ground, bool lit)
-        {
-            Mats();
-            var sp = new PetFireSpot { Type = PetFireSpot.Kind.Brazier, Pos = ground, FlameAt = ground + Vector3.up * 1.0f };
-            for (int i = 0; i < 3; i++)
-            {
-                float a = i * 120f * Mathf.Deg2Rad;
-                PetRoom.Part(root, PrimitiveType.Cylinder, ground + new Vector3(Mathf.Cos(a) * 0.3f, 0.3f, Mathf.Sin(a) * 0.3f), new Vector3(0.08f, 0.32f, 0.08f), woodMat, new Vector3(Mathf.Sin(a) * 12f, 0f, -Mathf.Cos(a) * 12f));
-            }
-            PetRoom.Part(root, PrimitiveType.Sphere, ground + Vector3.up * 0.72f, new Vector3(0.85f, 0.42f, 0.85f), stoneMat);   // 陶盆
-            PetRoom.Part(root, PrimitiveType.Cylinder, ground + Vector3.up * 0.86f, new Vector3(0.7f, 0.03f, 0.7f), logMat);
-            MakeFlame(root, sp.FlameAt, 0.4f, 7.5f, 1.8f, sp);
-            PetArt.SolidCylinder(root, "BrazierCol", ground, 0.45f, 1.0f);
-            sp.SetLit(lit);
-            return sp;
-        }
-
-        /// <summary>大燈（聚落中間的燈柱）：火焰在燈柱頂端，要好幾份火才點得亮。燈柱本身在 PetRedEarth 裡。</summary>
         public static PetFireSpot GreatLamp(Transform root, Vector3 ground, float topY, int cost)
         {
             Mats();
-            var sp = new PetFireSpot { Type = PetFireSpot.Kind.GreatLamp, Pos = ground, FlameAt = new Vector3(ground.x, topY + 0.55f, ground.z), Cost = cost };
-            MakeFlame(root, sp.FlameAt, 0.85f, 16f, 2.8f, sp);
+            var sp = new PetFireSpot { Type = PetFireSpot.Kind.GreatLamp, Pos = ground, FlameAt = new Vector3(ground.x, topY + .39f, ground.z), Cost = cost };
+            Hearth(root, ground, true, tower:true);
+            PetArt.SolidCylinder(root, "VillageBeacon", ground, .78f, 4.7f);
+            MakeFlame(root, sp.FlameAt, 1.04f, 16f, 2.8f, sp);
             sp.SetLit(false);
             return sp;
         }

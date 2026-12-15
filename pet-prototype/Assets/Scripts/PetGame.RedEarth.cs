@@ -24,6 +24,66 @@ namespace PetProto
         /// <summary>回工坊的轉場跑完了（這個場景已經收起來）。</summary>
         private bool redEarthGone;
 
+        // Enabled only by the separate cliff study bootstrap.
+        public static bool VistaPreview { get; set; }
+        public bool VistaPlaying { get; private set; }
+        float vistaTime;
+        const float VistaDuration = 8.4f;
+        static readonly Vector3 Lookout = new Vector3(-17.55f,0,6.25f);
+        public void SkipVista()
+        {
+            if (!VistaPlaying) return;
+            if(vistaTime<3.3f)
+            {
+                Player.Teleport(PetRedEarth.OnGround(Lookout,.04f),104);
+                Pet.PopTo(Player.transform.position+new Vector3(-.8f,.35f,-.3f));
+            }
+            vistaTime=VistaDuration;
+            FinishVista();
+            Rig.Snap(); Rig.Follow(0);
+        }
+        void FinishVista()
+        {
+            VistaPlaying=false;
+            Rig.Camera.fieldOfView=22;
+            Rig.Camera.nearClipPlane=1;
+            Fade=0;
+            revealShown=true;
+            Banner("風從河谷吹上來了。",3);
+        }
+
+        // Use world directions during the shot. The gameplay rig keeps following underneath.
+        Vector3 VistaWalk()
+        {
+            var delta=(Player.transform.position.z>8.65f ? new Vector3(-22,0,8.45f) : Lookout)-Player.transform.position;
+            delta.y=0;
+            return Vector3.ClampMagnitude(delta*2.8f,1);
+        }
+        void VistaCamera()
+        {
+            float Ease(float a,float b)=>Mathf.SmoothStep(0,1,Mathf.InverseLerp(a,b,vistaTime));
+            var cam=Rig.Camera;
+            var playPos=cam.transform.position;
+            var playRot=cam.transform.rotation;
+            float arc=Ease(.45f,3.6f), sweep=Ease(2.5f,6.4f), back=Ease(5.9f,VistaDuration);
+            float yaw=39+71*arc+5*sweep;
+            float pitch=26-14*arc+2*sweep;
+            float distance=6.2f+2.95f*arc+1.2f*sweep;
+            float fov=Mathf.Lerp(35,51,arc);
+            float narrow=Mathf.Clamp(1.78f/cam.aspect,1,1.36f);
+            fov*=Mathf.Lerp(1,narrow,arc);
+            var aim=Player.transform.position+Vector3.up*.61f;
+            var rotation=Quaternion.Slerp(Quaternion.Euler(pitch,yaw,0),playRot,back);
+            // Orbit about the party, not a straight chord through the foreground.
+            var focus=Vector3.Lerp(aim,playPos+playRot*Vector3.forward*Rig.Distance,back);
+            var lift=Quaternion.Euler(fov*.23f*arc*(1-back),0,0);
+            var pos=focus+rotation*lift*Vector3.back*Mathf.Lerp(distance,Rig.Distance,back);
+            cam.transform.SetPositionAndRotation(pos,rotation);
+            cam.nearClipPlane=Mathf.Lerp(.16f,1,back);
+            cam.fieldOfView=Mathf.Lerp(fov,22,back);
+            if(vistaTime>=VistaDuration) FinishVista();
+        }
+
         public static PetGame CreateRedEarth(bool useMainCamera)
         {
             var game = new GameObject("PetGame").AddComponent<PetGame>();
@@ -73,13 +133,24 @@ namespace PetProto
             if (mb != null) mouthBlock = mb.GetComponent<Collider>();
             SetupMural();
             SetupFires();   // 傳火：火堆、火把、大燈；身上的火快用光了
+            if (PaintedPreview)
+            {
+                Rig.Pitch = 39f;
+                Rig.Distance = 33f;
+                Rig.MinDistance = 20f;
+                tunW = crawlK = mofuTunK = 0;
+                VistaPlaying=VistaPreview;
+                if (VistaPlaying) Player.Teleport(PetRedEarth.OnGround(new Vector3(-22,0,10.2f),.04f),180);
+                else Player.Teleport(new Vector3(1.2f,.05f,-13.6f),45);
+                Pet.PopTo(Player.transform.position + new Vector3(-.7f,.45f,.4f));
+            }
             SetupRiver();   // 乾河道異域（沒有顏色的河、深溝裡的謎題、修橋）
             var map = transform.Find("Map");
             if (map != null)
                 foreach (var r in map.GetComponentsInChildren<Renderer>(true))
                     if (r.name == "ShelterRoof") shelterRoof = r;
             Rig.Snap(); Rig.Follow(0f);
-            StepTunnel(0f);
+            if(VistaPlaying) VistaCamera(); else StepTunnel(0f);
             Fade = 1f;
             Banner("前面……有光。", 4f);
         }
@@ -99,6 +170,7 @@ namespace PetProto
             // 山洞裡很暗（只有身上的火），走出洞口越來越亮
             float cave = Mathf.SmoothStep(0f, 1f, tunW);
             StepNight(dt, cave); StepFireAnim(dt, input);   // 出洞後慢慢天黑（含洞裡的暗）
+            if(VistaPlaying) return;
             if (!revealShown && (tunW < 0.6f && TunnelS < 0f || TunnelS > PetRedEarth.TunnelMouthS + 1f))
             {
                 revealShown = true;
@@ -143,6 +215,14 @@ namespace PetProto
                     else backT = 0f;
                 }
             }
+            if(VistaPreview && PetPhys.FlatDist(pp,PetRedEarth.Waystone)<1.95f &&
+                Mathf.Abs(pp.y-PetRedEarth.Waystone.y)<1.1f)
+            {
+                Prompt="E 查看路石";
+                promptAt=PetRedEarth.Waystone+Vector3.up*1.55f;
+                if(free && input.Grab)
+                    Banner("石上刻著三道蹄印。順著日出的方向，牠們走向畫滿角獸的岩壁。",6f);
+            }
             StepPaint(dt);
             if (!promptAt.HasValue && !StepRiverActs(input, free) && !StepFireActs(input, free)) StepMuralActs(input, free);
         }
@@ -159,6 +239,14 @@ namespace PetProto
 
         private void DrawRedEarthHud(Camera cam, float W, float H)
         {
+            if (VistaPlaying)
+            {
+                var prior=GUI.color;
+                GUI.color=new Color(1,1,1,.82f);
+                GUI.Label(new Rect(W-148,H-42,140,30),"Space   跳過開場");
+                GUI.color=prior;
+                return;
+            }
             if (IsGreybox) DrawGreyboxExtras(cam, W, H);
             foreach (var p in pops) DrawBubble(cam, p);
             DrawCompass(cam);

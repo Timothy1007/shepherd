@@ -48,6 +48,26 @@ namespace Shepherd.Exploration
         [Tooltip("固定亂數種子（與 Combat Lab 相同的預設值）。")]
         [SerializeField] private int seed = CombatLabScenario.DefaultSeed;
 
+        [Tooltip("可選：戰鬥中第三人稱的玩家模型（牧羊人主角 Tripo 減面版，靜態佔位）。留空則使用 Primitive 佔位。")]
+        [SerializeField] private GameObject playerModel;
+
+        [Tooltip("玩家模型使用的材質。")]
+        [SerializeField] private Material playerModelMaterial;
+
+        /// <summary>主角模型的朝向修正：FBX 匯入後正面已朝 +Z（右手持法杖在 +X），不需旋轉。</summary>
+        public const float PlayerModelYaw = 0f;
+        /// <summary>主角模型提燈的位置（腳底為原點，公尺；由模型頂點量測）。</summary>
+        public static readonly Vector3 PlayerModelLantern = new Vector3(0.3f, 1.57f, 0.3f);
+
+        public GameObject PlayerModel { get { return playerModel; } }
+
+        /// <summary>指定戰鬥中使用的玩家模型（測試、場景產生器使用）；下一次遭遇開始生效。</summary>
+        public void SetPlayerModel(GameObject model, Material material)
+        {
+            playerModel = model;
+            playerModelMaterial = material;
+        }
+
         private bool built;
         private bool playMode;
         private CombatLabScenario scenarioOverride;
@@ -428,6 +448,13 @@ namespace Shepherd.Exploration
             options.OnVictory = RequestReturn;
             options.DefeatLabel = "重新開始 Demo";
             options.OnDefeat = RequestRestart;
+            if (playerModel != null)
+            {
+                options.PlayerModel = playerModel;
+                options.PlayerModelMaterial = playerModelMaterial;
+                options.PlayerModelYaw = PlayerModelYaw;
+                options.PlayerLanternPosition = PlayerModelLantern;
+            }
             arena.Build(playMode, scenario, seed, options);
             arena.BattleEnded += OnBattleEnded;
             ApplyBattleView();

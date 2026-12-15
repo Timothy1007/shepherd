@@ -104,6 +104,10 @@ namespace PetProto
             return game;
         }
 
+        // An optional scene-owned art pass. The standard PetPrototype scene has no subscriber.
+        public static event System.Action<PetGame> LandscapeReady;
+        public static bool PaintedPreview => LandscapeReady != null;
+
         private void Build(bool useMainCamera)
         {
             Vector3 start;
@@ -229,6 +233,7 @@ namespace PetProto
             Rig.Follow(0f);
             Physics.SyncTransforms();
 
+            gameObject.AddComponent<PetInk>().Bind(this);
             if (IsRuins) SetupRuinsLook();
             else if (IsGreybox) SetupGreyboxLook();
             else if (IsRedEarth) SetupRedEarthLook();
@@ -241,13 +246,14 @@ namespace PetProto
                 waveTimer = FirstWaveDelay;
                 Banner("第 1 波 " + FirstWaveDelay.ToString("0") + " 秒後出現：走到石頭旁按 E 撿起來，左鍵丟向滑鼠位置", FirstWaveDelay + 1f);
             }
+            if (IsRedEarth || IsGreybox) LandscapeReady?.Invoke(this);
         }
 
         private void Update()
         {
             if (!Application.isPlaying) return;
             // 滑鼠右鍵：點怪＝毛球去咬；點壓力板＝毛球去站；點空地＝取消。左鍵在 Step 裡（攻擊／丟）。
-            if (Input.GetMouseButtonDown(1) && !Player.Dead && !Won) ClickScreen(Input.mousePosition);
+            if (!VistaPlaying && Input.GetMouseButtonDown(1) && !Player.Dead && !Won) ClickScreen(Input.mousePosition);
             // 開發用（使用者 2026-12-12）：工坊裡按 F5 直接走出去到赤土高原，不用玩完序章
             if (IsRuins && Input.GetKeyDown(KeyCode.F5)) { GoOutside(); return; }
             // 赤土高原再按 F5：整區灰盒（乾河道異域就在裡面）（使用者 2026-12-12）
@@ -314,6 +320,12 @@ namespace PetProto
         public void Step(float dt, PetInput input)
         {
             Clock += dt;
+            if(VistaPlaying)
+            {
+                if(input.Dodge) SkipVista();
+                else vistaTime+=dt;
+                input=default;
+            }
             Rig.ApplyInput(input.Look, input.Zoom);
             bool control = !Player.Dead && !Won;
             var keys = MoveRotation * new Vector3(input.Move.x, 0f, input.Move.y);   // 通道裡（側面視角）換成側面的方向
@@ -349,6 +361,7 @@ namespace PetProto
             }
             if (IsRuins) { if (RuinsLock) move = Vector3.zero; lastMoveWorld = control ? move : Vector3.zero; }
             if (FireActLock) move = Vector3.zero;   // 傳火：吸火／點火的動作中站著不動
+            if(VistaPlaying) move=VistaWalk();
             Player.Step(dt, control ? move : Vector3.zero, control && input.Dodge && !Explore);
             if (IsGlade) StepRealm(dt, input, control);
             if (Locked != null && !Locked.Active) Locked = null;
@@ -397,6 +410,7 @@ namespace PetProto
             // 虛化遮罩全部拿掉（使用者 2026-12-11：不要讓物件消失，樹也一樣）。
             PetMap.SeeThrough(null, Vector3.zero);
             if (!IsRuins) Trio?.Step(dt);
+            if(VistaPlaying) { VistaCamera(); return; }
             StepTunnel(dt);
             if (IsRedEarth) StepMuralCam(dt);   // 站到壁畫前面：鏡頭自動拉近看壁畫
         }

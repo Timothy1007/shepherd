@@ -541,6 +541,93 @@ namespace Shepherd.Exploration.Tests
             Assert.AreEqual(CombatLabScenario.Default().Enemies.Count, arena.EnemyCount);
         }
 
+        // ---------------- 主角模型（Tripo 減面版，靜態佔位） ----------------
+
+        private const string ModelPath = "Assets/Exploration/Art/ShepherdProtagonist/SHP_Protagonist_LOD.fbx";
+        private const string ModelMaterialPath = "Assets/Exploration/Art/ShepherdProtagonist/M_SHP_Protagonist.mat";
+
+        private AnomalyStreetDemo NewDemoWithModel(BattleViewMode view = BattleViewMode.TacticalThirdPerson)
+        {
+            var model = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(ModelPath);
+            var mat = UnityEditor.AssetDatabase.LoadAssetAtPath<Material>(ModelMaterialPath);
+            Assert.IsNotNull(model, "主角模型 FBX");
+            Assert.IsNotNull(mat, "主角模型材質");
+            var go = new GameObject("AnomalyStreetDemoModelTest");
+            roots.Add(go);
+            var d = go.AddComponent<AnomalyStreetDemo>();
+            d.SetPlayerModel(model, mat);
+            d.Build(false);
+            d.BattleView = view;
+            return d;
+        }
+
+        [Test]
+        public void PlayerModel_AssetsAreSetUpForBuiltInPipeline()
+        {
+            var mat = UnityEditor.AssetDatabase.LoadAssetAtPath<Material>(ModelMaterialPath);
+            Assert.AreEqual("Standard", mat.shader.name, "內建渲染管線的 Standard 著色器");
+            Assert.IsNotNull(mat.GetTexture("_MainTex"));
+            Assert.IsNotNull(mat.GetTexture("_BumpMap"));
+            Assert.IsNotNull(mat.GetTexture("_MetallicGlossMap"));
+            var normal = (UnityEditor.TextureImporter)UnityEditor.AssetImporter.GetAtPath(
+                UnityEditor.AssetDatabase.GetAssetPath(mat.GetTexture("_BumpMap")));
+            Assert.AreEqual(UnityEditor.TextureImporterType.NormalMap, normal.textureType);
+            var mi = (UnityEditor.ModelImporter)UnityEditor.AssetImporter.GetAtPath(ModelPath);
+            Assert.AreEqual(UnityEditor.ModelImporterMaterialImportMode.None, mi.materialImportMode, "不另外匯入材質");
+            Assert.AreEqual(UnityEditor.ModelImporterAnimationType.None, mi.animationType, "靜態模型，沒有骨架");
+            var model = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(ModelPath);
+            int tris = model.GetComponentsInChildren<MeshFilter>().Sum(f => f.sharedMesh.triangles.Length / 3);
+            Assert.LessOrEqual(tris, 70000, "佔位用減面版");
+        }
+
+        [Test]
+        public void PlayerModel_ReplacesPrimitiveAvatarInBattle()
+        {
+            var d = NewDemoWithModel();
+            WalkIntoBattle(d);
+            var arena = d.Arena;
+            Assert.IsTrue(arena.UsesPlayerModel);
+            Assert.IsTrue(arena.PlayerAvatarVisible);
+            // 玩家底下還有護盾泡泡（ShieldBubble），只檢查模型本身。
+            var renderers = arena.PlayerRoot.Find("Body").GetComponentsInChildren<Renderer>();
+            Assert.Greater(renderers.Length, 0);
+            Assert.IsTrue(renderers.All(r => r.sharedMaterial.name.StartsWith("M_SHP_Protagonist")), "使用主角材質");
+            Assert.IsNull(arena.PlayerRoot.Find("Body/Torso"), "不再建立 Primitive 人形");
+            Assert.AreEqual(0, arena.PlayerRoot.GetComponentsInChildren<Collider>().Length, "模型不攔截滑鼠點選");
+
+            var b = renderers[0].bounds;
+            foreach (var r in renderers) b.Encapsulate(r.bounds);
+            Assert.AreEqual(1.8f, b.size.y, 0.05f, "身高約 1.8 m");
+            Assert.AreEqual(arena.PlayerRoot.position.y, b.min.y, 0.05f, "腳底貼地");
+
+            // 正面朝向敵群：右手的法杖在前方偏右。
+            var toEnemies = arena.EnemyRoot(arena.Session.Snapshot().Enemies[0].Id).position - arena.PlayerRoot.position;
+            toEnemies.y = 0f;
+            Assert.Greater(Vector3.Dot(arena.PlayerRoot.forward, toEnemies.normalized), 0.6f, "模型面向敵人");
+            var lantern = arena.PlayerRoot.GetComponentsInChildren<Light>().Single();
+            var local = arena.PlayerRoot.InverseTransformPoint(lantern.transform.position);
+            Assert.Greater(local.x, 0.15f, "提燈在右手側");
+            Assert.Greater(local.y, 1.4f, "提燈在法杖上端");
+
+            // 仍在戰術鏡頭畫面內，戰鬥可照常進行。
+            var vp = arena.ArenaCamera.WorldToViewportPoint(b.center);
+            Assert.IsTrue(vp.z > 0f && vp.x > 0.1f && vp.x < 0.9f && vp.y > 0.1f && vp.y < 0.9f);
+            var hand = arena.Session.Snapshot().Hand;
+            arena.Session.AddCard(hand[0].Id);
+            arena.CommitButton.onClick.Invoke();
+            RunUntil(d, x => !x.Arena.IsPlaying, ExploreInput.None);
+            Assert.Greater(arena.Stats.Casts, 0, "施法特效從模型的提燈發出");
+        }
+
+        [Test]
+        public void PlayerModel_HiddenInFirstPersonBattle()
+        {
+            var d = NewDemoWithModel(BattleViewMode.FirstPerson);
+            WalkIntoBattle(d);
+            Assert.IsTrue(d.Arena.UsesPlayerModel);
+            Assert.IsFalse(d.Arena.PlayerAvatarVisible, "第一人稱戰鬥隱藏模型，避免擋住鏡頭");
+        }
+
         // ---------------- 既有 CombatArenaView 的嵌入選項 ----------------
 
         [Test]

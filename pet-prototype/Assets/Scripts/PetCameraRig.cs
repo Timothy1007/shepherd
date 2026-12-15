@@ -21,7 +21,24 @@ namespace PetProto
         /// <summary>箱庭鏡頭：畫面固定看著這個點（整塊小景），只稍微跟著主角（AnchorPull＝跟多少）。</summary>
         public Vector3? Anchor;
         public float AnchorPull = 0.3f;
+        public bool FrameHighland;
         private Vector3 focus;
+
+        // Ease toward the interior before hitting the rim. Leave more of the east vista visible.
+        private Vector3 HighlandFocus(Vector3 target)
+        {
+            float h = Distance * Mathf.Tan(Camera.fieldOfView * Mathf.Deg2Rad * .5f);
+            float w = h * Camera.aspect;
+            float reach = Mathf.Min(w, h * 1.6f);
+            float Push(float gap)
+            {
+                float t = Mathf.Clamp01(1f - gap / Mathf.Max(.1f, reach));
+                return .36f * reach * t * t;
+            }
+            float x = Push(target.x + PetRedEarth.HalfW) - .58f * Push(PetRedEarth.EastEdge - target.x);
+            float z = Push(target.z + PetRedEarth.HalfD - 2f) - Push(PetRedEarth.HalfD - 3f - target.z);
+            return target + Vector3.ClampMagnitude(new Vector3(x, 0, z), Mathf.Min(w * .46f, h * .55f));
+        }
         private bool snapped;
 
         /// <summary>小區域的「模型」鏡頭：斜 45 度、窄視角、遠距離。</summary>
@@ -45,6 +62,7 @@ namespace PetProto
         {
             if (Camera == null || Target == null) return;
             var want = Target.position + Vector3.up * LookHeight;
+            if (FrameHighland && !Anchor.HasValue) want = HighlandFocus(want);
             if (Anchor.HasValue) want = Vector3.Lerp(Anchor.Value, want, AnchorPull);
             focus = snapped ? Vector3.Lerp(focus, want, 1f - Mathf.Exp(-FollowSharpness * dt)) : want;
             snapped = true;

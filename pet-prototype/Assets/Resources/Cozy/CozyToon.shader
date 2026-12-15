@@ -62,6 +62,7 @@ Shader "PetProto/CozyToon"
             HLSLPROGRAM
             #pragma vertex vert
             #pragma fragment frag
+            #pragma multi_compile_local _ SINGER_WEAVE
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
             #pragma multi_compile _ _ADDITIONAL_LIGHTS_VERTEX _ADDITIONAL_LIGHTS
             #pragma multi_compile _ _FORWARD_PLUS
@@ -71,7 +72,12 @@ Shader "PetProto/CozyToon"
             #pragma multi_compile_fog
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
 
-            struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; half4 color : COLOR; };
+            struct Attributes {
+                float4 positionOS : POSITION; float3 normalOS : NORMAL; half4 color : COLOR;
+                #if defined(SINGER_WEAVE)
+                    float2 loom : TEXCOORD1;
+                #endif
+            };
             struct Varyings
             {
                 float4 positionCS : SV_POSITION;
@@ -79,6 +85,9 @@ Shader "PetProto/CozyToon"
                 float3 normalWS : TEXCOORD1;
                 half4 color : COLOR;
                 half fog : TEXCOORD2;
+                #if defined(SINGER_WEAVE)
+                    float2 loom : TEXCOORD3;
+                #endif
             };
 
             Varyings vert(Attributes v)
@@ -90,6 +99,9 @@ Shader "PetProto/CozyToon"
                 o.normalWS = TransformObjectToWorldNormal(v.normalOS);
                 o.color = half4(SRGBToLinear(v.color.rgb), v.color.a);
                 o.fog = ComputeFogFactor(o.positionCS.z);
+                #if defined(SINGER_WEAVE)
+                    o.loom = v.loom;
+                #endif
                 return o;
             }
 
@@ -99,6 +111,32 @@ Shader "PetProto/CozyToon"
                 PetRealmClip(i.positionWS, i.positionCS, _Realm);
                 half vm = PetVoidMask(i.positionWS) * (1 - _VoidImmune);
                 half3 albedo = PetVoidDesat(i.color.rgb * _Tint.rgb, vm);
+                #if defined(SINGER_WEAVE)
+                    // Fade thread-scale detail before it aliases at gameplay distance.
+                    float t = i.loom.x;
+                    float u = frac(i.loom.y * .1 + .00001) * 10;
+                    float2 threadUV = float2(t * 96, u * 19);
+                    float2 fade = saturate(1.0 - 2.0 * fwidth(threadUV));
+                    float2 grain = sin(threadUV * 6.283185 + sin(threadUV.yx * .17));
+                    float motif = t * 10;
+                    float aa = clamp(fwidth(motif) + fwidth(u), .025, .36);
+                    float diamond = abs(frac(motif) - .5) + abs(u - .5);
+                    float stripe = 1 - smoothstep(.068, .068 + aa, abs(diamond - .35));
+                    float stitch = abs(abs(u - .5) - .413);
+                    if (t > 0)
+                    {
+                        albedo *= 1 + dot(grain * fade, float2(.085,.13)) +
+                            .052 * sin(u*42 + 2*sin(t*16)) + .04*cos(t*59 + u*26);
+                        if (u <= 1 && t > .13)
+                        {
+                            half3 yarn = frac(motif*.5) < .5 ? half3(.43,.068,.019) : half3(.036,.19,.17);
+                            half3 band = lerp(half3(.82,.355,.064), yarn, stripe);
+                            band += half3(.17,.13,.05) * (1-smoothstep(.014,.014+aa*.45,stitch))
+                                    * (.66+.34*cos(motif*31.416));
+                            albedo = lerp(albedo,PetVoidDesat(band,vm),.82*saturate(1-aa*2.2));
+                        }
+                    }
+                #endif
                 float3 n = normalize(i.normalWS);
                 float3 v = normalize(GetWorldSpaceViewDir(i.positionWS));
 

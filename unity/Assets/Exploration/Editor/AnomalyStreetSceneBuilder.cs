@@ -34,7 +34,21 @@ namespace Shepherd.Exploration.Editor
             Directory.CreateDirectory(Path.GetDirectoryName(ScenePath));
             AssetDatabase.Refresh();
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
-            new GameObject("AnomalyStreetDemo").AddComponent<AnomalyStreetDemo>();
+            var demo = new GameObject("AnomalyStreetDemo").AddComponent<AnomalyStreetDemo>();
+            // 戰鬥中的第三人稱玩家：牧羊人主角模型（靜態佔位）；找不到資產時沿用 Primitive。
+            GameObject model;
+            Material material;
+            if (ShepherdModelImport.Setup(out model, out material))
+            {
+                var so = new SerializedObject(demo);
+                so.FindProperty("playerModel").objectReferenceValue = model;
+                so.FindProperty("playerModelMaterial").objectReferenceValue = material;
+                so.ApplyModifiedPropertiesWithoutUndo();
+            }
+            else
+            {
+                Debug.LogWarning("[AnomalyStreetDemo] 找不到主角模型，戰鬥使用 Primitive 佔位");
+            }
             if (!EditorSceneManager.SaveScene(scene, ScenePath))
                 throw new IOException("無法儲存場景 " + ScenePath);
             AssetDatabase.SaveAssets();

@@ -265,7 +265,7 @@ namespace PetProto
             float back = BackOffset + Mathf.Clamp01(playerFlatVel.magnitude / PetPlayer.WalkSpeed) * 0.6f;
             float sideOff = Retreating ? 0.8f : SideOffset;
             var slot = p.position + right * (sideOff * side) - fwd * back;
-            if (idleTime > IdleWanderAfter && !Retreating)
+            if (idleTime > IdleWanderAfter && !Retreating && !(Game && Game.VistaPlaying))
             {
                 // 閒著：在玩家附近晃。
                 wanderTimer -= dt;

@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="610" viewBox="0 0 1040 610">
+<rect width="1040" height="610" fill="#302324"/>
+<style>text{font:16px 'Microsoft JhengHei',sans-serif;fill:#ffe7bf}.title{font-size:23px;font-weight:bold}.label{fill:#432824;font-weight:bold}</style>
+<text x="32" y="42" class="title">壁畫谷　／　構圖與動線</text><text x="830" y="40">北 ↑　俯視示意圖</text>
+<g transform="translate(32 68)">
+<rect width="475" height="450" rx="14" fill="#dfab78"/>
+<g transform="translate(0 54)">
+<path d="M359 0 Q404 105 350 199 T362 396" fill="none" stroke="#548e88" stroke-width="65"/>
+<path d="M34 300 L38 110 Q42 55 122 60 L275 65" stroke="#994c36" stroke-width="65" fill="none"/>
+<path d="M120 115 H283" stroke="#77382b" stroke-width="24"/>
+<text x="182" y="121">壁畫</text><text x="342" y="179">河道</text>
+<circle cx="83" cy="215" r="17" fill="#b72f24" stroke="#fff0ce" stroke-width="2"/><text x="83" y="221" text-anchor="middle" style="fill:white">紅</text><circle cx="221" cy="284" r="17" fill="#ffce35" stroke="#fff0ce" stroke-width="2"/><text x="221" y="290" text-anchor="middle" style="fill:#593822">黃</text><circle cx="274" cy="205" r="17" fill="#3258a0" stroke="#fff0ce" stroke-width="2"/><text x="274" y="211" text-anchor="middle" style="fill:white">藍</text>
+<g fill="#697444" stroke="#494d32" stroke-width="2"><circle cx="53" cy="140" r="24"/><circle cx="436" cy="67" r="24"/><circle cx="433" cy="309" r="24"/></g>
+<text x="110" y="369" class="label">河在右側，壁畫正對鏡頭</text></g>
+<text x="18" y="33" class="label">01　獨立試景構圖</text></g><g transform="translate(532 68)">
+<rect width="475" height="450" rx="14" fill="#dfab78"/>
+<g transform="translate(0 54)">
+<path d="M367 0 L341 72 L386 252 L357 396" fill="none" stroke="#947661" stroke-width="62"/>
+<path d="M100 0 L206 0 L285 7 L440 0" fill="none" stroke="#f6cd94" stroke-width="18"/>
+<path d="M65 101 L55 198 L62 288 L53 396" fill="none" stroke="#974f38" stroke-linecap="round" stroke-width="67"/>
+<path d="M194 12 Q142 98 186 164 T214 284" fill="none" stroke="#fff2ca" stroke-width="8" stroke-dasharray="12 7"/>
+<path d="M269 126 V256" stroke="#733727" stroke-width="25"/>
+<text x="212" y="197" class="label">壁畫</text><text x="169" y="55" class="label">北入口 ↓</text>
+<text x="347" y="177">乾河道</text>
+<circle cx="144" cy="169" r="17" fill="#b72f24" stroke="#fff0ce" stroke-width="2"/><text x="144" y="175" text-anchor="middle" style="fill:white">紅</text><circle cx="141" cy="259" r="17" fill="#ffce35" stroke="#fff0ce" stroke-width="2"/><text x="141" y="265" text-anchor="middle" style="fill:#593822">黃</text><circle cx="231" cy="274" r="17" fill="#3258a0" stroke="#fff0ce" stroke-width="2"/><text x="231" y="280" text-anchor="middle" style="fill:white">藍</text><circle cx="130" cy="220" r="17" fill="#558f99" stroke="#fff0ce" stroke-width="2"/><text x="130" y="226" text-anchor="middle" style="fill:white">水</text><circle cx="238" cy="94" r="17" fill="#65364c" stroke="#fff0ce" stroke-width="2"/><text x="238" y="100" text-anchor="middle" style="fill:white">歌</text>
+<g fill="#697444" stroke="#494d32" stroke-width="2"><circle cx="98" cy="131" r="24"/><circle cx="294" cy="282" r="24"/><circle cx="99" cy="310" r="24"/></g>
+<text x="110" y="369" class="label">保留互動座標，沿谷緣補景</text></g>
+<text x="18" y="33" class="label">02　正式地圖整合提案</text></g>
+<text x="35" y="555">綠圈為樹冠示意　／　水＝洗色水窪　／　歌＝歌者　／　虛線為建議進谷路線</text>
+<text x="35" y="584">正式版維持西向壁畫與三個顏料坑，河道依復色進度呈現。兩圖比例不同。</text></svg>

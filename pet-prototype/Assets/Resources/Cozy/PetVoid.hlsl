@@ -158,4 +158,37 @@ float3 PetWind(float3 ws, float h, float amount)
     return float3(s, 0, s * 0.45) * (h * h) * amount * gust * calm;
 }
 
+// D2 meshes only. Unmarked geometry, including the other scenes, stays fixed.
+float3 _D2Walker;
+float _D2Clock;
+float3 D2Position(float3 ws,float4 tag)
+{
+    if(tag.w<70.9 || tag.w>73.1)return ws;
+    float t=_D2Clock;
+    float2 axis=float2(.91,.41);
+    float x=dot(tag.xy,axis);
+    float gust=smoothstep(-.6,.9,sin(t*.83-x*.46)+.35*sin(t*1.32-x*.7+tag.y*.31));
+    if(tag.w>72.5){
+        float life=frac(t*(.13+.07*tag.z)+tag.z*19);
+        float scale=smoothstep(0,.14,life)*(1-smoothstep(.66,1,life));
+        ws.xz=tag.xy+(ws.xz-tag.xy)*scale+axis*(life-.5)*3.6;
+        ws.y+=.26*sin(life*4.7)+.07*sin(t*2+tag.z*15);
+        return ws;
+    }
+    if(tag.z<=0)return ws;
+    float weight=tag.z;
+    if(_PetVoidSegR>.01) weight*=1-PetVoidMask(float3(tag.x,ws.y,tag.y));
+    float wave=sin(t*2.1-x*.94+ws.z*.33);
+    if(tag.w>71.5){
+        ws.xz+=axis*weight*(.095*gust+.045*wave+.018*sin(t*3+ws.x*2));
+        ws.y+=.026*weight*wave;
+    }else{
+        float2 delta=tag.xy-_D2Walker.xz;
+        float press=(1-smoothstep(.13,.72,length(delta)))*(1-smoothstep(.55,1.3,abs(ws.y-_D2Walker.y)));
+        ws.xz+=weight*(axis*(.018+.11*gust+.029*wave)+delta/max(.12,length(delta))*.16*press);
+        ws.y-=weight*(.026*gust+.105*press);
+    }
+    return ws;
+}
+
 #endif

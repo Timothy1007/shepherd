@@ -125,6 +125,8 @@ namespace Shepherd.Exploration.Tests
             input.Hold = ExploreInput.None;
 
             var arena = demo.Arena;
+            Assert.IsNotNull(demo.PlayerModel, "場景已指定主角模型");
+            Assert.IsTrue(arena.UsesPlayerModel, "戰鬥中的第三人稱玩家使用主角模型");
             Assert.IsTrue(arena.HudVisible);
             Assert.IsTrue(arena.ArenaCamera.enabled);
             Assert.IsFalse(demo.ExploreCamera.enabled);

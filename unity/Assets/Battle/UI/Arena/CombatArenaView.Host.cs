@@ -29,6 +29,18 @@ namespace Shepherd.Battle.UI.Arena
         public string DefeatLabel;
         public Action OnDefeat;
 
+        /// <summary>
+        /// 可選：以外部 3D 模型（例如 FBX）取代 Primitive 拼成的玩家佔位。null＝沿用 Primitive。
+        /// 模型原點應在腳底中心、單位為公尺；只做靜態佔位（沒有骨架動畫）。
+        /// </summary>
+        public GameObject PlayerModel;
+        /// <summary>可選：套用到玩家模型所有子網格的材質（null＝沿用模型匯入的材質）。</summary>
+        public Material PlayerModelMaterial;
+        /// <summary>玩家模型繞 Y 軸的修正角度，讓模型正面朝向戰鬥中的玩家前方。</summary>
+        public float PlayerModelYaw;
+        /// <summary>玩家模型上提燈的位置（相對於玩家腳底、已套用修正角度），施法彈道與提燈光源從這裡發出。</summary>
+        public Vector3 PlayerLanternPosition = new Vector3(0.55f, 2.45f, 0.1f);
+
         /// <summary>CombatLab3D 單獨場景使用的預設值。</summary>
         public static ArenaHostOptions Standalone() { return new ArenaHostOptions(); }
 
@@ -121,6 +133,33 @@ namespace Shepherd.Battle.UI.Arena
                 if (playerRenderers == null) return;
                 foreach (var r in playerRenderers) if (r != null) r.enabled = value;
             }
+        }
+
+        /// <summary>玩家是否使用外部模型（而非 Primitive 佔位）。</summary>
+        public bool UsesPlayerModel { get; private set; }
+
+        /// <summary>以外部模型建立玩家（結構與 ArenaArt.BuildPlayer 相同：Player／Body／提燈光源）。</summary>
+        private Transform BuildModelPlayer(Transform parent, Vector3 pos, out Renderer[] bodyRenderers, out Light lanternLight)
+        {
+            var root = ArenaArt.Group("Player", parent, pos);
+            var body = ArenaArt.Group("Body", root, Vector3.zero);
+            var model = Instantiate(host.PlayerModel, body, false);
+            model.name = host.PlayerModel.name;
+            model.transform.localPosition = Vector3.zero;
+            model.transform.localRotation = Quaternion.Euler(0f, host.PlayerModelYaw, 0f);
+            foreach (var c in model.GetComponentsInChildren<Collider>(true)) ArenaArt.Kill(c);
+            bodyRenderers = model.GetComponentsInChildren<Renderer>(true);
+            foreach (var r in bodyRenderers)
+            {
+                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
+                if (host.PlayerModelMaterial == null) continue;
+                var mats = new Material[r.sharedMaterials.Length];
+                for (int i = 0; i < mats.Length; i++) mats[i] = host.PlayerModelMaterial;
+                r.sharedMaterials = mats;
+            }
+            lanternLight = ArenaArt.PointLight(body, host.PlayerLanternPosition, ArenaArt.LampWarm, 4.5f, 1.2f, false);
+            UsesPlayerModel = true;
+            return root;
         }
 
         private void OnBannerButton()

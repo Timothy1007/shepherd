@@ -13,7 +13,7 @@ namespace PetProto
         public IReadOnlyList<PetFireSpot> Fires => fires;
         private bool toldAbsorb, toldGive, toldLamp, toldLow, toldBeacon;
         public const float BeaconX = -5.5f, BeaconZ = -0.8f;
-        public const float BankFireX = 5.6f, BankFireZ = -1.2f;
+
         private float nightK, lowT = -1f;
         public float NightK => nightK;
         private const float NightMax = 0.6f;
@@ -26,12 +26,12 @@ namespace PetProto
             if (map == null) return;
             Vector3 G(float x, float z) => PetRedEarth.OnGround(new Vector3(x, 0f, z));
             // 使用者 2026-12-13：點火的東西要多樣、不要太密（一段路 2～3 個，種類不一樣），每一次點火都是一個選擇
-            fires.Add(PetFire.Campfire(map, G(-19.5f, 7.0f)));                    // 0 洞口外：守群者留下的火堆（第一次學吸火）
-            fires.Add(PetFire.PoleLamp(map, G(-16.2f, 1.0f), 200f, false));        // 1 長竿燈：第一次學點火（照路）
+            fires.Add(PetFire.Campfire(map, VistaPreview ? G(-22.2f, 6.15f) : G(-19.5f, 7.0f)));                    // 0 洞口外：守群者留下的火堆（第一次學吸火）
+            fires.Add(PetFire.Torch(map, VistaPreview ? G(-19.3f,-4.3f) : G(-16.2f, 1.0f), false, true));        // 1 火把：第一次學點火（照路）
             fires.Add(PetFire.Beacon(map, G(BeaconX, BeaconZ), false));            // 2 半路的烽火石堆：路標，點亮以後可以回來吸火
-            fires.Add(PetFire.Brazier(map, G(-0.8f, -6.4f), false));               // 3 壁畫谷北邊入口的火盆
-            fires.Add(PetFire.Campfire(map, G(BankFireX, BankFireZ)));             // 4 河岸上的火堆：下河道之前先吸滿（使用者 2026-12-13）
-            fires.Add(PetFire.PoleLamp(map, G(12.0f, 5.8f), 20f, false));          // 5 聚落門口的長竿燈
+            fires.Add(PetFire.Torch(map, G(-2.31f, -9.08f), false, true));               // 3 歌者左側火把
+            fires.Add(PetFire.Campfire(map, PetRedEarth.OnGround(PetMural.Hearth)));             // 4 壁畫谷三色坑之間
+            fires.Add(PetFire.Torch(map, G(12.85f, 6.2f), false, true));          // 5 聚落門口的火把
             fires.Add(PetFire.Campfire(map, G(17.8f, 7.4f)));                     // 6 聚落裡的爐火（可以再吸）
             var lamp = PetRedEarth.OnGround(PetRedEarth.VillageC + new Vector3(0.6f, 0f, -4.6f));
             fires.Add(PetFire.GreatLamp(map, lamp, lamp.y + 4.7f, 3));             // 大燈
@@ -41,7 +41,7 @@ namespace PetProto
         /// <summary>天色：出洞後變成比較暗的傍晚（固定，不會再越來越黑）（劇情控制，不是即時晝夜）。cave＝在洞裡的暗。</summary>
         private void StepNight(float dt, float cave)
         {
-            if (revealShown && tunW < 0.5f) nightK = Mathf.MoveTowards(nightK, NightMax, dt / 5f);   // 出洞後變暗一點就停（使用者 2026-12-12：不要越走越黑）
+            if (!PaintedPreview && revealShown && tunW < 0.5f) nightK = Mathf.MoveTowards(nightK, NightMax, dt / 5f);   // 出洞後變暗一點就停（使用者 2026-12-12：不要越走越黑）
             float n = Mathf.SmoothStep(0f, 1f, nightK);
             var dark = new Color(0.05f, 0.04f, 0.05f);
             if (sunLight != null)
@@ -62,7 +62,7 @@ namespace PetProto
                 float was = lowT; lowT += dt;
                 // 出洞後火用完了：慢慢暗下來，只剩一點火星（之後在火堆吸回來）
                 if (was < 1.5f && lowT >= 1.5f && Trio != null) { for (int i = 0; i < 3; i++) Trio.SetFire(i, 0); Trio.LightRangeScale = 2.2f; }
-                if (lowT > 6.5f) { toldLow = true; Banner("身上的火……快熄了。那邊好像有火光。", 6f); }
+                if (lowT > (VistaPreview ? 2.25f : 6.5f)) { toldLow = true; Banner("身上的火……快熄了。那邊好像有火光。", 6f); }
             }
             foreach (var f in fires) f.Step(Clock, dt);
         }

@@ -1,0 +1,19 @@
+sc=bpy.context.scene
+sc.render.engine='BLENDER_WORKBENCH'
+sc.display.shading.color_type='VERTEX'
+sc.display.shading.light='STUDIO'
+sc.display.shading.show_cavity=True
+sc.render.resolution_x=640
+sc.render.resolution_y=480
+sc.render.resolution_percentage=100
+cam=bpy.data.objects.new('Preview',bpy.data.cameras.new('Cam'))
+sc.collection.objects.link(cam)
+sc.camera=cam
+cam.data.type='ORTHO'
+cam.data.ortho_scale=4.15
+for i,d in enumerate([(0,-1,0),(.9,-.42,.14),(0,-.85,.53)]):
+    target=Vector((-.92,0,1.24))
+    cam.location=target+Vector(d)*6
+    cam.rotation_euler=(target-cam.location).to_track_quat('-Z','Y').to_euler()
+    sc.render.filepath=str(base.parents[2]/'pet-prototype/Logs'/('cloth%d.png'%i))
+    bpy.ops.render.render(write_still=True)

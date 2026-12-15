@@ -151,7 +151,9 @@ namespace Shepherd.Battle.UI.Arena
             floatingHome.Clear();
             foreach (var s in floatingShards) floatingHome.Add(s.localPosition);
 
-            player = ArenaArt.BuildPlayer(world, PlayerPosition, out playerRenderers, out lantern);
+            player = host.PlayerModel != null
+                ? BuildModelPlayer(world, PlayerPosition, out playerRenderers, out lantern)
+                : ArenaArt.BuildPlayer(world, PlayerPosition, out playerRenderers, out lantern);
             player.localRotation = PlayerLocalRotation;
 
             shieldMat = ArenaArt.FadeMat(new Color(0.35f, 0.65f, 1f, 0f), new Color(0.2f, 0.45f, 1f) * 0.35f);

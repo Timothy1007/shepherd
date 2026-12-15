@@ -56,8 +56,12 @@ namespace Shepherd.Exploration.Editor
             try
             {
                 // ---- 標準情境（現有 Combat Lab 數值） ----
+                GameObject model;
+                Material modelMat;
+                ShepherdModelImport.Setup(out model, out modelMat);
                 root = new GameObject("AnomalyStreetCaptureRoot");
                 demo = root.AddComponent<AnomalyStreetDemo>();
+                demo.SetPlayerModel(model, modelMat);
                 demo.Build(false);
                 demo.ApplyAtmosphere();
                 var p = demo.Player;
@@ -89,6 +93,14 @@ namespace Shepherd.Exploration.Editor
                 s.AddCard(hand[1].Id);
                 Advance(demo, 0.3f);
                 Shot(demo, rt, prefix + "5_battle.png");
+                // 主角模型近照（只為檢查模型；之後恢復戰術鏡頭）。
+                var pp = Shepherd.Battle.UI.Arena.CombatArenaView.PlayerPosition;
+                demo.Arena.HudVisible = false;
+                demo.Arena.SetCameraPose(pp + new Vector3(0.9f, 1.45f, 3.2f), pp + new Vector3(0f, 1.05f, 0f), 40f);
+                Shot(demo, rt, prefix + "5b_model_front.png");
+                demo.Arena.SetCameraPose(Shepherd.Battle.UI.Arena.CombatArenaView.CameraPosition,
+                    Shepherd.Battle.UI.Arena.CombatArenaView.CameraLookAt, Shepherd.Battle.UI.Arena.CombatArenaView.DefaultFieldOfView);
+                demo.Arena.HudVisible = true;
                 demo.Arena.CommitButton.onClick.Invoke();
                 Advance(demo, 1.6f);
                 Shot(demo, rt, prefix + "6_cast.png");
@@ -112,6 +124,7 @@ namespace Shepherd.Exploration.Editor
                 scenario.Enemies.Add(new EnemyState { Id = 2, Name = "E2 失序體・乙", Value = 1, Corrections = 1, AttackPattern = new[] { 6 } });
                 root = new GameObject("AnomalyStreetCaptureRoot");
                 demo = root.AddComponent<AnomalyStreetDemo>();
+                demo.SetPlayerModel(model, modelMat);
                 demo.Build(false, scenario, 1);
                 demo.ApplyAtmosphere();
                 demo.Player.Teleport(new Vector3(0.2f, 0.05f, 4f), 0f);

@@ -1,6 +1,6 @@
 # 寵物原型（pet-prototype）導覽
 
-> 給第一次看這個專案的人（或 AI）。最後更新：2026-12-13，分支 `design/cozy-lantern-world`。
+> 給第一次看這個專案的人（或 AI）。最後更新：2026-12-14，分支 `design/cozy-lantern-world`。
 > repo 裡還有另一個 Unity 專案 `unity/`（《牧羊人》Case01、戰鬥、異常街道），**跟這個原型無關**，目前暫停。
 
 ## 這是什麼
@@ -17,6 +17,14 @@
 2. 用 Unity Hub 開啟 `pet-prototype/` 資料夾。
 3. 開 `Assets/Scenes/PetPrototype.unity`，按 Play。場景是程式自己蓋出來的，場景檔幾乎是空的。
 
+### 手繪大世界 D 版（獨立遊玩預覽）
+
+在 Unity 停止播放後，選 **PetProto → 手繪大世界 D 版 → 從壁畫谷開始遊玩**。也可以開 `Assets/RedEarthStudy/PaintedWorld.unity` 按 Play。普通入口仍為 `Assets/Scenes/PetPrototype.unity`。
+
+以赤土高原的角色、地形和互動為基礎，沿用獨立試景的砂岩、樹冠、花草、壁畫與筆觸。為了比對日景，預覽固定白天、調整下游河灣並先顯示碧水。這層水景不會替玩家解開上游謎題。預覽用於美術評估，正式關卡的通行與河道進度請由普通入口測試。
+
+三顆球集合時可按 F1 回壁畫谷、F2 到主路、F3 到聚落、F4 到洞口。F5 進入整區規模測試，套用手繪地表與部分景物，保留部分灰盒設施。要回可玩高原，停止後重新播放這個場景。
+
 ### 操作
 
 | 按鍵 | 作用 |
@@ -30,6 +38,7 @@
 | 滾輪 | 鏡頭拉遠拉近 |
 | R | 重來 |
 | F5 | 測試用：工坊裡按＝直接跳到赤土高原；赤土高原裡按＝切到整區灰盒 |
+| F6／F7／F8 | 全遊戲描邊切換，以下用陶匠工坊示範　[原版](../docs/images/pet-prototype/workshop-ink-0.png)／[淡描邊（預設）](../docs/images/pet-prototype/workshop-ink-1.png)／[較深描邊](../docs/images/pet-prototype/workshop-ink-2.png) |
 
 ## 遊戲流程（目前做到哪裡）
 
@@ -50,7 +59,7 @@
 | | |
 |---|---|
 | ![工坊](../docs/images/pet-prototype/01_workshop.png) 序章：陶匠工坊 | ![火球](../docs/images/pet-prototype/02_fireball.png) 吐火球點燈 |
-| ![壁畫谷](../docs/images/pet-prototype/03_mural_valley.png) 壁畫谷：右邊是壁畫，紅、黃、藍顏料坑散在谷裡 | ![河道](../docs/images/pet-prototype/04_river_restored.png) 乾河道修好以後 |
+| ![壁畫谷](../docs/images/pet-prototype/valley-playable.png) 壁畫谷。壁畫朝向鏡頭，左紅、下黃、右藍，右側有洗色水窪 | ![河道](../docs/images/pet-prototype/04_river_restored.png) 乾河道修好以後 |
 | ![砂岩](../docs/images/pet-prototype/05_sandstone_in_game.png) Blender 做的紅砂岩放進遊戲 | ![砂岩模型](../docs/images/pet-prototype/06_sandstone_blender.png) 紅砂岩模型本身 |
 
 ## 檔案在哪裡
@@ -82,6 +91,14 @@
 - **外部素材**：`Assets/Resources/KayKit/`（KayKit，CC0 授權）。
 - 赤土高原的山體正在從「程式拉高的地形」換成 Blender 模型。已換：壁畫谷山脊、南崖、西崖、岩柱、石頭堆。還沒換：北邊大山、裂谷高牆、河道溝壁。
 
+## 玩法與美術交接（2026-12-14）
+
+- 所有經過 `PetGame.Build` 的地圖都會掛上 `PetInk`，預設 F7 柔和描邊，換區沿用當前選擇。F6 關閉，F8 加深。戶外依距離減淡，讓遠處的草木不搶畫面。獨立的美術試景保留自己的切換方式。
+- 新機制可先搭灰盒。將碰撞、互動位置、遊戲狀態放在穩定的物件上，外觀做成可替換的子物件或獨立網格。普通不透明模型會跟著共用描邊，透明特效、特殊變形和獨立鏡頭需另行確認。用 F6 比對時也能排查描邊的效能成本。
+- 高原金合歡共用 `PetRedEarth.Acacia`，保留樹幹碰撞，替換樹冠時檢查西南鏡頭下的遮擋。新裝飾用自己的亂數種子，避免影響其他物件位置。
+- 谷地的色坑、水窪、歌者與壁畫位置都在 `PetMural`。畫面、碰撞及蓋章共用 `WallYaw`、`ToWorld` 和 `SlotStand`。`ValleyArt` 產生岩層與步石，背岩有獨立碰撞，調整時檢查北入口與繞行空間。河道復色由原來的玩法控制。
+- 整區灰盒仍供測距與走線。新增模型換成正式外觀後，檢查窯火、夜色與日照下的輪廓，並測試互動提示、角色通行及鏡頭遮擋。
+
 ## 做這個專案的規則（使用者定的）
 
 - **先玩法、後世界觀**；先做到能玩，再談美術。
@@ -95,5 +112,5 @@
 
 - 赤土高原的岩石頂面是一大片平的顏色，從高處看有點空。
 - 北邊大山、裂谷牆還是舊的軟軟地形，跟新的砂岩模型對比明顯。
-- 壁畫謎題只有自動測試走過每個點，還沒有完整人工解一次。
+- 壁畫謎題已用傳送定位自動測過染色、洗色、拆球、混橙色、四處蓋章與歌者交付。完整步行動線仍待試玩。
 - 長影族的歌者模型是借守群者縮小的，還沒有自己的模型。

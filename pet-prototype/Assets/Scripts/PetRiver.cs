@@ -65,6 +65,9 @@ namespace PetProto
             if (k >= 1f) return h;
             float lx = Mathf.Max(0f, l.x);
             float floor = Origin.y + (InDeep(lx) && Mathf.Abs(l.z) < HalfW - 0.05f ? DeepY : FloorAt(lx));
+            // The solid platform and ramp supply the walking surface here.
+            if (PetGame.PaintedPreview && lx >= LedgeA && lx <= Length && Mathf.Abs(l.z)<HalfW)
+                floor -= .065f;
             return Mathf.Min(h, Mathf.Lerp(floor, h, k));
         }
 
@@ -91,7 +94,7 @@ namespace PetProto
         public static Transform Slab, Bead;
         public static Collider SlabCol, FenceExit;
         public static Vector3 BeadPos;   // 溝的座標
-        public static GameObject Flood, Falls, ExitStairs;
+        public static GameObject Flood, Falls, ExitStairs, PoolSurface;
         // 修橋
         public static readonly List<GameObject> BridgeParts = new List<GameObject>();
         public static readonly List<Transform> Logs = new List<Transform>();
@@ -161,7 +164,7 @@ namespace PetProto
             foreach (var (a, b) in new[] { (Chasm1A, Chasm1B), (PoolA, PoolB) })
                 PetGlade.AddBox(v, c, tr, new Vector3((a + b) / 2f, DeepY + 0.05f, 0f), new Vector3(b - a, 0.1f, HalfW * 2f), Quaternion.identity, Hex(0x2E1E1A));
             // 乾瀑布：高牆上一道乾掉的水痕（灰白色的石頭）
-            for (int i = 0; i < 9; i++)
+            for (int i = 0; i < (PetGame.PaintedPreview ? 0 : 9); i++)
                 PetGlade.AddBox(v, c, tr, new Vector3(Length + 0.05f, LedgeY + 0.6f + i * 0.85f, 0.3f * Mathf.Sin(i * 1.7f)), new Vector3(0.25f, 0.9f, 1.4f - 0.05f * i), Quaternion.Euler(0f, 0f, 4f * Mathf.Sin(i)), i % 2 == 0 ? Hex(0xB8B0A6) : Hex(0xA49C92));
             PetGlade.MeshObject(root, "TrenchDeco", v, c, tr, rockMat);
         }
@@ -235,7 +238,7 @@ namespace PetProto
                     var col = LSolid(root, "Water", at + Vector3.down * 0.3f, new Vector3(tx, 0.5f, tz)).GetComponent<Collider>();
                     Water.Add(new Piece { At = W(at), Col = col });
                 }
-            PetGlade.MeshObject(root, "RealWater", v, c, tr, waterMat);
+            PoolSurface = PetGlade.MeshObject(root, "RealWater", v, c, tr, waterMat);
             // 石頭路：彎彎的五顆，中間那顆比較大（珠子在上面）
             var sv = new List<Vector3>(); var sc = new List<Color>(); var st = new List<int>();
             int n = 5;
@@ -315,7 +318,7 @@ namespace PetProto
                 float t0 = i / (float)steps, t1 = (i + 1) / (float)steps;
                 float xa = Mathf.Lerp(x0, x1, t0), xb = Mathf.Lerp(x0, x1, t1), y = Mathf.Lerp(y0, y1, t1);
                 var cen = new Vector3((xa + xb) / 2f, (y - 1.2f) / 2f, -1.675f);
-                var size = new Vector3(Mathf.Abs(xb - xa) + 0.05f, y + 1.2f, 1.35f);
+                var size = new Vector3(Mathf.Abs(xb - xa) + (PetGame.PaintedPreview ? 0f : 0.05f), y + 1.2f, 1.35f);
                 PetGlade.AddBox(xv, xc, xt, cen, size, Quaternion.identity, i % 2 == 0 ? Hex(0xA0948A) : Hex(0x928678));
                 var col = new GameObject("Step"); col.transform.SetParent(ExitStairs.transform, false);
                 col.transform.localPosition = cen; col.AddComponent<BoxCollider>().size = size;

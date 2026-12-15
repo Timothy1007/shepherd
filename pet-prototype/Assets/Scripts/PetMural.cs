@@ -7,16 +7,16 @@ namespace PetProto
     /// 赤土高原的第一個顏色謎題（原型，使用者 2026-12-12）：褪色的壁畫。
     /// 球滾過顏料坑會沾上顏色（疊著的時候只有最下面那顆碰得到），碰水洗掉。
     /// 走到壁畫的圈圈前按 E 用身體蓋章：顏色＝這一組身上的顏色混在一起，大小＝最下面那顆的大小，蓋完顏料用掉。
-    /// 四個圈圈都對了，壁畫上畫的橋就出現在水上，通到小島上的灰色珠子。
+    /// 四個圈圈都對了，向歌者領取灰色珠子。
     /// </summary>
     public sealed class PetMural
     {
-        // ── 位置（使用者 2026-12-13：壁畫跟乾河道平行＝南北向，畫面朝西；小島、橋拿掉；顏料坑散開）──
+        // 西南面朝向高原鏡頭。玩法、渲染與碰撞共用這組座標。
         public static readonly Vector2 ZoneC = new Vector2(1.2f, -13.6f);
         public const float FlatR = 6.5f, ClearR = 7.5f;
-        /// <summary>壁畫中心（靠著河岸那一側）。壁畫在自己的座標裡是「畫面朝 -Z」，轉 WallYaw 以後朝西。</summary>
-        public static readonly Vector3 WallC = new Vector3(5.5f, 0f, -12.6f);
-        public const float WallYaw = 90f;
+        /// <summary>壁畫中心（靠著谷北岩台）。壁畫在自己的座標裡是「畫面朝 -Z」，轉 WallYaw 以後朝西南。</summary>
+        public static readonly Vector3 WallC = new Vector3(3.4f, 0f, -11.4f);
+        public const float WallYaw = 45f;
         public const float WallW = 7.2f, WallH = 2.6f, WallD = 1.2f;
         public const float FaceL = -WallD * 0.5f;
         public static Quaternion WallRot => Quaternion.Euler(0f, WallYaw, 0f);
@@ -39,18 +39,20 @@ namespace PetProto
         /// <summary>顏料坑散在谷裡不同的地方，各有各的來源：紅＝山脊腳下挖開的紅土、黃＝南邊的黃花叢、藍＝東南角的藍礦石。</summary>
         public static readonly Pit[] Pits =
         {
-            new Pit { P = new Vector3(-1.2f, 0f, -12.4f), R = 0.8f, Paint = PetTrio.Pigment.Red },
-            new Pit { P = new Vector3(-1.4f, 0f, -17.4f), R = 0.8f, Paint = PetTrio.Pigment.Yellow },
-            new Pit { P = new Vector3(3.6f, 0f, -18.2f), R = 0.8f, Paint = PetTrio.Pigment.Blue },
+            new Pit { P = new Vector3(-1.75f, 0f, -11.85f), R = 0.8f, Paint = PetTrio.Pigment.Red },
+            new Pit { P = new Vector3(-1.15f, 0f, -16.8f), R = 0.8f, Paint = PetTrio.Pigment.Yellow },
+            new Pit { P = new Vector3(2.85f, 0f, -16.85f), R = 0.8f, Paint = PetTrio.Pigment.Blue },
         };
-        /// <summary>壁畫旁邊的歌者（長影族・圓潤型；模型還沒做，先借守群者縮小）：站在壁畫北端。</summary>
-        public static readonly Vector3 SingerPos = new Vector3(4.0f, 0f, -8.2f);
-        /// <summary>洗掉顏色的小水窪：山脊腳下滲出來的水。</summary>
-        public static readonly Vector3 PuddleC = new Vector3(-2.0f, 0f, -15.2f);
-        public const float PuddleR = 1.0f;
+        // Ground interaction point just beyond the leftmost stamp.
+        public static Vector3 SingerPos => ToWorld(new Vector3(-4.1f, Floor, -1.12f));
+        public static Vector3 SingerFeet => ToWorld(new Vector3(-2.28f, PetGame.PaintedPreview ? 3.32f : Floor + WallH + .28f, -.32f));
+        /// <summary>洗掉顏色的小水窪：河岸旁的泉水。</summary>
+        public static readonly Vector3 PuddleC = new Vector3(4.61f, 0f, -15.67f);
+        public const float PuddleR = .76f;
+        public static readonly Vector3 Hearth = new Vector3(-.14f, 0, -14.63f);
 
         public static float Dist(Vector3 p) => Vector2.Distance(new Vector2(p.x, p.z), ZoneC);
-        static Vector3 SlotLocal(int i) => new Vector3(Slots[i].X, Floor + Slots[i].Y, FaceL - 0.03f);
+        static Vector3 SlotLocal(int i) => new Vector3(Slots[i].X, Floor + Slots[i].Y, FaceL - (PetGame.PaintedPreview ? .14f : .03f));
         public static Vector3 SlotWorld(int i) => ToWorld(SlotLocal(i));
         public static Vector3 SlotStand(int i) => ToWorld(new Vector3(Slots[i].X, Floor, FaceL - 0.4f));
         public static float Floor => PetRedEarth.Height(ZoneC.x, ZoneC.y);
@@ -61,7 +63,7 @@ namespace PetProto
             var l = ToLocal(p);
             if (Mathf.Abs(l.x) < WallW * 0.5f + 1f && l.z > FaceL - 2.6f && l.z < -FaceL + 0.6f) return true;
             foreach (var pit in Pits) if (PetPhys.FlatDist(p, pit.P) < pit.R + 0.45f) return true;
-            return PetPhys.FlatDist(p, PuddleC) < PuddleR + 0.45f || PetPhys.FlatDist(p, SingerPos) < 1.2f;
+            return PetPhys.FlatDist(p, Hearth) < 1.1f || PetPhys.FlatDist(p, PuddleC) < PuddleR + 0.45f || PetPhys.FlatDist(p, SingerPos) < 1.2f;
         }
 
         public static Color MixColor(Mix m) => m switch
@@ -100,19 +102,9 @@ namespace PetProto
 
             // ── 岩壁（先在壁畫自己的座標裡蓋，畫面朝 -Z，最後整塊轉到世界）──
             var wc = new Vector3(0f, fy, 0f);
-            for (int k = 0; k < 5; k++)
-            {
-                float y0 = k * WallH / 5f, hh = WallH / 5f + 0.02f;
-                float inset = (k % 2) * 0.05f;
-                var col = k % 2 == 0 ? Hex(0xA4523A) : Hex(0x8E4632);
-                PetGlade.AddBox(v, c, tr, wc + new Vector3(0f, y0 + hh * 0.5f, inset), new Vector3(WallW - k * 0.12f, hh, WallD - inset * 2f), Quaternion.identity, col);
-            }
-            for (int i = 0; i < 7; i++)   // 上緣的碎石塊
-            {
-                float x = -WallW * 0.45f + i * WallW * 0.15f + (float)rng.NextDouble() * 0.3f;
-                PetGlade.AddBox(v, c, tr, wc + new Vector3(x, WallH + 0.12f, (float)rng.NextDouble() * 0.3f - 0.15f), new Vector3(0.6f + (float)rng.NextDouble() * 0.5f, 0.3f, 0.7f), Quaternion.Euler(0f, (float)rng.NextDouble() * 30f - 15f, (float)rng.NextDouble() * 10f - 5f), Hex(0x9A4C34));
-            }
+            ValleyArt.BuildCliff(root, v, c, tr);
             // ── 灰泥底：褪色的米黃 ──
+            int plaster = c.Count;
             float fz = FaceL - 0.02f;
             PetGlade.AddBox(v, c, tr, new Vector3(-0.4f, fy + 1.05f, FaceL), new Vector3(5.6f, 1.75f, 0.02f), Quaternion.identity, Hex(0xD8C2A0));
             // ── 線畫（褪色）：底下的水波、一座拱橋、兩端各一個長耳朵的人 ──
@@ -128,6 +120,24 @@ namespace PetProto
             for (int i = 0; i < 18; i++) Seg(v, c, tr, Arch(i / 18f) + Vector3.down * 0.16f, Arch((i + 1) / 18f) + Vector3.down * 0.16f, 0.025f, line);
             Figure(v, c, tr, new Vector3(-3.35f, fy + 0.3f, fz - 0.025f), line, 1f);
             Figure(v, c, tr, new Vector3(2.35f, fy + 0.3f, fz - 0.025f), line, -1f);
+            // A sun and a broken ochre border tie the old bridge to the plateau study.
+            var sun = new Vector3(-.65f, fy+1.61f, fz-.03f);
+            var rust = Hex(0xAF5234);
+            DiskXY(v,c,tr,sun,.155f,rust);
+            for(int ray=0;ray<12;ray++)
+            {
+                float angle=ray*Mathf.PI/6f;
+                var dir=new Vector3(Mathf.Cos(angle),Mathf.Sin(angle),0);
+                Seg(v,c,tr,sun+dir*.19f,sun+dir*.26f,.032f,rust);
+            }
+            for(int j=-12;j<=12;j++)
+            {
+                if(Mathf.Abs(j)<2) continue;
+                var mid=new Vector3(-.65f+j*.194f,fy+1.79f,fz-.01f);
+                PetGlade.AddBox(v,c,tr,mid,new Vector3(.063f,.063f,.009f),Quaternion.Euler(0,0,45),rust);
+            }
+            // Replace the illustration, retaining the interactive slots and collision.
+            if (PetGame.PaintedPreview) { v.Clear(); c.Clear(); tr.Clear(); plaster=0; }
             // ── 圈圈：褪色的目標顏色當提示（外圈＋淡淡的底）──
             for (int i = 0; i < Slots.Length; i++)
             {
@@ -152,13 +162,12 @@ namespace PetProto
                 }
                 else Chip(v, c, tr, sc, r, 250f, MixColor(Slots[i].Want));
             }
-            for (int i = 0; i < v.Count; i++) v[i] = ToWorld(v[i]);   // 整面牆轉到河岸邊、畫面朝西
+            int paintEnd=c.Count;
+            for (int i = 0; i < v.Count; i++) v[i] = ToWorld(v[i]);   // 轉到岩台、畫面朝西南
             PetArt.Solid(root, "MuralWall", ToWorld(wc + Vector3.up * WallH * 0.5f), new Vector3(WallW, WallH, WallD), WallYaw);
 
-            // ── 歌者：站在壁畫北端，朝西南看著走進來的人 ──
-            var sp = new Vector3(SingerPos.x, fy, SingerPos.z);
-            PetCozy.Spawn("LongShadowGuard", root, sp, 0.85f, 235f);
-            PetArt.SolidCylinder(root, "SingerCol", sp, 0.5f, 2.2f);
+            var singer = PetCozy.Spawn("WindSinger", root, SingerFeet, 1f, WallYaw + 180f);
+            if (singer != null) singer.gameObject.AddComponent<WindSinger>();
             // ── 顏料坑：不規則的一小灘濕顏料，外面一圈被踩濕的深色泥，旁邊是顏料的來源 ──
             foreach (var pit in Pits)
             {
@@ -167,6 +176,13 @@ namespace PetProto
                 DiskUp(v, c, tr, p + Vector3.up * 0.022f, pit.R * 0.95f, Color.Lerp(col, Hex(0x5A3426), 0.35f), 9, rng);
                 DiskUp(v, c, tr, p + new Vector3(0.12f, 0.03f, -0.08f), pit.R * 0.62f, col * 0.95f, 8, rng);
                 Source(v, c, tr, p, pit, rng);
+                var source = p + new Vector3(.35f, 0, pit.R + .35f);
+                if (pit.Paint == PetTrio.Pigment.Red)
+                    PetArt.Solid(root, "Ochre bank", source + new Vector3(.03f,.2f,.1f), new Vector3(.99f,.41f,.4f));
+                else if (pit.Paint == PetTrio.Pigment.Blue)
+                    PetArt.Solid(root, "Azurite", source + Vector3.up*.21f, new Vector3(.84f,.43f,.25f));
+                else
+                    PetArt.Solid(root, "Flower bed", source + Vector3.up*.09f, new Vector3(.82f,.18f,.33f));
                 for (int k = 0; k < 4; k++)   // 濺出來的小點
                 {
                     float a = (float)rng.NextDouble() * Mathf.PI * 2f;
@@ -174,12 +190,20 @@ namespace PetProto
                     DiskUp(v, c, tr, q + Vector3.up * 0.018f, 0.08f + (float)rng.NextDouble() * 0.07f, col * 0.9f, 6, rng);
                 }
             }
-            // ── 洗掉顏色的水窪：山脊腳下滲出來的水，旁邊長著蘆葦 ──
+            // ── 洗掉顏色的水窪：河岸旁的泉水，旁邊長著蘆葦 ──
             DiskUp(v, c, tr, new Vector3(PuddleC.x, fy + 0.012f, PuddleC.z), PuddleR + 0.3f, Hex(0x6A4434), 13, rng);
             DiskUp(v, c, tr, new Vector3(PuddleC.x, fy + 0.025f, PuddleC.z), PuddleR, Hex(0x6E8E98), 12, rng);
             Reeds(v, c, tr, new Vector3(PuddleC.x - 0.7f, fy, PuddleC.z + 0.6f), 7, rng);
             Reeds(v, c, tr, new Vector3(PuddleC.x + 0.5f, fy, PuddleC.z - 0.85f), 4, rng);
-            PetGlade.MeshObject(root, "MuralStatic", v, ForceOpaque(c), tr, mat).GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
+            // CozyToon uses 1-alpha as fill light. Keep hints legible under moving shadows.
+            ForceOpaque(c);
+            for (int i=plaster; i<c.Count; ++i)
+            {
+                var tint=c[i];
+                tint.a=i<paintEnd ? .78f : .70f;
+                c[i]=tint;
+            }
+            PetGlade.MeshObject(root, "MuralStatic", v, c, tr, mat).GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
             v.Clear(); c.Clear(); tr.Clear();
 
             // ── 會變的部分：每個圈圈的顏色 ──

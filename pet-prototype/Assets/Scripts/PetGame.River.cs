@@ -21,6 +21,7 @@ namespace PetProto
         /// <summary>0＝在深溝外 → 1＝在深溝裡（暗）。</summary>
         public float RiverDarkK => riverDarkW;
         private float riverVoidR, riverClearT = -1f, slabY = 1.3f, wetCool, riverDarkW, riverBasePitch;
+        private float ledgeView;
         private int logCarried = -1;
         private Vector3 riverSafe;
         private bool toldPlate, toldWet, toldStones, toldBead, toldDark, toldEnter, toldLogs, toldNoCross, toldPuddle, toldBank;
@@ -146,7 +147,7 @@ namespace PetProto
             riverDarkW = Mathf.MoveTowards(riverDarkW, want, dt * 0.8f);
             if (riverDarkW > 0.001f)
             {
-                float k = riverDarkW;
+                float k = PaintedPreview ? Mathf.SmoothStep(0, 1, riverDarkW) : riverDarkW;
                 RenderSettings.ambientSkyColor = Color.Lerp(RenderSettings.ambientSkyColor, RiverDark, k);
                 RenderSettings.ambientEquatorColor = Color.Lerp(RenderSettings.ambientEquatorColor, RiverDark, k);
                 RenderSettings.ambientGroundColor = Color.Lerp(RenderSettings.ambientGroundColor, RiverDark, k);
@@ -155,7 +156,15 @@ namespace PetProto
             }
             if (lowT >= 1.5f) Trio.LightRangeScale = Mathf.Lerp(2.2f, 1f, riverDarkW);
             Rig.Pitch = Mathf.Lerp(riverBasePitch, Mathf.Max(riverBasePitch, 62f), riverDarkW);
-            if (!toldBank && !RiverCleared && PetPhys.FlatDist(pp, new Vector3(BankFireX, 0f, BankFireZ)) < 3.2f) { toldBank = true; Banner("河道那邊好暗……下去之前，先在這裡把火吸滿。", 6f); }
+            if (PaintedPreview)
+            {
+                // Keep the foreground cliff out of the shot until the party leaves the falls.
+                float upstream = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(PetRiver.PoolA - 2, PetRiver.LedgeA, lp.x));
+                float bank = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(5f, 1.9f, Mathf.Abs(lp.z)));
+                ledgeView = Mathf.MoveTowards(ledgeView, upstream * bank, dt * .9f);
+                Rig.Pitch = Mathf.Max(Rig.Pitch, Mathf.Lerp(riverBasePitch, 69f, ledgeView));
+            }
+            if (!toldBank && !RiverCleared && PetPhys.FlatDist(pp, PetMural.Hearth) < 1.65f) { toldBank = true; Banner("要去河道的話，可以先在壁畫前的營火補滿火。", 6f); }
             if (!toldEnter && want > 0.5f) { toldEnter = true; Banner("河道裡……顏色都不見了。光照到的地方，才是原來的樣子。", 7f); }
 
             // 現實的東西：光照到才踩得到
@@ -234,7 +243,16 @@ namespace PetProto
                 float fk = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((riverClearT - 0.4f) / 3f));
                 if (PetRiver.Flood != null) { PetRiver.Flood.SetActive(true); PetRiver.Flood.transform.localPosition = new Vector3(0f, Mathf.Lerp(PetRiver.DeepY, PetRiver.FloodY, fk), 0f); }
                 if (PetRiver.Falls != null && riverClearT > 0.3f) PetRiver.Falls.SetActive(true);
-                foreach (var s in streams) { s.gameObject.SetActive(true); var q = s.position; q.y = Mathf.Lerp(StreamY - 0.8f, StreamY, fk); s.position = q; }
+                float level = Mathf.Lerp(StreamY - 0.8f, StreamY, fk);
+                if (PaintedPreview)
+                {
+                    // Rise as one sheet. Retire the lit stepping pool before the new surface crosses it.
+                    float localLevel = Mathf.Lerp(PetRiver.DeepY, PetRiver.FloodY, fk);
+                    level = PetRiver.Origin.y + localLevel;
+                    if (localLevel >= PetRiver.WaterY - .015f && PetRiver.PoolSurface)
+                        PetRiver.PoolSurface.SetActive(false);
+                }
+                foreach (var s in streams) { s.gameObject.SetActive(true); var q = s.position; q.y = level; s.position = q; }
                 if (was < 2.6f && riverClearT >= 2.6f)
                 {
                     if (PetRiver.PuddleRoot != null) PetRiver.PuddleRoot.SetActive(false);   // 水坑被河水蓋過去
@@ -276,7 +294,13 @@ namespace PetProto
                 if (free && input.Grab)
                 {
                     BeadCarried = false; RiverCleared = true; riverClearT = 0f;
-                    if (PetRiver.Bead != null) PetRiver.Bead.position = cairn + Vector3.up * 0.9f;
+                    if (PetRiver.Bead != null)
+                    {
+                        PetRiver.Bead.position = cairn + Vector3.up * (PaintedPreview ? 1.04f : .9f);
+                        // Once placed, the beads are permanent even while the light mask recedes.
+                        if (PaintedPreview) PetRiver.Bead.GetComponent<Renderer>().sharedMaterial =
+                            PetRiver.Root.Find("Cairn").GetComponent<Renderer>().sharedMaterial;
+                    }
                     // 留在溝裡的球都到高台上來（水要漲了）
                     foreach (var g in Trio.Groups)
                         if (!g.Active && g.M.Count > 0 && PetRiver.InTrench(g.Root.position, 0.5f))

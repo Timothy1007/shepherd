@@ -1,5 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 using static UnityEngine.Mathf;
 using V = UnityEngine.Vector3;
 using C = UnityEngine.Color;
@@ -7,7 +9,7 @@ using C = UnityEngine.Color;
 namespace PetProto.Study
 {
     // 獨立美術試景。所有頂點都使用場景座標，避免修改正式高原的地形或互動。
-    public sealed class PlateauStudy : MonoBehaviour
+    public sealed partial class PlateauStudy : MonoBehaviour
     {
         readonly System.Random random = new System.Random(1826);
         float R(float a=0, float b=1) => Mathf.Lerp(a,b,(float)random.NextDouble());
@@ -36,12 +38,31 @@ namespace PetProto.Study
             if(fourth.HasValue){verts.Add(fourth.Value);normals.Add(n);colors.Add(end);
                 tris.Add(j);tris.Add(j+2);tris.Add(j+3);}
         }
+        // Fourth UV channel is shared by colour, contours, depth and shadow passes.
+        readonly List<Vector4> motion=new List<Vector4>();
+        void MarkWind(int start,V root,float height,bool tree)
+        {
+            if(!world || large)return;
+            while(motion.Count<start)motion.Add(Vector4.zero);
+            for(int i=start;i<verts.Count;i++)
+            {
+                float h=Clamp01((verts[i].y-root.y)/height);
+                motion.Add(new Vector4(root.x,root.z,tree ? SmoothStep(0,1,InverseLerp(.35f,1,h)) : h*h,tree?72:71));
+            }
+        }
         void Flush(string name) {
             var g=new GameObject(name,typeof(MeshFilter),typeof(MeshRenderer));
             g.transform.SetParent(transform,false);
             var m=new Mesh{name=name,indexFormat=UnityEngine.Rendering.IndexFormat.UInt32};
             generated.Add(m);
             m.SetVertices(verts);m.SetNormals(normals);m.SetColors(colors);m.SetTriangles(tris,0);
+            if(motion.Count>0)
+            {
+                while(motion.Count<verts.Count)motion.Add(Vector4.zero);
+                m.SetUVs(3,motion);
+                motion.Clear();
+                var bounds=m.bounds;bounds.Expand(.6f);m.bounds=bounds;
+            }
             g.GetComponent<MeshFilter>().sharedMesh=m;
             g.GetComponent<MeshRenderer>().sharedMaterial=mat;
             verts.Clear();normals.Clear();colors.Clear();tris.Clear();
@@ -147,13 +168,20 @@ namespace PetProto.Study
             }
         }
         void Acacia(float x,float z,float s){
-            V root=Ground(x,z)-U*.18f;
+            int first=verts.Count;
+            V root=(world ? AtGround(x,z) : Ground(x,z))-U*.18f;
+            bool grove=world && !large && PetGame.VistaPreview;
+            float seed=Repeat(x*.337f-z*.72f,1);
+            int leaf=0x98a441;
+            if(grove)
+                leaf=PetRedEarth.RiverDist(root)<5.5f ? 0x558463 :
+                    seed<.24f ? 0xb29a43 : seed<.57f ? 0x808e3c : seed<.85f ? 0x9fa842 : 0x697e47;
             C wood=Paint(0x683832);
             V elbow=root+P(.42f,1.45f,.07f)*s,fork=root+P(.16f,2.29f,0)*s;
             Branch(root,elbow,.27f*s,.175f*s,wood);
             Branch(elbow,fork,.18f*s,.145f*s,wood);
             for(int i=0;i<7;i++){
-                float t=i*2.4f;
+                float t=i*2.4f+(grove ? seed*6 : 0);
                 V dir=P(Cos(t),0,Sin(t));
                 Branch(root+U*s*.6f,root+dir*.81f*s,.16f*s,.03f*s,wood);
                 V start=i==0?elbow:fork;
@@ -162,7 +190,8 @@ namespace PetProto.Study
                 for(int j=-1;j<=1;j++){
                     V end=joint+(dir*R(.56f,1.1f)+V.Cross(dir,U)*j*.64f+U*R(.54f,.97f))*s;
                     Branch(joint,end,.079f*s,.027f*s,wood);
-                    C green=Paint(i%3==0?0x799343:0x98a441,R(.86f,1.06f));
+                    if(grove && s<.64f && i%3==1)continue;
+                    C green=grove ? Paint(leaf,R(.78f,1.14f)) : Paint(i%3==0?0x799343:0x98a441,R(.86f,1.06f));
                     Form(end-U*.14f*s,1.18f*s,.9f*s,.48f*s,Tone(green,.56f),.91f,t,11,.21f);
                     for(int m=0;m<5;m++){
                         V a=end+P(R(-.69f,.69f),R(.09f,.3f),R(-.54f,.54f))*s;
@@ -170,10 +199,19 @@ namespace PetProto.Study
                     }
                 }
             }
+            MarkWind(first,root,s*3.65f,true);
         }
         void Tuft(V p,float s,bool reed,bool flower){
+            int first=verts.Count;
             C shade=Paint(reed?0x346758:0x925131);
             C tip=Paint(reed?0xafd262:0xf7c356,R(.71f,1.31f));
+            if(world && !large && PetGame.VistaPreview && !reed)
+            {
+                float patch=Noise(p.x*.18f+6,p.z*.19f+12);
+                shade=C.Lerp(Paint(0x8e4726),Paint(0x817335),patch);
+                tip=C.Lerp(Paint(0xffcb6c),Paint(0xabb450),SmoothStep(0,1,InverseLerp(.38f,.76f,patch)));
+                tip=Tone(tip,R(.76f,1.17f));
+            }
             for(int i=0;i<10;i++){
                 float t=R(0,6.28f);
                 V dir=P(Cos(t),0,Sin(t)),w=V.Cross(dir,U)*s*.072f;
@@ -187,6 +225,7 @@ namespace PetProto.Study
                 Branch(p,bud,.013f,.009f,shade,4);
                 Form(bud,.081f,.079f,.086f,Paint(0xffcb40,1,.12f),1,0,6);
             }
+            MarkWind(first,p,s,false);
         }
         void Dress(){
             for(int i=0;i<2700;i++){
@@ -216,7 +255,7 @@ namespace PetProto.Study
         }
         // 岩面上的赭色底繪、太陽及遷徙中的角獸。
         void Painting(){
-            V origin=P(.68f,.36f,1.76f);
+            V origin=world ? P(-.22f,.24f,-.626f) : P(.68f,.36f,1.76f);
             V A(float x,float y,float depth=0)=>origin+P(x,y,-depth);
             C chalk=Paint(0xffdb91),ink=Paint(0x683436),red=Paint(0xb04429),blue=Paint(0x267477);
             void Dot(float x,float y,float r,C c,float depth=.055f){
@@ -256,10 +295,11 @@ namespace PetProto.Study
                     Line(x-.17f+j*.34f,y,x-.25f+j*.48f,y-.29f,.029f,ink);
                 }
             }
+            if(world)Place(0,PetMural.WallC,PetMural.WallRot);
             Flush("長影族 • 逐水壁畫");
         }
         void Jar(float x,float z,float scale){
-            V p=Ground(x,z);
+            V p=(world ? P(x,0,z) : Ground(x,z));
             float[] w={.18f,.34f,.36f,.36f,.34f,.32f,.21f,.22f,.25f,.24f,.18f,.17f,0};
             float[] y={-.06f,.24f,.43f,.49f,.56f,.62f,.72f,.78f,.8f,.85f,.85f,.76f,.735f};
             int[] hue={0x924631,0xbd5c34,0xffce86,0x2d6a69,0xffce86,0xb95d32,0x8c3d2b,0xe39252,0xc67544,0xf6a861,0x68372e,0x442531};
@@ -323,12 +363,72 @@ namespace PetProto.Study
             sun.shadows=LightShadows.Soft;sun.shadowBias=.042f;sun.shadowNormalBias=.19f;
             sun.transform.rotation=Quaternion.Euler(42,56,0);
             RenderSettings.sun=sun;
+            ink=new InkPass(mat,generated,transform);
+            OnEnable();
+            SetStyle(style);
             Land();Valley();Dress();View(1);
         }
 
-        void Start(){if(!cam)Build();}
+        // Same meshes, sun and camera for all three treatments.
+        int style=3;
+        bool showControls=true;
+        InkPass ink;
+        sealed class InkPass : ScriptableRenderPass {
+            readonly Material paint;
+            readonly List<Mesh> meshes;
+            readonly Transform root;
+            static readonly int DepthId=Shader.PropertyToID("_ValleyDepth");
+            public InkPass(Material material,List<Mesh> geometry,Transform parent){
+                meshes=geometry;root=parent;
+                paint=material;
+                renderPassEvent=RenderPassEvent.BeforeRenderingPostProcessing;
+
+            }
+            public override void Execute(ScriptableRenderContext context,ref RenderingData data){
+                var cmd=CommandBufferPool.Get("Plateau • contact and contours");
+                var desc=data.cameraData.cameraTargetDescriptor;
+                cmd.GetTemporaryRT(DepthId,desc.width,desc.height,24,FilterMode.Point,
+                    paint.GetFloat("_Style")>2.5f ? RenderTextureFormat.ARGBFloat : RenderTextureFormat.RFloat);
+                cmd.SetRenderTarget(DepthId);
+                cmd.ClearRenderTarget(true,true,Color.white*80);
+                foreach(var mesh in meshes)cmd.DrawMesh(mesh,root.localToWorldMatrix,paint,0,2);
+                var renderer=data.cameraData.renderer;
+                CoreUtils.SetRenderTarget(cmd,renderer.cameraColorTargetHandle,renderer.cameraDepthTargetHandle,ClearFlag.None,Color.clear);
+                cmd.DrawProcedural(Matrix4x4.identity,paint,1,MeshTopology.Triangles,3);
+                cmd.ReleaseTemporaryRT(DepthId);
+                context.ExecuteCommandBuffer(cmd);
+                CommandBufferPool.Release(cmd);
+            }
+        }
+        void QueueInk(ScriptableRenderContext context,Camera target){
+            if(world || !cam || target!=cam || style==0 || ink==null)return;
+            cam.GetUniversalAdditionalCameraData().scriptableRenderer.EnqueuePass(ink);
+        }
+        void OnEnable(){
+            RenderPipelineManager.beginCameraRendering-=QueueInk;
+            RenderPipelineManager.beginCameraRendering+=QueueInk;
+        }
+        void OnDisable(){RenderPipelineManager.beginCameraRendering-=QueueInk;}
+        public void SetStyle(int value){
+            style=Clamp(value,0,3);
+            mat.SetFloat("_Style",style);
+        }
+        void OnGUI(){
+            if(world || !cam || !showControls)return;
+            GUILayout.BeginArea(new Rect(12,12,415,64),GUI.skin.box);
+            int next=GUILayout.Toolbar(style,new[]{"F1   A  Original","F2   B  Painted","F3   C  Ink","F4   D  Local Ink"});
+            if(next!=style)SetStyle(next);
+            GUILayout.Label("  1–3   View     WASD   Pan     Scroll   Zoom     H   Hide");
+            GUILayout.EndArea();
+        }
+        void Start(){if(!world && !cam)Build();}
         void Update(){
-            if(!cam)return;
+            if(world || !cam)return;
+            if(Input.GetKeyDown(KeyCode.F1))SetStyle(0);
+            if(Input.GetKeyDown(KeyCode.F2))SetStyle(1);
+            if(Input.GetKeyDown(KeyCode.F3))SetStyle(2);
+            if(Input.GetKeyDown(KeyCode.F4))SetStyle(3);
+            if(Input.GetKeyDown(KeyCode.H))showControls=!showControls;
             if(Input.GetKeyDown(KeyCode.Alpha1))View(1);
             if(Input.GetKeyDown(KeyCode.Alpha2))View(2);
             if(Input.GetKeyDown(KeyCode.Alpha3))View(3);
@@ -340,7 +440,9 @@ namespace PetProto.Study
         void OnDestroy(){
             if(!mat)return;
             foreach(var mesh in generated)if(mesh)Destroy(mesh);
+            foreach(var extra in worldMaterials)Destroy(extra);
             Destroy(mat);
         }
     }
 }
+

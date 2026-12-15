@@ -123,7 +123,7 @@ NavMeshSettings:
     debug:
       m_Flags: 0
   m_NavMeshData: {fileID: 0}
---- !u!1 &1379143927
+--- !u!1 &613837412
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -131,8 +131,8 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 1379143929}
-  - component: {fileID: 1379143928}
+  - component: {fileID: 613837414}
+  - component: {fileID: 613837413}
   m_Layer: 0
   m_Name: AnomalyStreetDemo
   m_TagString: Untagged
@@ -140,13 +140,13 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!114 &1379143928
+--- !u!114 &613837413
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1379143927}
+  m_GameObject: {fileID: 613837412}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 12ce71ec0b8b89e4992dea8bc71bb4c5, type: 3}
@@ -154,13 +154,15 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   battleView: 0
   seed: 20261105
---- !u!4 &1379143929
+  playerModel: {fileID: 919132149155446097, guid: 882660c4b5b14714faca62ceb1a227f4, type: 3}
+  playerModelMaterial: {fileID: 2100000, guid: 16e9e30f99b362446a329beea468b552, type: 2}
+--- !u!4 &613837414
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1379143927}
+  m_GameObject: {fileID: 613837412}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
@@ -173,4 +175,4 @@ Transform:
 SceneRoots:
   m_ObjectHideFlags: 0
   m_Roots:
-  - {fileID: 1379143929}
+  - {fileID: 613837414}
