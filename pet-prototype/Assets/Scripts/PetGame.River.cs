@@ -24,6 +24,7 @@ namespace PetProto
         private float ledgeView;
         private int logCarried = -1;
         private Vector3 riverSafe;
+        private bool sluiceLatched;
         private bool toldPlate, toldWet, toldStones, toldBead, toldDark, toldEnter, toldLogs, toldNoCross, toldPuddle, toldBank;
         private readonly List<PetFireSpot> riverFires = new List<PetFireSpot>();
         private readonly List<Transform> streams = new List<Transform>();
@@ -31,7 +32,7 @@ namespace PetProto
         private readonly Vector4[] riverFixes = new Vector4[4];
         private readonly Vector4[] riverSegs = new Vector4[6];
         private static readonly int LightsId = Shader.PropertyToID("_PetLights"), FixesId = Shader.PropertyToID("_PetFix"), SegId = Shader.PropertyToID("_PetVoidSeg"), SegRId = Shader.PropertyToID("_PetVoidSegR");
-        private static readonly Color RiverDark = new Color(0.04f, 0.035f, 0.05f);
+        private static readonly Color RiverDark = new Color(0.26f, 0.29f, 0.43f);
         private const float StreamY = -1.0f;   // 修好以後下游淺河的水面
 
         /// <summary>一顆球的光照到多遠：跟 PetTrio 點光源的範圍一樣（火越多越亮；0 份只剩火星、沒有光）。</summary>
@@ -105,12 +106,14 @@ namespace PetProto
             Shader.SetGlobalVectorArray(FixesId, riverFixes);
             Shader.SetGlobalVectorArray(SegId, riverSegs);
             Shader.SetGlobalFloat(SegRId, riverVoidR);
+            Shader.SetGlobalFloat("_PetRiverFade", riverVoidR / PetRiver.VoidR);
         }
 
         /// <summary>離開赤土高原時關掉（不然工坊也會有一條灰帶子）。</summary>
         private static void ClearRiverShader()
         {
             Shader.SetGlobalFloat(SegRId, 0f);
+            Shader.SetGlobalFloat("_PetRiverFade", 0f);
             Shader.SetGlobalVectorArray(LightsId, new Vector4[3]);
             Shader.SetGlobalVectorArray(FixesId, new Vector4[4]);
         }
@@ -143,7 +146,7 @@ namespace PetProto
             // 走進深溝：天暗下來（比外面的傍晚更暗），光變回工坊山洞那樣小；鏡頭稍微抬高看進溝裡
             float want = 0f;
             if (!RiverCleared && lp.x > -1f && lp.x < PetRiver.Length + 0.5f && Mathf.Abs(lp.z) < PetRiver.HalfW + 0.6f && lp.y < PetRiver.RimY - 0.4f)
-                want = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-0.5f, 2.5f, lp.x));
+                want = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-0.5f, PetRiver.PoolA, lp.x));
             riverDarkW = Mathf.MoveTowards(riverDarkW, want, dt * 0.8f);
             if (riverDarkW > 0.001f)
             {
@@ -152,7 +155,7 @@ namespace PetProto
                 RenderSettings.ambientEquatorColor = Color.Lerp(RenderSettings.ambientEquatorColor, RiverDark, k);
                 RenderSettings.ambientGroundColor = Color.Lerp(RenderSettings.ambientGroundColor, RiverDark, k);
                 RenderSettings.fogColor = Color.Lerp(RenderSettings.fogColor, RiverDark, k * 0.7f);
-                if (sunLight != null) sunLight.intensity = Mathf.Lerp(sunLight.intensity, 0.02f, k);
+                if (sunLight != null) sunLight.intensity = Mathf.Lerp(sunLight.intensity, 0.22f, k);
             }
             if (lowT >= 1.5f) Trio.LightRangeScale = Mathf.Lerp(2.2f, 1f, riverDarkW);
             Rig.Pitch = Mathf.Lerp(riverBasePitch, Mathf.Max(riverBasePitch, 62f), riverDarkW);
@@ -168,8 +171,8 @@ namespace PetProto
             if (!toldEnter && want > 0.5f) { toldEnter = true; Banner("河道裡……顏色都不見了。光照到的地方，才是原來的樣子。", 7f); }
 
             // 現實的東西：光照到才踩得到
-            foreach (var p in PetRiver.Planks) Toggle(p.Col, RiverLit(p.At, 0.15f));
-            foreach (var p in PetRiver.Stones) Toggle(p.Col, RiverLit(p.At, 0.15f));
+            foreach (var p in PetRiver.Planks) SetFoothold(p);
+            foreach (var p in PetRiver.Stones) SetFoothold(p);
             foreach (var p in PetRiver.Water) Toggle(p.Col, !RiverCleared && RiverLit(p.At, -0.5f));   // 水比較早出現（免得從石頭邊緣掉下去）
 
             // 舊水壩：踏板被一顆有光的球踩著，閘門就降下去
@@ -192,13 +195,21 @@ namespace PetProto
                 var gl = PetRiver.Lc(g.Active ? pp : g.Root.position);
                 if (Mathf.Abs(gl.x - PetRiver.DoorX) < 0.9f && Mathf.Abs(gl.z) < PetRiver.DoorHalf + 0.3f && gl.y < 2f) inDoor = true;
             }
-            bool pressed = OnPlate(PetRiver.PlateA) || OnPlate(PetRiver.PlateB);
+            bool near = OnPlate(PetRiver.PlateA), far = OnPlate(PetRiver.PlateB);
+            if (!sluiceLatched && near && far)
+            {
+                sluiceLatched = true;
+                Banner("閘門鎖住了！按 Q 叫回同伴，點亮兩岸的火把。", 6f);
+            }
+            PetRiver.PlateSignals[0].SetActive(near || sluiceLatched);
+            PetRiver.PlateSignals[1].SetActive(far || sluiceLatched);
+            bool pressed = near || far || sluiceLatched;
             SluiceOpen = pressed || RiverCleared || (SluiceOpen && inDoor);
             slabY = Mathf.MoveTowards(slabY, SluiceOpen ? -1.35f : 1.3f, dt * (SluiceOpen ? 4f : 2.5f));
             if (PetRiver.Slab != null && Mathf.Abs(PetRiver.Slab.localPosition.y - slabY) > 1e-4f) { PetRiver.Slab.localPosition = new Vector3(PetRiver.DoorX, slabY, 0f); Physics.SyncTransforms(); }
             Toggle(PetRiver.SlabCol, slabY > -1.15f);   // 完全降下去就不擋路
             if (!toldPlate && inTrench && PetPhys.FlatDist(lp, PetRiver.PlateA) < 3f && RiverLit(PetRiver.W(PetRiver.PlateA)))
-            { toldPlate = true; Banner("一座舊水壩……河就是被它截斷的。地上有一塊踏板，閘門好像跟它連在一起。", 7f); }
+            { toldPlate = true; Banner("踩住亮起的踏板，按 F 分球。讓同伴留守，另一顆去踩閘後的踏板。", 8f); }
             if (!toldStones && inTrench && lp.x > PetRiver.PoolA - 1.6f && lp.x < PetRiver.PoolA) { toldStones = true; Banner("瀑布下面的深潭……光照到的地方有水，水裡有石頭。", 6f); }
             if (!toldDark && inTrench && lp.x > 2f && Trio.GroupFire(Trio.Active) == 0) { toldDark = true; Banner("身上沒有火，就沒有光……什麼都看不到。", 5f); }
 
@@ -242,7 +253,11 @@ namespace PetProto
                 riverVoidR = Mathf.Lerp(PetRiver.VoidR, 0f, Mathf.SmoothStep(0f, 1f, riverClearT / 4f));
                 float fk = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((riverClearT - 0.4f) / 3f));
                 if (PetRiver.Flood != null) { PetRiver.Flood.SetActive(true); PetRiver.Flood.transform.localPosition = new Vector3(0f, Mathf.Lerp(PetRiver.DeepY, PetRiver.FloodY, fk), 0f); }
-                if (PetRiver.Falls != null && riverClearT > 0.3f) PetRiver.Falls.SetActive(true);
+                if (riverClearT > .3f)
+                {
+                    PetRiver.FrozenFalls.SetActive(false);
+                    PetRiver.Falls.SetActive(true);
+                }
                 float level = Mathf.Lerp(StreamY - 0.8f, StreamY, fk);
                 if (PaintedPreview)
                 {
@@ -261,7 +276,12 @@ namespace PetProto
                     Physics.SyncTransforms();
                 }
                 if (was < 4.5f && riverClearT >= 4.5f) Banner("……拿回了藍色。", 6f);
-                if (was < 5f && riverClearT >= 5f) foreach (var lg in PetRiver.Logs) if (lg != null && BridgeBuilt < 4) lg.gameObject.SetActive(true);
+                if (was < 5f && riverClearT >= 5f)
+                {
+                    // Two spans settle with the current. Only the nearest bank logs need hauling.
+                    foreach (int i in new[] { 0, 3 }) PetRiver.Logs[i].gameObject.SetActive(true);
+                    while (BridgeBuilt < 2) PetRiver.BridgeParts[BridgeBuilt++].SetActive(true);
+                }
                 if (was < 10.5f && riverClearT >= 10.5f && !toldLogs) { toldLogs = true; Banner("水漲起來，岸邊的石階露出來了。河水好像把上游的木頭沖到東岸……", 7f); }
             }
         }
@@ -280,6 +300,13 @@ namespace PetProto
             free = free && !FireActing;
             var pp = Player.transform.position;
             var bead = PetRiver.W(PetRiver.BeadPos);
+            if (!RiverCleared && PetPhys.FlatDist(pp, bead) < 1f && Mathf.Abs(pp.y - bead.y) < .6f && (!sluiceLatched || !riverFires[0].Lit || !riverFires[1].Lit))
+            {
+                if (free && input.Grab)
+                    Banner(!sluiceLatched ? "兩塊踏板需要同時亮起，才能鎖住水閘。" : "水壩兩側的火把都亮起，才能取出珠子。", 5f);
+                Prompt = "E 查看封印"; promptAt = bead + Vector3.up*.7f;
+                return true;
+            }
             if (!BeadCarried && !RiverCleared && PetPhys.FlatDist(pp, bead) < 1.0f && Mathf.Abs(pp.y - bead.y) < 0.6f && RiverLit(bead))
             {
                 if (!toldBead) { toldBead = true; Banner("石頭上有一串藍色的珠子……在光外面就看不到了。", 6f); }
@@ -344,6 +371,13 @@ namespace PetProto
                 return true;
             }
             return false;
+        }
+
+        private void SetFoothold(PetRiver.Piece p)
+        {
+            bool solid = RiverCleared || RiverLit(p.At, p.Col.enabled ? -.12f : .05f);
+            Toggle(p.Col, solid);
+            if (p.Visual.activeSelf != solid) p.Visual.SetActive(solid);
         }
 
         private static void Toggle(Collider c, bool on) { if (c != null && c.enabled != on) c.enabled = on; }

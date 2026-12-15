@@ -87,7 +87,9 @@ namespace PetProto
         public static Transform Root;
 
         /// <summary>只在現實裡存在的東西（要光照到才看得到、才踩得到）。At 是世界座標。</summary>
-        public sealed class Piece { public Vector3 At; public Collider Col; public float Reach; }
+        public static GameObject FrozenFalls;
+        public static readonly GameObject[] PlateSignals = new GameObject[2];
+        public sealed class Piece { public GameObject Visual; public Vector3 At; public Collider Col; public float Reach; }
         public static readonly List<Piece> Planks = new List<Piece>();
         public static readonly List<Piece> Stones = new List<Piece>();
         public static readonly List<Piece> Water = new List<Piece>();
@@ -100,7 +102,7 @@ namespace PetProto
         public static readonly List<Transform> Logs = new List<Transform>();
         public static GameObject BridgeCol;
 
-        static Material realMat, voidMat, rockMat, waterMat;
+        static Material realMat, rockMat, waterMat;
 
         static Material RealmMat(string name, float realm)
         {
@@ -123,7 +125,7 @@ namespace PetProto
             Planks.Clear(); Stones.Clear(); Water.Clear();
             rockMat = PetCozy.NewMaterial("RiverRock");
             realMat = RealmMat("RiverReal", 1f);
-            voidMat = RealmMat("RiverVoidOnly", 2f);
+
             waterMat = RealmMat("RiverWater", 1f);
 
             BuildWalls(root);
@@ -180,7 +182,9 @@ namespace PetProto
                 var at = new Vector3(x, -0.06f, 0f);
                 PetGlade.AddBox(v, c, tr, at, new Vector3(0.46f, 0.12f, 2.3f), Quaternion.Euler(0f, (k % 3 - 1) * 2f, 0f), k % 2 == 0 ? wood : wood2);
                 var col = LSolid(root, "Plank", at + Vector3.down * 0.1f, new Vector3(0.56f, 0.3f, 2.3f)).GetComponent<Collider>();
-                Planks.Add(new Piece { At = W(at), Col = col });
+                var plank = PetGlade.MeshObject(root, "LitPlank", v, c, tr, rockMat);
+                v.Clear(); c.Clear(); tr.Clear();
+                Planks.Add(new Piece { Visual = plank, At = W(at), Col = col });
             }
             foreach (int s in new[] { -1, 1 })
                 PetGlade.AddBox(v, c, tr, new Vector3((Chasm1A + Chasm1B) / 2f, 0.55f, s * 1.1f), new Vector3(Chasm1B - Chasm1A + 0.8f, 0.05f, 0.05f), Quaternion.identity, Hex(0xC9A35A));
@@ -221,7 +225,17 @@ namespace PetProto
                 var pv = new List<Vector3>(); var pc = new List<Color>(); var pt = new List<int>();
                 for (int i = 0; i < 2; i++) PetGlade.AddBox(pv, pc, pt, p + Vector3.up * 0.04f, new Vector3(1.2f, 0.08f, 1.2f), Quaternion.Euler(0f, i * 45f, 0f), Hex(0x6FA8C8));
                 PetGlade.AddBox(pv, pc, pt, p + Vector3.up * 0.09f, new Vector3(0.55f, 0.03f, 0.55f), Quaternion.Euler(0f, 22f, 0f), Hex(0xE8E0C8));
-                PetGlade.MeshObject(root, "Plate", pv, pc, pt, realMat);
+                PetGlade.MeshObject(root, "Plate", pv, pc, pt, rockMat);
+                pv.Clear(); pc.Clear(); pt.Clear();
+                for (int i = 0; i < 8; i++)
+                {
+                    var rot = Quaternion.Euler(0, 45*i, 0);
+                    PetGlade.AddBox(pv, pc, pt, p + Vector3.up*.115f + rot*Vector3.forward*.49f,
+                        new Vector3(.34f,.035f,.085f), rot, Hex(0xFFB142));
+                }
+                var signal = PetGlade.MeshObject(root, "LitPlate", pv, pc, pt, rockMat);
+                PlateSignals[p == PlateA ? 0 : 1] = signal;
+                signal.SetActive(false);
             }
         }
 
@@ -251,15 +265,12 @@ namespace PetProto
                 for (int k = 0; k < 2; k++)
                     PetGlade.AddBox(sv, sc, st, top + Vector3.down * 0.45f, new Vector3(r * 1.7f, 0.9f, r * 1.7f), Quaternion.Euler(0f, k * 45f + i * 17f, 0f), i % 2 == 0 ? Hex(0x9A8F84) : Hex(0x8A7F74));
                 var col = LSolid(root, "Stone", top + Vector3.down * 0.6f, new Vector3(r * 1.55f, 1.2f, r * 1.55f), 45f + i * 17f).GetComponent<Collider>();
-                Stones.Add(new Piece { At = W(top), Col = col, Reach = r });
+                var stone = PetGlade.MeshObject(root, "LitStone", sv, sc, st, rockMat);
+                sv.Clear(); sc.Clear(); st.Clear();
+                Stones.Add(new Piece { Visual = stone, At = W(top), Col = col, Reach = r });
                 if (i == 2) BeadPos = top;
             }
-            PetGlade.MeshObject(root, "RealStones", sv, sc, st, realMat);
-            // 只存在異域的「假石頭」：直直的一排，光一照就不見（看起來比較好走；沒有碰撞）
-            var fv = new List<Vector3>(); var fc = new List<Color>(); var ft = new List<int>();
-            for (float x = PoolA + 0.5f; x < PoolB - 0.3f; x += 1.0f)
-                PetGlade.AddBox(fv, fc, ft, new Vector3(x, -0.1f, -1.5f), new Vector3(0.75f, 0.3f, 0.75f), Quaternion.Euler(0f, 45f, 0f), Hex(0xB8B8C8));
-            PetGlade.MeshObject(root, "VoidStones", fv, fc, ft, voidMat);
+
         }
 
         // ───────── 4) 珠子、瀑布腳下的石堆；修好以後的水、瀑布、出口的石階 ─────────
@@ -308,6 +319,20 @@ namespace PetProto
             PetGlade.AddBox(wv, wc, wt, new Vector3(Length - 1.2f, LedgeY + 0.03f, 0.2f), new Vector3(1.6f, 0.04f, 1.8f), Quaternion.identity, Hex(0xDCEFFA));   // 瀑布打下來的白水花
             Falls = PetGlade.MeshObject(root, "Falls", wv, wc, wt, plain);
             Falls.SetActive(false);
+            // Suspended ribbons of water taper into separated droplets.
+            wv.Clear(); wc.Clear(); wt.Clear();
+            for (int i = -5; i <= 5; i++)
+            {
+                float wave = Mathf.Sin(i*4.3f);
+                float h = 2.5f + wave*.55f;
+                var basePoint = new Vector3(Length-.24f-.13f*wave, LedgeY+3.65f-h, i*.17f);
+                PetGlade.AddBox(wv,wc,wt,basePoint+Vector3.up*h*.5f,new Vector3(.15f,h,.165f),
+                    Quaternion.Euler(0, 12*i, 0), Hex(i%2==0 ? 0xA6AFBF : 0xD8D8DA));
+                for (int j=1; j<=3; j++)
+                    PetGlade.AddBox(wv,wc,wt,basePoint-Vector3.up*(.18f*j)-Vector3.right*(.04f*j*j),
+                        new Vector3(.07f,.14f,.07f),Quaternion.Euler(12,45,-10*j),Hex(0xDFE3EA));
+            }
+            FrozenFalls = PetGlade.MeshObject(root, "SuspendedWater", wv,wc,wt,rockMat);
             // 出口的石階：沿著東邊岩壁一路往上（水漲起來才露出來）
             var xv = new List<Vector3>(); var xc = new List<Color>(); var xt = new List<int>();
             ExitStairs = new GameObject("ExitStairs");
@@ -344,8 +369,9 @@ namespace PetProto
             var root = new GameObject("Puddles").transform;
             root.SetParent(map, false);
             PuddleRoot = root.gameObject;
-            var water = PetRoom.Mat("PuddleWater", new Color(0.3f, 0.4f, 0.5f));
-            var mud = PetRoom.Mat("PuddleMud", new Color(0.33f, 0.22f, 0.17f));
+            // These dry-bed details disappear when the river refills.
+            var water = PetRoom.Mat("PuddleWater", new Color(.46f, .46f, .46f));
+            var mud = PetRoom.Mat("PuddleMud", new Color(.25f, .25f, .25f));
             Vector3 TW(Vector3 l) => W(new Vector3(l.x, FloorAt(l.x), l.y));
             Vector3 BW(Vector3 q) => PetRedEarth.OnGround(new Vector3(q.x, 0f, q.y));
             void Make(Vector3 at, float r, bool wet, int seed)

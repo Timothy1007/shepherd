@@ -73,6 +73,7 @@ Shader "PetProto/CozyToon"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
 
             struct Attributes {
+                float4 terrainTag : TEXCOORD3;
                 float4 positionOS : POSITION; float3 normalOS : NORMAL; half4 color : COLOR;
                 #if defined(SINGER_WEAVE)
                     float2 loom : TEXCOORD1;
@@ -85,6 +86,7 @@ Shader "PetProto/CozyToon"
                 float3 normalWS : TEXCOORD1;
                 half4 color : COLOR;
                 half fog : TEXCOORD2;
+                half bed : TEXCOORD4;
                 #if defined(SINGER_WEAVE)
                     float2 loom : TEXCOORD3;
                 #endif
@@ -99,6 +101,7 @@ Shader "PetProto/CozyToon"
                 o.normalWS = TransformObjectToWorldNormal(v.normalOS);
                 o.color = half4(SRGBToLinear(v.color.rgb), v.color.a);
                 o.fog = ComputeFogFactor(o.positionCS.z);
+                o.bed = PetRiverPigment(v.terrainTag);
                 #if defined(SINGER_WEAVE)
                     o.loom = v.loom;
                 #endif
@@ -109,7 +112,7 @@ Shader "PetProto/CozyToon"
             {
                 PetSeeThroughClip(i.positionWS, i.positionCS, _SeeThrough);
                 PetRealmClip(i.positionWS, i.positionCS, _Realm);
-                half vm = PetVoidMask(i.positionWS) * (1 - _VoidImmune);
+                half vm = max(i.bed, PetVoidMask(i.positionWS)) * (1 - _VoidImmune);
                 half3 albedo = PetVoidDesat(i.color.rgb * _Tint.rgb, vm);
                 #if defined(SINGER_WEAVE)
                     // Fade thread-scale detail before it aliases at gameplay distance.

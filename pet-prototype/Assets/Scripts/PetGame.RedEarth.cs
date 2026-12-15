@@ -180,7 +180,7 @@ namespace PetProto
             Player.SpeedScale = RedEarthSpeed * (input.Run && TunnelS < 0f ? 2f : 1f);
             if (Trio == null) return;
             StepRiver(dt);
-            bool free = control;
+            bool free = control && !FireActLock;
             // F：自己還是一疊就讓最上面那顆跳下來（改操控它）；自己已經只剩一顆，就把旁邊那疊再拆開（F 可以拆兩次）
             if (free && input.Split)
             {
@@ -191,7 +191,7 @@ namespace PetProto
             }
             if (free && input.Switch) Trio.SwitchNext();
             if (free && input.SelectBall > 0) Trio.Select(input.SelectBall - 1);
-            if (control && input.Call && Trio.CallAll() > 0) Popup("♪", Player.transform.position + Vector3.up * (Trio.Height + 0.35f), new Color(1f, 0.9f, 0.6f), 1.2f);
+            if (free && input.Call && Trio.CallAll() > 0) Popup("♪", Player.transform.position + Vector3.up * (Trio.Height + 0.35f), new Color(1f, 0.9f, 0.6f), 1.2f);
 
             // 山洞口：走開一段再回來才出現「E 回工坊」（剛爬出來時不要馬上跳）；出來以後洞口擋住
             var pp = Player.transform.position;
@@ -270,6 +270,14 @@ namespace PetProto
                 int oc = sCenter.fontSize; sCenter.fontSize = 11;
                 GUI.Label(new Rect(x, y, s, s), "E", sCenter);
                 sCenter.fontSize = oc;
+                if (Prompt == HoldIgnite)
+                {
+                    float fill = fireAct == null ? 0f : Mathf.Clamp01(fireActT / ChargeTime(fireAct));
+                    GUI.color = new Color(0f, 0f, 0f, .45f);
+                    GUI.DrawTexture(new Rect(x-2f, y+s+3f, s+4f, 3f), Texture2D.whiteTexture);
+                    GUI.color = new Color(1f, .72f, .35f);
+                    GUI.DrawTexture(new Rect(x-2f, y+s+3f, (s+4f)*fill, 3f), Texture2D.whiteTexture);
+                }
                 GUI.color = Color.white;
             }
             Panel(new Rect(12f, H - 42f, 780f, 30f));

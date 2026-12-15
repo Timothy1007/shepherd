@@ -299,11 +299,6 @@ namespace PetProto
             var vc = OnGround(VillageC);
             var sh = PetCozy.Spawn("LongShadowShelter", root, vc + new Vector3(-3f, 0f, 4f), 1f, 180f);
             if (sh != null) PetArt.SolidCylinder(root, "ShelterPole", vc + new Vector3(-3f, 0f, 4f), 0.4f, 4f);
-            foreach (var (o, yaw) in new[] { (new Vector3(5f, 0f, -3f), 200f), (new Vector3(-7f, 0f, -6f), 140f) })
-            {
-                PetCozy.Spawn("LongShadowGuard", root, OnGround(vc + o), 1f, yaw);
-                PetArt.SolidCylinder(root, "GuardCol", OnGround(vc + o), 0.55f, 2.4f);
-            }
             var hut = PetRoom.Mat("GreyHut", Hex(0xC9925E)); var roof = PetRoom.Mat("GreyRoof", Hex(0x9A6A3A));
             for (int i = 0; i < 6; i++)
             {

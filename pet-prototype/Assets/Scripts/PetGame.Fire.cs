@@ -77,6 +77,16 @@ namespace PetProto
         private bool fireAfterPuff;
         public bool FireActing => fireAct != null;
         private const float SpitCharge = 0.55f;   // 吐火球前的蓄力
+        private const string HoldIgnite = "E 按住點火";
+        private static float ChargeTime(PetFireSpot spot)
+        {
+            switch (spot.Type)
+            {
+                case PetFireSpot.Kind.Beacon: return 1.2f;
+                case PetFireSpot.Kind.GreatLamp: return 2f;
+                default: return SpitCharge;
+            }
+        }
         private const float SpitReach = 2.2f;     // 吐火球可以從比較遠的地方點（加在點火物的 Reach 上）
         private Transform fireBall;
         private Light fireBallLight;
@@ -190,7 +200,14 @@ namespace PetProto
                 if (fireBall == null) fireBall = PetFire.FireBall(transform, out fireBallLight);
                 if (!fireFlying)
                 {
-                    float c = Mathf.Clamp01(fireActT / SpitCharge);
+                    float duration = ChargeTime(fireAct);
+                    if (duration > SpitCharge && !input.GrabHeld)
+                    {
+                        fireBall.gameObject.SetActive(false);
+                        EndFireAct(false);
+                        return;
+                    }
+                    float c = Mathf.Clamp01(fireActT / duration);
                     Trio.InhaleLean = Mathf.MoveTowards(Trio.InhaleLean, 0.8f, dt * 3f);
                     Trio.InhaleClock += dt;
                     fireBall.gameObject.SetActive(true);
@@ -198,9 +215,14 @@ namespace PetProto
                     fireBall.localScale = Vector3.one * Mathf.Lerp(0.04f, 0.22f, Mathf.SmoothStep(0f, 1f, c)) * (1f + 0.08f * Mathf.Sin(Clock * 30f));
                     fireBallLight.intensity = 0.4f + 0.8f * c;
                     GatherSparks(dt * 40f * c, mouth);   // 火星從身邊聚到嘴邊
-                    if (fireActT >= SpitCharge)
+                    if (fireActT >= duration)
                     {
-                        Trio.TakeFire(g, fireAct.Cost);   // 吐出去的那一刻，自己就暗一點
+                        if (!Trio.TakeFire(g, fireAct.Cost))
+                        {
+                            fireBall.gameObject.SetActive(false);
+                            EndFireAct(false);
+                            return;
+                        }
                         fireFlying = true; flyT = 0f; flyFrom = mouth;
                         flyDur = Mathf.Clamp(Vector3.Distance(mouth, fireAct.FlameAt) / 6.5f, 0.4f, 0.95f);
                         Trio.PuffT = PetTrio.PuffDur;   // 呼地吐出去（身體壓扁一下）
@@ -261,6 +283,11 @@ namespace PetProto
             if (Trio == null || Trio.Active == null || fires.Count == 0) return false;
             if (fireAct != null)
             {
+                if (fireGive && !fireFlying && ChargeTime(fireAct) > SpitCharge)
+                {
+                    Prompt = HoldIgnite;
+                    promptAt = fireAct.FlameAt + Vector3.up * .5f;
+                }
                 if (!fireGive) { Prompt = "E 按住 吸……"; promptAt = fireAct.FlameAt + Vector3.up * 0.7f; }
                 return true;
             }
@@ -289,7 +316,8 @@ namespace PetProto
             if (best.Type == PetFireSpot.Kind.Beacon) { if (!toldBeacon) { toldBeacon = true; Banner("牧人疊的烽火石堆……點亮了，遠遠就看得到，以後也可以回來吸火。", 6f); } }
             else if (best.Type != PetFireSpot.Kind.GreatLamp && !toldGive) { toldGive = true; Banner("熄掉的燈：按 E 分一份火點亮它（自己會暗一點）。", 6f); }
             if (best.Type == PetFireSpot.Kind.GreatLamp && !toldLamp) { toldLamp = true; Banner("聚落的大燈……要 " + best.Cost + " 份火才點得亮。", 6f); }
-            Prompt = "E 點火"; promptAt = best.FlameAt + Vector3.up * 0.5f;
+            Prompt = ChargeTime(best) > SpitCharge ? HoldIgnite : "E 點火";
+            promptAt = best.FlameAt + Vector3.up * 0.5f;
             if (free && input.Grab)
             {
                 int have = Trio.GroupFire(g);

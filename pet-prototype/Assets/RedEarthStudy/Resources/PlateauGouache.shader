@@ -17,9 +17,9 @@ Shader "PetProto/Study/PlateauGouache" {
  #include "Assets/Resources/Cozy/PetVoid.hlsl"
  float _Style, _Landscape, _WaterOnly, _Highland;
  float4 _SingerContact;
- struct V { float4 p:SV_POSITION; float3 w:TEXCOORD0; float3 n:TEXCOORD1; float4 c:COLOR; };
+ struct V { float4 p:SV_POSITION; float3 w:TEXCOORD0; float3 n:TEXCOORD1; float4 c:COLOR; half bed:TEXCOORD2; };
  V vert(float4 p:POSITION,float3 n:NORMAL,float4 c:COLOR,float4 tag:TEXCOORD3){
- V o; o.w=D2Position(TransformObjectToWorld(p.xyz),tag);o.p=TransformWorldToHClip(o.w);o.n=TransformObjectToWorldNormal(n);o.c=c;return o;}
+ V o; o.bed=PetRiverPigment(tag);o.w=D2Position(TransformObjectToWorld(p.xyz),tag);o.p=TransformWorldToHClip(o.w);o.n=TransformObjectToWorldNormal(n);o.c=c;return o;}
  float hash2(float2 p){ float3 h=frac(p.xyx*float3(.1031,.1030,.0973)); h+=dot(h,h.yzx+33.33);return frac((h.x+h.y)*h.z);}
  float brush(float2 p){
  float2 i=floor(p),f=frac(p);f=f*f*(3-2*f);
@@ -95,7 +95,7 @@ Shader "PetProto/Study/PlateauGouache" {
     c*=lerp(float3(1,1,1),float3(.29,.20,.35),occlusion);
  }
  c=lerp(c,float3(.86,.54,.38),haze);
- if(_Landscape>.5 && _PetVoidSegR>.01) c=PetVoidDesat(c,PetVoidMask(w));
+ if(_Landscape>.5 && i.bed>0) c=PetVoidDesat(c,i.bed);
  return half4(c,1);
  }
  ENDHLSL

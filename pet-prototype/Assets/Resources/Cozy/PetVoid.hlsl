@@ -81,12 +81,19 @@ float PetFixAmt(float3 ws)
     return f;
 }
 
-// 現在看起來失色多少（燈照到、修好的地方都不失色）。
+// Only circular anomalies tint nearby objects. River gameplay still uses
+// PetVoidRaw in PetRealmClip, independently of the terrain's fixed colour.
 float PetVoidMask(float3 ws)
 {
-    float raw = PetVoidRaw(ws);
+    float raw = PetVoidCircle(ws);
     if (raw <= 0) return 0;
     return raw * (1 - PetLightAmt(ws)) * (1 - PetFixAmt(ws));
+}
+
+float _PetRiverFade;
+float PetRiverPigment(float4 tag)
+{
+    return tag.w == -1 ? saturate(tag.x) * _PetRiverFade : 0;
 }
 
 float PetDither(float4 positionCS)
