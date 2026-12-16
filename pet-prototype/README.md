@@ -1,9 +1,11 @@
 # 寵物原型（pet-prototype）導覽
 
-> 給第一次看這個專案的人（或 AI）。最後更新：2026-12-14，分支 `design/cozy-lantern-world`。
+> 給第一次看這個專案的人（或 AI）。最後更新：2026-12-16，分支 `design/cozy-lantern-world`。
 > repo 裡還有另一個 Unity 專案 `unity/`（《牧羊人》Case01、戰鬥、異常街道），**跟這個原型無關**，目前暫停。
 
 ## 這是什麼
+
+> 2026-12-16 設計稿 · [主角建模、毛球身分與建模重製計畫](../docs/design/CLAY_TRIO_AND_MOFU_V0_1.md)
 
 一個獨立的 Unity 小專案，用來**先驗證玩法**，之後才套回《牧羊人》的世界觀。
 
