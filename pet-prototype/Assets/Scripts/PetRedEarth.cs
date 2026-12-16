@@ -22,7 +22,7 @@ namespace PetProto
         public static float MouthFloor => BaseHeight(MouthC.x, MouthC.z - 1.5f);
         /// <summary>從管道深處（北）到洞口外（南）的路線，跟工坊那頭的管道接起來。</summary>
         public static Vector3[] TunnelPath => new[] { new Vector3(MouthC.x, MouthFloor, MouthC.z + 10f), new Vector3(MouthC.x, MouthFloor, MouthC.z - 3f) };
-        public const float TunnelDuctEnd = 4.5f, TunnelMouthS = 10f, TunnelStartS = 1.5f;
+        public const float TunnelDuctEnd = 5.55f, TunnelMouthS = 10f, TunnelStartS = 4.5f;
         public static Vector3 StartPos => new Vector3(MouthC.x, MouthFloor, MouthC.z + 10f - TunnelStartS);
         public static readonly Vector3 VillageC = new Vector3(18.4f, 0f, 9.5f);
         public const float VillageR = 6.2f;
@@ -136,9 +136,9 @@ namespace PetProto
         }
         // ── 顏色（設計文件第 3 節）──
         private static readonly Color Earth1 = Hex(0xA8503A), Earth2 = Hex(0x86412E), EarthLit = Hex(0xD9774A), Path1 = Hex(0xC9774A), Path2 = Hex(0xD68A58);
-        private static readonly Color DryGrass = Hex(0xA8863F), Bed1 = Hex(0xB9A390), Bed2 = Hex(0x9C8878);
+        private static readonly Color DryGrass = Hex(0xA8863F), Bed1 = Hex(0xC66B43), Bed2 = Hex(0xA84D30);
         private static readonly Color Strata1 = Hex(0x9A4A30), Strata2 = Hex(0xC2683E), Strata3 = Hex(0x7A3420), StrataPale = Hex(0xD9A07A);
-        private static Color Hex(int h) => new Color(((h >> 16) & 255) / 255f, ((h >> 8) & 255) / 255f, (h & 255) / 255f);
+        internal static Color Hex(int h) => new Color(((h >> 16) & 255) / 255f, ((h >> 8) & 255) / 255f, (h & 255) / 255f);
 
         private static Material propMat;
 
@@ -268,7 +268,7 @@ namespace PetProto
             float h = 12f;
             PetArt.Solid(root, "EdgeE", new Vector3(EastEdge + 0.3f, 2f, 0f), new Vector3(0.6f, h, HalfD * 2f + 8f));
             PetArt.Solid(root, "EdgeW", new Vector3(-HalfW - 0.5f, 2f, 0f), new Vector3(1f, h, HalfD * 2f + 8f));
-            PetArt.Solid(root, "EdgeN", new Vector3(0f, 2f, HalfD - 2.5f), new Vector3(HalfW * 2f + 8f, h, 1f));
+            PetArt.Solid(root, "EdgeN", new Vector3(0f, 7f, 50f), new Vector3(HalfW * 2f + 8f, 30f, 1f));
             PetArt.Solid(root, "EdgeS", new Vector3(0f, 2f, -HalfD + 1.5f), new Vector3(HalfW * 2f + 8f, h, 1f));
 
             if(PetGame.VistaPreview)
@@ -283,14 +283,14 @@ namespace PetProto
             // 大山腳下擋起來（山坡不陡、會被走上去）；洞口留一個缺口。走出洞口以後洞口會擋住（要回去按 E）
             float fy = MouthFloor;
             PetArt.Solid(root, "MountainFootW", new Vector3((-HalfW - 1f + MouthC.x - 1.2f) / 2f, fy + 2f, MouthC.z + 0.9f), new Vector3(MouthC.x - 1.2f + HalfW + 1f, 8f, 0.5f));
-            PetArt.Solid(root, "MountainFootE", new Vector3((MouthC.x + 1.2f + 4.4f) / 2f, 2f, MouthC.z + 0.9f), new Vector3(4.4f - MouthC.x - 1.2f, 16f, 0.5f));   // 東端停在深溝的西岸前
+            PetArt.Solid(root, "MountainFootE", new Vector3((MouthC.x + 1.2f + 3f) / 2f, 2f, MouthC.z + 0.9f), new Vector3(3f - MouthC.x - 1.2f, 16f, 0.5f));   // 東端停在深溝的西岸前
             var mb = PetArt.Solid(root, "MouthBlock", new Vector3(MouthC.x, fy + 1.2f, MouthC.z - 0.15f), new Vector3(2.6f, 2.4f, 0.3f));
             mb.GetComponent<Collider>().enabled = false;
             PetTunnel.Build(root, new[]
             {
-                new PetTunnel.Seg { A = new Vector3(MouthC.x, fy, MouthC.z + 14f), B = new Vector3(MouthC.x, fy, MouthC.z + 10f - TunnelDuctEnd), W = 0.7f, H = 0.55f, CapA = true },
-                new PetTunnel.Seg { A = new Vector3(MouthC.x, fy, MouthC.z + 10f - TunnelDuctEnd), B = new Vector3(MouthC.x, fy, MouthC.z - 0.25f), W = 1.6f, H = 2.0f },
-            }, Vector3.left, p => Height(p.x, p.z));
+                new PetTunnel.Seg { A = new Vector3(MouthC.x, fy, MouthC.z + 14f), B = new Vector3(MouthC.x, fy, MouthC.z + 10f - TunnelDuctEnd), W = 1.12f, H = 1.55f, CapA = true },
+                new PetTunnel.Seg { A = new Vector3(MouthC.x, fy, MouthC.z + 10f - TunnelDuctEnd), B = new Vector3(MouthC.x, fy, MouthC.z - 0.8f), W = 2f, H = 2.25f },
+            });
 
             PetMural.Build(root, propMat);   // 第一個顏色謎題：褪色的壁畫
             var v = new List<Vector3>(); var c = new List<Color>(); var tr = new List<int>();
@@ -403,7 +403,7 @@ namespace PetProto
         private static void BuildGround(Transform root)
         {
             float x0 = -HalfW - 22f, x1 = EastEdge + 6f, z0 = -HalfD - (PetGame.PaintedPreview ? 18f : 4f),
-                z1 = HalfD + 32f, step = PetGame.PaintedPreview ? .25f : 1f / 3f;
+                z1 = HalfD + 48f, step = PetGame.PaintedPreview ? .25f : 1f / 3f;
             int nx = Mathf.RoundToInt((x1 - x0) / step), nz = Mathf.RoundToInt((z1 - z0) / step);
             var verts = new Vector3[(nx + 1) * (nz + 1)];
             var cols = new Color[verts.Length];
@@ -848,7 +848,7 @@ namespace PetProto
             for (int i = 0; i < sides; i++) { tr.Add(ct); tr.Add(i0 + (i + 1) * 2 + 1); tr.Add(i0 + i * 2 + 1); }
         }
 
-        private static void Ellipsoid(List<Vector3> v, List<Color> c, List<int> tr, Vector3 center, Vector3 radii, Color col, int lat, int lon, Color? bottom = null, Quaternion? rot = null)
+        internal static void Ellipsoid(List<Vector3> v, List<Color> c, List<int> tr, Vector3 center, Vector3 radii, Color col, int lat, int lon, Color? bottom = null, Quaternion? rot = null)
         {
             var q = rot ?? Quaternion.identity;
             var low = bottom ?? col * 0.82f;

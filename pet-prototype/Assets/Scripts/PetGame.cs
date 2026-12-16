@@ -328,7 +328,7 @@ namespace PetProto
             }
             Rig.ApplyInput(input.Look, input.Zoom);
             bool control = !Player.Dead && !Won;
-            var keys = MoveRotation * new Vector3(input.Move.x, 0f, input.Move.y);   // 通道裡（側面視角）換成側面的方向
+            var keys = TunnelInput(input.Move);   // 洞內沿通道前進
             if (keys.sqrMagnitude > 1f) keys.Normalize();
             var move = keys;
             if (!control) CancelOrder();
@@ -360,9 +360,10 @@ namespace PetProto
                 Player.FacePoint = pull ? HeldBox.position : (Vector3?)null;
             }
             if (IsRuins) { if (RuinsLock) move = Vector3.zero; lastMoveWorld = control ? move : Vector3.zero; }
-            if (FireActLock) move = Vector3.zero;   // 傳火：吸火／點火的動作中站著不動
+            if (FireActLock || aimingLeap) move = Vector3.zero;   // 傳火：吸火／點火的動作中站著不動
             if(VistaPlaying) move=VistaWalk();
-            Player.Step(dt, control ? move : Vector3.zero, control && input.Dodge && !Explore);
+            if (InFlight) FlyRiverLeap(dt);
+            else Player.Step(dt, control ? move : Vector3.zero, control && input.Dodge && !Explore);
             if (IsGlade) StepRealm(dt, input, control);
             if (Locked != null && !Locked.Active) Locked = null;
             AimPoint = input.HasAim ? input.Aim : (Vector3?)null;
@@ -412,7 +413,8 @@ namespace PetProto
             if (!IsRuins) Trio?.Step(dt);
             if(VistaPlaying) { VistaCamera(); return; }
             StepTunnel(dt);
-            if (IsRedEarth) StepMuralCam(dt);   // 站到壁畫前面：鏡頭自動拉近看壁畫
+            if (IsRuins && Stage == RuinStage.Leaving && Application.isPlaying) { GoOutside(); return; }
+            if (IsRedEarth) StepMuralCam(dt);   // 整個谷地共用近景
         }
 
         // ───────── 互動（E）─────────

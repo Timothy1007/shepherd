@@ -90,6 +90,17 @@ float PetVoidMask(float3 ws)
     return raw * (1 - PetLightAmt(ws)) * (1 - PetFixAmt(ws));
 }
 
+// Use only the three carried flames, with height attenuation between shelves.
+float RiverLight(float3 ws)
+{
+    float light=0;
+    [unroll] for(int j=0;j<3;j++)
+    {
+        float4 flame=_PetLights[j];
+        light=max(light,PetLightOne(ws,flame)*(1-smoothstep(1.2,2.9,abs(ws.y-flame.y))));
+    }
+    return light;
+}
 float _PetRiverFade;
 float PetRiverPigment(float4 tag)
 {

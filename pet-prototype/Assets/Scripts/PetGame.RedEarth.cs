@@ -24,10 +24,11 @@ namespace PetProto
         /// <summary>回工坊的轉場跑完了（這個場景已經收起來）。</summary>
         private bool redEarthGone;
 
-        // Enabled only by the separate cliff study bootstrap.
+        // Shared cliff opening for the full game and the overlook preview.
         public static bool VistaPreview { get; set; }
         public bool VistaPlaying { get; private set; }
         float vistaTime;
+        Vector3 vistaStart;
         const float VistaDuration = 8.4f;
         static readonly Vector3 Lookout = new Vector3(-17.55f,0,6.25f);
         public void SkipVista()
@@ -65,21 +66,24 @@ namespace PetProto
             var cam=Rig.Camera;
             var playPos=cam.transform.position;
             var playRot=cam.transform.rotation;
-            float arc=Ease(.45f,3.6f), sweep=Ease(2.5f,6.4f), back=Ease(5.9f,VistaDuration);
-            float yaw=39+71*arc+5*sweep;
-            float pitch=26-14*arc+2*sweep;
-            float distance=6.2f+2.95f*arc+1.2f*sweep;
-            float fov=Mathf.Lerp(35,51,arc);
-            float narrow=Mathf.Clamp(1.78f/cam.aspect,1,1.36f);
-            fov*=Mathf.Lerp(1,narrow,arc);
-            var aim=Player.transform.position+Vector3.up*.61f;
-            var rotation=Quaternion.Slerp(Quaternion.Euler(pitch,yaw,0),playRot,back);
-            // Orbit about the party, not a straight chord through the foreground.
-            var focus=Vector3.Lerp(aim,playPos+playRot*Vector3.forward*Rig.Distance,back);
-            var lift=Quaternion.Euler(fov*.23f*arc*(1-back),0,0);
-            var pos=focus+rotation*lift*Vector3.back*Mathf.Lerp(distance,Rig.Distance,back);
+            // Track past the exit before pushing east across the overlook.
+            float clear=Ease(0,1.5f), push=Ease(1.15f,4.85f), back=Ease(5.65f,VistaDuration);
+            float yaw=90f+16f*clear;
+            float pitch=Mathf.Lerp(SidePitch,8f,clear)+4f*push;
+            float fov=Mathf.Lerp(SideFov,52f,clear)*Mathf.Lerp(1,Mathf.Clamp(1.78f/cam.aspect,1,1.28f),clear);
+            var rot=Quaternion.Euler(pitch,yaw,0);
+            var opening=new Vector3(PetRedEarth.MouthC.x,PetRedEarth.MouthFloor+.76f,vistaStart.z-.18f)
+                -Quaternion.Euler(SidePitch,90f,0)*Vector3.forward*SideRange;
+            var start=opening+new Vector3(1.7f,1.45f,8.1f-opening.z);
+            var end=Lookout+new Vector3(-1.5f,PetRedEarth.MouthFloor+(VistaPreview?3.8f:4.85f),.48f);
+            var shot=Vector3.Lerp(opening,start,clear)+(end-start)*push;
+            var rotation=Quaternion.Slerp(rot,playRot,back);
+            var focus=Vector3.Lerp(shot+rot*Vector3.forward*5,playPos+playRot*Vector3.forward*Rig.Distance,back);
+            var pos=focus-rotation*Vector3.forward*Mathf.Lerp(5,Rig.Distance,back);
             cam.transform.SetPositionAndRotation(pos,rotation);
-            cam.nearClipPlane=Mathf.Lerp(.16f,1,back);
+            // Clear the western rock spur before bringing the near plane back through it.
+            float lip=Mathf.Lerp(SideNear,3.6f,Ease(.12f,.76f));
+            cam.nearClipPlane=Mathf.Lerp(Mathf.Lerp(lip,.16f,Ease(1.68f,2.95f)),1,back);
             cam.fieldOfView=Mathf.Lerp(fov,22,back);
             if(vistaTime>=VistaDuration) FinishVista();
         }
@@ -92,6 +96,9 @@ namespace PetProto
             game.Build(useMainCamera);
             return game;
         }
+
+        private Transform tunnelCompanion;
+        private Vector3 insideSize, outsideSize;
 
         private void SetupRedEarthLook()
         {
@@ -122,12 +129,30 @@ namespace PetProto
             Shader.SetGlobalVector("_PetVoid", Vector4.zero);
             Player.SpeedScale = RedEarthSpeed;
             // 從管道裡開始（接著工坊那頭爬過來的動作）：面向南邊的洞口
-            SetupTunnel(PetRedEarth.TunnelPath, -1f, -5f, PetRedEarth.TunnelDuctEnd, PetRedEarth.TunnelMouthS, -1f, Vector3.left);
+            SetupTunnel(PetRedEarth.TunnelPath, -1f, -5f, PetRedEarth.TunnelDuctEnd, PetRedEarth.TunnelMouthS, -1f);
             tunW = 1f; crawlK = 1f; mofuTunK = 1f;
-            Player.Teleport(PetRedEarth.StartPos + Vector3.up * 0.05f, 180f);
+            bool crossing = Workshop != null && Workshop.Stage == RuinStage.Leaving;
+            float overshoot = crossing ? Workshop.TunnelS - Workshop.tunCut : 0f;
+            float speed = crossing ? Workshop.Player.Velocity.x : 0f;
+            Player.Teleport(PetRedEarth.StartPos + Vector3.back * overshoot + Vector3.up * .05f, 180f, Vector3.back * speed);
+            if (crossing)
+            {
+                Player.SpeedScale = RuinSpeed;
+                enteringKeys = Workshop.enteringKeys;
+            }
             // 毛球：跟工坊裡吃飽後差不多大
             var mofu = Pet.Body.Find("CozyMofu");
-            if (mofu != null) mofu.localScale *= 0.45f;
+            if (mofu != null)
+            {
+                mofu.localScale *= .45f;
+                if (crossing)
+                {
+                    tunnelCompanion = mofu;
+                    outsideSize = mofu.localScale;
+                    mofu.localScale = Workshop.mofuT != null ? Workshop.mofuT.localScale : outsideSize;
+                    insideSize = mofu.localScale;
+                }
+            }
             Pet.PopTo(PetRedEarth.StartPos + new Vector3(0f, 0.4f, 1.6f));
             var mb = transform.Find("Map/MouthBlock");
             if (mb != null) mouthBlock = mb.GetComponent<Collider>();
@@ -138,11 +163,14 @@ namespace PetProto
                 Rig.Pitch = 39f;
                 Rig.Distance = 33f;
                 Rig.MinDistance = 20f;
-                tunW = crawlK = mofuTunK = 0;
-                VistaPlaying=VistaPreview;
-                if (VistaPlaying) Player.Teleport(PetRedEarth.OnGround(new Vector3(-22,0,10.2f),.04f),180);
-                else Player.Teleport(new Vector3(1.2f,.05f,-13.6f),45);
-                Pet.PopTo(Player.transform.position + new Vector3(-.7f,.45f,.4f));
+                if (!VistaPreview && Workshop == null)
+                {
+                    // The dedicated mural preview still starts beside the pigment pools.
+                    tunW = crawlK = mofuTunK = 0;
+                    revealShown=true;
+                    Player.Teleport(new Vector3(1.2f,.05f,-13.6f),45);
+                    Pet.PopTo(Player.transform.position+new Vector3(-.8f,.35f,-.3f));
+                }
             }
             SetupRiver();   // 乾河道異域（沒有顏色的河、深溝裡的謎題、修橋）
             var map = transform.Find("Map");
@@ -150,9 +178,12 @@ namespace PetProto
                 foreach (var r in map.GetComponentsInChildren<Renderer>(true))
                     if (r.name == "ShelterRoof") shelterRoof = r;
             Rig.Snap(); Rig.Follow(0f);
-            if(VistaPlaying) VistaCamera(); else StepTunnel(0f);
-            Fade = 1f;
-            Banner("前面……有光。", 4f);
+            if (crossing) Trio?.Step(0f);
+            StepTunnel(0f);
+            Fade = crossing ? 0f : 1f;
+            if (crossing) StepNight(0f, 1f);
+            if (revealShown) { muralCamW=1f; StepMuralCam(0f); }
+            if (!revealShown && !crossing) Banner("按 D 沿著洞穴往右走。", 3f);
         }
 
         private void StepRedEarth(float dt, PetInput input, bool control)
@@ -168,30 +199,36 @@ namespace PetProto
             }
             Fade = Mathf.Max(0f, Fade - dt / 0.5f);
             // 山洞裡很暗（只有身上的火），走出洞口越來越亮
-            float cave = Mathf.SmoothStep(0f, 1f, tunW);
+            float cave = tunW * Mathf.SmoothStep(0f,1f,Mathf.InverseLerp(PetRedEarth.TunnelMouthS,PetRedEarth.TunnelStartS,TunnelS));
+            if (tunnelCompanion != null)
+            {
+                tunnelCompanion.localScale = Vector3.Lerp(outsideSize, insideSize, cave);
+                if (cave <= 0f) tunnelCompanion = null;
+            }
             StepNight(dt, cave); StepFireAnim(dt, input);   // 出洞後慢慢天黑（含洞裡的暗）
             if(VistaPlaying) return;
-            if (!revealShown && (tunW < 0.6f && TunnelS < 0f || TunnelS > PetRedEarth.TunnelMouthS + 1f))
+            if (!revealShown && tunW < 0.6f && TunnelS < 0f)
             {
                 revealShown = true;
                 Banner("……外面，原來這麼大。", 6f);
             }
             // 按住 Shift 奔跑（使用者 2026-12-12：走太慢）
-            Player.SpeedScale = RedEarthSpeed * (input.Run && TunnelS < 0f ? 2f : 1f);
+            Player.SpeedScale = Mathf.Lerp(RedEarthSpeed,RuinSpeed,cave) * (input.Run && TunnelS < 0f ? 2f : 1f);
             if (Trio == null) return;
             StepRiver(dt);
-            bool free = control && !FireActLock;
+            if (InFlight) { promptAt=null; return; }
+            bool free = control && !FireActLock && !aimingLeap;
             // F：自己還是一疊就讓最上面那顆跳下來（改操控它）；自己已經只剩一顆，就把旁邊那疊再拆開（F 可以拆兩次）
             if (free && input.Split)
             {
                 string why;
-                bool ok = Trio.ActiveCount >= 2 ? Trio.Split(out why) : Trio.SplitParked(out why);
+                bool ok = Trio.SplitNext(out why);
                 if (!ok && why != null) Banner(why, 4f);
                 else if (ok && !toldSplit) { toldSplit = true; Banner("拆開了！按 1、2、3（或點那顆球）換操控哪一顆；走到別顆旁邊按 E 疊回去。", 7f); }
             }
             if (free && input.Switch) Trio.SwitchNext();
             if (free && input.SelectBall > 0) Trio.Select(input.SelectBall - 1);
-            if (free && input.Call && Trio.CallAll() > 0) Popup("♪", Player.transform.position + Vector3.up * (Trio.Height + 0.35f), new Color(1f, 0.9f, 0.6f), 1.2f);
+            if (free && input.Call && RecallInValley() > 0) Popup("♪", Player.transform.position + Vector3.up * (Trio.Height + 0.35f), new Color(1f, 0.9f, 0.6f), 1.2f);
 
             // 山洞口：走開一段再回來才出現「E 回工坊」（剛爬出來時不要馬上跳）；出來以後洞口擋住
             var pp = Player.transform.position;
@@ -224,7 +261,7 @@ namespace PetProto
                     Banner("石上刻著三道蹄印。順著日出的方向，牠們走向畫滿角獸的岩壁。",6f);
             }
             StepPaint(dt);
-            if (!promptAt.HasValue && !StepRiverActs(input, free) && !StepFireActs(input, free)) StepMuralActs(input, free);
+            if (!promptAt.HasValue && !AimRiverLeap(input, free, dt) && !StepRiverActs(input, free) && !StepFireActs(input, free)) StepMuralActs(input, free);
         }
 
         private void BackToWorkshop()
@@ -270,9 +307,10 @@ namespace PetProto
                 int oc = sCenter.fontSize; sCenter.fontSize = 11;
                 GUI.Label(new Rect(x, y, s, s), "E", sCenter);
                 sCenter.fontSize = oc;
-                if (Prompt == HoldIgnite)
+                if (Prompt == HoldIgnite || Prompt == LeapPrompt)
                 {
                     float fill = fireAct == null ? 0f : Mathf.Clamp01(fireActT / ChargeTime(fireAct));
+                    if (Prompt == LeapPrompt) fill = aimingLeap ? Mathf.Clamp01(leapHold / LongLeap) : 0;
                     GUI.color = new Color(0f, 0f, 0f, .45f);
                     GUI.DrawTexture(new Rect(x-2f, y+s+3f, s+4f, 3f), Texture2D.whiteTexture);
                     GUI.color = new Color(1f, .72f, .35f);

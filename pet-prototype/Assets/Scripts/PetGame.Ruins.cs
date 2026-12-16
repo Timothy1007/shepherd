@@ -42,7 +42,7 @@ namespace PetProto
 
         private PetRuins.Refs ruin;
         private PetTrio.Group midLost, bigLost;
-        private float darkTarget, whimperT = 14f, leaveT, fireLevel, fireTarget, clearT, hatchT, pumpT, pumpCd, bundleT;
+        private float darkTarget, whimperT = 14f, fireLevel, fireTarget, clearT, hatchT, pumpT, pumpCd, bundleT;
         private float hopT = 1f, blockedT, transitT = -1f;
         private Vector3 hopFrom, hopTo, lastPos, mofuSpot, lastMoveWorld;
         private System.Action transitDo;
@@ -141,9 +141,9 @@ namespace PetProto
                 Player.Teleport(PetRuins.OnGround(PetRuins.StartPos, 0.05f), 200f);
             }
             lastPos = Player.transform.position;
-            // 山洞通道：側面鏡頭從南邊看過去（剖面）
+            // 山洞通道：進入缺口後轉入側面剖視
             float x0 = 4.6f; var zc = PetRuins.ExitPos.z;
-            SetupTunnel(new[] { new Vector3(x0, 0f, zc), new Vector3(PetRuins.TunnelX1, 0f, zc) }, PetRuins.ExitPos.x - 0.2f - x0, PetRuins.DuctX0 - x0, PetRuins.TunnelX1 - x0, float.MaxValue, PetRuins.CutX - x0, Vector3.back);
+            SetupTunnel(new[] { new Vector3(x0, 0f, zc), new Vector3(PetRuins.TunnelX1, 0f, zc) }, PetRuins.ExitPos.x - 0.2f - x0, PetRuins.DuctX0 - x0, PetRuins.TunnelX1 - x0, float.MaxValue, PetRuins.CutX - x0);
             TunnelCamBase(15f, 1f);
             Fade = 1f;
             Banner("……好暗。這裡是……哪裡？", 7f);
@@ -175,7 +175,7 @@ namespace PetProto
 
         private void StepRuins(float dt, PetInput input, bool control)
         {
-            // 轉場（下地窖、爬上來、離開）：畫面變黑 → 換地方 → 變亮。
+            // 轉場（下地窖、爬上來）：畫面變黑 → 換地方 → 變亮。
             if (transitT >= 0f)
             {
                 transitT += dt;
@@ -183,7 +183,7 @@ namespace PetProto
                 Fade = transitT < 0.4f ? transitT / 0.4f : Mathf.Clamp01(1f - (transitT - 0.5f) / 0.5f);
                 if (transitT > 1.0f) transitT = -1f;
             }
-            else Fade = Stage == RuinStage.Leaving ? Mathf.Clamp01(leaveT / 0.3f) : Mathf.Max(0f, Fade - dt / 1.6f);   // 在管道最暗的地方很快地暗一下就換到高原
+            else Fade = Mathf.Max(0f, Fade - dt / 1.6f);
             DarkRadius = Mathf.MoveTowards(DarkRadius, darkTarget, dt * (darkTarget > DarkRadius ? 4f : 2f));
             ApplyDark();
             StepFire(dt);
@@ -193,12 +193,7 @@ namespace PetProto
             var pp = Player.transform.position;
             Prompt = null; promptAt = null;
 
-            if (Stage == RuinStage.Leaving)
-            {
-                leaveT += dt;
-                if (leaveT >= 0.38f && Application.isPlaying) GoOutside();
-                return;
-            }
+            if (Stage == RuinStage.Leaving) return;
             if (Trio == null) return;
 
             // 窄縫：只有單獨一顆最小的鑽得過去。
@@ -208,10 +203,11 @@ namespace PetProto
             bool free = control && !RuinsLock;
             if (free && input.Split)
             {
-                if (Trio.Split(out var why)) { if (!firstSplitShown) { firstSplitShown = true; Banner("最上面那顆跳了下來。其他的會留在原地（Tab 切換、Q 呼喚）", 7f); } }
+                if (Trio.SplitNext(out var why)) { if (!firstSplitShown) { firstSplitShown = true; Banner("再按 F 可拆開剩下的一疊。按 1、2、3 換球，Q 呼喚。", 7f); } }
                 else if (why != null) Banner(why, 4f);
             }
             if (free && input.Switch) Trio.SwitchNext();
+            if (free && input.SelectBall > 0) Trio.Select(input.SelectBall - 1);
             if (control && input.Call && Trio.CallAll() > 0) Popup("♪", pp + Vector3.up * (Trio.Height + 0.35f), new Color(1f, 0.9f, 0.6f), 1.2f);
 
             StepAbsorb(dt, control && input.GrabHeld);
@@ -350,7 +346,7 @@ namespace PetProto
             if (PetRuins.NearExit(pp) && !canLeave) promptAt = pp + Vector3.up * (Trio.Height + 0.35f);
             if (PetRuins.NearExit(pp) && !canLeave)
                 Prompt = !FireAbsorbed ? "外面太暗了。身體裡沒有火，走不出去" : !MofuFreed ? "……好像有什麼聲音。先別走" : !Fed ? "牠還餓著，等等牠" : "大家還沒到齊（Q 呼喚）";
-            if (canLeave && TunnelS >= tunCut) { Stage = RuinStage.Leaving; leaveT = 0f; }   // 爬到管道中間
+            if (canLeave && InTunnel && pp.x >= PetRuins.CutX) Stage = RuinStage.Leaving;   // 爬到管道中間
 
             StepHints();
 
@@ -1403,7 +1399,7 @@ namespace PetProto
         {
             Workshop = null;
             Stage = RuinStage.Fed;
-            leaveT = 0f; transitT = -1f; transitDo = null;
+            transitT = -1f; transitDo = null;
             var cam = Rig.Camera;
             if (cam != null)
             {
@@ -1576,7 +1572,7 @@ namespace PetProto
                 Shadow(new Rect(22f, 16f, 510f, 22f), "目標　" + goal, new Color(1f, 0.92f, 0.7f), sText);
             }
             Panel(new Rect(12f, H - 42f, 720f, 30f));
-            Shadow(new Rect(22f, H - 38f, 720f, 22f), "WASD 走路　E 互動（吸火要按住）　F 拆開　Tab 切換　Q 呼喚　R 重來", Color.white, sText);
+            Shadow(new Rect(22f, H - 38f, 720f, 22f), "WASD 走路　E 互動（吸火要按住）　F 拆開　1/2/3 或 Tab 切換　Q 呼喚　R 重來", Color.white, sText);
             if (Fade > 0.001f)
             {
                 GUI.color = new Color(0f, 0f, 0f, Fade);

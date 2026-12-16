@@ -44,14 +44,16 @@ namespace PetProto
             if (!PaintedPreview && revealShown && tunW < 0.5f) nightK = Mathf.MoveTowards(nightK, NightMax, dt / 5f);   // 出洞後變暗一點就停（使用者 2026-12-12：不要越走越黑）
             float n = Mathf.SmoothStep(0f, 1f, nightK);
             var dark = new Color(0.05f, 0.04f, 0.05f);
+            var hall = cave > 0f ? Workshop : null;
             if (sunLight != null)
             {
-                sunLight.intensity = Mathf.Lerp(Mathf.Lerp(sunBase, 0.24f, n), 0.03f, cave);
+                sunLight.intensity = Mathf.Lerp(Mathf.Lerp(sunBase, 0.24f, n), hall != null ? hall.moonInt : 0.03f, cave);
                 sunLight.color = Color.Lerp(new Color(1f, 0.9f, 0.78f), new Color(0.58f, 0.66f, 0.92f), n);
+                if (hall != null) sunLight.color = Color.Lerp(sunLight.color, hall.moonCol, cave);
             }
-            RenderSettings.ambientSkyColor = Color.Lerp(Color.Lerp(ambSkyOut, NightSky, n), dark, cave);
-            RenderSettings.ambientEquatorColor = Color.Lerp(Color.Lerp(ambEqOut, NightEq, n), dark, cave);
-            RenderSettings.ambientGroundColor = Color.Lerp(Color.Lerp(ambGroundOut, NightGround, n), dark, cave);
+            RenderSettings.ambientSkyColor = Color.Lerp(Color.Lerp(ambSkyOut, NightSky, n), hall != null ? hall.ambSky : dark, cave);
+            RenderSettings.ambientEquatorColor = Color.Lerp(Color.Lerp(ambEqOut, NightEq, n), hall != null ? hall.ambEq : dark, cave);
+            RenderSettings.ambientGroundColor = Color.Lerp(Color.Lerp(ambGroundOut, NightGround, n), hall != null ? hall.ambGround : dark, cave);
             RenderSettings.fogColor = Color.Lerp(DuskFog, NightFog, n);
             var cam = Rig.Camera;
             if (cam != null) cam.backgroundColor = Color.Lerp(new Color(0.93f, 0.78f, 0.62f), NightFog, n);
@@ -99,6 +101,8 @@ namespace PetProto
         {
             // 河道深溝裡的火把：要下到溝裡才點得到（不能從岸上丟下去跳過謎題）
             if (RiverOn && riverFires.Contains(f) != PetRiver.InTrench(pp, 0.3f)) return false;
+            int perch = riverFires.IndexOf(f);
+            if (perch >= 0 && !OnBrazierShelf(perch, pp)) return false;
             var from = pp + Vector3.up * (Trio.Height * 0.78f);
             var to = f.FlameAt;
             if (Mathf.Abs(to.y - from.y) > (f.Type == PetFireSpot.Kind.GreatLamp ? 5.8f : 2.6f)) return false;

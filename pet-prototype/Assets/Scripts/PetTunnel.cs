@@ -3,88 +3,159 @@ using UnityEngine;
 
 namespace PetProto
 {
-    /// <summary>
-    /// 工坊 → 赤土高原的山洞通道（使用者 2026-12-12）：一段走得過去的山洞＋一段很矮的管道。
-    /// 側面視角看起來像「剖面」（像看螞蟻窩）：靠鏡頭那一側的岩壁切掉，只留上下兩條岩層，中間那條縫就是通道。
-    /// 工坊那頭和高原那頭用同一個函式蓋，管道的樣子一模一樣，在管道中間切換場景時看不出來。
-    /// </summary>
+    // A continuous side cutaway for both sides of the workshop transition.
     public static class PetTunnel
     {
         public struct Seg { public Vector3 A, B; public float W, H; public bool CapA, CapB; }
 
-        static readonly Color RockA = new Color(0.36f, 0.24f, 0.19f), RockB = new Color(0.45f, 0.3f, 0.22f), RockC = new Color(0.29f, 0.2f, 0.17f), Pale = new Color(0.55f, 0.4f, 0.3f);
-        static readonly Color Floor1 = new Color(0.4f, 0.3f, 0.24f), Floor2 = new Color(0.47f, 0.35f, 0.27f);
-
-        /// <param name="camSide">從通道指向鏡頭的水平方向（這一側切開）。</param>
-        /// <param name="roofLimit">某個位置的岩層最多畫到多高（世界座標；高原那頭不能凸出山的表面）。</param>
-        public static void Build(Transform root, Seg[] segs, Vector3 camSide, System.Func<Vector3, float> roofLimit, float slabUp = 3.2f, float slabDown = 2.6f)
+        public static void Build(Transform root, Seg[] segs)
         {
-            var v = new List<Vector3>(); var c = new List<Color>(); var tr = new List<int>();
+            var v = new List<Vector3>();
+            var c = new List<Color>();
+            var tr = new List<int>();
             var rng = new System.Random(31);
-            camSide.y = 0f; camSide.Normalize();
             foreach (var s in segs)
             {
-                var d = s.B - s.A; d.y = 0f; float len = d.magnitude; var dir = d / len;
-                // camSide 不一定剛好垂直：取跟 dir 垂直、朝鏡頭的那個
-                var side = Vector3.Cross(Vector3.up, dir); if (Vector3.Dot(side, camSide) < 0f) side = -side;
-                var rot = Quaternion.LookRotation(dir);
-                float y0 = s.A.y, hw = s.W / 2f;
-                var mid = (s.A + s.B) / 2f;
-                // 地板（碰撞＋外觀）
-                PetArt.Solid(root, "TunnelFloor", new Vector3(mid.x, y0 - 0.2f, mid.z), new Vector3(s.W + 1.2f, 0.4f, len + 0.2f), rot.eulerAngles.y);
-                // 兩邊擋住（靠鏡頭那邊只有碰撞，看不到）
-                PetArt.Solid(root, "TunnelWallFar", mid - side * (hw + 0.2f) + Vector3.up * 1.2f, new Vector3(0.4f, 2.4f + s.H, len + 0.2f), rot.eulerAngles.y);
-                PetArt.Solid(root, "TunnelWallNear", mid + side * (hw + 0.2f) + Vector3.up * 1.2f, new Vector3(0.4f, 2.4f + s.H, len + 0.2f), rot.eulerAngles.y);
-                int n = Mathf.Max(1, Mathf.CeilToInt(len / 0.42f));
-                for (int i = 0; i < n; i++)
+                var delta = s.B - s.A;
+                var rot = Quaternion.LookRotation(delta);
+                var mid = (s.A + s.B) * .5f;
+                var side = rot * Vector3.right;
+                float len = delta.magnitude;
+                float half = s.W * .5f;
+                PetArt.Solid(root,"TunnelFloor",mid - Vector3.up*.2f,new Vector3(s.W+.4f,.4f,len+.06f),rot.eulerAngles.y);
+                foreach(int sign in new[]{-1,1})
+                    PetArt.Solid(root,"TunnelWall",mid + side*(half+.15f)*sign + Vector3.up,
+                        new Vector3(.3f,3f,len),rot.eulerAngles.y);
+                if(s.CapA || s.CapB)
+                    PetArt.Solid(root,"TunnelCap",(s.CapA?s.A:s.B)+Vector3.up*s.H*.5f,new Vector3(s.W+.4f,3f,.15f),rot.eulerAngles.y);
+            }
+
+            // Physics stays local. Both maps draw the same three spans around the handoff.
+            var axis=(segs[0].B-segs[0].A).normalized;
+            var join=segs[0].CapA
+                ? PetRedEarth.StartPos
+                : segs[1].A+axis*(PetRuins.CutX-PetRuins.DuctX0);
+            var neck=join-axis*(PetRuins.CutX-PetRuins.DuctX0);
+            var rise=join+axis*(PetRedEarth.TunnelDuctEnd-PetRedEarth.TunnelStartS);
+            var lip=join+axis*(PetRedEarth.TunnelMouthS-PetRedEarth.TunnelStartS+.8f);
+            foreach(var s in new[]{
+                new Seg{A=neck-axis*(PetRuins.DuctX0-PetRuins.TunnelX0),B=neck,W=1.4f,H=2.12f},
+                new Seg{A=neck,B=rise,W=1.12f,H=1.55f},
+                new Seg{A=rise,B=lip,W=2f,H=2.25f}})
+            {
+                var delta=s.B-s.A;
+                var rot=Quaternion.LookRotation(axis);
+                var side=rot*Vector3.right;
+                float len=delta.magnitude, half=s.W*.5f;
+                bool crawl=s.A==neck;
+                int rings=Mathf.CeilToInt(len/.32f);
+                Vector3[] prev=null;
+                var strata=new Color[] {
+                    new Color(.21f,.105f,.12f), new Color(.34f,.16f,.14f),
+                    new Color(.47f,.235f,.17f), new Color(.65f,.37f,.22f),
+                    new Color(.76f,.46f,.26f), new Color(.54f,.29f,.19f),
+                    new Color(.38f,.19f,.16f), new Color(.30f,.15f,.15f),
+                    new Color(.24f,.125f,.14f),new Color(.32f,.16f,.145f),
+                    new Color(.39f,.19f,.14f),new Color(.28f,.14f,.13f),
+                    new Color(.41f,.19f,.14f),new Color(.31f,.14f,.14f),
+                    new Color(.25f,.115f,.12f),new Color(.50f,.24f,.16f),
+                    new Color(.69f,.36f,.20f),new Color(.47f,.22f,.17f),
+                    new Color(.30f,.145f,.13f),new Color(.21f,.105f,.12f)
+                };
+                for(int j=0;j<=rings;j++)
                 {
-                    float u0 = i * len / n, u1 = (i + 1) * len / n, um = (u0 + u1) / 2f, ul = u1 - u0 + 0.03f;
-                    var p = s.A + dir * um; p.y = y0;
-                    float lim = roofLimit != null ? roofLimit(p + side * (hw + 0.3f)) - 0.35f : float.MaxValue;
-                    // 地板：一塊一塊踩實的土，顏色深淺交錯
-                    PetGlade.AddBox(v, c, tr, p + Vector3.down * 0.06f + Vector3.up * (float)rng.NextDouble() * 0.015f, new Vector3(s.W + 0.3f, 0.12f, ul), rot, Color.Lerp(Floor1, Floor2, (float)rng.NextDouble()));
-                    // 遠側岩壁：一層一層的岩層，每層前後凹凸一點
-                    for (float y = 0f; y < s.H + 0.25f; y += 0.22f)
+                    float t=(float)j/rings;
+                    float toNeck=(s.B==neck?1-t:t)*len;
+                    float open=crawl?0:Mathf.SmoothStep(0,1,Mathf.InverseLerp(0,2.2f,toNeck));
+                    float swell=Mathf.Sin(t*Mathf.PI);
+                    float width=Mathf.Lerp(.56f,half,open);
+                    float ripple=swell*(.095f*Mathf.Sin(6*t)+.045f*Mathf.Sin(17*t));
+                    float h=Mathf.Lerp(crawl ? s.H : 1.55f,s.H,open)+swell*(.17f+.48f*open)+ripple;
+                    float face=.16f+ripple*.38f;
+                    float deep=-width-.18f-swell*.32f;
+                    var origin=s.A+t*delta;
+                    Vector3 P(float across,float y)=>origin+side*across+Vector3.up*y;
+                    var ring=new[]{
+                        P(face,-2.2f),P(face+.05f,-.87f+ripple),P(face,-.62f+ripple),
+                        P(face+.04f,-.29f+ripple*.55f),P(face,-.13f),P(.12f,0),
+                        P(-width+.14f,0),P(deep+.17f,.12f),P(deep,.34f+ripple*.45f),
+                        P(deep-.06f,h*.32f),P(deep+.03f,h*.41f+ripple*.24f),
+                        P(deep-.09f,h*.61f),P(deep+.04f,h*.69f),
+                        P(deep+.12f,h*.84f),P(-width+.12f,h),
+                        P(.08f,h-.08f),P(face,h+.08f),P(face+.05f,h+.21f),
+                        P(face,h+.49f-ripple),P(face-.03f,h+.74f-ripple),P(face,4.9f)
+                    };
+                    // Separate seams along the sediment instead of repeating a striped profile.
+                    for(int layer=8;layer<=13;layer++)
                     {
-                        float jig = ((float)rng.NextDouble() - 0.5f) * 0.08f;
-                        PetGlade.AddBox(v, c, tr, p - side * (hw + 0.12f + jig) + Vector3.up * (y + 0.11f), new Vector3(0.24f, 0.23f, ul), rot, Strata(y0 + y, rng));
+                        float warp = .1f*Mathf.Sin(j*.52f+layer*1.3f)+.06f*Mathf.Cos(j*.91f+layer);
+                        ring[layer] += swell*(side*warp + Vector3.up*warp*.6f);
                     }
-                    // 天花板（看得到底面）
-                    PetGlade.AddBox(v, c, tr, p + Vector3.up * (s.H + 0.12f) + side * 0.12f, new Vector3(s.W + 0.3f, 0.24f, ul), rot, RockC);
-                    // 靠鏡頭那一面的剖面：上面一條、下面一條岩層（中間那條縫就是通道）
-                    var face = p + side * (hw + 0.3f);
-                    for (float y = s.H + 0.24f; y < s.H + slabUp && y + y0 + 0.2f < lim; y += 0.3f)
-                        PetGlade.AddBox(v, c, tr, face + Vector3.up * (y + 0.15f) + side * (((float)rng.NextDouble() - 0.5f) * 0.05f), new Vector3(0.3f, 0.31f, ul), rot, Strata(y0 + y, rng));
-                    for (float y = -0.02f; y > -slabDown; y -= 0.3f)
-                        PetGlade.AddBox(v, c, tr, face + Vector3.up * (y - 0.15f) + side * (((float)rng.NextDouble() - 0.5f) * 0.05f), new Vector3(0.3f, 0.31f, ul), rot, Strata(y0 + y - 0.3f, rng));
-                    // 剖面切口的邊：一條淺色的線，看得出那裡是「切開」的
-                    PetGlade.AddBox(v, c, tr, face + Vector3.up * (s.H + 0.25f) + side * 0.02f, new Vector3(0.3f, 0.04f, ul), rot, Pale);
-                    PetGlade.AddBox(v, c, tr, face + Vector3.up * -0.03f + side * 0.02f, new Vector3(0.3f, 0.04f, ul), rot, Pale);
-                }
-                // 兩端：A 端／B 端從這段的天花板往上封起來（矮管道的入口上方就是一面岩壁）；CapA/CapB＝整個封死（盡頭）
-                foreach (var (end, cap, sign) in new[] { (s.A, s.CapA, 1f), (s.B, s.CapB, -1f) })
-                {
-                    float from = cap ? 0f : s.H;
-                    float top = Mathf.Min(s.H + slabUp, (roofLimit != null ? roofLimit(end) - y0 - 0.35f : 99f));
-                    if (top <= from) continue;
-                    var e = new Vector3(end.x, y0, end.z) + dir * sign * 0.1f;
-                    for (float y = from; y < top; y += 0.25f)
-                        PetGlade.AddBox(v, c, tr, e + Vector3.up * (y + 0.125f), new Vector3(s.W + 0.6f, 0.26f, 0.2f), rot, Strata(y0 + y, rng));
-                    if (cap) PetArt.Solid(root, "TunnelCap", e + Vector3.up * 1.2f, new Vector3(s.W + 0.6f, 2.4f, 0.2f), rot.eulerAngles.y);
+                    if (j>1 && j<rings-1 && rng.NextDouble()<.28)
+                    {
+                        float size=.07f+.14f*(float)rng.NextDouble();
+                        PetRedEarth.Ellipsoid(v,c,tr,P(-width+.06f,size*.15f),
+                            new Vector3(size*1.2f,size*.68f,size*1.36f),strata[6],3,6,strata[0],rot);
+                        if(j%2==0)
+                            PetRedEarth.Ellipsoid(v,c,tr,P(deep+.18f,h*.87f),
+                                new Vector3(.25f,.19f,.47f),strata[10],3,6,strata[8],rot);
+                    }
+                    if(prev!=null)
+                    {
+                        for(int k=0;k<strata.Length;k++)
+                        {
+                            int n=v.Count;
+                            v.Add(prev[k]);v.Add(prev[k+1]);v.Add(ring[k+1]);v.Add(ring[k]);
+                            var col=strata[k]*Mathf.Lerp(.93f,1.06f,(float)rng.NextDouble());
+                            col.a=1;
+                            for(int m=0;m<4;m++)c.Add(col);
+                            tr.AddRange(new[]{n,n+1,n+2,n,n+2,n+3});
+                        }
+                    }
+                    prev=ring;
                 }
             }
-            for (int i = 0; i < c.Count; i++) { var k = c[i]; k.a = 1f; c[i] = k; }
-            var mat = PetCozy.NewMaterial("TunnelRock");
-            if (mat != null) mat.SetFloat("_RimStrength", 0f);
-            var go = PetGlade.MeshObject(root, "Tunnel", v, c, tr, mat);
-            go.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
-        }
-
-        static Color Strata(float y, System.Random rng)
-        {
-            float b = Mathf.Repeat(y * 1.35f + 0.3f, 1f);
-            var col = b < 0.35f ? RockA : b < 0.6f ? RockB : b < 0.68f ? Pale : b < 0.9f ? RockC : RockB;
-            return Color.Lerp(col, col * 0.86f, (float)rng.NextDouble());
+            var mouth=lip-axis*.8f;
+            var orientation=Quaternion.FromToRotation(Vector3.back,axis);
+            // Shallow returns on the cutaway side. Keep the centre lane clear of the party.
+            void Rim(float z,float y,float length,float height,float tilt,int tint)
+            {
+                PetRedEarth.Ellipsoid(v,c,tr,mouth+orientation*new Vector3(-.225f,y,z),new Vector3(.105f,height,length),
+                    PetRedEarth.Hex(tint),4,9,PetRedEarth.Hex(0x321826),orientation*Quaternion.Euler(tilt,0,0));
+            }
+            Rim(.7f,2.48f,1.72f,.54f,-7,0x793B2A);
+            Rim(.95f,2.16f,1.28f,.28f,-6,0x552632);
+            Rim(.25f,2.35f,.82f,.32f,-14,0x88442E);
+            Rim(.55f,-.54f,1.95f,.58f,4,0x6E332C);
+            Rim(-.6f,-.27f,1.14f,.37f,-5,0x934830);
+            Rim(.86f,-.1f,.88f,.23f,-4,0x683027);
+            Rim(.22f,.015f,.41f,.16f,6,0x9C5130);
+            Rim(-.51f,-.99f,1.44f,.55f,8,0x582835);
+            Rim(-1.18f,-1.55f,2.15f,.84f,4,0x642F25);
+            // Continue the exposed rock under the outdoor path until the camera rises.
+            if (segs[0].CapA && !PetGame.VistaPreview)
+            {
+                var colors = new[]{0xA75932,0x7E3E2C,0x64312A,0x522331};
+                for(int i=0;i<=12;i++)
+                {
+                    float x=i*.5f;
+                    float wave=.07f*Mathf.Sin(x*2.4f);
+                    float[] levels={-.018f,-.18f+wave*.45f,-.57f+wave,-1.04f+wave,-2.2f};
+                    for(int k=0;k<colors.Length;k++)
+                    {
+                        int n=v.Count;
+                        for(int j=0;j<2;j++)
+                        {
+                            v.Add(mouth+orientation*new Vector3(-.08f+.035f*(k+j),levels[k+j],-x));
+                            c.Add(PetRedEarth.Hex(colors[k]));
+                        }
+                        if(i>0) tr.AddRange(new[]{n-8,n+1,n-7,n-8,n,n+1});
+                    }
+                }
+            }
+            var mat=PetCozy.NewMaterial("TunnelRock");
+            if(mat!=null)mat.SetFloat("_RimStrength",0);
+            PetGlade.MeshObject(root,"Tunnel",v,c,tr,mat);
         }
     }
 }

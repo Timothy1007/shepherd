@@ -110,19 +110,19 @@ namespace PetProto
             var cam = Rig != null ? Rig.Camera : null;
             if (cam == null || mural == null || Player == null) return;
             var pp = Player.transform.position;
-            var l = PetMural.ToLocal(pp); float dx = Mathf.Abs(l.x);   // 壁畫自己的座標（畫面朝 -Z）
-            bool inZone = dx < PetMural.WallW * 0.5f + 0.3f && l.z > PetMural.FaceL - 2.4f && l.z < PetMural.FaceL + 0.2f;
-            bool outZone = dx > PetMural.WallW * 0.5f + 1.8f || l.z < PetMural.FaceL - 4.2f || l.z > PetMural.FaceL + 1f;
-            if (inZone) muralWant = true; else if (outZone) muralWant = false;
+            // Keep the same framing throughout the valley, including all paint and rinse pools.
+            float distance = PetMural.Dist(pp);
+            if (distance <= PetMural.FlatR) muralWant = true;
+            else if (distance >= PetMural.ClearR) muralWant = false;
             muralCamW = Mathf.MoveTowards(muralCamW, muralWant ? 1f : 0f, dt * 0.7f);
             float e = Mathf.SmoothStep(0f, 1f, muralCamW);
             if (e <= 0.001f) return;
-            var fwd = cam.transform.forward;
-            var look = pp + Vector3.up * 0.4f;
-            float d0 = Vector3.Dot(look - cam.transform.position, fwd);
-            var target = Vector3.Lerp(look, PetMural.ToWorld(new Vector3(-0.4f, PetMural.Floor + 0.9f, PetMural.FaceL)), 0.35f);
-            var pos = target - fwd * Mathf.Min(d0, 21f);
-            cam.transform.position = Vector3.Lerp(cam.transform.position, pos, e);
+            // Follow the smoothed rig focus. Never pull the player back towards the wall.
+            float close = Mathf.Min(Rig.Distance, 21f);
+            var offset = cam.transform.forward * ((Rig.Distance - close) * e);
+            // Near the south rim, undo the wide shot's map-edge bias in close-up.
+            offset -= Rig.HighlandOffset;
+            cam.transform.position += offset * e;
         }
 
         /// <summary>歌者：跟壁畫有關的歌，一次唱一段（碎片化的提示）。</summary>

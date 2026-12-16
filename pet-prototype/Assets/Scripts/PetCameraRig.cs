@@ -22,7 +22,14 @@ namespace PetProto
         public Vector3? Anchor;
         public float AnchorPull = 0.3f;
         public bool FrameHighland;
+        public float RiverView;
+        public float RiverClimb;
+        private float wideFov, wideNear;
+        private bool trackingRiver;
+        private float boom=1f;
+        private readonly RaycastHit[] sight=new RaycastHit[24];
         private Vector3 focus;
+        public Vector3 HighlandOffset { get; private set; }
 
         // Ease toward the interior before hitting the rim. Leave more of the east vista visible.
         private Vector3 HighlandFocus(Vector3 target)
@@ -36,7 +43,7 @@ namespace PetProto
                 return .36f * reach * t * t;
             }
             float x = Push(target.x + PetRedEarth.HalfW) - .58f * Push(PetRedEarth.EastEdge - target.x);
-            float z = Push(target.z + PetRedEarth.HalfD - 2f) - Push(PetRedEarth.HalfD - 3f - target.z);
+            float z = Push(target.z + PetRedEarth.HalfD - 2f) - Push(PetRedEarth.HalfD + (Mathf.Abs(PetRiver.Lc(target).z)<8f ? PetRiver.Extension : 0f) - 3f - target.z);
             return target + Vector3.ClampMagnitude(new Vector3(x, 0, z), Mathf.Min(w * .46f, h * .55f));
         }
         private bool snapped;
@@ -62,12 +69,42 @@ namespace PetProto
         {
             if (Camera == null || Target == null) return;
             var want = Target.position + Vector3.up * LookHeight;
-            if (FrameHighland && !Anchor.HasValue) want = HighlandFocus(want);
+            if (RiverView>0 && !trackingRiver)
+            {
+                wideFov=Camera.fieldOfView;
+                wideNear=Camera.nearClipPlane;
+                trackingRiver=true;
+            }
+            if (trackingRiver)
+            {
+                Camera.fieldOfView=Mathf.Lerp(wideFov,52f+13f*RiverClimb,RiverView);
+                Camera.nearClipPlane=Mathf.Lerp(wideNear,.08f,RiverView);
+                if(RiverView<=0) trackingRiver=false;
+            }
+            var bias = FrameHighland && !Anchor.HasValue
+                ? (HighlandFocus(want)-want)*(1f-RiverView) : Vector3.zero;
+            HighlandOffset = snapped ? Vector3.Lerp(HighlandOffset,bias,1f-Mathf.Exp(-FollowSharpness*dt)) : bias;
+            want += bias;
+            want+=RiverView*(YawRotation*Vector3.forward*Mathf.Lerp(1.32f,.45f,RiverClimb)+Vector3.up*(.16f+RiverClimb*1.55f));
             if (Anchor.HasValue) want = Vector3.Lerp(Anchor.Value, want, AnchorPull);
             focus = snapped ? Vector3.Lerp(focus, want, 1f - Mathf.Exp(-FollowSharpness * dt)) : want;
             snapped = true;
             var rot = Quaternion.Euler(Pitch, Yaw, 0f);
-            Camera.transform.SetPositionAndRotation(focus + rot * Vector3.back * Distance, rot);
+            float range=Mathf.Lerp(Distance,Mathf.Lerp(6.15f,10.65f,RiverClimb),RiverView);
+            float available=1;
+            if(RiverView>.94f)
+            {
+                var axis=rot*Vector3.back;
+                int hits=Physics.SphereCastNonAlloc(focus,.20f,axis,sight,range,~(1<<PetTrio.SelfLayer),QueryTriggerInteraction.Ignore);
+                for(int i=0;i<hits;i++)
+                {
+                    var hit=sight[i];
+                    if(hit.distance<.1f || hit.collider.transform.IsChildOf(Target) || hit.collider.name!="Ground") continue;
+                    available=Mathf.Min(available,Mathf.Max(.52f,(hit.distance-.13f)/range));
+                }
+            }
+            boom=available<boom?available:Mathf.MoveTowards(boom,available,dt*1.5f);
+            Camera.transform.SetPositionAndRotation(focus + rot * Vector3.back * (range*boom), rot);
         }
 
         public void Snap() { snapped = false; }

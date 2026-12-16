@@ -3,7 +3,7 @@ using UnityEngine;
 namespace PetProto
 {
     /// <summary>
-    /// 山洞通道的走法（使用者 2026-12-12）：走出工坊東邊的缺口 → 鏡頭轉到側面（剖面）→ 前面的管道太矮，
+    /// 山洞通道的走法（使用者 2026-12-12）：走出工坊東邊的缺口 → 側視通道 → 前方岩層收窄，
     /// 三顆球自己拆成一排滾著鑽過去 → 滾到一半（最窄、最暗的地方）偷偷切到高原那邊的同一條管道 → 爬出山洞口，鏡頭慢慢拉高看到整片高原。
     /// 只是外觀：角色控制器照常走（管道上面沒有碰撞），三顆球的位置在每一幀最後蓋掉。
     /// </summary>
@@ -11,22 +11,46 @@ namespace PetProto
     {
         private Vector3[] tunPath;
         private float tunEnter, tunDuct0, tunDuct1, tunExit = float.MaxValue, tunCut = -1f;
-        private Vector3 tunSide;
+        private Vector3 tunnelForward;
         private float tunW, crawlK, mofuTunK;
         /// <summary>現在在通道路線上的位置（沿著路線的距離）。</summary>
         public float TunnelS { get; private set; } = -1f;
         public float TunnelCam => tunW;
         public bool Crawling => crawlK > 0.5f;
-        private float TunnelYaw => Quaternion.LookRotation(-tunSide).eulerAngles.y;
-        /// <summary>方向鍵對應的世界方向（側面視角時換成側面的方向）。</summary>
+        private float TunnelYaw => Quaternion.LookRotation(Vector3.Cross(tunnelForward,Vector3.up)).eulerAngles.y;
+        /// <summary>方向鍵對應的世界方向（通道內向右）。</summary>
         public Quaternion MoveRotation => Quaternion.Euler(0f, tunPath != null && tunW > 0.5f ? TunnelYaw : Rig.Yaw, 0f);
 
-        private const float SideDist = 6.5f, SidePitch = 8f, SideFov = 30f, CrawlBlend = 0.35f;
+        private Vector2 enteringKeys;
+        private Vector3 TunnelInput(Vector2 input)
+        {
+            var world = MoveRotation * new Vector3(input.x,0,input.y);
+            if (tunW>.5f && enteringKeys == Vector2.zero)
+            {
+                // Keep the party on the visible side-view track, away from the cut plane.
+                float lateral = Vector3.Dot(Player.transform.position-tunPath[0], MoveRotation * Vector3.forward);
+                return tunnelForward*input.x - (MoveRotation * Vector3.forward)*Mathf.Clamp(lateral*3,-.35f,.35f);
+            }
+            if (tunW <= 0f || input.sqrMagnitude < .01f)
+            {
+                enteringKeys = Vector2.zero;
+                return world;
+            }
+            // Keep a held entrance direction moving along the passage until released.
+            if (tunW < .5f && Vector3.Dot(world,tunnelForward) > .35f)
+                enteringKeys = input.normalized;
+            if (Vector2.Dot(input.normalized,enteringKeys) > .98f)
+                return tunnelForward * input.magnitude;
+            enteringKeys = Vector2.zero;
+            return world;
+        }
 
-        private void SetupTunnel(Vector3[] path, float enter, float duct0, float duct1, float exit, float cut, Vector3 camSide)
+        private const float CrawlBlend = 0.35f;
+
+        private void SetupTunnel(Vector3[] path, float enter, float duct0, float duct1, float exit, float cut)
         {
             tunPath = path; tunEnter = enter; tunDuct0 = duct0; tunDuct1 = duct1; tunExit = exit; tunCut = cut;
-            camSide.y = 0f; tunSide = camSide.normalized;
+            tunnelForward = (path[1]-path[0]).normalized;
         }
 
         private float PathS(Vector3 p, out float lateral, out float floorY)
@@ -67,14 +91,24 @@ namespace PetProto
             float s = PathS(pp, out float lat, out float floorY);
             bool onPath = lat < 1.6f && Mathf.Abs(pp.y - floorY) < 1.5f;
             TunnelS = onPath ? s : -1f;
-            // 鏡頭：在通道裡＝側面；走出山洞口慢慢拉回原本的鏡頭（看到整片高原）
-            float want = onPath && s > tunEnter ? 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(tunExit - 2.5f, tunExit + 2.2f, s)) : 0f;
-            bool slowOut = tunExit < float.MaxValue && want < tunW;
-            tunW = Mathf.MoveTowards(tunW, want, dt * (slowOut ? 0.42f : 2.2f));
+            if (IsRedEarth && !revealShown && onPath && s>=tunExit+.55f)
+            {
+                vistaStart=Player.transform.position;
+                VistaPlaying=true;
+                vistaTime=0;
+                tunW=crawlK=mofuTunK=0;
+                tunCamDirty=false;
+                TunnelS=-1;
+                VistaCamera();
+                return;
+            }
+            if (IsRedEarth && revealShown) TunnelS = -1f;
+            float want = onPath && s > tunEnter && (!IsRedEarth || !revealShown) ? 1f : 0f;
+            tunW = Mathf.MoveTowards(tunW,want,dt/1.28f);
             // 管道：拆成一排滾過去
-            bool crawl = onPath && s > tunDuct0 - 0.3f && s < tunDuct1 + 0.3f;
+            bool crawl = want>0 && onPath && s > tunDuct0 - 0.3f && s < tunDuct1 + 0.3f;
             crawlK = Mathf.MoveTowards(crawlK, crawl ? 1f : 0f, dt / CrawlBlend);
-            mofuTunK = Mathf.MoveTowards(mofuTunK, onPath && s > tunEnter && s < tunExit - 0.2f ? 1f : 0f, dt / 0.6f);
+            mofuTunK = Mathf.MoveTowards(mofuTunK, want>0 && onPath && s > tunEnter && s < tunExit - 0.2f ? 1f : 0f, dt / 0.6f);
             float lineLen = 0f;
             if (Trio != null && Trio.AllTogether)
             {
@@ -90,7 +124,8 @@ namespace PetProto
                     float si = s - back;
                     var p = PathAt(si, out var dir);
                     p.y = floorY + Trio.BallHalf(i) + 0.01f;
-                    var rot = Quaternion.AngleAxis(si / r * Mathf.Rad2Deg, Vector3.Cross(Vector3.up, dir)) * Quaternion.LookRotation(dir);
+                    float roll = si - (IsRuins ? tunCut : PetRedEarth.TunnelStartS);
+                    var rot = Quaternion.AngleAxis(roll / r * Mathf.Rad2Deg, Vector3.Cross(Vector3.up, dir)) * Quaternion.LookRotation(dir);
                     var T = Trio.BallTransform(i);
                     float e = Mathf.SmoothStep(0f, 1f, crawlK);
                     T.position = Vector3.Lerp(T.position, p, e);
@@ -104,6 +139,7 @@ namespace PetProto
                 var mp = PathAt(s - lineLen - 0.55f, out _);
                 float bottom = PetBottom();
                 float lift = Pet.transform.position.y - bottom;
+                mp -= Vector3.Cross(Vector3.up,tunnelForward)*.06f;
                 mp.y = floorY + 0.06f + lift + (crawlK > 0.5f ? 0f : 0.25f);
                 Pet.transform.position = Vector3.Lerp(Pet.transform.position, mp, Mathf.SmoothStep(0f, 1f, mofuTunK));
             }
@@ -118,21 +154,24 @@ namespace PetProto
             return m == float.MaxValue ? Pet.transform.position.y : m;
         }
 
-        private void TunnelCamera(float s, float floorY)
+        private const float SideRange=6.6f, SidePitch=2.5f, SideFov=32f, SideNear=SideRange-.38f;
+        private void TunnelCamera(float s,float floorY)
         {
-            var cam = Rig.Camera; if (cam == null) return;
-            float e = Mathf.SmoothStep(0f, 1f, tunW);
-            var focus = PathAt(Mathf.Clamp(s, tunEnter, Mathf.Min(tunExit, tunDuct1 + 3f)), out _);
-            focus.y = floorY + 0.45f;
-            var rot = Quaternion.Euler(SidePitch, TunnelYaw, 0f);
-            var pos = focus - rot * Vector3.forward * SideDist;
-            if (!tunCamInit) { tunCamFov = cam.fieldOfView; tunCamInit = true; }
-            cam.transform.SetPositionAndRotation(Vector3.Lerp(cam.transform.position, pos, e), Quaternion.Slerp(cam.transform.rotation, rot, e));
-            cam.fieldOfView = Mathf.Lerp(tunCamFov, SideFov, e);
-            cam.nearClipPlane = Mathf.Lerp(tunCamNear, 0.2f, e);
+            var cam=Rig.Camera;
+            if(!cam)return;
+            var e=Mathf.SmoothStep(0,1,tunW);
+            var target=PathAt(s,out _) + tunnelForward*.18f;
+            target.y=floorY+.76f;
+            var start=cam.transform;
+            var focus=Vector3.Lerp(start.position+start.forward*Rig.Distance,target,e);
+            var rot=Quaternion.Slerp(start.rotation,Quaternion.Euler(SidePitch,TunnelYaw,0),e);
+            float range=SideRange*Mathf.Pow(Rig.Distance/SideRange,1f-e);
+            cam.transform.SetPositionAndRotation(focus-rot*Vector3.forward*range,rot);
+            cam.fieldOfView=Mathf.Lerp(tunCamFov,SideFov,e);
+            cam.nearClipPlane=Mathf.Lerp(tunCamNear,SideNear,e);
         }
-        private bool tunCamInit, tunCamDirty; private float tunCamFov = 28f, tunCamNear = 1f;
+        private bool tunCamDirty; private float tunCamFov = 28f, tunCamNear = 1f;
         /// <summary>鏡頭原本的視角（換場景、換鏡頭設定後重新記下來）。</summary>
-        private void TunnelCamBase(float fov, float near) { tunCamFov = fov; tunCamNear = near; tunCamInit = true; }
+        private void TunnelCamBase(float fov, float near) { tunCamFov = fov; tunCamNear = near; }
     }
 }

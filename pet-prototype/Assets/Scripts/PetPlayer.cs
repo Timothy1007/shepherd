@@ -157,13 +157,13 @@ namespace PetProto
             }
         }
 
-        public void Teleport(Vector3 pos, float yaw)
+        public void Teleport(Vector3 pos, float yaw, Vector3 initialVelocity = default)
         {
             if (Controller == null) Init();
             Controller.enabled = false;
             transform.SetPositionAndRotation(pos, Quaternion.Euler(0f, yaw, 0f));
             Controller.enabled = true;
-            velocity = Vector3.zero;
+            velocity = initialVelocity;
             knock = Vector3.zero;
             dodgeLeft = 0f;
         }

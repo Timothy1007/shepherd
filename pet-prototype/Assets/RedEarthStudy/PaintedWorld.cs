@@ -6,10 +6,11 @@ using C = UnityEngine.Color;
 
 namespace PetProto.Study
 {
-    // Scene-local bootstrap; re-applies the art on R and F5 without touching PetPrototype.
+    // Scene-owned subscription survives map changes, including R and F5.
     public sealed class PaintedWorld : MonoBehaviour
     {
         [SerializeField] bool cliffOpening;
+        [SerializeField] bool startInWorkshop;
         void OnEnable()
         {
             PetGame.VistaPreview=cliffOpening;
@@ -22,6 +23,7 @@ namespace PetProto.Study
         }
         void Start()
         {
+            if (startInWorkshop) return; // PetGame.Boot owns the workshop and its existing light.
             // Keep daylight alive when the outgoing game root is destroyed on F5 or restart.
             var light=gameObject.AddComponent<Light>();
             light.type=LightType.Directional;
@@ -132,7 +134,9 @@ namespace PetProto.Study
                 if(normals[i].y<.76f) tint=C.Lerp(Paint(0x944334),Paint(0xda8050),Repeat(p.y*1.74f+grain*.38f,1));
                 if(!large && p.y<-.15f)
                 {
-                    float bed=1-SmoothStep(0,1,InverseLerp(1.2f,2.75f,PetRedEarth.RiverDist(p)));
+                    var channel=PetRiver.Lc(p);
+                    float distance=channel.x>0 && channel.x<=PetRiver.Length ? Abs(channel.z) : PetRedEarth.RiverDist(p);
+                    float bed=1-SmoothStep(0,1,InverseLerp(1.2f,2.75f,distance));
                     tint=C.Lerp(tint,paint[i].linear,bed*.9f);
                 }
                 paint[i]=Tone(tint,.88f+.22f*grain);
@@ -166,8 +170,6 @@ namespace PetProto.Study
                 if(!large && r.transform.parent==map && r.name.StartsWith("Stream") &&
                    int.TryParse(r.name.Substring(6),out int section))
                     DressStream(r,section);
-                if(!large && r.gameObject==PetRiver.Flood) DressStream(r,1);
-                if(!large && r.gameObject==PetRiver.Falls) DressFalls(r);
                 if(large && (r.name.StartsWith("River")||r.name=="SaltLake"))
                 {
                     var water=new Material(mat);
@@ -401,7 +403,7 @@ namespace PetProto.Study
             for(int i=-6;i<=5;i++)
             {
                 float x=i*4.8f;
-                if(Abs(x-6)<5.5f)continue;
+                if(Abs(x-6)<8.5f)continue;
                 Mesa(P(x,0,21),3.4f,2.7f,R(8,12));
             }
             // Secondary outcrops beyond the water, with a clear route on the near bank.
@@ -613,7 +615,7 @@ namespace PetProto.Study
             const int width=20;
             var a=path[section];
             var b=path[section+1];
-            if(section==1) a=Vector2.MoveTowards(b,a,PetRiver.LedgeB);
+
             var left=Across(section);
             var right=Across(section+1);
             int rows=CeilToInt(Vector2.Distance(a,b)*3);
@@ -643,44 +645,6 @@ namespace PetProto.Study
             stream.colors=tint;
             stream.triangles=indices;
             stream.RecalculateNormals();
-            renderer.sharedMaterial=mat;
-        }
-
-        void DressFalls(MeshRenderer renderer)
-        {
-            // One continuous curtain, inset from the cliff, with a narrow foam lip.
-            var mesh=renderer.GetComponent<MeshFilter>().sharedMesh;
-            V Point(float h,float side)
-            {
-                float width=.62f+.18f*Exp(-h*2)+.06f*Sin(h*2);
-                return P(PetRiver.Length-.33f-.24f*Exp(-h*2),PetRiver.LedgeY+h,
-                    -.19f+side*width+.06f*Sin(h*1.75f));
-            }
-            for(int j=0;j<36;j++)
-                for(int k=-6;k<6;k++)
-                {
-                    float a=k/6f,b=(k+1)/6f,h=j*.2f;
-                    C Tint(float t)=>C.Lerp(Paint(0x65b4b0,1,.29f),Paint(0xd7efe0,1,.29f),
-                        Max(Exp(-h*3),Pow(Abs(t),4)));
-                    Face(Point(h,a),Point(h,b),Point(h+.2f,b),Tint(a),Tint(b),Point(h+.2f,a));
-                }
-            // Fan out over the ledge, keeping the offering stones on the dry side.
-            V Runoff(float t,float side)
-            {
-                float drop=SmoothStep(0,1,InverseLerp(.61f,1,t));
-                return P(PetRiver.Length-.55f-t*1.5f,PetRiver.LedgeY+.024f-drop*.32f,
-                    -.19f-.25f*t+side*(.8f-.31f*t));
-            }
-            for(int j=0;j<16;j++)
-                for(int k=-5;k<5;k++)
-                {
-                    float a=k*.2f,b=(k+1)*.2f,t=j/16f,next=(j+1)/16f;
-                    var tint=C.Lerp(Paint(0xe2f5dc,1,.5f),Paint(0x63afa9,1,.5f),SmoothStep(0,1,t*2));
-                    Face(Runoff(t,a),Runoff(next,a),Runoff(next,b),tint,tint,Runoff(t,b));
-                }
-            mesh.Clear();
-            mesh.SetVertices(verts);mesh.SetColors(colors);mesh.SetNormals(normals);mesh.SetTriangles(tris,0);
-            verts.Clear();colors.Clear();normals.Clear();tris.Clear();
             renderer.sharedMaterial=mat;
         }
 

@@ -282,6 +282,10 @@ namespace PetProto
             return g;
         }
 
+        // F follows the active ball after the first split. A second press separates the parked pair.
+        public bool SplitNext(out string why) =>
+            ActiveCount >= 2 || Groups.Exists(g => g.Lost) ? Split(out why) : SplitParked(out why);
+
         /// <summary>拆開：最上面那顆跳下來，改操控它；下面的留在原地。</summary>
         public bool Split(out string why)
         {

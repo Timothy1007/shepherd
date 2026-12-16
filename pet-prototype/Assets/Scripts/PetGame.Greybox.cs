@@ -88,7 +88,7 @@ namespace PetProto
             if (free && input.Split)
             {
                 string why;
-                bool ok = Trio.ActiveCount >= 2 ? Trio.Split(out why) : Trio.SplitParked(out why);
+                bool ok = Trio.SplitNext(out why);
                 if (!ok && why != null) Banner(why, 4f);
             }
             if (free && input.Switch) Trio.SwitchNext();
