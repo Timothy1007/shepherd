@@ -5,9 +5,12 @@ using C = UnityEngine.Color;
 
 namespace PetProto.Study
 {
-    // Painted dressing for 01/02: the cave mouth rocks, lookout rim and hoof trail (owner: Claude, see AGENTS.md 2.1).
+    // Painted dressing for 01/02: the cave mouth rocks, lookout rim and descent to the mural valley.
     public sealed partial class PlateauStudy
     {
+        readonly System.Collections.Generic.List<(V root,float scale)> trailTrees=new System.Collections.Generic.List<(V,float)>();
+        static bool OnDescent(V p)=>p.x>=-28 && p.x< -5 && p.z>=-12 && p.z<11;
+
         void DressLookout()
         {
             var camp=AtGround(-23.52f,9.76f);
@@ -15,18 +18,6 @@ namespace PetProto.Study
             Jar(0,0,.78f);Jar(-.44f,-.12f,.53f);
             Place(start,camp,Quaternion.identity);
             PetArt.SolidCylinder(transform,"CampJars",camp,.31f,.72f);
-            for(int i=0;i<10;i++)
-            {
-                float x=-17-i*.45f;
-                var p=AtGround(x,4.19f);
-                Form(p-U*.15f,R(.19f,.48f),R(.18f,.35f),R(.23f,.47f),Paint(0xc8784a),.6f,0,9);
-            }
-            for(int j=0;j<8;j++)
-            {
-                var p=AtGround(-16.95f,4.5f+j*.78f);
-                if(Abs(p.z-6.25f)<1.15f)continue;
-                Form(p-U*.1f,.27f,.41f,R(.24f,.48f),Paint(0xd18256),.67f,0,9);
-            }
             var mouth=PetRedEarth.MouthC+U*PetRedEarth.MouthFloor;
             foreach(float side in new[]{-1f,1f})
             {
@@ -95,7 +86,7 @@ namespace PetProto.Study
                         if(low[i,j]<=y+.35f && high[i,j]>y+.6f && d<toe)toe=d;
                     }
             }
-            float Toe(float x,float y,float z){Contact(x,y,z,out float toe,out _);return toe;}
+
             var ramps=PetRedEarth.VistaRamps;
             // Distance across the ramp from its bent centre line, and that spot's walkable half width; -1 when off the ramp.
             float Across(float x,float z,out float half)
@@ -149,7 +140,7 @@ namespace PetProto.Study
                         // which reads as a separate grey-pink strip (user, 2026-12-17). Repaint the ramp and its
                         // shoulders with the same clay as the shelves beside it, only a touch more trodden.
                         C trodden=Tone(C.Lerp(Paint(0xdc8050),Paint(0xf8bf7c),soil),.88f+.22f*soil);
-                        C shelf=C.Lerp(clay,trodden,.18f+.2f*SmoothStep(0,1,InverseLerp(half,half*.2f,d)));
+                        C shelf=C.Lerp(clay,trodden,.12f+.53f*SmoothStep(0,1,InverseLerp(half,half*.13f,d+.52f*(grain-.5f))));
                         float on=1-SmoothStep(0,1,InverseLerp(half+.2f,half+.95f,d+(grain-.5f)*.5f));
                         c=C.Lerp(c,shelf,on);
                     }
@@ -162,275 +153,115 @@ namespace PetProto.Study
                 mesh.colors=paint;
             }
 
-            // Grit and grass that straddle both edges, so no line stays clean.
-            for(int r=0;r<ramps.Length;r+=2)
-            {
-                var a=ramps[r];
-                var ab=ramps[r+1]-a;
-                var across=new Vector2(-ab.y,ab.x).normalized;
-                for(float s=.2f;s<ab.magnitude-.2f;s+=.32f)
-                {
-                    float t=s/ab.magnitude;
-                    var c=a+ab*t+across*PetRedEarth.RampWobble(a,t);
-                    float half=PetRedEarth.RampHalfWidth(a,t);
-                    foreach(float side in new[]{-1f,1f})
-                    {
-                        var q=c+across*side*(half+R(-.55f,.75f));
-                        if(R()<.4f) Tuft(AtGround(q.x,q.y),R(.22f,.42f),false,R()<.14f);
-                        else if(R()<.5f)
-                        {
-                            float size=R(.04f,.13f);
-                            var p=AtGround(q.x,q.y);
-                            Form(p-U*size*.45f,size*1.35f,size,size*.7f,Paint(R()<.5f?0xb96545:0xd98b56,R(.85f,1.15f)),.7f,R(0,6.3f),7);
-                        }
-                    }
-                    if(R()<.22f)
-                    {
-                        // A few loose chips on the tread itself.
-                        var q=c+across*R(-half,half)*.8f;
-                        float size=R(.03f,.07f);
-                        Form(AtGround(q.x,q.y)-U*size*.4f,size*1.4f,size,size*.6f,Paint(0xc8784a,R(.85f,1.1f)),.7f,R(0,6.3f),6);
-                    }
-                }
-            }
-            // Tufts along the ledge toes: only where the ground is open, a little out from the rock.
-            for(float x=ContactArea.xMin;x<ContactArea.xMax;x+=.7f)
-                for(float z=ContactArea.yMin;z<ContactArea.yMax;z+=.7f)
-                {
-                    float px=x+R(-.3f,.3f),pz=z+R(-.3f,.3f);
-                    var p=AtGround(px,pz);
-                    float d=Toe(p.x,p.y,p.z);
-                    if(d<.3f||d>1f||R()>.3f)continue;
-                    if(PetRedEarth.TrailDist(p)<.9f && Across(p.x,p.z,out _)<0)continue;
-                    Tuft(p,R(.2f,.4f),false,R()<.1f);
-                }
-            Flush("D4 • Ramp paths");
-            DressMeadows(Toe,Across);
-            DressRims(low,high,Across);
         }
 
-        // Cliff rims (user, 2026-12-17): the bare strip on the ledge caps looked wrong, and the grass there looked off.
-        // The dusk star flowers from the river banks (GPT's DuskStar.fbx, used read-only) now drift right up to the lip,
-        // a few broken stones sit among them, and vines spill over and drape down the ledges.
-        const float RimReach=1.5f, LipDrop=.5f, VineStep=.13f, VineLength=2.8f;
-        void DressRims(float[,] low,float[,] high,AcrossRamp across)
+        // All new parts are visual only. Batch the small plants into one wind-enabled draw.
+        void DressSunfall(GameObject source)
         {
-            int w=low.GetLength(0),h=low.GetLength(1);
-            V Cell(int i,int j)=>new V((i+.5f)*ContactCell+ContactArea.xMin,0,(j+.5f)*ContactCell+ContactArea.yMin);
-            bool Rock(int i,int j)=>i>=0 && j>=0 && i<w && j<h && low[i,j]!=float.MaxValue;
-            // Top of whatever is there: the rock surface, or the terrain where no ledge covers it.
-            float Surface(float x,float z)
+            var pieces=new System.Collections.Generic.Dictionary<string,(V[] points,V[] directions,C[] paint,int[] indices)>();
+            foreach(var asset in new[]{source,PetCozy.Load("DuskStar")})
             {
-                int i=(int)((x-ContactArea.xMin)/ContactCell),j=(int)((z-ContactArea.yMin)/ContactCell);
-                float ground=AtGround(x,z).y;
-                return Rock(i,j)?Max(ground,high[i,j]):ground;
-            }
-            // ClearSite would refuse every cap, since the cliff mesh itself counts as an occupied footprint.
-            bool Walkway(V p,bool onRock=false)
-            {
-                if(PetRedEarth.TrailDist(p)<1f || (!onRock && !ClearSite(p)))return true;
-                float d=across(p.x,p.z,out float half);
-                return d>=0 && d<half+.3f;
-            }
-
-            // Flower meshes from the river banks, recoloured once to linear like every other FBX here.
-            var flowers=new System.Collections.Generic.Dictionary<string,Mesh>();
-            var source=PetCozy.Load("DuskStar");
-            if(source)
-                foreach(var part in source.GetComponentsInChildren<MeshFilter>())
+                if(!asset)continue;
+                foreach(var part in asset.GetComponentsInChildren<MeshFilter>())
                 {
-                    var mesh=Instantiate(part.sharedMesh);
+                    var mesh=part.sharedMesh;
                     var paint=mesh.colors;
                     for(int i=0;i<paint.Length;i++)paint[i]=paint[i].linear;
-                    mesh.colors=paint;
-                    generated.Add(mesh);
-                    flowers[part.name]=mesh;
+                    pieces[part.name]=(mesh.vertices,mesh.normals,paint,mesh.triangles);
                 }
-            var bloom=new System.Collections.Generic.List<CombineInstance>();
-            void Flower(V p,string shape,float scale)
-            {
-                if(!flowers.TryGetValue(shape,out var mesh))return;
-                bloom.Add(new CombineInstance{mesh=mesh,transform=transform.worldToLocalMatrix*Matrix4x4.TRS(p-U*.03f,Quaternion.Euler(0,R(0,360),0),V.one*scale)});
             }
-            void Stones(V p,float size)
+            var scatter=new System.Random(4719);
+            float Range(float a,float b)=>Lerp(a,b,(float)scatter.NextDouble());
+            void Stamp(string name,V root,float scale,float angle,bool sway)
             {
-                // One broken block with a couple of flakes beside it; darker iron-stained and pale weathered stone,
-                // so they read against the ledge caps they sit on.
-                int[] tones={0x8f4632,0xe6b27c,0xa9553a};
-                Form(p-U*size*.4f,size*R(1.1f,1.5f),size,size*R(.6f,.9f),Paint(tones[random.Next(3)],R(.85f,1.1f)),.7f,R(0,6.3f),9);
-                for(int k=random.Next(1,4);k>0;k--)
+                if(!pieces.TryGetValue(name,out var part))return;
+                int first=verts.Count;
+                var turn=Quaternion.AngleAxis(angle,U);
+                for(int j=0;j<part.points.Length;j++)
                 {
-                    float a=R(0,6.3f),d=size*R(1.3f,2.2f),s=size*R(.25f,.5f);
-                    var q=p+new V(Cos(a)*d,0,Sin(a)*d);
-                    Form(q-U*s*.4f,s*1.4f,s,s*.7f,Paint(tones[random.Next(3)],R(.85f,1.1f)),.7f,R(0,6.3f),7);
+                    verts.Add(root+turn*part.points[j]*scale);
+                    normals.Add(turn*part.directions[j]);
+                    colors.Add(part.paint[j]);
                 }
+                foreach(int index in part.indices)tris.Add(first+index);
+                if(name=="Thorn")MarkWind(first,root,scale*3.9f,true);
+                else if(sway)MarkWind(first,root,scale*(name=="Flame"?1.35f:.64f),false);
             }
-            C stem=Paint(0x4f6a2c),leafDark=Paint(0x5f8a35),leafLight=Paint(0x8fb04a),petal=Paint(0xa77fd0);
-            void Vine(V start,Vector2 outward)
-            {
-                // Creep a little past the lip, then fall; each step rests on whatever ledge juts out below,
-                // so the strand drapes over the tiers instead of cutting through them.
-                var side=new Vector2(-outward.y,outward.x);
-                float length=R(1f,VineLength),sway=R(-1,1),thick=R(.018f,.03f);
-                var p=start+U*.03f;
-                for(float run=0;run<length;run+=VineStep)
-                {
-                    float t=run/length;
-                    var flat=new Vector2(p.x,p.z)+outward*VineStep*(.35f+.65f*(1-t))+side*VineStep*.35f*Sin(run*3+sway*3);
-                    float y=Max(p.y-VineStep*1.6f,Surface(flat.x,flat.y)+.04f);
-                    var next=new V(flat.x,y,flat.y);
-                    Branch(p,next,thick*(1-.5f*t),thick*(1-.5f*(t+VineStep/length)),stem,5);
-                    if(R()<.75f)
-                    {
-                        var leaf=next+new V(side.x,0,side.y)*R(-.07f,.07f);
-                        float s=R(.06f,.11f)*(1-.35f*t);
-                        Form(leaf,s*1.3f,s,s*.55f,R()<.5f?leafDark:leafLight,.7f,R(0,6.3f),6);
-                    }
-                    if(R()<.08f)Form(next+U*.02f,.045f,.045f,.03f,petal,.7f,0,6);
-                    p=next;
-                }
-            }
+            Stamp("Escarpment",V.zero,1,0,false);
+            Flush("Sunfall • Wind-cut sandstone");
 
-            // The lip: top-tier cap cells (level with the shelf, standing above the shoulder) with a drop next to them.
-            for(int i=0;i<w;i++)
-                for(int j=0;j<h;j++)
-                {
-                    if(!Rock(i,j))continue;
-                    var c=Cell(i,j);
-                    c.y=high[i,j];
-                    float shelf=float.MinValue;
-                    for(int k=0;k<8;k++)
-                        shelf=Max(shelf,AtGround(c.x+Cos(k*PI/4)*1.6f,c.z+Sin(k*PI/4)*1.6f).y);
-                    if(c.y<shelf-.45f || c.y>shelf+.3f || Walkway(c,true))continue;
-                    var outward=Vector2.zero;
-                    float drop=0;
-                    for(int di=-2;di<=2;di++)
-                        for(int dj=-2;dj<=2;dj++)
-                        {
-                            if(di==0 && dj==0)continue;
-                            var n=Cell(i+di,j+dj);
-                            float below=c.y-Surface(n.x,n.z);
-                            if(below>drop){drop=below;outward=new Vector2(di,dj);}
-                        }
-                    if(drop<LipDrop)continue;
-                    outward.Normalize();
-                    // Drifts, not an even fringe: a slow noise decides where the lip is lush and where it stays bare rock.
-                    float drift=.25f+.75f*SmoothStep(0,1,InverseLerp(.36f,.58f,Mathf.PerlinNoise(c.x*.35f+7,c.z*.35f+31)));
-                    var spot=c+new V(R(-.12f,.12f),0,R(-.12f,.12f));
-                    float roll=R();
-                    if(roll<.85f*drift)
-                    {
-                        int hue=Mathf.FloorToInt(Mathf.PerlinNoise(c.x*.2f,c.z*.2f)*5)%5;
-                        string shape=R()<.35f?"Core":R()<.6f?"Edge":"Single";
-                        Flower(spot,shape+hue,R(.7f,1.05f));
-                    }
-                    else if(roll<.85f*drift+.05f) Stones(spot,R(.1f,.22f));
-                    if(R()<.32f*drift) Vine(spot+new V(outward.x,0,outward.y)*.1f,outward);
-                }
+            foreach(var tree in trailTrees)Stamp("Thorn",tree.root,tree.scale,Range(-24,24),false);
+            trailTrees.Clear();
+            if(verts.Count>0)Flush("Sunfall • Umbrella thorns");
 
-            // A thinner drift of the same flowers on the shelf just behind the lip, so it fades into the open ground.
-            float Rim(float x,float y,float z)
+            void Pocket(float x,float z,float size,bool spike=false,bool flowers=false)
             {
-                int cx=(int)((x-ContactArea.xMin)/ContactCell),cz=(int)((z-ContactArea.yMin)/ContactCell);
-                int reach=Mathf.CeilToInt(RimReach/ContactCell);
-                float best=RimReach;
-                for(int i=Max(0,cx-reach);i<=Min(w-1,cx+reach);i++)
-                    for(int j=Max(0,cz-reach);j<=Min(h-1,cz+reach);j++)
-                    {
-                        if(!Rock(i,j) || Abs(high[i,j]-y)>.4f || low[i,j]>y-1.2f)continue;
-                        var c=Cell(i,j);
-                        best=Min(best,new Vector2(c.x-x,c.z-z).magnitude);
-                    }
-                return best;
-            }
-            for(float x=ContactArea.xMin;x<ContactArea.xMax;x+=.45f)
-                for(float z=ContactArea.yMin;z<ContactArea.yMax;z+=.45f)
+                V center=AtGround(x,z);
+                if(size>.52f)Stamp(spike?"Flame":"Sage",center,size,Range(0,360),true);
+                float direction=Range(0,PI);
+                for(int j=0;j<18;j++)
                 {
-                    var p=AtGround(x+R(-.2f,.2f),z+R(-.2f,.2f));
-                    float flat=Abs(AtGround(p.x+.3f,p.z).y-AtGround(p.x-.3f,p.z).y)+Abs(AtGround(p.x,p.z+.3f).y-AtGround(p.x,p.z-.3f).y);
-                    if(flat>.4f)continue;
-                    float rim=Rim(p.x,p.y,p.z);
-                    if(rim>=RimReach || Walkway(p))continue;
-                    float drift=SmoothStep(0,1,InverseLerp(.38f,.62f,Mathf.PerlinNoise(p.x*.35f+7,p.z*.35f+31)));
-                    float roll=R();
-                    if(roll<.7f*drift*(1-rim/RimReach))
-                    {
-                        int hue=Mathf.FloorToInt(Mathf.PerlinNoise(p.x*.2f,p.z*.2f)*5)%5;
-                        Flower(p,(R()<.5f?"Edge":"Single")+hue,R(.65f,.95f));
-                    }
-                    else if(roll>.97f) Stones(p,R(.12f,.26f));
+                    float u=Range(-1.6f,1.6f)*size,v=Range(-.58f,.58f)*size;
+                    V p=AtGround(x+u*Cos(direction)-v*Sin(direction),z+u*Sin(direction)+v*Cos(direction));
+                    if(Abs(p.y-center.y)>.68f)continue;
+                    string plant=j%5==0?"Flakes":flowers && j%3==1?"Core0":j==2?"Sage":"Oats";
+                    float s=size*Range(.49f,1.03f)*(1-.22f*Abs(u));
+                    Stamp(plant,p,plant=="Core0"?s*1.5f:s,Range(-35,38),plant!="Flakes");
                 }
-            Flush("D4 • Cliff rims");
-            if(bloom.Count>0)
-            {
-                var mesh=new Mesh{indexFormat=UnityEngine.Rendering.IndexFormat.UInt32};
-                mesh.CombineMeshes(bloom.ToArray(),true,true);
-                generated.Add(mesh);
-                var go=new GameObject("D4 • Rim dusk stars");
-                go.transform.SetParent(transform,false);
-                go.AddComponent<MeshFilter>().sharedMesh=mesh;
-                go.AddComponent<MeshRenderer>().sharedMaterial=mat;
             }
+            // Sunlit shoulders alternate with sheltered recesses. Keep the viewpoint and campfire clear.
+            Pocket(-25.35f,8.6f,1.16f,true);
+            Pocket(-24.56f,9.37f,.73f,false,true);
+            Pocket(-19.6f,9.58f,1.12f,true);
+            Pocket(-17.45f,8.55f,.77f);
+            Pocket(-16.84f,4.46f,.92f);
+            Pocket(-19.32f,4.19f,.54f);
+            Pocket(-25.66f,5.13f,.82f);
+            Pocket(-27.62f,6.68f,1.1f,true,true);
+            Pocket(-27.89f,8.11f,.8f);
+            Pocket(-27.91f,-4.93f,1.23f,true);
+            Pocket(-25.22f,-2.05f,.78f);
+            Pocket(-18.98f,-2.76f,.81f,false,true);
+            Pocket(-16.47f,-2.02f,.88f);
+            Pocket(-11.03f,1.3f,1.12f,false,true);
+            Pocket(-10.53f,.51f,.62f);
+            Pocket(-8.84f,3.97f,.74f);
+            Pocket(-6.55f,-1.22f,.95f,false,true);
+            Pocket(-26.04f,-3.2f,1.16f,true);
+            Pocket(-25.66f,-4.39f,.87f,false,true);
+            Pocket(-22.85f,-6.98f,.71f);
+            Pocket(-18.11f,-6.68f,.9f,true);
+            Pocket(-14.22f,-6.44f,.76f);
+            Pocket(-19.88f,1.59f,1.09f);
+            Pocket(-17.59f,1.87f,1.14f,true,true);
+            Pocket(-14.46f,4.04f,.83f);
+            Pocket(-11.1f,6.6f,1.07f);
+            Pocket(-9.16f,4.83f,.84f,true);
+            Pocket(-10.77f,-5.47f,1.14f,true,true);
+            Pocket(-9.27f,-6.61f,.8f);
+            Pocket(-7.87f,-2.41f,.78f);
+            Pocket(-5.65f,-5.31f,.92f,true);
+            Pocket(-17.7f,-9.5f,1.18f,true);
+            Pocket(-15.4f,-9.25f,.92f);
+            Pocket(-22.65f,-10.17f,.95f,false,true);
+
+            var ramps=PetRedEarth.VistaRamps;
+            for(int i=0;i<ramps.Length;i+=2)
+            {
+                var a=ramps[i];
+                var delta=ramps[i+1]-a;
+                var side=new Vector2(-delta.y,delta.x).normalized;
+                for(int j=0;j<36;j++)
+                {
+                    float t=Range(.03f,.97f);
+                    float offset=PetRedEarth.RampHalfWidth(a,t)*Range(.52f,.98f)*(j%2==0?1:-1);
+                    var p=a+t*delta+side*(PetRedEarth.RampWobble(a,t)+offset);
+                    if(j<4)Pocket(p.x,p.y,Range(.36f,.51f));
+                    else Stamp("Flakes",AtGround(p.x,p.y),Range(.24f,.79f),Range(0,360),false);
+                }
+            }
+            Flush("Sunfall • Aloe and straw");
         }
-        // Grass grows in patches (user, 2026-12-17: plants and rocks looked sprinkled, not grown): thick in the lee of
-        // the rock piles and along ledge toes, gathered by a slow patch noise on open shelves, never on the tread.
-        delegate float AcrossRamp(float x,float z,out float half);
-        void DressMeadows(System.Func<float,float,float,float> toe,AcrossRamp across)
-        {
-            bool Open(V p)
-            {
-                if(PetRedEarth.TrailDist(p)<1f || !ClearSite(p))return false;
-                float d=across(p.x,p.z,out float half);
-                if(d>=0 && d<half+.2f)return false;
-                // The strip right behind a drop belongs to the rim flowers (DressRims), not straw grass.
-                for(int k=0;k<8;k++)
-                    if(p.y-AtGround(p.x+Cos(k*PI/4)*1.4f,p.z+Sin(k*PI/4)*1.4f).y>1f)return false;
-                // Skip the hidden terrain shoulders under the ledges.
-                return Abs(AtGround(p.x+.3f,p.z).y-AtGround(p.x-.3f,p.z).y)+Abs(AtGround(p.x,p.z+.3f).y-AtGround(p.x,p.z-.3f).y)<.45f;
-            }
-            int tree=0;
-            foreach(var o in PetRedEarth.CliffPathOutcrops)
-            {
-                float side=R(0,6.3f);    // Grass leans in on one side of the pile, like drifted soil.
-                for(int k=0;k<34;k++)
-                {
-                    float a=side+R(-1.6f,1.6f),d=o.z*R(1.45f,3.4f);
-                    var p=AtGround(o.x+Cos(a)*d,o.y+Sin(a)*d);
-                    if(!Open(p))continue;
-                    Tuft(p-U*.03f,R(.42f,.8f)*(1.3f-.15f*d/o.z),false,R()<.22f);
-                }
-                // Every other pile shelters a young thorn tree on its grassy side.
-                if(tree++%2!=0)continue;
-                var root=AtGround(o.x+Cos(side)*o.z*1.7f,o.y+Sin(side)*o.z*1.7f);
-                if(!Open(root))continue;
-                float scale=R(.42f,.58f);
-                Acacia(root.x,root.z,scale);
-                PetArt.SolidCylinder(transform,"Young acacia",root+U*1.1f*scale,.27f*scale,2.2f*scale);
-            }
-            // Clumps, not single blades: each accepted spot grows a tight tussock of 5–9 tufts, which reads at play distance.
-            for(float x=ContactArea.xMin;x<ContactArea.xMax;x+=1.1f)
-                for(float z=ContactArea.yMin;z<ContactArea.yMax;z+=1.1f)
-                {
-                    float px=x+R(-.5f,.5f),pz=z+R(-.5f,.5f);
-                    float patch=Mathf.PerlinNoise(px*.21f+40,pz*.21f+13);
-                    var p=AtGround(px,pz);
-                    float t=toe(p.x,p.y,p.z);
-                    // Unity's Perlin mostly stays within 0.3–0.7, so patches start at 0.42.
-                    float chance=.05f+SmoothStep(0,1,InverseLerp(.42f,.64f,patch))*.75f+(t<1.3f?.3f:0);
-                    if(t<.3f || R()>chance || !Open(p))continue;
-                    int count=Mathf.RoundToInt(R(5,9.4f));
-                    float size=R(.45f,.85f)*(.8f+.5f*patch);
-                    bool flowers=R()<.25f;
-                    for(int k=0;k<count;k++)
-                    {
-                        float a=R(0,6.3f),d=R(0,.55f)*size;
-                        var q=AtGround(p.x+Cos(a)*d,p.z+Sin(a)*d);
-                        Tuft(q-U*.03f,size*R(.6f,1.05f)*(1-.4f*d/size),false,flowers && k%2==0);
-                    }
-                }
-            Flush("D4 • Meadows");
-        }
-
         // Layered sandstone over the shelf edges and the mountain face (tools/blender/cliff_path).
         // Terrain still owns heights and routes; the ledges cover its smooth shoulders and block the same places.
         (float[,] low,float[,] high) DressCliffPath(Transform parent)
@@ -441,6 +272,8 @@ namespace PetProto.Study
             var lowest=new float[w,h];
             var highest=new float[w,h];
             for(int i=0;i<w;i++) for(int j=0;j<h;j++){lowest[i,j]=float.MaxValue;highest[i,j]=float.MinValue;}
+            var skin=PetCozy.Load("Sunfall");
+            if(skin)DressSunfall(skin);
             var cliff=Instantiate(source,parent);
             cliff.name="CliffPath";
             cliff.transform.SetPositionAndRotation(V.zero,Quaternion.identity);
@@ -456,6 +289,8 @@ namespace PetProto.Study
                 mesh.colors=paint;
                 part.sharedMesh=mesh;
                 part.GetComponent<MeshRenderer>().sharedMaterial=mat;
+                if(skin && (part.name=="MountainFace" || part.name=="CliffHigh" || part.name=="CliffMiddle" || part.name=="WestRim"))
+                    part.GetComponent<MeshRenderer>().enabled=false;
                 if(part.name.StartsWith("Scree"))continue;
                 part.gameObject.AddComponent<MeshCollider>().sharedMesh=mesh;
                 var toWorld=part.transform.localToWorldMatrix;

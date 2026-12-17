@@ -204,6 +204,8 @@ namespace PetProto.Study
             MarkWind(first,root,s*3.65f,true);
         }
         void Tuft(V p,float s,bool reed,bool flower){
+            // Planted pockets replace generic scatter only on the workshop descent.
+            if(world && !large && PetGame.VistaPreview && !reed && OnDescent(p))return;
             int first=verts.Count;
             C shade=Paint(reed?0x346758:0x925131);
             C tip=Paint(reed?0xafd262:0xf7c356,R(.71f,1.31f));

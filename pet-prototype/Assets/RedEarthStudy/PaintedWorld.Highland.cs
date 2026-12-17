@@ -117,7 +117,9 @@ namespace PetProto.Study
                     site=PetRiver.W(river);
                 }
                 var root=AtGround(site.x,site.z)-U*.18f;
-                Acacia(root.x,root.z,scale);
+                if(PetGame.VistaPreview && OnDescent(root) && PetCozy.Load("Sunfall"))
+                    trailTrees.Add((root,scale));
+                else Acacia(root.x,root.z,scale);
                 var axis=P(.25f,2.29f,.03f)*scale;
                 t.SetPositionAndRotation(root+axis*.5f,Quaternion.FromToRotation(U,axis));
                 trunk.radius=.265f*scale;
