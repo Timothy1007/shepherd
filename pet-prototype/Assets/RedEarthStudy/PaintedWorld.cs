@@ -429,7 +429,16 @@ namespace PetProto.Study
                 var trunk=t.GetComponent<CapsuleCollider>();
                 float scale=trunk.height/2.2f;
                 if(t.position.z < -18)scale*=.64f;
-                var root=AtGround(t.position.x,t.position.z)-U*.18f;
+                // The valley tree predates the wider channel. Move its roots and trunk collider together.
+                var site=t.position;
+                var river=PetRiver.Lc(site);
+                const float rootClearance=1.95f;
+                if(river.x>=PetRiver.Downstream && river.x<0 && river.z<0)
+                {
+                    river.z=Min(river.z,-PetRiver.Width(river.x)-rootClearance);
+                    site=PetRiver.W(river);
+                }
+                var root=AtGround(site.x,site.z)-U*.18f;
                 Acacia(root.x,root.z,scale);
                 var axis=P(.25f,2.29f,.03f)*scale;
                 t.SetPositionAndRotation(root+axis*.5f,Quaternion.FromToRotation(U,axis));

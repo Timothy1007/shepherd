@@ -18,11 +18,14 @@ namespace PetProto
         // xyz is the actual top in river space. w is the radius used for steering and collision.
         public static IReadOnlyList<Vector4> RiverRocks => Rapids;
         static readonly Vector4[] Rapids = {
-            new Vector4(-18.45f,2.36f,.12f,1.32f),
-            new Vector4(-14.6f,2.41f,-.34f,1.22f),
-            new Vector4(-10.82f,2.48f,.22f,1.28f),
-            new Vector4(Ford,2.34f,.18f,1.35f),
-            new Vector4(-3.95f,2.45f,.16f,.98f),
+            // Split the ford around two shallow bars. Leave room for the raft beside the last pair.
+            new Vector4(-18.45f,2.32f,.89f,1.31f),
+            new Vector4(-15.52f,2.67f,-1.11f,1.08f),
+            new Vector4(-13.68f,2.14f,1.34f,.81f),
+            new Vector4(-10.65f,2.58f,-.48f,1.22f),
+            new Vector4(Ford,2.36f,.42f,1.46f),
+            new Vector4(-4.07f,2.18f,-.84f,.94f),
+            new Vector4(-3.34f,2.63f,1.57f,.78f),
             new Vector4(4.5f,2.55f,-1.82f,1.25f),
             new Vector4(11.8f,2.38f,2.35f,1.42f),
             new Vector4(20.2f,2.65f,-.42f,1.14f),

@@ -11,7 +11,9 @@ namespace PetProto
         float leapHold, leapTime, leapDuration;
         int launch, destination;
         // The widest ford stones are reachable from dry ground, but not the far side in one leap.
-        const float BankReach = .68f, MaxJump = 4.35f, MinJump = .85f;
+        // The valley approach needs room to stop before the camera finishes turning.
+        const float ValleyReach = 1.24f, BankReach = .68f;
+        const float MaxJump = 4.35f, MinJump = .85f;
         Vector3 riverDirection, dryFooting;
         Vector3 leapFrom, leapTo;
         bool InFlight => leapDuration>0;
@@ -39,7 +41,7 @@ namespace PetProto
             var local = Lc(feet);
             if (aimingLeap && launch < 0) return AimFreeJump(input, free, dt, feet);
             if (!AtFishingPier && local.x >= Downstream && local.x < Dock-2
-                && Mathf.Abs(local.z) <= Width(local.x)+BankReach)
+                && Mathf.Abs(local.z) <= Width(local.x)+(local.z>0 ? ValleyReach : BankReach))
             {
                 // Context actions on the shore still get first use of E.
                 if (StepRiverActs(input,free)) return true;
@@ -107,11 +109,41 @@ namespace PetProto
             aimingLeap=false;
             leapFrom=feet;
             float reach=Mathf.Lerp(MinJump,MaxJump,leapHold/LongLeap);
-            leapTo=feet+riverDirection*reach;
+            leapTo=AssistRiverLanding(feet,riverDirection*reach);
             leapTime=0;
             leapDuration=.44f+.081f*reach;
             promptAt=null;
             return true;
+        }
+
+        // Nudge only the last fraction of a near miss. Keep clean jumps, short hops and the launch rock untouched.
+        static Vector3 AssistRiverLanding(Vector3 feet,Vector3 travel)
+        {
+            const float maxNudge=.46f, maxFraction=.14f, safeRadius=.65f;
+            float limit=Mathf.Min(maxNudge,travel.magnitude*maxFraction);
+            var start=Lc(feet);
+            var end=Lc(feet+travel);
+            var direction=end-start;
+            var correction=Vector3.zero;
+            float nearest=float.PositiveInfinity;
+            foreach(var rock in Rapids)
+            {
+                var toward=new Vector3(rock.x-start.x,0,rock.z-start.z);
+                if(toward.magnitude<=rock.w || Vector3.Dot(toward.normalized,direction.normalized)<.84f) continue;
+                var offset=toward-direction;
+                float gap=offset.magnitude-rock.w*safeRadius;
+                if(gap<=0) return feet+travel;
+                if(gap>limit+.12f || gap>=nearest) continue;
+                nearest=gap;
+                correction=offset.normalized*Mathf.Min(limit,gap);
+            }
+            // Help the last step onto the beach only when travelling out of the channel.
+            if(float.IsPositiveInfinity(nearest) && Mathf.Abs(start.z)<Width(start.x) && direction.z*end.z>0)
+            {
+                float gap=Width(end.x)+.18f-Mathf.Abs(end.z);
+                if(gap>0 && gap<=limit) correction.z=Mathf.Sign(end.z)*gap;
+            }
+            return W(end+correction);
         }
 
         // The controller tests actual rock faces and ground. Never snap a bank jump to a named target.
