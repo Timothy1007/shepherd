@@ -32,15 +32,28 @@ namespace PetProto
                 x += .68f * Mathf.Pow(fall, 5) + Mathf.Max(0, row - RiverRows - FallRows) * .35f;
                 float height = Mathf.Lerp(PetRiver.Water, PetRiver.Crest, fall);
                 float width = row > RiverRows ? Lip : PetRiver.Width(x) + .25f;
+                float centre = above ? .26f*Mathf.Sin((x-PetRiver.Length)*.52f) : 0;
+                if(above) width+=.13f*Mathf.Sin(x*1.43f);
                 for (int column = 0; column < Columns; column++)
                 {
                     int n = row * Columns + column;
                     float across = 2f * column / (Columns - 1) - 1;
                     // Join the fall to the centre of the pool without folding the side strips over it.
-                    float side = across * width;
+                    float side = centre + across * width;
                     if (row == RiverRows) side = across * Lip;
-                    if (row > RiverRows && !above) side *= 1 + .04f * Mathf.Sin(row*.55f);
-                    vertices[n] = PetRiver.W(x, height, side);
+                    if (row > RiverRows && !above) side *= 1 + .25f*(1-fall) + .055f*Mathf.Sin(row*.3f);
+                    if (row > RiverRows && !above)
+                        x = PetRiver.Length-.86f+.68f*Mathf.Pow(fall,5)
+                            - Mathf.Sin(fall*Mathf.PI)*(.24f+.13f*Mathf.Sin(column*.8f));
+                    float level=height;
+                    if (row>=RiverRows && row<=RiverRows+FallRows)
+                    {
+                        float bend=Mathf.Sin(fall*Mathf.PI);
+                        x-=bend*(.28f+.16f*Mathf.Cos(column*.52f));
+                        side+=bend*.15f*Mathf.Sin(fall*4.2f+column*.16f);
+                        level+=.08f*bend*Mathf.Cos(column*1.6f);
+                    }
+                    vertices[n] = PetRiver.W(x, level, side);
                     if (column == 0 || row == 0) continue;
                     triangles[index++] = n-Columns-1; triangles[index++] = n-Columns; triangles[index++] = n;
                     triangles[index++] = n-Columns-1; triangles[index++] = n; triangles[index++] = n-1;
@@ -59,7 +72,7 @@ namespace PetProto
             dt = pendingTime;
             pendingTime = 0;
             float restored = Mathf.SmoothStep(0, 1, seconds / 1.8f);
-            phase += dt * (1 - 2 * restored) * 3.1f;
+            phase += dt * (1 - 2 * restored) * 1.82f;
             for (int row = 0; row < Rows; row++)
             {
                 float front = Mathf.Clamp01((seconds - Mathf.Max(0, RiverRows-row)*.014f) * 1.5f);
@@ -69,7 +82,13 @@ namespace PetProto
                     int n = row * Columns + col;
                     float stripe = Mathf.Repeat(row*.115f + Mathf.Sin(col*.8f + row*.055f)*.35f - phase, 3);
                     float foam = Mathf.Clamp01(1 - Mathf.Abs(stripe-1.5f)*4) * (.5f + .5f*Mathf.Cos(col*.75f + row*.08f));
-                    if (falling) foam = Mathf.Max(foam, .35f + .24f*Mathf.Sin(col*2f + phase));
+                    if (falling)
+                    {
+                        float strand=.4f+.2f*Mathf.Sin(col*1.62f+row*.09f)+.12f*Mathf.Cos(col*.82f);
+                        foam=Mathf.Clamp01(strand+foam*.68f+.14f*Mathf.Sin(row*.52f-phase*3+col*.44f));
+                    }
+                    if (row>=RiverRows-5 && row<RiverRows && Mathf.Abs(col-11.5f)<5)
+                        foam=Mathf.Max(foam,.6f+.3f*Mathf.Sin(phase*4+row+col));
                     float light = Mathf.Clamp01((lightRadius - (vertices[n]-feet).magnitude)*1.7f);
                     var baseColour = Color.Lerp(new Color(.43f,.45f,.47f), new Color(.06f,.65f,.74f), Mathf.Max(front,light));
                     colours[n] = Color.Lerp(baseColour, Color.white, foam*.88f);

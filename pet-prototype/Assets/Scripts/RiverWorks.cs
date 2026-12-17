@@ -7,22 +7,25 @@ namespace PetProto
     public sealed partial class PetGame
     {
         static readonly Vector3[] Stones = {
-            new Vector3(Ford,2.28f,3.95f), new Vector3(Ford+.45f,2.02f,1.28f),
-            new Vector3(Ford-.3f,2.02f,-1.27f), new Vector3(Ford,2.28f,-3.95f),
             new Vector3(Dock+1,2.14f,-3.6f), new Vector3(39,2.8f,-2.55f),
             new Vector3(40.65f,3.66f,-.58f), new Vector3(41.45f,4.55f,1.65f),
             new Vector3(42.5f,5.5f,-.48f), new Vector3(42.85f,6.42f,-2.82f)
         };
-        const int EastBank = 3, Pier = 4, LowTorch = 6, HighTorch = 9;
+        const int Pier = 0, LowTorch = 2, HighTorch = 5;
         static readonly Vector3[] Timber = {
             new Vector3(-10,2.2f,-4.7f), new Vector3(-6.4f,2.2f,-5.65f), new Vector3(-3.5f,2.2f,-5.5f)
         };
-        static readonly Vector2[] Rapids = {
-            new Vector2(3,-3.8f),new Vector2(3,-1.4f),
-            new Vector2(9,3.85f),new Vector2(9,1.55f),new Vector2(10,-.6f),
-            new Vector2(16,-3.85f),new Vector2(16,-1.55f),new Vector2(16,.6f),
-            new Vector2(23,3.85f),new Vector2(23,1.55f),new Vector2(23,-.6f),
-            new Vector2(29,-3.85f),new Vector2(29,-1.55f),new Vector2(29,.6f)
+        // xyz is the actual top in river space. w is the radius used for steering and collision.
+        static readonly Vector4[] Rapids = {
+            new Vector4(-15.4f,2.41f,-.34f,1.22f),
+            new Vector4(-10.82f,2.48f,.22f,1.28f),
+            new Vector4(Ford,2.34f,.18f,1.35f),
+            new Vector4(-3.95f,2.55f,2.24f,.92f),
+            new Vector4(4.5f,2.55f,-1.82f,1.25f),
+            new Vector4(11.8f,2.38f,2.35f,1.42f),
+            new Vector4(20.2f,2.65f,-.42f,1.14f),
+            new Vector4(22.7f,2.23f,-3.88f,.68f),
+            new Vector4(29.6f,2.37f,2.84f,1.13f)
         };
         static readonly Vector3 Slip = new Vector3(Launch,BankHeight,-5.55f);
         static readonly Vector3 Mooring = new Vector3(Dock,Water,-1.7f);
@@ -57,6 +60,107 @@ namespace PetProto
                     new Vector3(.19f,1.9f,.19f),Wood);
         }
 
+        // Flat, bevelled tops read as landable. The mesh collider uses those exact ledges.
+        void Sandstone(Vector3 top,float length,float width,float height,bool solid)
+        {
+            const int sides=10;
+            var points=new List<Vector3>();
+            var colours=new List<Color>();
+            var indices=new List<int>();
+            float[] radii={.81f,1,.94f,1.16f};
+            float[] depths={0,.19f,.63f,1};
+            Color[] strata={new Color(1,.76f,.45f),new Color(.84f,.45f,.23f),
+                new Color(.59f,.27f,.14f),new Color(.48f,.19f,.14f)};
+            for(int ring=0;ring<radii.Length;ring++)
+            {
+                for(int j=0;j<sides;j++)
+                {
+                    float angle=j*Mathf.PI*2/sides+top.x*.81f+ring*.05f;
+                    float scale=radii[ring]*(1+.11f*Mathf.Sin(angle*3+top.x)+.07f*Mathf.Cos(angle*5+top.z));
+                    float depth=depths[ring]*height;
+                    if(ring>0) depth*=1+.22f*Mathf.Sin(j*2.1f+top.z);
+                    points.Add(top+new Vector3(length*Mathf.Cos(angle)*scale,-depth,width*Mathf.Sin(angle)*scale));
+                    float shade=.95f+.05f*Mathf.Sin(j+top.z);
+                    var tint=strata[ring]*shade;
+                    tint.a=1;
+                    colours.Add(tint);
+                    if(ring==0) continue;
+                    int a=ring*sides+j,b=ring*sides+(j+1)%sides;
+                    indices.AddRange(new[]{a-sides,b-sides,a,a,b-sides,b});
+                }
+            }
+            for(int i=1;i<sides-1;i++) indices.AddRange(new[]{0,i+1,i});
+            var ledge=PetGlade.MeshObject(riverRoot,"河砂岩",points,colours,indices,riverMaterial);
+            if(solid) ledge.AddComponent<MeshCollider>().sharedMesh=ledge.GetComponent<MeshFilter>().sharedMesh;
+        }
+
+        void BuildShore()
+        {
+            var points=new List<Vector3>();
+            var colours=new List<Color>();
+            var indices=new List<int>();
+            var random=new System.Random(137);
+            float Next()=> (float)random.NextDouble();
+            void Tuft(Vector3 centre,Vector3 size,Color tint)
+            {
+                PetRedEarth.Ellipsoid(points,colours,indices,centre,size,tint,3,6,tint*.56f);
+            }
+            for(int side=-1;side<=1;side+=2)
+            {
+                for(int patch=0;patch<15;patch++)
+                {
+                    float along=patch*2.55f+Next()*2.45f;
+                    if(side<0 && (along<2 || along>32)) continue;
+                    if (Next()<.18f) continue;
+                    float offset=Next()*1.12f+.32f;
+                    float spread=1.1f+Next()*2.2f;
+                    for(int j=0;j<18;j++)
+                    {
+                        float x=along+Next()*spread;
+                        var foot=W(x,0,side*(Width(x)+offset+Next()*1.18f));
+                        foot.y=PetRedEarth.Height(foot.x,foot.z);
+                        float h=.13f+Next()*.25f;
+                        Tuft(foot,new Vector3(.19f,h,.23f),new Color(.37f+Next()*.24f,.56f,.23f));
+                        if(j%3!=0)
+                            Tuft(foot+Vector3.up*h,new Vector3(.12f,.11f,.12f),
+                                patch%3==0 ? new Color(1,.68f,.14f) : new Color(.69f+Next()*.26f,.28f,1));
+                    }
+                    if(Next()>.38f)continue;
+                    var trunk=W(along,0,side*(Width(along)+1.62f));
+                    trunk.y=PetRedEarth.Height(trunk.x,trunk.z);
+                    float tall=2.3f+Next()*1.5f;
+                    Tuft(trunk+Vector3.up*tall*.48f,new Vector3(.22f,tall*.62f,.23f),new Color(.43f,.22f,.14f));
+                    for(int j=0;j<6;j++)
+                        Tuft(trunk+new Vector3(Next()*2-1,tall+Next()*.62f,Next()*1.8f-.9f),
+                            new Vector3(1.38f,.5f,1.08f),new Color(.38f+Next()*.25f,.61f,.23f));
+                }
+                // Broad, overlapping shelves taper towards the crest. Keep the playable ledges clear.
+                for(int layer=0;layer<6;layer++)
+                {
+                    float across=side*(5.35f+Next()*1.5f);
+                    var top=new Vector3(Length+.85f+Next()*.7f,2.6f+layer*1.34f+Next()*.42f,across);
+                    float depth=2.45f+Next()*.8f;
+                    Sandstone(top,depth,Mathf.Abs(across)-2.27f,2.7f,false);
+                    for(int j=0;j<22;j++)
+                    {
+                        var foot=W(top+new Vector3(-depth*(.53f+Next()*.25f),0,Next()*3.4f-1.7f));
+                        float rise=.14f+Next()*.44f;
+                        Tuft(foot,new Vector3(.36f,rise,.38f),new Color(.42f,.61f,.24f));
+                        if(j%3==0) Tuft(foot+Vector3.up*rise,new Vector3(.16f,.13f,.18f),new Color(.73f,.29f,.96f));
+                    }
+                }
+                for(int i=0;i<7;i++)
+                {
+                    float x=Length+2.2f+i*2.5f;
+                    float flank=side*(3.55f+Next()*1.4f);
+                    Sandstone(new Vector3(x,Crest+.88f+Next(),flank),2.1f,2.18f,1.85f,false);
+                    var bank=W(x,Crest+.62f,side*2.56f);
+                    Tuft(bank,new Vector3(1.22f,.5f,.78f),new Color(.45f,.64f,.2f));
+                }
+            }
+            PetGlade.MeshObject(riverRoot.parent,"岸花與傘樹",points,colours,indices,riverMaterial);
+        }
+
         void BuildRiver(Transform map)
         {
             riverRoot = new GameObject("\u9006\u6d41\u6cb3\u7070\u76d2").transform;
@@ -68,22 +172,13 @@ namespace PetProto
             {
                 if (i==Pier) continue;
                 float width = i==LowTorch || i==HighTorch ? 2f : 1.56f;
-                float height = i<=EastBank ? 1f : 1.25f;
                 var top = Stones[i];
-                var rock = Block("\u7802\u5ca9",top-Vector3.up*height*.5f,new Vector3(1.52f,height,width),
-                    new Color(.72f,.34f,.19f),null,true);
-                Block("\u6dfa\u8272\u5ca9\u6cbf",new Vector3(0,height*.5f,0),new Vector3(1.54f,.055f,width+.04f),
-                    new Color(1,.79f,.51f),rock);
-                if (i>Pier)
-                    Block("\u5d16\u58c1\u652f\u8108",top+new Vector3((Length-top.x)*.5f,-1.22f,0),
-                        new Vector3(Length-top.x,1.18f,width*.8f),new Color(.59f,.25f,.14f));
+                Sandstone(top,.96f,width*.56f,1.42f,true);
+                Sandstone(top+new Vector3((Length-top.x)*.47f,-.92f,0),
+                    (Length-top.x)*.68f,width*.48f,1.26f,false);
             }
-            foreach (var obstacle in Rapids)
-            {
-                var rock = Block("\u6025\u6d41\u7901\u77f3",new Vector3(obstacle.x,Water,obstacle.y),
-                    new Vector3(1.18f,1.38f,1.28f),new Color(.52f,.24f,.16f),null,true);
-                rock.localRotation = Quaternion.Euler(0,obstacle.x*19,0);
-            }
+            foreach(var rock in Rapids) Sandstone(rock,rock.w,rock.w*.94f,2.3f,true);
+            BuildShore();
             BuildLanding(Launch,-4.85f,2.5f,3);
             BuildLanding(Dock,-5.65f,4,6);
             Block("\u91e3\u7aff",new Vector3(Dock-1.6f,2.85f,-3.05f),new Vector3(.06f,2.1f,.06f),Rope)

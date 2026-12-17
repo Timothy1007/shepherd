@@ -8,7 +8,7 @@ namespace PetProto
     {
         enum Journey { Gather, Ready, Upstream, Climb, Glide, Moored, Downstream, Home }
         Journey journey;
-        const float RaftSpeed=3.85f, SteeringSpeed=4.8f, GlideSeconds=3.4f;
+        const float RaftSpeed=2.25f, SteeringSpeed=3.5f, GlideSeconds=3.4f;
         readonly List<PetFireSpot> riverFires=new List<PetFireSpot>();
         int woodCount, safeStone;
         float fordView;
@@ -54,8 +54,8 @@ namespace PetProto
                 return;
             }
             if(!revealShown) { Banner("\u5148\u8d70\u51fa\u6d1e\u53e3\u518d\u524d\u5f80\u6e21\u53e3\u3002",3); return; }
-            safeStone=0;
-            Player.Teleport(W(Stones[0])+Vector3.up*.08f,90f);
+            dryFooting=W(Ford,BankHeight,Width(Ford)+.85f);
+            Player.Teleport(dryFooting+Vector3.up*.08f,Yaw+180);
             Pet.PopTo(Player.transform.position+Vector3.up);
             Rig.Snap();
             Banner("\u7070\u6c34\u6b63\u5f80\u5c71\u4e0a\u6d41\u3002\u6309\u4f4f E\uff0c\u9b06\u958b\u8df3\u904e\u7a84\u6cb3\u3002",5);
@@ -70,9 +70,16 @@ namespace PetProto
             Rig.RiverView=weight;
             Rig.RiverClimb=Mathf.MoveTowards(Rig.RiverClimb,onRoute ? Mathf.InverseLerp(23,Dock,local.x) : 0,dt);
             // Face along the channel at the ford so the mural ridge cannot hide the takeoff.
-            float nearFord=Mathf.InverseLerp(11,6,Mathf.Abs(local.x-Ford))
-                *Mathf.InverseLerp(10,6,Mathf.Abs(local.z));
-            fordView=Mathf.MoveTowards(fordView,nearFord,dt*.74f);
+            const float EnterShore=1.25f, LeaveShore=2.6f;
+            float margin=Mathf.Abs(local.z)-Width(local.x);
+            // The outer zoom buffer overlaps the narrow strip behind the mural. Only the actual
+            // waterline may take over there. Keep all playable parts of the valley protected.
+            float valleyDistance=PetMural.Dist(Player.transform.position);
+            bool inValley=valleyDistance<=PetMural.FlatR ||
+                (margin>1 && (muralWant || muralCamW>.01f || valleyDistance<=PetMural.ClearR));
+            bool atFord=!inValley && Mathf.Abs(local.x-Ford)<10 && margin<(fordView>0 ? LeaveShore : EnterShore);
+            if (!aimingLeap && !InFlight)
+                fordView=Mathf.MoveTowards(fordView,atFord ? 1 : 0,dt*.62f);
             float turn=Mathf.SmoothStep(0,1,fordView);
             Rig.Yaw=Mathf.LerpAngle(bankYaw,Yaw+90,Mathf.Max(turn,weight));
             Rig.RiverReturn=Mathf.MoveTowards(Rig.RiverReturn,journey==Journey.Downstream ? 1 : 0,dt*.84f);
@@ -96,27 +103,30 @@ namespace PetProto
             RiverCamera(dt,local);
             if(RiverTravelling) { Prompt=null; promptAt=null; return true; }
             if(InFlight) return false;
-            if(!fordSeen && Mathf.Abs(local.x-Ford)<4 && local.z>2 && local.z<8)
+            if(!muralWant && !fordSeen && Mathf.Abs(local.x-Ford)<4 && local.z>2 && local.z<8)
             {
                 fordSeen=true;
-                Banner("\u6cb3\u6c34\u548c\u7011\u5e03\u90fd\u5728\u5012\u6d41\u3002\u5f9e\u6dfa\u8272\u77f3\u982d\u84c4\u529b\u8df3\u5230\u5c0d\u5cb8\u3002",5);
+                Banner("岸邊按住 E 蓄力，用方向鍵調整方向，放開跳躍。",5);
             }
-            if(!shoreSeen && Mathf.Abs(local.x)<6 && local.z>3 && local.z<9)
+            if(!muralWant && !shoreSeen && Mathf.Abs(local.x)<6 && local.z>3 && local.z<9)
             {
                 shoreSeen=true;
-                Banner("\u6cbf\u8457\u6cb3\u5f80\u4e0b\u6e38\u8d70\uff0c\u7a84\u8655\u6709\u4e00\u6392\u6dfa\u8272\u8e0f\u77f3\u3002",5);
+                Banner("下游河面比較窄，找一塊露出水面的岩石落腳。",5);
             }
             if(!climbSeen && riverFires[0].Lit)
             {
                 climbSeen=true;
                 Banner("\u518d\u8df3\u5230\u4e0a\u9762\uff0c\u9ede\u4eae\u7b2c\u4e8c\u76de\u706b\u3002",4);
             }
-            if(!AtFishingPier && !InTrench(feet,-.1f) && local.y>Water && local.x<Dock-2)
-                safeStone=local.z>0 ? 0 : EastBank;
+            if(!AtFishingPier && Player.Controller.isGrounded && local.y>Water+.18f &&
+                local.x<Dock-2 && Mathf.Abs(local.z)<=Width(local.x)+3)
+                dryFooting=feet;
             if(InTrench(feet,.3f) && local.y<Water+.04f)
             {
                 aimingLeap=false;
-                Player.Teleport(W(Stones[safeStone])+Vector3.up*.1f,Rig.Yaw);
+                var last=AtFishingPier ? W(Stones[safeStone]) : dryFooting;
+                if(last==Vector3.zero) last=W(Ford,BankHeight,Width(Ford)+.85f);
+                Player.Teleport(last+Vector3.up*.1f,Rig.Yaw);
                 Banner("\u6c34\u6d41\u592a\u6025\uff0c\u56de\u5230\u4e0a\u4e00\u6b21\u7ad9\u7a69\u7684\u5730\u65b9\u3002",2);
             }
             return false;
@@ -195,7 +205,7 @@ namespace PetProto
             rideTime=0;
             tether.gameObject.SetActive(false);
             raft.localPosition=returning ? Mooring : new Vector3(Launch,Water,-2.5f);
-            Banner("A \uff0f D \u5de6\u53f3\u907f\u958b\u7901\u77f3\uff0c\u649e\u4e0a\u6703\u9000\u56de\u4e00\u5c0f\u6bb5\u3002",4);
+            Banner("A ／ D 左右划，擦到岩石時木筏會減速繞開。",4);
         }
 
         void StepRiverTravel(float dt,float steering)
@@ -231,13 +241,18 @@ namespace PetProto
             point.z=Mathf.Clamp(point.z-steering*dt*SteeringSpeed,-limit,limit);
             if(distance<3.45f)
                 point.z=Mathf.MoveTowards(point.z,returning ? -2.5f : Mooring.z,dt*11);
+            // A glancing hit slides past the rock, instead of sending the player back into it.
             foreach(var stone in Rapids)
             {
-                if(Mathf.Abs(point.x-stone.x)>1.45f || Mathf.Abs(point.z-stone.y)>1.25f) continue;
-                point.x=stone.x-sign*3.1f;
-                rideTime=0;
-                Banner("\u649e\u5230\u7901\u77f3\u4e86\uff01\u5de6\u53f3\u632a\u958b\u518d\u904e\u3002",2);
-                break;
+                float along=point.x-stone.x;
+                float side=point.z-stone.z;
+                float gap=stone.w+.74f;
+                if(Mathf.Abs(along)>=gap+.4f) continue;
+                float clearance=gap*Mathf.Sqrt(1-Mathf.Pow(along/(gap+.4f),2));
+                if(Mathf.Abs(side)>=clearance) continue;
+                float direction=Mathf.Abs(stone.z)+gap>limit ? -Mathf.Sign(stone.z) : (side<0 ? -1 : 1);
+                point.z=stone.z+direction*clearance;
+                point.x-=sign*dt*speed*.55f;
             }
             point.y=Water+.045f*Mathf.Sin(Clock*4);
             raft.localPosition=point;
@@ -248,7 +263,8 @@ namespace PetProto
             raft.localRotation=Quaternion.identity;
             tether.gameObject.SetActive(!returning);
             journey=returning ? Journey.Home : Journey.Climb;
-            safeStone=returning ? EastBank : Pier;
+            safeStone=Pier;
+            if(returning) dryFooting=W(Slip);
             var landing=returning ? Slip : new Vector3(Dock,2.2f,-4.7f);
             Player.Teleport(W(landing)+Vector3.up*.08f,Rig.Yaw);
             Banner(returning ? "\u6cb3\u6c34\u6062\u5fa9\u4e86\u3002\u6cbf\u5cb8\u56de\u6e21\u53e3\uff0c\u4ecd\u53ef\u8df3\u77f3\u904e\u6cb3\u3002" :

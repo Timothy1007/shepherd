@@ -9,7 +9,11 @@ namespace PetProto
         const float LongLeap = 1.15f;
         bool aimingLeap, missedStone;
         float leapHold, leapTime, leapDuration;
-        int launch, destination, crossingDirection = 1;
+        int launch, destination;
+        // The widest ford stones are reachable from dry ground, but not the far side in one leap.
+        const float BankReach = 2.35f, MaxJump = 4.35f, MinJump = .85f;
+        Vector3 riverDirection, dryFooting;
+        float acrossSign = -1;
         Vector3 leapFrom, leapTo;
         bool InFlight => leapDuration>0;
 
@@ -33,11 +37,20 @@ namespace PetProto
         {
             if(!RiverOn || FireActLock || InFlight || RiverTravelling) return false;
             var feet = Player.transform.position;
-            int site = aimingLeap ? launch : StoneAt(Lc(feet));
+            var local = Lc(feet);
+            if (aimingLeap && launch < 0) return AimFreeJump(input, free, dt, feet, local);
+            if (!AtFishingPier && local.x >= Downstream && local.x < Dock-2
+                && Mathf.Abs(local.z) <= Width(local.x)+BankReach
+                && (!muralWant || Mathf.Abs(local.z)<=Width(local.x)+1f))
+            {
+                // Context actions on the shore still get first use of E.
+                if (StepRiverActs(input,free)) return true;
+                if (StepFireActs(input,free)) return true;
+                return AimFreeJump(input,free,dt,feet,local);
+            }
+            int site = aimingLeap ? launch : StoneAt(local);
             if(site<0 || site==HighTorch || (site==LowTorch && !riverFires[0].Lit)) return false;
             if(site>=Pier && journey!=Journey.Climb) return false;
-            if(site==0) crossingDirection=1;
-            if(site==EastBank) crossingDirection=-1;
             Prompt=LeapPrompt;
             promptAt=feet+Vector3.up*(Trio.Height+.38f);
             if(input.Grab && free && Player.Controller.isGrounded)
@@ -50,7 +63,7 @@ namespace PetProto
                 }
                 aimingLeap=true;
                 launch=site;
-                destination=site+(site<=EastBank ? crossingDirection : 1);
+                destination=site+1;
                 leapHold=0;
             }
             if(!aimingLeap) return true;
@@ -70,8 +83,59 @@ namespace PetProto
             return true;
         }
 
+        bool AimFreeJump(PetInput input, bool free, float dt, Vector3 feet, Vector3 local)
+        {
+            if (!aimingLeap && (!free || !Player.Controller.isGrounded)) return false;
+            Prompt=LeapPrompt;
+            promptAt=feet+Vector3.up*(Trio.Height+.38f);
+            if (!aimingLeap && input.Grab)
+            {
+                if (!Trio.AllTogether) { Banner("按 Q 集合三顆球再起跳。",3); return true; }
+                if (Mathf.Abs(local.z)>=Width(local.x)-.1f) acrossSign=-Mathf.Sign(local.z);
+                riverDirection=Quaternion.Euler(0,Yaw,0)*Vector3.forward*acrossSign;
+                launch=-1;
+                aimingLeap=true;
+                leapHold=0;
+            }
+            if (!aimingLeap) return true;
+            if (input.Move.sqrMagnitude>.04f)
+                riverDirection=(Rig.YawRotation*new Vector3(input.Move.x,0,input.Move.y)).normalized;
+            if (input.GrabHeld)
+            {
+                leapHold=Mathf.Min(LongLeap,leapHold+dt);
+                return true;
+            }
+            aimingLeap=false;
+            leapFrom=feet;
+            float reach=Mathf.Lerp(MinJump,MaxJump,leapHold/LongLeap);
+            leapTo=feet+riverDirection*reach;
+            leapTime=0;
+            leapDuration=.44f+.081f*reach;
+            promptAt=null;
+            return true;
+        }
+
+        // The controller tests actual rock faces and ground. Never snap a bank jump to a named target.
+        void FlyFreeJump(float dt)
+        {
+            float last=leapTime;
+            leapTime+=dt;
+            float elapsed=Mathf.Min(leapTime,leapDuration)-Mathf.Min(last,leapDuration);
+            Vector3 step=(leapTo-leapFrom)*(elapsed/leapDuration);
+            step.y=.5f*PetPlayer.Gravity*dt*(leapDuration-last-leapTime);
+            var contact=Player.Controller.Move(step);
+            if (step.y>=0) return;
+            var feet=Player.transform.position;
+            if ((contact & CollisionFlags.Below)==0 && Lc(feet).y>Water && leapTime<leapDuration+1) return;
+            leapDuration=0;
+            if (Lc(feet).y<=Water+.04f && InTrench(feet,.3f)) return;
+            if (acrossSign<0 && Lc(feet).z<=-Width(Lc(feet).x) && woodCount==0)
+                Banner("找三捆綁著黃繩的漂流木，帶到上游一點的造筏灘。",5);
+        }
+
         void FlyRiverLeap(float dt)
         {
+            if (launch<0) { FlyFreeJump(dt); return; }
             leapTime=Mathf.Min(leapDuration,leapTime+dt);
             float t=leapTime/leapDuration;
             var next=Vector3.Lerp(leapFrom,leapTo,t)+Vector3.up*(.5f*PetPlayer.Gravity*leapTime*(leapDuration-leapTime));
@@ -83,7 +147,6 @@ namespace PetProto
             Player.Teleport(W(Stones[landing])+Vector3.up*.06f,Rig.Yaw);
             if(missedStone) { Banner("\u6c92\u8df3\u7a69\uff0c\u56de\u5230\u8d77\u8df3\u8655\u3002",2); return; }
             safeStone=landing;
-            if(landing==EastBank && woodCount==0) Banner("\u627e\u4e09\u6346\u7d81\u8457\u9ec3\u7e69\u7684\u6f02\u6d41\u6728\uff0c\u5e36\u5230\u4e0a\u6e38\u4e00\u9ede\u7684\u9020\u7b4f\u7058\u3002",6);
             if(landing==LowTorch || landing==HighTorch) Banner("\u6309 E \u628a\u8eab\u4e0a\u7684\u706b\u50b3\u7d66\u706b\u628a\u3002",3);
         }
     }
