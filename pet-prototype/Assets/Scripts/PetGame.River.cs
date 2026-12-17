@@ -11,7 +11,7 @@ namespace PetProto
         const float RaftSpeed=2.25f, SteeringSpeed=3.5f, GlideSeconds=3.4f;
         readonly List<PetFireSpot> riverFires=new List<PetFireSpot>();
         int woodCount, safeStone;
-        float fordView;
+        const float BoardingSeconds=2.2f; // Let the player see the raft before turning upstream.
         float riverClearT=-1, rideTime, cameraBlend, glideDrift, bankYaw, bankPitch;
         bool fordSeen, shoreSeen, climbSeen;
         public bool RiverOn { get; private set; }
@@ -58,33 +58,21 @@ namespace PetProto
             Player.Teleport(dryFooting+Vector3.up*.08f,Yaw+180);
             Pet.PopTo(Player.transform.position+Vector3.up);
             Rig.Snap();
-            Banner("\u7070\u6c34\u6b63\u5f80\u5c71\u4e0a\u6d41\u3002\u6309\u4f4f E\uff0c\u9b06\u958b\u8df3\u904e\u7a84\u6cb3\u3002",5);
+            Banner("面向河石按住 E，等進度條滿了再放開。",5);
         }
 
         void RiverCamera(float dt, Vector3 local)
         {
             bool onRoute=RiverTravelling || (AtFishingPier
                 && local.x>Dock-3 && Mathf.Abs(local.z)<9);
-            cameraBlend=Mathf.MoveTowards(cameraBlend,onRoute ? 1 : 0,dt/1.35f);
+            cameraBlend=Mathf.MoveTowards(cameraBlend,onRoute ? 1 : 0,dt/BoardingSeconds);
             float weight=Mathf.SmoothStep(0,1,cameraBlend);
             Rig.RiverView=weight;
             Rig.RiverClimb=Mathf.MoveTowards(Rig.RiverClimb,onRoute ? Mathf.InverseLerp(23,Dock,local.x) : 0,dt);
-            // Face along the channel at the ford so the mural ridge cannot hide the takeoff.
-            const float EnterShore=1.25f, LeaveShore=2.6f;
-            float margin=Mathf.Abs(local.z)-Width(local.x);
-            // The outer zoom buffer overlaps the narrow strip behind the mural. Only the actual
-            // waterline may take over there. Keep all playable parts of the valley protected.
-            float valleyDistance=PetMural.Dist(Player.transform.position);
-            bool inValley=valleyDistance<=PetMural.FlatR ||
-                (margin>1 && (muralWant || muralCamW>.01f || valleyDistance<=PetMural.ClearR));
-            bool atFord=!inValley && Mathf.Abs(local.x-Ford)<10 && margin<(fordView>0 ? LeaveShore : EnterShore);
-            if (!aimingLeap && !InFlight)
-                fordView=Mathf.MoveTowards(fordView,atFord ? 1 : 0,dt*.62f);
-            float turn=Mathf.SmoothStep(0,1,fordView);
-            Rig.Yaw=Mathf.LerpAngle(bankYaw,Yaw+90,Mathf.Max(turn,weight));
+            Rig.Yaw=Mathf.LerpAngle(bankYaw,Yaw+90,weight);
             Rig.RiverReturn=Mathf.MoveTowards(Rig.RiverReturn,journey==Journey.Downstream ? 1 : 0,dt*.84f);
             float pitch=Mathf.Lerp(Mathf.Lerp(32,33,Rig.RiverClimb),62,Rig.RiverReturn);
-            Rig.Pitch=Mathf.Lerp(Mathf.Lerp(bankPitch,53,turn),pitch,weight);
+            Rig.Pitch=Mathf.Lerp(bankPitch,pitch,weight);
         }
 
         bool StepRiver(float dt,PetInput input)
@@ -105,7 +93,7 @@ namespace PetProto
             if(!muralWant && !fordSeen && Mathf.Abs(local.x-Ford)<4 && local.z>2 && local.z<8)
             {
                 fordSeen=true;
-                Banner("按住 E 蓄力，WASD 原地轉身，放開 E 往面朝的方向跳。",5);
+                Banner("按住 E，用 WASD 選方向。進度條滿了再放開 E，提早放開可取消。",5);
             }
             if(!muralWant && !shoreSeen && Mathf.Abs(local.x)<6 && local.z>3 && local.z<9)
             {

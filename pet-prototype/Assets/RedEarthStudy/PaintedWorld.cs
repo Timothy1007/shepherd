@@ -46,12 +46,34 @@ namespace PetProto.Study
         PetGame owner;
         V AtGround(float x,float z) => P(x,large?PetGreybox.Height(x,z):PetRedEarth.Height(x,z),z);
 
+        Material fordWall;
+        readonly Vector4[] fordBalls=new Vector4[3];
+
+        // Only the mural ridge can cover the ford in the normal exploration view.
+        void UpdateFordOutline()
+        {
+            if(!fordWall || owner.Trio==null)return;
+            var feet=PetRiver.Lc(owner.Player.transform.position);
+            bool nearFord=feet.x<0 && feet.x>PetRiver.Downstream && Abs(feet.z)<=PetRiver.Width(feet.x)+1.5f;
+            fordWall.SetFloat("_Landscape",mat.GetFloat("_Landscape"));
+            fordWall.SetFloat("_FordOutline",nearFord ? 1 : 0);
+            if(!nearFord)return;
+            for(int i=0;i<fordBalls.Length;i++)
+            {
+                var ball=owner.Trio.BallTransform(i);
+                fordBalls[i]=ball.position;
+                fordBalls[i].w=owner.Trio.Has(i) ? PetTrio.Radius(i)*ball.lossyScale.x : 0;
+            }
+            fordWall.SetVectorArray("_FordBalls",fordBalls);
+        }
+
         void LateUpdate()
         {
             if(!world || !owner || !mat)return;
             mat.SetFloat("_Landscape",owner.VistaPlaying ?
                 V.Distance(cam.transform.position,owner.Player.transform.position) : owner.Rig.Distance);
             if(large)return;
+            UpdateFordOutline();
             Shader.SetGlobalVector("_D2Walker",owner.Player.transform.position);
             Shader.SetGlobalFloat("_D2Clock",Time.time);
             if(owner.VistaPlaying || owner.RiverBusy)return;
@@ -453,6 +475,9 @@ namespace PetProto.Study
             Ridge(2.38f,1.62f,1.37f,1.32f,3.41f);
             Place(first,PetMural.WallC,PetMural.WallRot);
             FlushRock("D • Mural backing");
+            fordWall=new Material(mat);
+            worldMaterials.Add(fordWall);
+            transform.GetChild(transform.childCount-1).GetComponent<MeshRenderer>().sharedMaterial=fordWall;
             first=verts.Count;
             for(int i=0;i<4;i++)
                 Form(P(0,i*.72f,.18f),3.63f,.72f,.84f,Paint(0xb85a39),.29f,0,18,.035f);
@@ -462,6 +487,7 @@ namespace PetProto.Study
                 Form(P(-.35f-j*.27f,-.079f,-1.84f-j*.61f),.41f,.24f,.13f,Paint(0xe9a26a),.71f,.24f,9);
             Place(first,PetMural.WallC,PetMural.WallRot);
             Flush("D • Painted sandstone");
+            transform.GetChild(transform.childCount-1).GetComponent<MeshRenderer>().sharedMaterial=fordWall;
             Painting();
             for(int i=0;i<3;i++)
             {
