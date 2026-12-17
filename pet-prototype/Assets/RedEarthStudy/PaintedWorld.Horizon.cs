@@ -56,7 +56,18 @@ namespace PetProto.Study
             {
                 float x=-35+i*6.4f;
                 var south=AtGround(x,-29-R(0,3));
-                if(PetRedEarth.RiverDist(south)>6) Mesa(south-U*.8f,R(3,5),3,R(2,5));
+                if(PetRedEarth.RiverDist(south)>6)
+                {
+                    var channel=PetRiver.Lc(south);
+                    float side=channel.z-PetRiver.Bend(channel.x);
+                    if(Abs(side)<8)
+                    {
+                        channel.z=PetRiver.Bend(channel.x)+Mathf.Sign(side)*8;
+                        var site=PetRiver.W(channel);
+                        south=AtGround(site.x,site.z);
+                    }
+                    Mesa(south-U*.8f,R(3,5),3,R(2,5));
+                }
                 var west=AtGround(-36-R(0,2),-28+i*5.3f);
                 Mesa(west-U*1.2f,4,R(3,5),R(3,7));
             }

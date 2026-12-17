@@ -44,7 +44,7 @@ Shader "PetProto/FordWater"
             half4 frag(Output i):SV_Target
             {
                 float2 p=i.river;
-                float dist=SAMPLE_TEXTURE2D(_Contact,sampler_Contact,(p+float2(24,8))/float2(32,16)).r*1.8;
+                float dist=SAMPLE_TEXTURE2D(_Contact,sampler_Contact,(p+float2(40,8))/float2(48,16)).r*1.8;
                 float2 flow=p-float2(_Current*.66,0);
                 float swell=wash(flow*float2(.67,1.8));
                 float grain=wash(flow*float2(4,11)+swell*1.7);
@@ -60,7 +60,7 @@ Shader "PetProto/FordWater"
                 c+=streak*(.07+.2*broken)+smoothstep(.72,.98,swell)*.065;
                 c=lerp(c,float3(.89,.92,.92),saturate(foam*(.16+.70*broken)+echo*smoothstep(.49,.85,broken)*.58));
                 Light sun=GetMainLight(TransformWorldToShadowCoord(i.world));
-                float fade=smoothstep(-23,-20,p.x)*(1-smoothstep(-.4,3.75,p.x));
+                float fade=1-smoothstep(-.4,3.75,p.x);
                 return half4(c*lerp(.63,1,sun.shadowAttenuation)*saturate(sun.color.r*1.3),fade);
             }
             ENDHLSL

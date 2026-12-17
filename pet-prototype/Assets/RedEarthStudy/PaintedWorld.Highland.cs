@@ -73,7 +73,14 @@ namespace PetProto.Study
                     else if(p.z < -21.5f)
                     {
                         var foot=P(p.x,-.2f,-23.65f);
-                        if(PetRedEarth.RiverDist(foot)>5.4f) Mesa(foot,3.48f,1.8f,2.24f);
+                        if(PetRedEarth.RiverDist(foot)>5.4f)
+                        {
+                            // The legacy course turns west here. The ford now exits farther east.
+                            var channel=PetRiver.Lc(foot);
+                            if(Abs(channel.z-PetRiver.Bend(channel.x))<PetRiver.Width(channel.x)+3.8f)
+                                foot=PetRiver.W(-26.3f,PetRiver.BankHeight-.34f,-6.15f);
+                            Mesa(foot,3.48f,1.8f,2.24f);
+                        }
                     }
                     else if(p.x < -25)
                         Mesa(p-X*.65f,2.05f,3.36f,3.8f);

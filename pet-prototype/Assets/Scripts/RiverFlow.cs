@@ -5,7 +5,7 @@ namespace PetProto
     // A continuous ribbon through the river, fall and upper stream. Only water changes colour.
     sealed class RiverFlow : MonoBehaviour
     {
-        const int Columns = 24, RiverRows = 310, FallRows = 30, Rows = RiverRows + FallRows + 56;
+        const int Columns = 24, RiverRows = 338, FallRows = 30, Rows = RiverRows + FallRows + 56;
         const float Lip = 1.65f, RowDelay=.014f;
         Mesh mesh;
         readonly Vector3[] vertices = new Vector3[Rows * Columns];
@@ -45,11 +45,11 @@ namespace PetProto
             {
                 bool above = row >= RiverRows + FallRows;
                 float fall = Mathf.Clamp01((row - RiverRows) / (float)FallRows);
-                float x = Mathf.Lerp(PetRiver.Downstream, PetRiver.Length - .86f, row / (float)RiverRows);
+                float x = Mathf.Lerp(PetRiver.ScenicEnd, PetRiver.Length - .86f, row / (float)RiverRows);
                 x += .68f * Mathf.Pow(fall, 5) + Mathf.Max(0, row - RiverRows - FallRows) * .35f;
                 float height = Mathf.Lerp(PetRiver.Water, PetRiver.Crest, fall);
                 float width = row > RiverRows ? Lip : PetRiver.Width(x) + .25f;
-                float centre = above ? .26f*Mathf.Sin((x-PetRiver.Length)*.52f) : 0;
+                float centre = above ? .26f*Mathf.Sin((x-PetRiver.Length)*.52f) : PetRiver.Bend(x);
                 if(above) width+=.13f*Mathf.Sin(x*1.43f);
                 for (int column = 0; column < Columns; column++)
                 {
@@ -82,7 +82,7 @@ namespace PetProto
             if(PetGame.PaintedPreview && shader && field && PetCozy.Load("OchreFord"))
             {
                 // Coordinates and resolution match tools/blender/ochre_ford/build.py.
-                contact=new Texture2D(1024,512,TextureFormat.R8,false,true){wrapMode=TextureWrapMode.Clamp};
+                contact=new Texture2D(1536,512,TextureFormat.R8,false,true){wrapMode=TextureWrapMode.Clamp};
                 contact.LoadRawTextureData(field.bytes);
                 contact.Apply(false,true);
                 shallows=new Material(shader);
@@ -100,7 +100,7 @@ namespace PetProto
                     delays[n].x=Mathf.Max(0,RiverRows-n/Columns)*RowDelay;
                 mesh.uv2=delays;
                 const float blendEnd=4;
-                int split=Mathf.RoundToInt(Mathf.InverseLerp(PetRiver.Downstream,PetRiver.Length-.86f,blendEnd)*RiverRows);
+                int split=Mathf.RoundToInt(Mathf.InverseLerp(PetRiver.ScenicEnd,PetRiver.Length-.86f,blendEnd)*RiverRows);
                 int count=split*(Columns-1)*6;
                 mesh.subMeshCount=2;
                 // Keep the same lit base under the fading shoals, including the restoration wave.

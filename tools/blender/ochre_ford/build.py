@@ -15,7 +15,7 @@ rng = Random(903)
 R = rng.uniform
 bpy.ops.wm.read_factory_settings(use_empty=True)
 vertices, faces, colours = [], [], []
-distance = np.full((512, 1024), 1.8, np.float32)
+distance = np.full((512, 1536), 1.8, np.float32)
 water = 1.72
 
 
@@ -48,13 +48,13 @@ def finish(name):
 
 
 def trace(a, b):
-    # Distance to the shoreline, 32 samples per metre, origin (-24,-8).
+    # Distance to the shoreline, 32 samples per metre, origin (-40,-8).
     x, z = a[:2]
     u, v = b[0]-x, b[1]-z
-    j = slice(max(0, int((min(z,b[1])+6.2)*32)), int((max(z,b[1])+9.8)*32)+1)
-    i = slice(max(0, int((min(x,b[0])+22.2)*32)), int((max(x,b[0])+25.8)*32)+1)
+    j = slice(max(0, int((min(z,b[1])+6.2)*32)), min(distance.shape[0], int((max(z,b[1])+9.8)*32)+1))
+    i = slice(max(0, int((min(x,b[0])+38.2)*32)), min(distance.shape[1], int((max(x,b[0])+41.8)*32)+1))
     yy, xx = np.ogrid[j,i]
-    xx = (xx+.5)/32-24-x
+    xx = (xx+.5)/32-40-x
     yy = (yy+.5)/32-8-z
     t = np.clip((xx*u+yy*v)/(u*u+v*v+1e-9), 0, 1)
     distance[j,i] = np.minimum(distance[j,i], np.hypot(xx-u*t, yy-v*t))
@@ -65,9 +65,14 @@ def width(x):
     return 3.1+2.7*t*t*(3-2*t)
 
 
+def bend(x):
+    t = min(1, max(0, (-23-x)/14))
+    return 3.9*t*t*(3-2*t)
+
+
 def edge(x, side):
     # Sandbars taper out at both ends. Keep the berth, takeoffs and rock gaps clear.
-    weight = max(0, min(1, (x+22)/2, (2.5-x)/2))
+    weight = max(0, min(1, (x+39)/2, (2.5-x)/2))
     delta = .25+.09*sin(x*1.44+side)+.13*cos(x*.76-side)+.054*sin(4.6*x+side)
     if side < 0 and -3.6 < x < -.4:
         delta *= .35
@@ -78,17 +83,17 @@ def shore(x, side):
     w, wet = width(x), edge(x, side)
     toe = .18+.06*sin(x*2.4+side)
     inland = 1.54+.48*sin(x*1.1+side)+.2*cos(x*2.7)
-    fade = min(1, (x+22)*1.4, (2.5-x)*1.4)
+    fade = min(1, (x+39)*1.4, (2.5-x)*1.4)
     shades = [(wet-.16,1.38,0x653c36), (wet,water,0x793e36),
               (wet+.075,1.81,0x9e5039), (wet+.16,1.93,0xbd6543),
               (toe,2.19,0xe89a66), (.42,2.23,0xefaa73),
               (.67,2.222,0xe39964), (inland,2.16,0xcc784b)]
-    return [((x,side*(w+d),h-(1-fade)*.34), pigment(c, R(.89,1.1))) for d,h,c in shades]
+    return [((x,bend(x)+side*(w+d),h-(1-fade)*.34), pigment(c, R(.89,1.1))) for d,h,c in shades]
 
 
-for side in [-1,1]:
+def sandbar(side, samples, name):
     prev = None
-    for x in np.linspace(-22,2.5,149):
+    for x in samples:
         row = shore(x,side)
         if prev:
             trace(prev[1][0], row[1][0])
@@ -96,7 +101,11 @@ for side in [-1,1]:
                 quad = [prev[i],row[i],row[i+1],prev[i+1]][::side]
                 face([p for p,c in quad], [c for p,c in quad])
         prev = row
-    finish('SandbarWest' if side > 0 else 'SandbarEast')
+    finish(name)
+
+
+for side in [-1,1]:
+    sandbar(side, np.linspace(-22,2.5,149), 'SandbarWest' if side > 0 else 'SandbarEast')
 
 
 def rock(x,z,h,rx,rz,depth,angle=0,major=False,contact=False):
@@ -246,6 +255,26 @@ for x in (-3.1,-.9):
                 a=ring[i-1]
                 face([(*a[:2],low),(*p[:2],low),p,a],pigment(shade,R(.75,1.1)))
 finish('BoatLanding')
+
+# Generate last so the established landing meshes and their collision caps retain their seeds.
+for side in (-1,1):
+    sandbar(side, np.linspace(-39,-22,105), 'OutflowWest' if side > 0 else 'OutflowEast')
+    shelves = [(-22.7,.78),(-25.2,1.25),(-28.5,.68),(-31.1,1.3),(-35,1)] if side>0 else [
+        (-21.9,.46),(-23.7,1.18),(-26.3,.72),(-29.9,1.4),(-33.4,1.12),(-37.2,.66)]
+    for x,r in shelves:
+        z = bend(x)+side*(width(x)+.19)
+        rock(x,z,2.17+r*.25,r,r*.55,1.1,R(-.35,.35),True,True)
+        for _ in range(6):
+            xx = x+R(-1.55,1.55)*r
+            size = R(.07,.26)
+            rock(xx,bend(xx)+side*(width(xx)-R(.24,.58)),water+size*.62,size,size*.83,size+.2,R(0,3),False,True)
+        for _ in range(9):
+            xx = x+R(-1.4,1.4)
+            bunch(xx,bend(xx)+side*(width(xx)+R(.65,1.85)),R(.14,.32),False)
+    # Broad eroded shoulders mark the outside of each bend, away from the water.
+    for x in ([-24.6,-28,-34.5] if side>0 else [-24.2,-31.2,-35.7]):
+        rock(x,bend(x)+side*4.82,R(2.65,3.6),R(1.6,2.8),1.35,2.7,R(-.18,.18),True)
+    finish('DownstreamWest' if side>0 else 'DownstreamEast')
 bpy.ops.export_scene.fbx(filepath=str(out/'OchreFord.fbx'), use_selection=True, object_types={'MESH'},
                          apply_unit_scale=True, apply_scale_options='FBX_SCALE_ALL', axis_forward='-Z', axis_up='Y',
                          bake_space_transform=True, mesh_smooth_type='FACE', colors_type='SRGB', add_leaf_bones=False)

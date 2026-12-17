@@ -24,6 +24,9 @@ namespace PetProto
         // Local x runs upstream, negative z points to the village bank. Values are in metres.
         public const float HalfW = 5.8f, Water = 1.72f, BankHeight = 2.2f, Crest = 8.6f;
         public const float Ford = -7f, Launch = -2f, Dock = 36f, Downstream = -32f;
+        // Beyond the southern play boundary, carry the channel around a sandstone shoulder.
+        public const float ScenicEnd = -39f;
+        public static float Bend(float along) => Mathf.SmoothStep(0, 3.9f, Mathf.InverseLerp(-23, -37, along));
 
         // The prepared terrain already extends six metres east. Leave room for the cliff face
         // and taper back to the old edge before the village and the south rim.
@@ -66,8 +69,8 @@ namespace PetProto
         public static float Carve(float x, float z, float h)
         {
             var p = Lc(new Vector3(x, Origin.y, z));
-            float side = Mathf.Abs(p.z), edge = side - Width(p.x);
-            if (edge > 5f || p.x < Downstream) return h;
+            float side = Mathf.Abs(p.z - Bend(p.x)), edge = side - Width(p.x);
+            if (edge > 5f || p.x < ScenicEnd) return h;
             // Preserve a walkable apron on either bank. The upper river continues beyond the playable rim.
             float baseLevel = Mathf.SmoothStep(.32f, BankHeight, Mathf.InverseLerp(-1.05f, .4f, edge));
             float lip = Length - .5f + .15f * Mathf.Sin(p.z * 1.4f);

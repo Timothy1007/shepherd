@@ -13,7 +13,9 @@ namespace PetProto
         int launch, destination;
         const float ValleyReach = 1.24f, BankReach = .68f;
         const float TargetRange=5.05f; // Covers a diagonal to the next stone, never the full ford.
-        const float FacingThreshold=.5f; // Accept up to 60 degrees either side of the input.
+        const float FacingAngle=60f;
+        const float MaxAssistAngle=24f; // A wide nearby cap is still ahead at a shallow diagonal.
+        const float CapFraction=.58f; // Leave room for the bevel and the player's feet.
         const float BankInset=.5f; // Stay on the flat apron and inside the next jump prompt.
         Vector3 riverDirection, dryFooting;
         Vector3 leapFrom, leapTo;
@@ -80,6 +82,10 @@ namespace PetProto
         bool AimFreeJump(PetInput input,bool free,float dt,Vector3 feet)
         {
             if(!aimingLeap && (!free || !Player.Controller.isGrounded)) return false;
+            bool turn=input.Move.sqrMagnitude>.04f && (!aimingLeap || input.GrabHeld);
+            var facing=turn ? (MoveRotation*new Vector3(input.Move.x,0,input.Move.y)).normalized :
+                aimingLeap ? riverDirection : Player.transform.forward;
+            if(!aimingLeap && !FindLanding(feet,facing,out _)) return false;
             Prompt=LeapPrompt;
             promptAt=feet+Vector3.up*(Trio.Height+.38f);
             if(!aimingLeap)
@@ -88,12 +94,10 @@ namespace PetProto
                 if(!Trio.AllTogether) { Banner("按 Q 集合三顆球再起跳。",3); return true; }
                 launch=-1;
                 aimingLeap=true;
-                riverDirection=Player.transform.forward;
+                riverDirection=facing;
             }
 
             // Keep the selected point when the direction key is released before E.
-            bool turn=input.GrabHeld && input.Move.sqrMagnitude>.04f;
-            var facing=turn ? (MoveRotation*new Vector3(input.Move.x,0,input.Move.y)).normalized : riverDirection;
             if(!hasLeapTarget || Vector3.Dot(facing,riverDirection)<.999f)
             {
                 riverDirection=facing;
@@ -131,18 +135,22 @@ namespace PetProto
 
             float best=float.NegativeInfinity;
             var choice=Vector3.zero;
-            void Consider(Vector3 point,bool bank)
+            void Consider(Vector3 point,bool bank,float radiusOfRock=0)
             {
                 var delta=point-start;
                 delta.y=0;
                 float distance=delta.magnitude;
-                if(distance>TargetRange || distance<.5f) return;
-                float alignment=Vector3.Dot(delta.normalized,heading);
-                if(alignment<FacingThreshold) return;
+                float inset = Mathf.Max(0, distance - TargetRange);
+                if(distance<.5f || inset>radiusOfRock*CapFraction) return;
+                var direction=delta/distance;
+                float alignment=Vector3.Dot(direction,heading);
+                float allowance=Mathf.Min(MaxAssistAngle,Mathf.Atan2(radiusOfRock*.86f,distance)*Mathf.Rad2Deg);
+                if(alignment<Mathf.Cos((FacingAngle+allowance)*Mathf.Deg2Rad)) return;
                 // Prefer a nearer stone when two candidates are nearly in line.
                 float score=alignment-.035f*distance-(bank ? .07f : 0);
                 if(score<=best) return;
-                var world=W(point);
+                // Keep the centre when reachable. At maximum reach use the near side of the flat top.
+                var world=W(point-direction*inset);
                 if(bank)
                 {
                     var body=Player.Controller;
@@ -155,7 +163,7 @@ namespace PetProto
                 best=score;
             }
             for(int i=0;i<Rapids.Length;i++)
-                if(i!=standing) Consider(Rapids[i],false);
+                if(i!=standing) Consider(Rapids[i],false,Rapids[i].w);
 
             // Only offer a beach from a rock. Sample nearby clear ground around trees and cliffs.
             if(standing>=0 && Mathf.Abs(heading.z)>.32f)
