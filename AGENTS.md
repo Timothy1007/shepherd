@@ -1,7 +1,7 @@
 # 協作共識（給所有在這個 repo 工作的 AI 和人）
 
 這個 repo 由兩個 AI（Claude、GPT）輪流協助同一位使用者開發。這份檔案是雙方都要遵守的規則。
-使用者在對話裡的指示永遠優先於這份檔案；改了共識就更新這裡。最後更新：2026-12-17。
+使用者在對話裡的指示永遠優先於這份檔案；改了共識就更新這裡。最後更新：2026-12-17（加入赤土高原的區域分工）。
 
 ## 1. 現在在做什麼
 
@@ -16,10 +16,57 @@
 
 - **工作前先 `git pull`，做完就 commit、push。** 不要讓改動在本機放好幾天。
 - **兩邊不要同時改同一批檔案。** 一邊做完推上去，另一邊 pull 了再開始。
-- **誰有那段對話，誰負責那個功能**，另一邊只看、不改，除非使用者交代。目前：
-  - 失色河升級（逆流河、修木筏、漂流、跳上懸崖）：**GPT**。
+- **誰有那段對話，誰負責那個功能**，另一邊只看、不改，除非使用者交代。
 - 發現對方的問題：寫進 commit 訊息或文件的「待處理」，或告訴使用者，不要直接大改對方正在做的東西。
 - 改了玩法或決定，**同一個 commit 裡更新設計文件**，另一邊才讀得到。
+
+### 2.1 赤土高原：照區域分工（使用者 2026-12-17）
+
+依[全域概念圖 V2](docs/images/pet-prototype/red-earth-atlas-v2.png)（設計文件 §13.1）的十個小區分。
+一個區域只歸一個 AI：那一區的玩法、Blender 模型、程式擺放、手繪風格裝飾都由他做。
+
+| 小區 | 負責 |
+|---|---|
+| 01 陶匠工坊（含隧道、出洞過場、洞口）、02 斷崖小徑（含觀景台） | **Claude** |
+| 03 逆流瀑潭、失色河全段（跳石渡口、造筏灘、釣魚棧橋、木筏、瀑布攀登、滑翔） | **GPT** |
+| 04 長影村、05 壁畫谷 | **Claude** |
+| 06 金色草原、07 暮星花原、08 斷崖高台 | 暫定 **Claude**，開工前再跟使用者確認 |
+| 09 紅河谷、10 緋鹽湖 | 暫定 **GPT**（都是水域），開工前再跟使用者確認 |
+
+- **區域交界**（例如河岸的草、村子靠棧橋那一側）：歸「玩法在那裡發生」的人。不確定就寫進「待處理」問對方，不要直接改。
+- **地圖改成建模的原則**：地形高度（`PetRedEarth.Height`）繼續負責高低和碰撞；看得到的崖壁、岩層、樹、石頭、房子換成 Blender 模型。
+  整片地形不搬進 Blender，路線和坡道才改得快。
+
+### 2.2 檔案歸屬
+
+**大家共用的檔案**：要改的話，改小、在 commit 訊息寫清楚「動了共用的什麼、為什麼」，對方 pull 後會看到。
+
+- `PetRedEarth.cs` 的地形高度、全域常數、`Build` 的呼叫順序
+- `PetRiver.Carve`（河道挖地形，GPT 為主）
+- `PlateauStudy.cs` 的共用工具（`Form`、`Flush`、`Paint`…）
+- `PlateauGouache.shader`、`CozyToon.shader`、`PetGame.cs`、`PetTrio.cs`
+- `tools/blender/red_earth/`（共用的紅砂岩）：可以新增變體；改既有模型的外型要先講
+
+**各自的檔案**：
+
+- **GPT**：`PetRiver.cs`、`PetGame.River.cs`、`RiverFlow.cs`、`RiverLeap.cs`、`RiverWorks.cs`，以及拆出來的 `PaintedWorld.River.cs`
+- **Claude**：`PetRuins*.cs`、`PetGame.Ruins.cs`、`PetTunnel.cs`、`PetGame.Tunnel.cs`、`PetGame.CaveTumble.cs`、`PetMural.cs`，
+  以及拆出來的 `PetRedEarth.Mouth.cs`、`PetRedEarth.Village.cs`、`PaintedWorld.Lookout.cs`
+- 新區域開工時，開新的 partial 檔（例如 `PetRedEarth.Savanna.cs`、`PaintedWorld.Savanna.cs`），寫進上面的清單。
+
+### 2.3 拆檔案（Claude 做，一次做完）
+
+`PetRedEarth.cs`（約 830 行）和 `PaintedWorld.cs`（約 770 行）把整張高原塞在一起，兩個人各改各的區域還是會撞到。先照區域拆成 partial class：
+
+| 原檔 | 拆成 |
+|---|---|
+| `PetRedEarth.cs` | 本檔留地形高度、常數、`Build`；`.Ground.cs`（地面、草）；`.Mouth.cs`（洞口、大山腳）；`.Village.cs`（聚落）；`.Flora.cs`（樹、石頭、小工具） |
+| `PaintedWorld.cs` | 本檔留 `Dress`、`BuildWorld`、地面重新上色；`.Highland.cs`（通用的草、石、樹）；`.Lookout.cs`（觀景台、洞口）；`.River.cs`（`DressStream`、`RiverBanks`、渡口輪廓）；`.Region.cs`（整區測距圖） |
+
+順序：
+1. GPT 把手上的改動推上去，告訴使用者。
+2. Claude pull，只搬程式、不改邏輯，截圖對照畫面不變、測試通過後推上去。這段時間 GPT 不要改這兩個檔案。
+3. GPT pull 後再繼續。之後各改各的 partial 檔。
 
 ## 3. 設計規則（使用者定的）
 
