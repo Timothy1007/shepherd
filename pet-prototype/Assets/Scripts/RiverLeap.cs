@@ -8,6 +8,20 @@ namespace PetProto
         const string LeapPrompt = "E \u84c4\u529b\u8df3\u8e8d";
         const float LongLeap = 1.15f;
         bool aimingLeap, missedStone;
+        RiverLandingStar landingStar;
+
+        void PreviewLanding(Vector3 point)
+        {
+            if(!landingStar) landingStar=RiverLandingStar.Create(riverRoot);
+            landingStar.transform.position=point;
+            landingStar.gameObject.SetActive(true);
+        }
+
+        void StopAimingLeap()
+        {
+            aimingLeap=false;
+            if(landingStar) landingStar.gameObject.SetActive(false);
+        }
         float leapHold, leapTime, leapDuration;
         int launch, destination;
         // The widest ford stones are reachable from dry ground, but not the far side in one leap.
@@ -67,8 +81,7 @@ namespace PetProto
                 leapHold=0;
             }
             if(!aimingLeap) return true;
-            if(input.GrabHeld) { leapHold=Mathf.Min(LongLeap,leapHold+dt); return true; }
-            aimingLeap=false;
+            if(input.GrabHeld) leapHold=Mathf.Min(LongLeap,leapHold+dt);
             leapFrom=feet;
             var target=W(Stones[destination])+Vector3.up*.055f;
             var delta=target-feet;
@@ -77,6 +90,12 @@ namespace PetProto
             missedStone=Mathf.Abs(delta.magnitude-reach)>.72f;
             leapTo=missedStone ? feet+delta.normalized*reach : target;
             if(missedStone) leapTo.y=Origin.y+Water;
+            if(input.GrabHeld)
+            {
+                PreviewLanding(missedStone ? SurfaceBelow(leapTo,target.y) : target);
+                return true;
+            }
+            StopAimingLeap();
             leapTime=0;
             leapDuration=.42f+.115f*reach;
             promptAt=null;
@@ -101,19 +120,41 @@ namespace PetProto
                 riverDirection=(MoveRotation*new Vector3(input.Move.x,0,input.Move.y)).normalized;
             // Keep the last turn when the player releases movement before releasing E.
             Player.transform.rotation=Quaternion.LookRotation(riverDirection);
-            if (input.GrabHeld)
-            {
-                leapHold=Mathf.Min(LongLeap,leapHold+dt);
-                return true;
-            }
-            aimingLeap=false;
+            if(input.GrabHeld) leapHold=Mathf.Min(LongLeap,leapHold+dt);
             leapFrom=feet;
             float reach=Mathf.Lerp(MinJump,MaxJump,leapHold/LongLeap);
             leapTo=AssistRiverLanding(feet,riverDirection*reach);
+            float duration=.44f+.081f*reach;
+            if(input.GrabHeld)
+            {
+                // A higher shelf catches the descending player before the full horizontal travel.
+                float rise=PetPlayer.Gravity*duration*duration/8f;
+                var point=SurfaceBelow(leapTo,feet.y+rise);
+                if(point.y>feet.y)
+                {
+                    float fraction=.5f+.5f*Mathf.Sqrt(Mathf.Clamp01(1-(point.y-feet.y)/rise));
+                    var early=SurfaceBelow(Vector3.Lerp(feet,leapTo,fraction),feet.y+rise);
+                    if(early.y>=feet.y) point=early;
+                }
+                PreviewLanding(point);
+                return true;
+            }
+            StopAimingLeap();
             leapTime=0;
-            leapDuration=.44f+.081f*reach;
+            leapDuration=duration;
             promptAt=null;
             return true;
+        }
+
+        // Water is a rendered mesh without collision. Ignore the submerged bed and trigger volumes.
+        static Vector3 SurfaceBelow(Vector3 point,float ceiling)
+        {
+            float water=Origin.y+Water;
+            point.y=ceiling;
+            if(Physics.Raycast(point,Vector3.down,out var hit,ceiling-water,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore))
+                return hit.point;
+            point.y=water;
+            return point;
         }
 
         // Nudge only the last fraction of a near miss. Keep clean jumps, short hops and the launch rock untouched.

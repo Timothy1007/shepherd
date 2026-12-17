@@ -122,7 +122,7 @@ namespace PetProto
                 dryFooting=feet;
             if(InTrench(feet,.3f) && local.y<Water+.04f)
             {
-                aimingLeap=false;
+                StopAimingLeap();
                 var last=AtFishingPier ? W(Stones[safeStone]) : dryFooting;
                 if(last==Vector3.zero) last=W(Ford,BankHeight,Width(Ford)+BankReach*.8f);
                 Player.Teleport(last+Vector3.up*.1f,Player.transform.eulerAngles.y);
