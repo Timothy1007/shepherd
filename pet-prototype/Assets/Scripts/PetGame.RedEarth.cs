@@ -172,7 +172,7 @@ namespace PetProto
                     Pet.PopTo(Player.transform.position+new Vector3(-.8f,.35f,-.3f));
                 }
             }
-            SetupRiver();   // 乾河道異域（沒有顏色的河、深溝裡的謎題、修橋）
+            SetupRiver();   // 逆流河灰盒
             var map = transform.Find("Map");
             if (map != null)
                 foreach (var r in map.GetComponentsInChildren<Renderer>(true))
@@ -215,11 +215,11 @@ namespace PetProto
             // 按住 Shift 奔跑（使用者 2026-12-12：走太慢）
             Player.SpeedScale = Mathf.Lerp(RedEarthSpeed,RuinSpeed,cave) * (input.Run && TunnelS < 0f ? 2f : 1f);
             if (Trio == null) return;
-            StepRiver(dt);
+            if (StepRiver(dt, input)) return;
             if (InFlight) { promptAt=null; return; }
             bool free = control && !FireActLock && !aimingLeap;
             // F：自己還是一疊就讓最上面那顆跳下來（改操控它）；自己已經只剩一顆，就把旁邊那疊再拆開（F 可以拆兩次）
-            if (free && input.Split)
+            if (free && input.Split && !AtFishingPier)
             {
                 string why;
                 bool ok = Trio.SplitNext(out why);
@@ -228,7 +228,7 @@ namespace PetProto
             }
             if (free && input.Switch) Trio.SwitchNext();
             if (free && input.SelectBall > 0) Trio.Select(input.SelectBall - 1);
-            if (free && input.Call && RecallInValley() > 0) Popup("♪", Player.transform.position + Vector3.up * (Trio.Height + 0.35f), new Color(1f, 0.9f, 0.6f), 1.2f);
+            if (free && input.Call && Trio.CallAll() > 0) Popup("♪", Player.transform.position + Vector3.up * (Trio.Height + 0.35f), new Color(1f, 0.9f, 0.6f), 1.2f);
 
             // 山洞口：走開一段再回來才出現「E 回工坊」（剛爬出來時不要馬上跳）；出來以後洞口擋住
             var pp = Player.transform.position;

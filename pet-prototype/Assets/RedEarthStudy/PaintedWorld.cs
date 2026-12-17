@@ -54,9 +54,11 @@ namespace PetProto.Study
             if(large)return;
             Shader.SetGlobalVector("_D2Walker",owner.Player.transform.position);
             Shader.SetGlobalFloat("_D2Clock",Time.time);
-            if(owner.VistaPlaying)return;
+            if(owner.VistaPlaying || owner.RiverBusy)return;
+            if(Input.GetKeyDown(KeyCode.F2)) { owner.VisitRiverFord(); return; }
+            if(owner.AtFishingPier)return;
             for(int k=0;k<4;k++)
-                if(Input.GetKeyDown(KeyCode.F1+k)) Visit(k);
+                if(k!=1 && Input.GetKeyDown(KeyCode.F1+k)) Visit(k);
         }
 
         public void Visit(int stop)

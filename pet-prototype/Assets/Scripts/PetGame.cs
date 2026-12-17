@@ -113,7 +113,7 @@ namespace PetProto
             Vector3 start;
             if (IsWorld)
             {
-                ClearRiverShader();   // 乾河道的灰帶子只有赤土高原才有
+                ClearRiverShader();   // 清掉舊場景殘留的失色遮罩
             Map = IsRuins ? PetRuins.Build(transform) : IsGreybox ? PetGreybox.Build(transform) : IsRedEarth ? PetRedEarth.Build(transform) : IsGlade ? PetGlade.Build(transform) : PetMap.Build(transform);
                 Room = transform.Find("Map");
                 World = PetWorld.Build(Room, Map.World);
@@ -256,7 +256,7 @@ namespace PetProto
             if (!VistaPlaying && Input.GetMouseButtonDown(1) && !Player.Dead && !Won) ClickScreen(Input.mousePosition);
             // 開發用（使用者 2026-12-12）：工坊裡按 F5 直接走出去到赤土高原，不用玩完序章
             if (IsRuins && Input.GetKeyDown(KeyCode.F5)) { GoOutside(); return; }
-            // 赤土高原再按 F5：整區灰盒（乾河道異域就在裡面）（使用者 2026-12-12）
+            // 赤土高原再按 F5：整區測距灰盒（使用者 2026-12-12）
             if (IsRedEarth && Input.GetKeyDown(KeyCode.F5)) { GoGreybox(); return; }
             if (Input.GetKeyDown(KeyCode.R))
             {
@@ -362,7 +362,8 @@ namespace PetProto
             if (IsRuins) { if (RuinsLock) move = Vector3.zero; lastMoveWorld = control ? move : Vector3.zero; }
             if (FireActLock || aimingLeap) move = Vector3.zero;   // 傳火：吸火／點火的動作中站著不動
             if(VistaPlaying) move=VistaWalk();
-            if (InFlight) FlyRiverLeap(dt);
+            if (RiverTravelling) StepRiverTravel(dt, input.Move.x);
+            else if (InFlight) FlyRiverLeap(dt);
             else Player.Step(dt, control ? move : Vector3.zero, control && input.Dodge && !Explore);
             if (IsGlade) StepRealm(dt, input, control);
             if (Locked != null && !Locked.Active) Locked = null;

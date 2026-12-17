@@ -43,11 +43,7 @@ namespace PetProto
             DryCourse[3], DryCourse[4], new Vector2(10.4f,-13f), new Vector2(-1.9f,-41f) };
         private static Vector2[] River => PetGame.PaintedPreview ? PaintedCourse : DryCourse;
         public static Vector2[] RiverPts => River;
-        /// <summary>河上的斷橋（西端、東端）：河水回來以後要收集漂流木修好它。</summary>
-        public static readonly Vector3 BridgeA = new Vector3(7.0f, 0f, -3.2f), BridgeB = new Vector3(14.6f, 0f, -1.4f);
-        /// <summary>河水回來以後被沖上東岸的漂流木。</summary>
-        public static readonly Vector3[] DriftLogs = { new Vector3(14.6f, 0f, -6.2f), new Vector3(16.4f, 0f, -11.5f), new Vector3(15.6f, 0f, -17.6f), new Vector3(18.6f, 0f, 1.6f) };
-        // 腳下的小路（顏色比較淺、被踩實的紅土）：山洞口 → 兩段坡道 → 河邊 → 斷橋 → 對岸聚落。
+        // 腳下的小路（顏色比較淺、被踩實的紅土）：山洞口 → 兩段坡道 → 河邊 → 渡口 → 對岸聚落。
         private static readonly Vector2[] Trail = { new Vector2(-22f, 9.6f), new Vector2(-23f, 8.2f), RampA0, RampA1, new Vector2(-16.5f, 2.2f), RampB0, RampB1, new Vector2(2f, -2.4f), new Vector2(6.4f, -3.4f), new Vector2(15.2f, -1.2f), new Vector2(VillageC.x - 4f, VillageC.z - 3f) };
         public static Vector3 Waystone => OnGround(new Vector3(-19,0,-12.4f));
         static readonly Vector2[] VistaTrail = {
@@ -216,7 +212,7 @@ namespace PetProto
                 h = Ramp(h, new Vector2(x, z), RampA0, RampA1);
                 h = Ramp(h, new Vector2(x, z), RampB0, RampB1);
             }
-            return PetRiver.Carve(x, z, h);   // 乾河道上游的深溝（異域）
+            return PetRiver.Carve(x, z, h);   // 逆流河、渡口與瀑潭共用地形
         }
         public static float Height(Vector3 p) => Height(p.x, p.z);
         public static Vector3 OnGround(Vector3 p, float lift = 0f) => new Vector3(p.x, Height(p.x, p.z) + lift, p.z);
@@ -367,13 +363,6 @@ namespace PetProto
             }
             Village(v, c, tr, root, rng);
             Mesh(root, "RedEarthProps", v, c, tr);
-            BrokenBridge(v, c, tr, root);
-            Mesh(root, "BrokenBridge", v, c, tr);
-            // 乾河道異域（深溝裡的東西）＋修橋要用的新橋、漂流木
-            PetRiver.BuildInto(root);
-            PetRiver.BuildBridgeRepair(root, BridgeA, BridgeB, DriftLogs);
-            PetRiver.BuildPuddles(root);
-
             RockModels(root);
             SpringBearer.Spawn(root);
             if (!PetGame.PaintedPreview) BuildGrass(root, rng);
@@ -710,32 +699,6 @@ namespace PetProto
         }
 
         // ───────── 乾河道的斷橋、聚落外圍 ─────────
-        private static void BrokenBridge(List<Vector3> v, List<Color> c, List<int> tr, Transform root)
-        {
-            var wood = Hex(0x6A4A32); var wood2 = Hex(0x7E5A3C);
-            var a = BridgeA; var b = BridgeB;
-            var dir = (b - a).normalized; var side = Vector3.Cross(Vector3.up, dir);
-            // 兩岸各剩一截，中間斷掉、掉在河底
-            foreach (var (t0, t1) in new[] { (0f, 0.28f), (0.72f, 1f) })
-            {
-                for (float t = t0; t < t1; t += 0.05f)
-                {
-                    var p = Vector3.Lerp(a, b, t); float y = Mathf.Max(Height(p), Mathf.Lerp(Height(a), Height(b), t)) + 0.12f;
-                    PetGlade.AddBox(v, c, tr, new Vector3(p.x, y, p.z), new Vector3(1.5f, 0.07f, 0.3f), Quaternion.LookRotation(side), (Mathf.RoundToInt(t * 40) % 2 == 0) ? wood : wood2);
-                }
-                foreach (float sd in new[] { -0.7f, 0.7f })
-                {
-                    var p = Vector3.Lerp(a, b, t0 + 0.02f) + side * sd;
-                    Cyl(v, c, tr, OnGround(p, -0.3f), 0.08f, 1.3f, wood, 6);
-                }
-            }
-            for (int i = 0; i < 4; i++)
-            {
-                var p = Vector3.Lerp(a, b, 0.4f + i * 0.06f) + side * (i % 2 == 0 ? 0.3f : -0.4f);
-                PetGlade.AddBox(v, c, tr, OnGround(p, 0.05f), new Vector3(1.4f, 0.07f, 0.3f), Quaternion.LookRotation(side) * Quaternion.Euler(0f, i * 23f, 8f), wood);
-            }
-        }
-
         private static void Village(List<Vector3> v, List<Color> c, List<int> tr, Transform root, System.Random rng)
         {
             var ctr = OnGround(VillageC);

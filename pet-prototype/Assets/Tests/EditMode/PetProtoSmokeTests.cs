@@ -6,6 +6,26 @@ namespace PetProto.Tests
     public sealed class PetProtoSmokeTests
     {
         [Test]
+        public void ReverseRiver_FordMainAndBasinShareTheSameWaterline()
+        {
+            foreach (float along in new[] { PetRiver.Ford, 12f, PetRiver.Dock })
+            {
+                float width = PetRiver.Width(along);
+                var water = PetRiver.W(along, PetRiver.Water, 0);
+                Assert.Less(PetRedEarth.Height(water.x, water.z), water.y);
+                foreach (int sign in new[] { -1, 1 })
+                {
+                    var bank = PetRiver.W(along, PetRiver.BankHeight, sign * (width + 1));
+                    Assert.AreEqual(bank.y, PetRedEarth.Height(bank.x, bank.z), .02f);
+                    Assert.IsFalse(PetRiver.InTrench(bank));
+                }
+            }
+            Assert.Less(PetRiver.Width(PetRiver.Ford), PetRiver.Width(12f));
+            Assert.GreaterOrEqual(PetRiver.Width(12f), 2 * 2.85f);
+            Assert.Greater(PetRiver.Width(PetRiver.Dock), PetRiver.Width(12f));
+        }
+
+        [Test]
         public void Workshop_TwoSplitsThenSelectEachBall()
         {
             var game = PetGame.CreateRuins(false);

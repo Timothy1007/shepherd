@@ -24,6 +24,7 @@ namespace PetProto
         public bool FrameHighland;
         public float RiverView;
         public float RiverClimb;
+        public float RiverReturn;
         private float wideFov, wideNear;
         private bool trackingRiver;
         private float boom=1f;
@@ -85,12 +86,15 @@ namespace PetProto
                 ? (HighlandFocus(want)-want)*(1f-RiverView) : Vector3.zero;
             HighlandOffset = snapped ? Vector3.Lerp(HighlandOffset,bias,1f-Mathf.Exp(-FollowSharpness*dt)) : bias;
             want += bias;
-            want+=RiverView*(YawRotation*Vector3.forward*Mathf.Lerp(1.32f,.45f,RiverClimb)+Vector3.up*(.16f+RiverClimb*1.55f));
+            // Keep lateral controls consistent on the return. Look downstream without a half-turn.
+            float ahead = Mathf.Lerp(Mathf.Lerp(1.32f,.45f,RiverClimb),-2.1f,RiverReturn);
+            float lift = Mathf.Lerp(.16f + RiverClimb*1.55f, .1f, RiverReturn);
+            want += RiverView * (YawRotation*Vector3.forward*ahead + Vector3.up*lift);
             if (Anchor.HasValue) want = Vector3.Lerp(Anchor.Value, want, AnchorPull);
             focus = snapped ? Vector3.Lerp(focus, want, 1f - Mathf.Exp(-FollowSharpness * dt)) : want;
             snapped = true;
             var rot = Quaternion.Euler(Pitch, Yaw, 0f);
-            float range=Mathf.Lerp(Distance,Mathf.Lerp(6.15f,10.65f,RiverClimb),RiverView);
+            float range=Mathf.Lerp(Distance,Mathf.Lerp(8.1f,10.65f,RiverClimb),RiverView);
             float available=1;
             if(RiverView>.94f)
             {

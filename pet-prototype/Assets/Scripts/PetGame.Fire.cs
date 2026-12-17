@@ -31,7 +31,7 @@ namespace PetProto
             fires.Add(PetFire.Beacon(map, G(BeaconX, BeaconZ), false));            // 2 半路的烽火石堆：路標，點亮以後可以回來吸火
             fires.Add(PetFire.Torch(map, G(-2.31f, -9.08f), false, true));               // 3 歌者左側火把
             fires.Add(PetFire.Campfire(map, PetRedEarth.OnGround(PetMural.Hearth)));             // 4 壁畫谷三色坑之間
-            fires.Add(PetFire.Torch(map, G(12.85f, 6.2f), false, true));          // 5 聚落門口的火把
+            fires.Add(PetFire.Torch(map, G(15.8f, 6.2f), false, true));          // 5 聚落門口的火把
             fires.Add(PetFire.Campfire(map, G(17.8f, 7.4f)));                     // 6 聚落裡的爐火（可以再吸）
             var lamp = PetRedEarth.OnGround(PetRedEarth.VillageC + new Vector3(0.6f, 0f, -4.6f));
             fires.Add(PetFire.GreatLamp(map, lamp, lamp.y + 4.7f, 3));             // 大燈
@@ -99,8 +99,6 @@ namespace PetProto
         /// <summary>看得到才能點（使用者 2026-12-13：不能隔著牆、隔著溝的岩壁點火）：嘴到火焰之間不能有東西擋住，高低差也不能太大。</summary>
         private bool CanSeeFire(Vector3 pp, PetFireSpot f)
         {
-            // 河道深溝裡的火把：要下到溝裡才點得到（不能從岸上丟下去跳過謎題）
-            if (RiverOn && riverFires.Contains(f) != PetRiver.InTrench(pp, 0.3f)) return false;
             int perch = riverFires.IndexOf(f);
             if (perch >= 0 && !OnBrazierShelf(perch, pp)) return false;
             var from = pp + Vector3.up * (Trio.Height * 0.78f);

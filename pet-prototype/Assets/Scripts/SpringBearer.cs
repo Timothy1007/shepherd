@@ -9,7 +9,7 @@ namespace PetProto
 
         public static void Spawn(Transform map)
         {
-            var bed = PetRedEarth.OnGround(new Vector3(16.9f, 0, -3.85f), -.035f);
+            var bed = PetRedEarth.OnGround(new Vector3(20.1f, 0, -3.85f), -.035f);
             var animal = PetCozy.Spawn("SpringBearer", map, bed, Size, Facing.eulerAngles.y);
             if (!animal) return;
             animal.gameObject.AddComponent<SpringBearer>();
