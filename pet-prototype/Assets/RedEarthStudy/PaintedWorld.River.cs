@@ -8,6 +8,8 @@ namespace PetProto.Study
     // Painted dressing for 03 逆流瀑潭 and the whole 失色河 (owner: GPT, see AGENTS.md 2.1).
     public sealed partial class PlateauStudy
     {
+        readonly DuskStarBank duskStars = new DuskStarBank();
+
         void DressFord(Transform map)
         {
             var source=PetCozy.Load("OchreFord");
@@ -16,8 +18,15 @@ namespace PetProto.Study
                 var ford=Instantiate(source,map);
                 ford.name="OchreFord";
                 ford.transform.SetPositionAndRotation(PetRiver.Origin,Quaternion.Euler(0,PetRiver.Yaw,0));
-                foreach(var part in ford.GetComponentsInChildren<MeshFilter>())
+                var parts = ford.GetComponentsInChildren<MeshFilter>();
+                bool replaceFlowers = duskStars.Plant(ford.transform, mat, generated);
+                foreach(var part in parts)
                 {
+                    if (replaceFlowers && part.name == "Wildflowers")
+                    {
+                        part.gameObject.SetActive(false);
+                        continue;
+                    }
                     // FBX stores sRGB bytes, while the painterly terrain takes linear vertex colours.
                     var mesh=Instantiate(part.sharedMesh);
                     generated.Add(mesh);
@@ -53,6 +62,7 @@ namespace PetProto.Study
         // Only the mural ridge can cover the ford in the normal exploration view.
         void UpdateFordOutline()
         {
+            if (owner.Player) duskStars.Sway(owner.Player.transform.position, Time.time, Time.deltaTime);
             if(!fordWall || owner.Trio==null)return;
             var feet=PetRiver.Lc(owner.Player.transform.position);
             bool nearFord=feet.x<0 && feet.x>PetRiver.Downstream && Abs(feet.z)<=PetRiver.Width(feet.x)+1.5f;
