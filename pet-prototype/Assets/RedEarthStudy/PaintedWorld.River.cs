@@ -8,6 +8,45 @@ namespace PetProto.Study
     // Painted dressing for 03 逆流瀑潭 and the whole 失色河 (owner: GPT, see AGENTS.md 2.1).
     public sealed partial class PlateauStudy
     {
+        void DressFord(Transform map)
+        {
+            var source=PetCozy.Load("OchreFord");
+            if(source)
+            {
+                var ford=Instantiate(source,map);
+                ford.name="OchreFord";
+                ford.transform.SetPositionAndRotation(PetRiver.Origin,Quaternion.Euler(0,PetRiver.Yaw,0));
+                foreach(var part in ford.GetComponentsInChildren<MeshFilter>())
+                {
+                    // FBX stores sRGB bytes, while the painterly terrain takes linear vertex colours.
+                    var mesh=Instantiate(part.sharedMesh);
+                    generated.Add(mesh);
+                    var paint=mesh.colors;
+                    for(int i=0;i<paint.Length;i++) paint[i]=paint[i].linear;
+                    mesh.colors=paint;
+                    part.sharedMesh=mesh;
+                    part.GetComponent<MeshRenderer>().sharedMaterial=mat;
+                    if(part.name.StartsWith("Landing") || part.name.StartsWith("Sandbar"))
+                        part.gameObject.AddComponent<MeshCollider>().sharedMesh=mesh;
+                }
+            }
+
+            const float capHeight=.23f;
+            foreach(var rock in PetGame.RiverRocks)
+            {
+                int start=verts.Count;
+                Ridge(0,0,rock.w,rock.w*.94f,rock.y-PetRiver.Water-capHeight,true);
+                // Consume the same seeded draws so upgrading the ford never moves trees in neighbouring regions.
+                if(source && rock.x<0)
+                {
+                    verts.Clear(); normals.Clear(); colors.Clear(); tris.Clear();
+                    continue;
+                }
+                Place(start,PetRiver.W(rock.x,PetRiver.Water,rock.z),Quaternion.Euler(0,PetRiver.Yaw,0));
+            }
+            FlushRock("D • River sandstone");
+        }
+
         Material fordWall;
         readonly Vector4[] fordBalls=new Vector4[3];
 

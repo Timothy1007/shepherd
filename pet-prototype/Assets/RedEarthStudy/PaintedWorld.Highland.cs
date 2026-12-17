@@ -87,16 +87,8 @@ namespace PetProto.Study
                 if(Abs(x-6)<8.5f)continue;
                 Mesa(P(x,0,21),3.4f,2.7f,R(8,12));
             }
-            // One mesh per reach for both the painted surface and collision. No extra scenery in the ford.
             FlushRock("D • Layered cliffs");
-            const float capHeight=.23f; // Ridge cap starts .08 below the rim and is .31 thick.
-            foreach(var rock in PetGame.RiverRocks)
-            {
-                int start=verts.Count;
-                Ridge(0,0,rock.w,rock.w*.94f,rock.y-PetRiver.Water-capHeight,true);
-                Place(start,PetRiver.W(rock.x,PetRiver.Water,rock.z),Quaternion.Euler(0,PetRiver.Yaw,0));
-            }
-            FlushRock("D • River sandstone");
+            DressFord(map);
             foreach(Transform t in map)
             {
                 if(t.name=="BaobabTrunk")

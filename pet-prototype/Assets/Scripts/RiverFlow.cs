@@ -3,16 +3,32 @@ using UnityEngine;
 namespace PetProto
 {
     // A continuous ribbon through the river, fall and upper stream. Only water changes colour.
-    sealed class RiverFlow
+    sealed class RiverFlow : MonoBehaviour
     {
         const int Columns = 24, RiverRows = 310, FallRows = 30, Rows = RiverRows + FallRows + 56;
-        const float Lip = 1.65f;
-        readonly Mesh mesh;
+        const float Lip = 1.65f, RowDelay=.014f;
+        Mesh mesh;
         readonly Vector3[] vertices = new Vector3[Rows * Columns];
         readonly Color[] colours = new Color[Rows * Columns];
         float phase, pendingTime;
+        Material shallows, upstream;
+        Texture2D contact;
 
-        public RiverFlow(Transform parent)
+        void OnDestroy()
+        {
+            void Release(Object asset)
+            {
+                if(!asset) return;
+                if(Application.isPlaying) Object.Destroy(asset);
+                else Object.DestroyImmediate(asset);
+            }
+            Release(upstream);
+            Release(shallows);
+            Release(contact);
+            Release(mesh);
+        }
+
+        public void Build(Transform parent)
         {
             var sheet = new GameObject("\u9006\u6d41\u6cb3\u8207\u7011\u5e03");
             sheet.transform.SetParent(parent, false);
@@ -20,7 +36,8 @@ namespace PetProto
             sheet.AddComponent<MeshFilter>().sharedMesh = mesh;
             mesh.MarkDynamic();
             var renderer = sheet.AddComponent<MeshRenderer>();
-            renderer.sharedMaterial = PetCozy.NewMaterial("RiverGreybox");
+            upstream=PetCozy.NewMaterial("RiverGreybox");
+            renderer.sharedMaterial=upstream;
             renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             var triangles = new int[(Rows-1)*(Columns-1)*6];
             int index = 0;
@@ -60,7 +77,38 @@ namespace PetProto
                 }
             }
             mesh.vertices = vertices;
-            mesh.triangles = triangles;
+            var shader=Resources.Load<Shader>("Cozy/FordWater");
+            var field=Resources.Load<TextAsset>("Cozy/FordContact");
+            if(PetGame.PaintedPreview && shader && field && PetCozy.Load("OchreFord"))
+            {
+                // Coordinates and resolution match tools/blender/ochre_ford/build.py.
+                contact=new Texture2D(1024,512,TextureFormat.R8,false,true){wrapMode=TextureWrapMode.Clamp};
+                contact.LoadRawTextureData(field.bytes);
+                contact.Apply(false,true);
+                shallows=new Material(shader);
+                shallows.SetTexture("_Contact",contact);
+                var coordinates=new Vector2[vertices.Length];
+                for(int n=0;n<vertices.Length;n++)
+                {
+                    var p=PetRiver.Lc(vertices[n]);
+                    coordinates[n]=new Vector2(p.x,p.z);
+                }
+                mesh.uv=coordinates;
+                // Pass the restoration delay along the same rows as the upstream water.
+                var delays=new Vector2[vertices.Length];
+                for(int n=0;n<vertices.Length;n++)
+                    delays[n].x=Mathf.Max(0,RiverRows-n/Columns)*RowDelay;
+                mesh.uv2=delays;
+                const float blendEnd=4;
+                int split=Mathf.RoundToInt(Mathf.InverseLerp(PetRiver.Downstream,PetRiver.Length-.86f,blendEnd)*RiverRows);
+                int count=split*(Columns-1)*6;
+                mesh.subMeshCount=2;
+                // Keep the same lit base under the fading shoals, including the restoration wave.
+                mesh.SetTriangles(triangles,0);
+                mesh.SetTriangles(triangles,0,count,1);
+                renderer.sharedMaterials=new[]{upstream,shallows};
+            }
+            else mesh.triangles = triangles;
             mesh.RecalculateNormals();
             Draw(0, -1);
         }
@@ -73,9 +121,14 @@ namespace PetProto
             pendingTime = 0;
             float restored = Mathf.SmoothStep(0, 1, seconds / 1.8f);
             phase += dt * (1 - 2 * restored) * 1.82f;
+            if(shallows)
+            {
+                shallows.SetFloat("_Current",phase);
+                shallows.SetFloat("_RestoredSeconds",seconds);
+            }
             for (int row = 0; row < Rows; row++)
             {
-                float front = Mathf.Clamp01((seconds - Mathf.Max(0, RiverRows-row)*.014f) * 1.5f);
+                float front = Mathf.Clamp01((seconds - Mathf.Max(0, RiverRows-row)*RowDelay) * 1.5f);
                 bool falling = row >= RiverRows && row <= RiverRows + FallRows;
                 for (int col = 0; col < Columns; col++)
                 {

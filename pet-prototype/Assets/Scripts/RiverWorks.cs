@@ -172,7 +172,8 @@ namespace PetProto
             riverRoot.SetParent(map,false);
             riverRoot.SetPositionAndRotation(Origin,Quaternion.Euler(0,Yaw,0));
             riverMaterial = PetCozy.NewMaterial("\u6f02\u6d41\u6728\u8207\u7802\u5ca9");
-            flow = new RiverFlow(map);
+            flow=riverRoot.gameObject.AddComponent<RiverFlow>();
+            flow.Build(map);
             for (int i=0; i<Stones.Length; i++)
             {
                 if (i==Pier) continue;
@@ -185,7 +186,15 @@ namespace PetProto
             if (!PaintedPreview)
                 foreach(var rock in Rapids) Sandstone(rock,rock.w,rock.w*.94f,2.3f,true);
             BuildShore();
-            BuildLanding(Launch,-4.85f,2.5f,3);
+            if(PaintedPreview && PetCozy.Load("OchreFord"))
+            {
+                // Keep the interaction surface independent of the model's plank bevels.
+                var pier=new GameObject("造筏灘棧橋").AddComponent<BoxCollider>();
+                pier.transform.SetParent(riverRoot,false);
+                pier.center=new Vector3(Launch,2.21f,-4.85f);
+                pier.size=new Vector3(2.5f,.2f,3);
+            }
+            else BuildLanding(Launch,-4.85f,2.5f,3);
             BuildLanding(Dock,-5.65f,4,6);
             Block("\u91e3\u7aff",new Vector3(Dock-1.6f,2.85f,-3.05f),new Vector3(.06f,2.1f,.06f),Rope)
                 .localRotation=Quaternion.Euler(35,0,0);
