@@ -24,6 +24,31 @@ namespace PetProto
         // Local x runs upstream, negative z points to the village bank. Values are in metres.
         public const float HalfW = 5.8f, Water = 1.72f, BankHeight = 2.2f, Crest = 8.6f;
         public const float Ford = -7f, Launch = -2f, Dock = 36f, Downstream = -32f;
+
+        // The prepared terrain already extends six metres east. Leave room for the cliff face
+        // and taper back to the old edge before the village and the south rim.
+        public static float EastRim(float z)
+        {
+            const float extra = 3.5f;
+            float weight = Mathf.InverseLerp(-19, -11, z) * Mathf.InverseLerp(3, -4, z);
+            return PetRedEarth.EastEdge + extra * Mathf.SmoothStep(0, 1, weight);
+        }
+
+        public static void GuardEastRim(Transform map, float height)
+        {
+            const float halfThickness = .3f;
+            const int limit = (int)PetRedEarth.HalfD + 4;
+            for (int z = -limit; z < limit;)
+            {
+                int end = z < -19 ? -19 : z >= 3 ? limit : z + 1;
+                var a = new Vector3(EastRim(z), 2, z);
+                var b = new Vector3(EastRim(end), 2, end);
+                var normal = Vector3.Cross(Vector3.up, b - a).normalized;
+                PetArt.Solid(map, "EdgeE", (a + b) * .5f + normal * halfThickness,
+                    new Vector3(2 * halfThickness, height, (b - a).magnitude + .12f), Quaternion.LookRotation(b - a).eulerAngles.y);
+                z = end;
+            }
+        }
         public static float Width(float x)
         {
             float main = Mathf.SmoothStep(3.1f, HalfW, Mathf.InverseLerp(Ford, 4f, x));

@@ -10,6 +10,54 @@ namespace PetProto.Study
     {
         readonly DuskStarBank duskStars = new DuskStarBank();
 
+        void DressEastShelf(Transform map)
+        {
+            // Use a private seed. The highland and village share the main placement sequence.
+            var random = new System.Random(394);
+            float Range(float min, float max) => Lerp(min, max, (float)random.NextDouble());
+            var straw = PetCozy.Load("DuskStar").transform.Find("Straw").GetComponent<MeshFilter>();
+            var clumps = new System.Collections.Generic.List<CombineInstance>();
+            var meadow = new GameObject("EastBankGrasses").transform;
+            meadow.SetParent(map, false);
+            void Patch(float x, float z, float spread, int count)
+            {
+                for (int i = 0; i < count; i++)
+                {
+                    float angle = i * 2.4f;
+                    float radius = Sqrt(Range(0, 1)) * spread;
+                    var site = AtGround(x + Cos(angle) * radius, z + Sin(angle) * radius * .58f);
+                    if (site.x > PetRiver.EastRim(site.z) - .7f) continue;
+                    var rotation = Quaternion.Euler(0, Range(0, 360), 0);
+                    var scale = new V(1.4f, 1, 1.4f) * Range(.86f, 1.32f);
+                    clumps.Add(new CombineInstance {
+                        mesh = straw.sharedMesh,
+                        transform = meadow.worldToLocalMatrix * Matrix4x4.TRS(site, rotation, scale)
+                    });
+                }
+            }
+            Patch(18.1f, -12.35f, 1.3f, 12);
+            Patch(21.6f, -10.3f, 1.6f, 13);
+            Patch(25.9f, -11.75f, 1.82f, 16);
+            Patch(25.8f, -7.82f, 1.2f, 10);
+            Patch(22.6f, -3.7f, 1.46f, 13);
+            Patch(19.8f, -.3f, 1.15f, 9);
+            var mesh = new Mesh { name = "EastBankGrasses" };
+            generated.Add(mesh);
+            mesh.CombineMeshes(clumps.ToArray());
+            var paint = mesh.colors;
+            for (int i = 0; i < paint.Length; i++) paint[i] = paint[i].linear;
+            mesh.colors = paint;
+            meadow.gameObject.AddComponent<MeshFilter>().sharedMesh = mesh;
+            meadow.gameObject.AddComponent<MeshRenderer>().sharedMaterial = mat;
+
+            // Shallow, walk-over flakes frame the bed without fencing off the new ground.
+            foreach (var site in new[] { P(26.3f,0,-8.2f), P(22,0,-3.3f), P(25.8f,0,-10.55f) })
+            {
+                var rock = PetCozy.Spawn("RedBoulder1", map, AtGround(site.x, site.z) - U*.06f, 1, Range(0, 180));
+                if (rock) rock.localScale = P(1.13f,.2f,.66f);
+            }
+        }
+
         void DressFord(Transform map)
         {
             var source=PetCozy.Load("OchreFord");
@@ -20,7 +68,11 @@ namespace PetProto.Study
                 ford.transform.SetPositionAndRotation(PetRiver.Origin,Quaternion.Euler(0,PetRiver.Yaw,0));
                 var parts = ford.GetComponentsInChildren<MeshFilter>();
                 bool replaceFlowers = duskStars.Plant(ford.transform, mat, generated);
-                if (replaceFlowers) duskStars.ShadeSoil(map.Find("GroundVisual").GetComponent<MeshFilter>());
+                if (replaceFlowers)
+                {
+                    duskStars.ShadeSoil(map.Find("GroundVisual").GetComponent<MeshFilter>());
+                    DressEastShelf(map);
+                }
                 foreach(var part in parts)
                 {
                     if (replaceFlowers && part.name == "Wildflowers")

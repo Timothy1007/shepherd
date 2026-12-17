@@ -125,7 +125,11 @@ namespace PetProto
                 h = Mathf.Lerp(h, -1.31f + .055f * Mathf.PerlinNoise(x, z), bed);
             }
             h += south;
-            h -= 12f * Smooth(EastEdge + 0.3f, EastEdge + 2.2f, x + n * 0.6f);
+            float rim = PetRiver.EastRim(z);
+            // Erosion belongs outside the guard so the last walkable strip stays level.
+            float guard = Smooth(-20.5f, -19f, z) * Smooth(4f, 3f, z);
+            float erosion = n * .6f * Mathf.Lerp(1, Smooth(rim, rim + 1f, x), guard);
+            h -= 12f * Smooth(rim + 0.3f, rim + 2.2f, x + erosion);
             // 大山（西北）：洞口那一排先是一面 7 m 多的岩壁，再往北一路長高到 30 m 左右，往東慢慢收掉、接到裂谷的高牆
             float u = MouthC.z - z, lat = 1f - Smooth(-6f, 6f, x);
             float nm = Mathf.PerlinNoise(x * 0.2f + 90f, z * 0.2f + 90f);
@@ -198,7 +202,7 @@ namespace PetProto
 
             // 邊界：看不見的牆（東邊斷崖邊一定要擋住，不然會掉下去）
             float h = 12f;
-            PetArt.Solid(root, "EdgeE", new Vector3(EastEdge + 0.3f, 2f, 0f), new Vector3(0.6f, h, HalfD * 2f + 8f));
+            PetRiver.GuardEastRim(root, h);
             PetArt.Solid(root, "EdgeW", new Vector3(-HalfW - 0.5f, 2f, 0f), new Vector3(1f, h, HalfD * 2f + 8f));
             PetArt.Solid(root, "EdgeN", new Vector3(0f, 7f, 50f), new Vector3(HalfW * 2f + 8f, 30f, 1f));
             PetArt.Solid(root, "EdgeS", new Vector3(0f, 2f, -HalfD + 1.5f), new Vector3(HalfW * 2f + 8f, h, 1f));
@@ -230,7 +234,7 @@ namespace PetProto
             // Independent seed keeps the rest of the map stable.
             var grove = new System.Random(1826);
             var valleyTrees = PetGame.PaintedPreview
-                ? new[] { (-1.65f,-5.1f,.54f), (14.25f,-10.4f,.56f), (3.05f,-19.35f,.62f) }
+                ? new[] { (-1.65f,-5.1f,.54f), (17.8f,-12.6f,.56f), (3.05f,-19.35f,.62f) }
                 : new[] { (-1.65f,-5.1f,.54f), (7.55f,-13.65f,.72f), (4.8f,-20.3f,.62f) };
             foreach (var (x, z, scale) in valleyTrees)
                 Acacia(v,c,tr,root,OnGround(new Vector3(x,0,z)),scale,35f,grove);
@@ -252,9 +256,9 @@ namespace PetProto
                 (-26.7f,9.5f,.42f),(-26.1f,-6.8f,.74f),(-25.1f,-8.9f,.52f),
                 (-18.7f,1.1f,.67f),(-15.6f,2.2f,.86f),(-16.9f,1.45f,.46f),
                 (-8.8f,-6.8f,.57f),(-16.1f,-14.3f,.78f),(-17.6f,-16.6f,.5f),
-                (3.45f,.65f,.7f),(-6f,7.4f,.64f),(21.45f,-7.9f,.96f),(19f,-9.4f,.5f),
+                (3.45f,.65f,.7f),(-6f,7.4f,.64f),(25.9f,-11.4f,.96f),(21.4f,-10.2f,.5f),
                 (21f,1f,.85f),(14.4f,15.4f,.69f),(19.6f,16.9f,.93f),(19.1f,-16.7f,.8f)
-            } : new[] { (-9f, -6f, 1.0f), (3.6f, -0.1f, 1.15f), (-1f, 6f, 0.9f), (-12f, 3f, 1.05f), (21.45f, -7.9f, 1.0f), (21f, 1f, 0.85f), (-3f, -14f, 1.1f), (15f, 15f, 0.95f), (-17f, -3f, 0.9f), (-25f, 3.5f, 0.8f) };
+            } : new[] { (-9f, -6f, 1.0f), (3.6f, -0.1f, 1.15f), (-1f, 6f, 0.9f), (-12f, 3f, 1.05f), (25.9f, -11.4f, .96f), (21f, 1f, 0.85f), (-3f, -14f, 1.1f), (15f, 15f, 0.95f), (-17f, -3f, 0.9f), (-25f, 3.5f, 0.8f) };
             foreach (var (x,z,s) in plains)
             {
                 var p = OnGround(new Vector3(x, 0f, z));
@@ -269,7 +273,7 @@ namespace PetProto
             foreach (var (x, z, s) in new[] { (0f, -9.5f, 1.0f), (-7.5f, 2.5f, 0.75f), (4.4f, 2.4f, 1.25f), (-13f, -6f, 0.9f), (18.5f, -14f, 0.8f), (3.5f, -16f, 0.7f) })
                 if ((!PetGame.VistaPreview || TrailDist(new Vector3(x,0,z))>2.4f) && Slope(OnGround(new Vector3(x, 0f, z))) < 0.5f && PetMural.Dist(new Vector3(x, 0f, z)) > PetMural.ClearR) Mound(v, c, tr, root, OnGround(new Vector3(x, 0f, z), -0.05f), s, rng);
             // ── 紅砂岩的大石頭堆（kopje）──
-            foreach (var (x, z, s) in new[] { (-11f, -11f, 1.0f), (8.5f, -14f, 0.8f), (-2f, 9f, 1.2f), (13f, 8f, 0.7f), (-20f, -8f, 1.1f), (20f, -4f, 0.9f) })
+            foreach (var (x, z, s) in new[] { (-11f, -11f, 1.0f), (8.5f, -14f, 0.8f), (-2f, 9f, 1.2f), (13f, 8f, 0.7f), (-20f, -8f, 1.1f), (23.6f, -13.7f, 0.72f) })
                 if ((!PetGame.VistaPreview || TrailDist(new Vector3(x,0,z))>2.4f) && Slope(OnGround(new Vector3(x, 0f, z))) < 0.5f && PetMural.Dist(new Vector3(x, 0f, z)) > PetMural.ClearR + 1f) Kopje(v, c, tr, root, OnGround(new Vector3(x, 0f, z), -0.15f), s, rng);
             // ── 斷崖腳下的碎石、乾灌木 ──
             for (int i = 0; i < 260; i++)

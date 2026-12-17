@@ -12,8 +12,9 @@ namespace PetProto
             new Vector3(42.5f,5.5f,-.48f), new Vector3(42.85f,6.42f,-2.82f)
         };
         const int Pier = 0, LowTorch = 2, HighTorch = 5;
-        static readonly Vector3[] Timber = {
-            new Vector3(-10,2.2f,-4.7f), new Vector3(-6.4f,2.2f,-5.65f), new Vector3(-3.5f,2.2f,-5.5f)
+        // A shallow loop from the crossing to the inland outcrop and back to the slip.
+        static readonly Vector3[] TimberSites = {
+            new Vector3(-10.4f,BankHeight,-5.25f), new Vector3(-7.45f,BankHeight,-7.62f), new Vector3(-4.15f,BankHeight,-6.45f)
         };
         // xyz is the actual top in river space. w is the radius used for steering and collision.
         public static IReadOnlyList<Vector4> RiverRocks => Rapids;
@@ -35,10 +36,22 @@ namespace PetProto
         static readonly Vector3 Slip = new Vector3(Launch,BankHeight,-5.55f);
         static readonly Vector3 Mooring = new Vector3(Dock,Water,-1.7f);
         static readonly Color Wood = new Color(.55f,.29f,.13f), Rope = new Color(1,.73f,.3f);
-        readonly GameObject[] logs = new GameObject[Timber.Length];
+        readonly Vector3[] Timber = new Vector3[TimberSites.Length];
+        readonly GameObject[] logs = new GameObject[TimberSites.Length];
         Transform riverRoot, raft, sail, tether;
         Material riverMaterial;
         RiverFlow flow;
+
+        Transform CraftPart(string part, Vector3 position)
+        {
+            var anchor = new GameObject(part).transform;
+            anchor.SetParent(riverRoot, false);
+            anchor.localPosition = position;
+            var model = PetCozy.Load("RiverCraft").transform.Find(part);
+            var visual = Instantiate(model, anchor, false);
+            visual.GetComponent<MeshRenderer>().sharedMaterial = riverMaterial;
+            return anchor;
+        }
 
         Transform Block(string label, Vector3 centre, Vector3 size, Color colour, Transform parent = null, bool solid = false)
         {
@@ -193,6 +206,7 @@ namespace PetProto
                 pier.transform.SetParent(riverRoot,false);
                 pier.center=new Vector3(Launch,2.21f,-4.85f);
                 pier.size=new Vector3(2.5f,.2f,3);
+                CraftPart("LandingDetails",new Vector3(Launch,2.314f,-4.85f));
             }
             else BuildLanding(Launch,-4.85f,2.5f,3);
             BuildLanding(Dock,-5.65f,4,6);
@@ -202,16 +216,12 @@ namespace PetProto
             tether.gameObject.SetActive(false);
             for(int i=0;i<logs.Length;i++)
             {
-                var log = Block("\u6f02\u6d41\u6728",Timber[i]+Vector3.up*.16f,new Vector3(1.42f,.32f,.37f),Wood);
-                log.localRotation = Quaternion.Euler(0,20+i*27,0);
-                Block("\u7d81\u7e69",Vector3.zero,new Vector3(.26f,.39f,.43f),Rope,log);
+                Timber[i] = Lc(PetRedEarth.OnGround(W(TimberSites[i])));
+                var log = CraftPart("Driftwood"+i,Timber[i]+Vector3.up*.139f);
+                log.localRotation = Quaternion.Euler(0,i==1 ? -38 : 17+i*23,0);
                 logs[i]=log.gameObject;
             }
-            raft=Block("\u6728\u7b4f",new Vector3(Launch,Water,-2.5f),new Vector3(1.9f,.14f,1.4f),Wood);
-            for(int i=-2;i<=2;i++)
-                Block("\u7b4f\u6728",new Vector3(0,.11f,i*.3f),new Vector3(2.28f,.22f,.28f),Wood,raft);
-            for(int i=-1;i<=1;i+=2)
-                Block("\u9ebb\u7e69",new Vector3(i*.7f,.17f,0),new Vector3(.12f,.16f,1.6f),Rope,raft);
+            raft=CraftPart("Raft",new Vector3(Launch,Water,-2.5f));
             raft.gameObject.SetActive(false);
             sail=Block("\u6ed1\u7fd4\u5e03",Vector3.zero,new Vector3(1.25f,.12f,2.4f),new Color(.12f,.68f,.72f));
             for(int i=-1;i<=1;i+=2)

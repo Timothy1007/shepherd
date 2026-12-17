@@ -9,7 +9,8 @@ namespace PetProto
 
         public static void Spawn(Transform map)
         {
-            var bed = PetRedEarth.OnGround(new Vector3(20.1f, 0, -3.85f), -.035f);
+            // Leave the sandstone outcrop and the driftwood sightline clear of the folded legs.
+            var bed = PetRedEarth.OnGround(new Vector3(24.25f, 0, -5.65f), -.035f);
             var animal = PetCozy.Spawn("SpringBearer", map, bed, Size, Facing.eulerAngles.y);
             if (!animal) return;
             animal.gameObject.AddComponent<SpringBearer>();
