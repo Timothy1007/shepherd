@@ -35,7 +35,7 @@ def blossom(center, radius, angle):
     normal = (up + radial(angle)*uniform(.12, .7)).normalized()
     u = normal.cross(radial(angle)).normalized()
     v = normal.cross(u)
-    tone = rng.choice([0x9464ed, 0x7662e6, 0xa07af6, 0x8465ed])
+    tone = rng.choice(palette)
     for i in range(5):
         a = i*tau/5
         along = (u*cos(a)+v*sin(a))*radius
@@ -79,16 +79,20 @@ def sprig(angle, distance, height, bud):
         blossom(head, uniform(.068,.095), angle)
 
 
-for name, count in [('DuskStarDense', 11), ('DuskStarEdge', 7), ('DuskStarYoung', 5)]:
+def grass(base, count):
+    # Muted straw and dusty sage stay below the lowest open flowers.
     for i in range(count):
-        d = .22*(i/count)**.5
-        sprig(i*2.4+uniform(-.21,.21), d, uniform(.208,.272)-d*.34, i%5==4)
-    # A few honey-coloured blades peeking through the violet canopy.
-    for i in range(9):
-        axis = radial(i*2.4)
-        base = axis*.13 - up*.03
-        patch([base, base+axis*.055+up*.14+up.cross(axis)*.016, base+axis*.15+up*uniform(.19,.31)],
-              [0x776234,0xe09932,0xffdb77])
+        axis = radial(i*2.4+uniform(-.4,.4))
+        side = up.cross(axis)*uniform(.007,.014)
+        foot = base + axis*uniform(0,.046) - up*.032
+        height = uniform(.074,.124)
+        middle = foot + axis*.032 + up*height*.81
+        tip = foot + axis*uniform(.064,.122) + up*(height+.024)
+        mid, end = rng.choice([(0x968362,0xe4c38b), (0xb09562,0xf0cc88), (0x777765,0xb4af86)])
+        patch([foot,middle-side,tip,middle+side], [0x694a36,mid,end,mid])
+
+
+def finish(name):
     mesh = bpy.data.meshes.new(name)
     mesh.from_pydata(points, [], faces)
     attr = mesh.color_attributes.new(name='Col', type='BYTE_COLOR', domain='POINT')
@@ -99,6 +103,28 @@ for name, count in [('DuskStarDense', 11), ('DuskStarEdge', 7), ('DuskStarYoung'
     points.clear()
     faces.clear()
     colors.clear()
+
+
+for shade, palette in enumerate([(0x6856dc,0x7767eb), (0x9166e8,0x9c74ec), (0xb698ee,0xbea2f8),
+                                 (0x5443b8,0x6051ce), (0xc185df,0xcf96e7)]):
+    for name, count in [('Core', 9), ('Edge', 6), ('Single', 2)]:
+        for i in range(count):
+            d = .21*(i/count)**.5
+            bud = i == 1 if count == 2 else i % 5 == 4
+            sprig(i*2.4+uniform(-.21,.21), d, uniform(.208,.272)-d*.34, bud)
+        for i in range(3):
+            grass(radial(i*2.2+shade)*uniform(.11,.21), 5)
+        finish(f'{name}{shade}')
+
+# Keep loose gravel on a static root so it never tilts with the flowers.
+for i in range(3):
+    grass(radial(i*2.4)*uniform(.05,.16), 8)
+    center = radial(i*2.4+1)*uniform(.08,.18)
+    size = uniform(.028,.061)
+    ring = [center+radial(j*tau/6)*size*uniform(.72,1.18)-up*.024 for j in range(6)]
+    for j in range(6):
+        patch([ring[j-1],ring[j],center+up*(size*.63)], [0xa95d3a,0xc07852,0xf1ad73])
+finish('Straw')
 
 bpy.ops.export_scene.fbx(filepath=str(out), object_types={'MESH'}, apply_unit_scale=True,
                          apply_scale_options='FBX_SCALE_ALL', axis_forward='-Z', axis_up='Y',

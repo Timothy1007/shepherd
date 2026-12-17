@@ -16,7 +16,9 @@ namespace PetProto.Tests
                 ford.transform.SetPositionAndRotation(PetRiver.Origin, Quaternion.Euler(0, PetRiver.Yaw, 0));
                 var bank = new DuskStarBank();
                 Assert.IsTrue(bank.Plant(ford.transform, null, meshes));
-                Assert.AreEqual(3, meshes.Count);
+                Assert.AreEqual(16, meshes.Count);
+                var shades = new HashSet<char>();
+                int flowers = 0, straw = 0;
                 bool west = false, east = false;
                 foreach (Transform plant in ford.transform)
                 {
@@ -26,12 +28,26 @@ namespace PetProto.Tests
                     east |= p.z < 0 && Mathf.Abs(p.x - PetRiver.Launch) < 3;
                     var bounds = plant.GetComponent<MeshRenderer>().bounds;
                     Assert.Less(bounds.min.y, .01f);
-                    Assert.That(bounds.max.y, Is.InRange(.1f, .4f));
+                    if (plant.name == "Straw")
+                    {
+                        straw++;
+                        Assert.That(bounds.max.y, Is.InRange(.04f, .14f));
+                    }
+                    else
+                    {
+                        var name = plant.GetComponent<MeshFilter>().sharedMesh.name.Split('(')[0];
+                        shades.Add(name[name.Length - 1]);
+                        flowers += name.StartsWith("Core") ? 8 : name.StartsWith("Edge") ? 5 : 1;
+                        Assert.That(bounds.max.y, Is.InRange(.1f, .4f));
+                    }
                     Assert.IsNull(plant.GetComponent<Collider>());
                 }
                 Assert.IsTrue(west && east);
+                Assert.AreEqual(5, shades.Count);
+                Assert.Greater(straw, 10);
+                Assert.That(flowers, Is.InRange(390, 490));
                 var first = ford.transform.GetChild(0);
-                var last = ford.transform.GetChild(ford.transform.childCount - 1);
+                var last = ford.transform.GetChild(ford.transform.childCount - 6);
                 var root = first.position;
                 for (int i = 0; i < 15; i++) bank.Sway(root - Vector3.right * .15f, i / 60f, 1f / 60);
                 Assert.Greater(first.up.x, .3f);

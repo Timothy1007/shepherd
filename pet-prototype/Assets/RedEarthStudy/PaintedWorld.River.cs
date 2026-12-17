@@ -20,6 +20,7 @@ namespace PetProto.Study
                 ford.transform.SetPositionAndRotation(PetRiver.Origin,Quaternion.Euler(0,PetRiver.Yaw,0));
                 var parts = ford.GetComponentsInChildren<MeshFilter>();
                 bool replaceFlowers = duskStars.Plant(ford.transform, mat, generated);
+                if (replaceFlowers) duskStars.ShadeSoil(map.Find("GroundVisual").GetComponent<MeshFilter>());
                 foreach(var part in parts)
                 {
                     if (replaceFlowers && part.name == "Wildflowers")
@@ -34,6 +35,7 @@ namespace PetProto.Study
                     for(int i=0;i<paint.Length;i++) paint[i]=paint[i].linear;
                     mesh.colors=paint;
                     part.sharedMesh=mesh;
+                    if (replaceFlowers && part.name.StartsWith("Sandbar")) duskStars.ShadeSoil(part);
                     part.GetComponent<MeshRenderer>().sharedMaterial=mat;
                     if(part.name.StartsWith("Landing") || part.name.StartsWith("Sandbar"))
                         part.gameObject.AddComponent<MeshCollider>().sharedMesh=mesh;
