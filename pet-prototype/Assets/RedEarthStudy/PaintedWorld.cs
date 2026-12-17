@@ -408,10 +408,16 @@ namespace PetProto.Study
                 if(Abs(x-6)<8.5f)continue;
                 Mesa(P(x,0,21),3.4f,2.7f,R(8,12));
             }
-            // Secondary outcrops beyond the water, with a clear route on the near bank.
-            Mesa(AtGround(13.5f,-14),1.6f,1.8f,2.7f);
-            Mesa(AtGround(12.1f,-18.5f),1.88f,1.75f,2.24f);
+            // One mesh per reach for both the painted surface and collision. No extra scenery in the ford.
             FlushRock("D • Layered cliffs");
+            const float capHeight=.23f; // Ridge cap starts .08 below the rim and is .31 thick.
+            foreach(var rock in PetGame.RiverRocks)
+            {
+                int start=verts.Count;
+                Ridge(0,0,rock.w,rock.w*.94f,rock.y-PetRiver.Water-capHeight,true);
+                Place(start,PetRiver.W(rock.x,PetRiver.Water,rock.z),Quaternion.Euler(0,PetRiver.Yaw,0));
+            }
+            FlushRock("D • River sandstone");
             foreach(Transform t in map)
             {
                 if(t.name=="BaobabTrunk")

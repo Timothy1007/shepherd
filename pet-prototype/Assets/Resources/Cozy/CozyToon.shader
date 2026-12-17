@@ -15,7 +15,6 @@ Shader "PetProto/CozyToon"
         _Flash ("Flash", Range(0,1)) = 0
         _FlashColor ("Flash Color", Color) = (1,1,1,1)
         _Wind ("Wind (樹＝0.02，0＝不動)", Float) = 0
-        _RiverWater ("River water", Float) = 0
         _ShelfAsh ("Bleached sandstone", Range(0,1)) = 0
         _VoidImmune ("Void Immune (角色＝1，不會失色)", Float) = 0
         _SeeThrough ("See Through (樹、小屋＝1：擋住角色時那一圈變淡)", Float) = 0
@@ -42,7 +41,6 @@ Shader "PetProto/CozyToon"
             half _Wind;
             half _VoidImmune;
             half _ShelfAsh;
-            half _RiverWater;
             half _SeeThrough;
             half _Realm;
             half _SelfLight;
@@ -117,10 +115,8 @@ Shader "PetProto/CozyToon"
                 PetSeeThroughClip(i.positionWS, i.positionCS, _SeeThrough);
                 PetRealmClip(i.positionWS, i.positionCS, _Realm);
                 half ash = max(_ShelfAsh,i.bed);
-                half reveal = (ash>0 || _RiverWater>0) ? RiverLight(i.positionWS) : 0;
-                half vm = max(ash*(1-reveal),PetVoidMask(i.positionWS))*(1-_VoidImmune);
+                half vm = max(ash,PetVoidMask(i.positionWS))*(1-_VoidImmune);
                 half3 albedo = PetVoidDesat(i.color.rgb * _Tint.rgb, vm);
-                if(_RiverWater>0) albedo=lerp(albedo,albedo*half3(.53,1.58,1.8),reveal);
                 #if defined(SINGER_WEAVE)
                     // Fade thread-scale detail before it aliases at gameplay distance.
                     float t = i.loom.x;

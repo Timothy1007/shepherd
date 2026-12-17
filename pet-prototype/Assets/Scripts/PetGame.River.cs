@@ -54,7 +54,7 @@ namespace PetProto
                 return;
             }
             if(!revealShown) { Banner("\u5148\u8d70\u51fa\u6d1e\u53e3\u518d\u524d\u5f80\u6e21\u53e3\u3002",3); return; }
-            dryFooting=W(Ford,BankHeight,Width(Ford)+.85f);
+            dryFooting=W(Ford,BankHeight,Width(Ford)+BankReach*.8f);
             Player.Teleport(dryFooting+Vector3.up*.08f,Yaw+180);
             Pet.PopTo(Player.transform.position+Vector3.up);
             Rig.Snap();
@@ -98,15 +98,14 @@ namespace PetProto
                 Banner("\u7011\u5e03\u6d41\u4e0b\u4f86\u4e86\uff01\u7b49\u6c34\u8272\u56de\u5230\u6cb3\u7063\uff0c\u6309 E \u5c55\u5e03\u6ed1\u56de\u68e7\u6a4b\u3002",6);
             }
             if(RiverCleared) riverClearT+=dt;
-            int fuel=Trio.GroupFire(Trio.Active);
-            flow.Draw(dt,riverClearT,feet,fuel>0 ? 1.6f+.17f*fuel : 0);
+            flow.Draw(dt,riverClearT);
             RiverCamera(dt,local);
             if(RiverTravelling) { Prompt=null; promptAt=null; return true; }
             if(InFlight) return false;
             if(!muralWant && !fordSeen && Mathf.Abs(local.x-Ford)<4 && local.z>2 && local.z<8)
             {
                 fordSeen=true;
-                Banner("岸邊按住 E 蓄力，用方向鍵調整方向，放開跳躍。",5);
+                Banner("按住 E 蓄力，WASD 原地轉身，放開 E 往面朝的方向跳。",5);
             }
             if(!muralWant && !shoreSeen && Mathf.Abs(local.x)<6 && local.z>3 && local.z<9)
             {
@@ -125,8 +124,8 @@ namespace PetProto
             {
                 aimingLeap=false;
                 var last=AtFishingPier ? W(Stones[safeStone]) : dryFooting;
-                if(last==Vector3.zero) last=W(Ford,BankHeight,Width(Ford)+.85f);
-                Player.Teleport(last+Vector3.up*.1f,Rig.Yaw);
+                if(last==Vector3.zero) last=W(Ford,BankHeight,Width(Ford)+BankReach*.8f);
+                Player.Teleport(last+Vector3.up*.1f,Player.transform.eulerAngles.y);
                 Banner("\u6c34\u6d41\u592a\u6025\uff0c\u56de\u5230\u4e0a\u4e00\u6b21\u7ad9\u7a69\u7684\u5730\u65b9\u3002",2);
             }
             return false;

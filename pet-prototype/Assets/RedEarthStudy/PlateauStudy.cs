@@ -92,7 +92,7 @@ namespace PetProto.Study
             C top=Tone(color,1.16f);
             for(int i=2;i<count;i++) Face(prev[0],prev[i],prev[i-1],top,top);
         }
-        void Ridge(float x,float z,float rx,float rz,float h){
+        void Ridge(float x,float z,float rx,float rz,float h,bool landing=false){
             float y=-.46f,angle=R(-.42f,.42f);
             int[] hues={0x98483b,0xb45940,0xc36847,0xda8153,0xe69862};
             while(y<h-.04f){
@@ -104,6 +104,8 @@ namespace PetProto.Study
                 x+=R(-.08f,.08f);z+=.055f;y+=dy;
             }
             Form(P(x,h-.08f,z),rx*.85f,rz*.85f,.31f,Paint(0xe89d6d),.54f,angle,15);
+            // Keep the walking surface clear of pebble and grass colliders.
+            if(landing)return;
             var saved=new System.Random((int)((x+19)*452+z*32));
             for(int i=0;i<9;i++){
                 float s=R(.08f,.33f);

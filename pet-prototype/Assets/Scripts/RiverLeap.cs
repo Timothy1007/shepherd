@@ -11,9 +11,8 @@ namespace PetProto
         float leapHold, leapTime, leapDuration;
         int launch, destination;
         // The widest ford stones are reachable from dry ground, but not the far side in one leap.
-        const float BankReach = 2.35f, MaxJump = 4.35f, MinJump = .85f;
+        const float BankReach = .68f, MaxJump = 4.35f, MinJump = .85f;
         Vector3 riverDirection, dryFooting;
-        float acrossSign = -1;
         Vector3 leapFrom, leapTo;
         bool InFlight => leapDuration>0;
 
@@ -38,15 +37,14 @@ namespace PetProto
             if(!RiverOn || FireActLock || InFlight || RiverTravelling) return false;
             var feet = Player.transform.position;
             var local = Lc(feet);
-            if (aimingLeap && launch < 0) return AimFreeJump(input, free, dt, feet, local);
+            if (aimingLeap && launch < 0) return AimFreeJump(input, free, dt, feet);
             if (!AtFishingPier && local.x >= Downstream && local.x < Dock-2
-                && Mathf.Abs(local.z) <= Width(local.x)+BankReach
-                && (!muralWant || Mathf.Abs(local.z)<=Width(local.x)+1f))
+                && Mathf.Abs(local.z) <= Width(local.x)+BankReach)
             {
                 // Context actions on the shore still get first use of E.
                 if (StepRiverActs(input,free)) return true;
                 if (StepFireActs(input,free)) return true;
-                return AimFreeJump(input,free,dt,feet,local);
+                return AimFreeJump(input,free,dt,feet);
             }
             int site = aimingLeap ? launch : StoneAt(local);
             if(site<0 || site==HighTorch || (site==LowTorch && !riverFires[0].Lit)) return false;
@@ -83,7 +81,7 @@ namespace PetProto
             return true;
         }
 
-        bool AimFreeJump(PetInput input, bool free, float dt, Vector3 feet, Vector3 local)
+        bool AimFreeJump(PetInput input, bool free, float dt, Vector3 feet)
         {
             if (!aimingLeap && (!free || !Player.Controller.isGrounded)) return false;
             Prompt=LeapPrompt;
@@ -91,15 +89,16 @@ namespace PetProto
             if (!aimingLeap && input.Grab)
             {
                 if (!Trio.AllTogether) { Banner("按 Q 集合三顆球再起跳。",3); return true; }
-                if (Mathf.Abs(local.z)>=Width(local.x)-.1f) acrossSign=-Mathf.Sign(local.z);
-                riverDirection=Quaternion.Euler(0,Yaw,0)*Vector3.forward*acrossSign;
+                riverDirection=Player.transform.forward;
                 launch=-1;
                 aimingLeap=true;
                 leapHold=0;
             }
             if (!aimingLeap) return true;
             if (input.Move.sqrMagnitude>.04f)
-                riverDirection=(Rig.YawRotation*new Vector3(input.Move.x,0,input.Move.y)).normalized;
+                riverDirection=(MoveRotation*new Vector3(input.Move.x,0,input.Move.y)).normalized;
+            // Keep the last turn when the player releases movement before releasing E.
+            Player.transform.rotation=Quaternion.LookRotation(riverDirection);
             if (input.GrabHeld)
             {
                 leapHold=Mathf.Min(LongLeap,leapHold+dt);
@@ -129,7 +128,8 @@ namespace PetProto
             if ((contact & CollisionFlags.Below)==0 && Lc(feet).y>Water && leapTime<leapDuration+1) return;
             leapDuration=0;
             if (Lc(feet).y<=Water+.04f && InTrench(feet,.3f)) return;
-            if (acrossSign<0 && Lc(feet).z<=-Width(Lc(feet).x) && woodCount==0)
+            var landing=Lc(feet);
+            if (Lc(leapFrom).z>landing.z && landing.z<=-Width(landing.x) && woodCount==0)
                 Banner("找三捆綁著黃繩的漂流木，帶到上游一點的造筏灘。",5);
         }
 

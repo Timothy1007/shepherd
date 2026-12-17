@@ -95,7 +95,7 @@ Shader "PetProto/Study/PlateauGouache" {
     c*=lerp(float3(1,1,1),float3(.29,.20,.35),occlusion);
  }
  c=lerp(c,float3(.86,.54,.38),haze);
- if(_Landscape>.5 && i.bed>0) c=PetVoidDesat(c,i.bed*(1-RiverLight(i.w)));
+ if(_Landscape>.5 && i.bed>0) c=PetVoidDesat(c,i.bed);
  return half4(c,1);
  }
  ENDHLSL

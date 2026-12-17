@@ -62,10 +62,10 @@ namespace PetProto
             mesh.vertices = vertices;
             mesh.triangles = triangles;
             mesh.RecalculateNormals();
-            Draw(0, -1, Vector3.zero, 0);
+            Draw(0, -1);
         }
 
-        public void Draw(float dt, float seconds, Vector3 feet, float lightRadius)
+        public void Draw(float dt, float seconds)
         {
             pendingTime += dt;
             if (dt > 0 && pendingTime < 1f/30f) return;
@@ -89,8 +89,7 @@ namespace PetProto
                     }
                     if (row>=RiverRows-5 && row<RiverRows && Mathf.Abs(col-11.5f)<5)
                         foam=Mathf.Max(foam,.6f+.3f*Mathf.Sin(phase*4+row+col));
-                    float light = Mathf.Clamp01((lightRadius - (vertices[n]-feet).magnitude)*1.7f);
-                    var baseColour = Color.Lerp(new Color(.43f,.45f,.47f), new Color(.06f,.65f,.74f), Mathf.Max(front,light));
+                    var baseColour = Color.Lerp(new Color(.43f,.45f,.47f), new Color(.06f,.65f,.74f), front);
                     colours[n] = Color.Lerp(baseColour, Color.white, foam*.88f);
                 }
             }

@@ -16,11 +16,13 @@ namespace PetProto
             new Vector3(-10,2.2f,-4.7f), new Vector3(-6.4f,2.2f,-5.65f), new Vector3(-3.5f,2.2f,-5.5f)
         };
         // xyz is the actual top in river space. w is the radius used for steering and collision.
+        public static IReadOnlyList<Vector4> RiverRocks => Rapids;
         static readonly Vector4[] Rapids = {
-            new Vector4(-15.4f,2.41f,-.34f,1.22f),
+            new Vector4(-18.45f,2.36f,.12f,1.32f),
+            new Vector4(-14.6f,2.41f,-.34f,1.22f),
             new Vector4(-10.82f,2.48f,.22f,1.28f),
             new Vector4(Ford,2.34f,.18f,1.35f),
-            new Vector4(-3.95f,2.55f,2.24f,.92f),
+            new Vector4(-3.95f,2.45f,.16f,.98f),
             new Vector4(4.5f,2.55f,-1.82f,1.25f),
             new Vector4(11.8f,2.38f,2.35f,1.42f),
             new Vector4(20.2f,2.65f,-.42f,1.14f),
@@ -177,7 +179,8 @@ namespace PetProto
                 Sandstone(top+new Vector3((Length-top.x)*.47f,-.92f,0),
                     (Length-top.x)*.68f,width*.48f,1.26f,false);
             }
-            foreach(var rock in Rapids) Sandstone(rock,rock.w,rock.w*.94f,2.3f,true);
+            if (!PaintedPreview)
+                foreach(var rock in Rapids) Sandstone(rock,rock.w,rock.w*.94f,2.3f,true);
             BuildShore();
             BuildLanding(Launch,-4.85f,2.5f,3);
             BuildLanding(Dock,-5.65f,4,6);
