@@ -13,6 +13,11 @@ namespace PetProto
             var v = new List<Vector3>();
             var c = new List<Color>();
             var tr = new List<int>();
+            // 剖面的切口（靠鏡頭那一側的岩壁斷面）另外放一個物件 TunnelCut：只有側面剖視時要看到，
+            // 從洞口外面看它會變成一片黑板插在洞口中間（使用者 2026-12-17），高原那頭平常把它關掉。
+            var vCut = new List<Vector3>();
+            var cCut = new List<Color>();
+            var trCut = new List<int>();
             var rng = new System.Random(31);
             foreach (var s in segs)
             {
@@ -104,12 +109,15 @@ namespace PetProto
                     {
                         for(int k=0;k<strata.Length;k++)
                         {
-                            int n=v.Count;
-                            v.Add(prev[k]);v.Add(prev[k+1]);v.Add(ring[k+1]);v.Add(ring[k]);
+                            // ring[0..5]、ring[15..20] 是切口那一側的點（地板下、天花板上的斷面）
+                            bool cut = k <= 4 || k >= 15;
+                            var lv = cut ? vCut : v; var lc = cut ? cCut : c; var lt = cut ? trCut : tr;
+                            int n=lv.Count;
+                            lv.Add(prev[k]);lv.Add(prev[k+1]);lv.Add(ring[k+1]);lv.Add(ring[k]);
                             var col=strata[k]*Mathf.Lerp(.93f,1.06f,(float)rng.NextDouble());
                             col.a=1;
-                            for(int m=0;m<4;m++)c.Add(col);
-                            tr.AddRange(new[]{n,n+1,n+2,n,n+2,n+3});
+                            for(int m=0;m<4;m++)lc.Add(col);
+                            lt.AddRange(new[]{n,n+1,n+2,n,n+2,n+3});
                         }
                     }
                     prev=ring;
@@ -153,9 +161,19 @@ namespace PetProto
                     }
                 }
             }
+            // 工坊那頭的管道從 neck（DuctX0）開始微微往下斜（使用者 2026-12-17：鑽出山洞的過場是順著斜坡滾下去）。
+            // 只改外觀：碰撞照舊是平的，三顆球照著 PetGame 路線的高度擺。高原那頭維持平的（三顆從洞口摔出來）。
+            if (!segs[0].CapA)
+                foreach (var list in new[] { v, vCut })
+                    for (int i = 0; i < list.Count; i++)
+                    {
+                        float along = Vector3.Dot(list[i] - neck, axis);
+                        if (along > 0f) list[i] -= Vector3.up * (along * PetRuins.DuctSlope);
+                    }
             var mat=PetCozy.NewMaterial("TunnelRock");
             if(mat!=null)mat.SetFloat("_RimStrength",0);
             PetGlade.MeshObject(root,"Tunnel",v,c,tr,mat);
+            PetGlade.MeshObject(root,"TunnelCut",vCut,cCut,trCut,mat);
         }
     }
 }

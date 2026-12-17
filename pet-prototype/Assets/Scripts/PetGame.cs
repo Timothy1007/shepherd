@@ -16,6 +16,10 @@ namespace PetProto
         public const float FirstWaveDelay = 4f, BreakTime = 5f;
         public const float PickupReach = 1.6f, ReviveReach = 2.2f;
         public const float SmallCrateHeal = 40f, BigCratePetHp = 20f;
+        // 噬光獸一階造型試做「蒲公英幼崽」（tools/blender/dandelion_dragon）。false＝換回舊毛球。
+        public static bool UseDandelionPup = true;
+        // 蒲公英幼崽的絨球比舊毛球窄（0.58 m 對 0.85 m），放大到看起來差不多大。
+        private const float DandelionPupScale = 1.35f;
 
         private static readonly EnemyKind[][] WavePlan =
         {
@@ -165,8 +169,21 @@ namespace PetProto
             var body = new GameObject("Body").transform;
             body.SetParent(cgo.transform, false);
             // 自己做的毛球（Blender）。Body 的縮放＝直徑 0.64，模型原本寬約 0.85 m，再放大 1.35 倍才配得上主角。
-            var mofu = PetCozy.Spawn("CozyMofu", body, cgo.transform.position, 1.35f / (PetCompanion.BodyRadius * 2f), 0f, true);
-            if (mofu != null) { mofu.localPosition = new Vector3(0f, -0.05f, 0f); mofu.localRotation = Quaternion.identity; }
+            float mofuScale = 1.35f / (PetCompanion.BodyRadius * 2f);
+            Transform mofu = null;
+            if (UseDandelionPup)
+            {
+                mofu = PetCozy.Spawn("CozyDandelionPup", body, cgo.transform.position, mofuScale * DandelionPupScale, 0f, true);
+                // 沿用舊名字，工坊、隧道、赤土高原裡找 "CozyMofu" 調大小和動作的程式都不用改。
+                if (mofu != null) mofu.name = "CozyMofu";
+            }
+            bool isDandelionPup = mofu != null;
+            if (mofu == null) mofu = PetCozy.Spawn("CozyMofu", body, cgo.transform.position, mofuScale, 0f, true);
+            if (mofu != null)
+            {
+                mofu.localPosition = new Vector3(0f, -0.05f, 0f); mofu.localRotation = Quaternion.identity;
+                if (isDandelionPup) PetDandelionPupMotion.Attach(mofu);
+            }
             else
             {
                 PetRoom.Part(body, PrimitiveType.Sphere, Vector3.zero, Vector3.one, bodyMat);
@@ -253,9 +270,10 @@ namespace PetProto
         {
             if (!Application.isPlaying) return;
             // 滑鼠右鍵：點怪＝毛球去咬；點壓力板＝毛球去站；點空地＝取消。左鍵在 Step 裡（攻擊／丟）。
-            if (!VistaPlaying && Input.GetMouseButtonDown(1) && !Player.Dead && !Won) ClickScreen(Input.mousePosition);
+            if (!VistaPlaying && !Tumbling && !RollingOut && Input.GetMouseButtonDown(1) && !Player.Dead && !Won) ClickScreen(Input.mousePosition);
             // 開發用（使用者 2026-12-12）：工坊裡按 F5 直接走出去到赤土高原，不用玩完序章
-            if (IsRuins && Input.GetKeyDown(KeyCode.F5)) { GoOutside(); return; }
+            // 2026-12-17：直接接高原那頭的過場（三顆從洞口摔出來），測過場不用每次滾一遍
+            if (IsRuins && Input.GetKeyDown(KeyCode.F5)) { Stage = RuinStage.Leaving; GoOutside(); return; }
             // 赤土高原再按 F5：整區測距灰盒（使用者 2026-12-12）
             if (IsRedEarth && Input.GetKeyDown(KeyCode.F5)) { GoGreybox(); return; }
             if (Input.GetKeyDown(KeyCode.R))
@@ -326,6 +344,7 @@ namespace PetProto
                 else vistaTime+=dt;
                 input=default;
             }
+            if (RollingOut || Tumbling) input = default;   // 鑽出山洞的過場：整段不能操控
             Rig.ApplyInput(input.Look, input.Zoom);
             bool control = !Player.Dead && !Won;
             var keys = TunnelInput(input.Move);   // 洞內沿通道前進
@@ -412,6 +431,7 @@ namespace PetProto
             // 虛化遮罩全部拿掉（使用者 2026-12-11：不要讓物件消失，樹也一樣）。
             PetMap.SeeThrough(null, Vector3.zero);
             if (!IsRuins) Trio?.Step(dt);
+            if (Tumbling) { SpinTumble(); TumbleCamera(); return; }   // 洞口外的鏡頭
             if(VistaPlaying) { VistaCamera(); return; }
             StepTunnel(dt);
             if (IsRuins && Stage == RuinStage.Leaving && Application.isPlaying) { GoOutside(); return; }

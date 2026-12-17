@@ -46,6 +46,7 @@ namespace PetProto
         void FinishVista()
         {
             VistaPlaying=false;
+            vistaFromTumble=false;
             Rig.Camera.fieldOfView=22;
             Rig.Camera.nearClipPlane=1;
             Fade=0;
@@ -77,13 +78,24 @@ namespace PetProto
             var start=opening+new Vector3(1.7f,1.45f,8.1f-opening.z);
             var end=Lookout+new Vector3(-1.5f,PetRedEarth.MouthFloor+(VistaPreview?3.8f:4.85f),.48f);
             var shot=Vector3.Lerp(opening,start,clear)+(end-start)*push;
+            float fromNear=-1f;
+            if(vistaFromTumble)
+            {
+                // 從工坊鑽出來（使用者 2026-12-17）：不從洞的橫切面開始，從洞口外的鏡頭慢慢轉到原本的路線上
+                rot=Quaternion.Slerp(vistaFromRot,Quaternion.Euler(8f+4f*push,106f,0),clear);
+                shot=Vector3.Lerp(vistaFromPos,start,clear)+(end-start)*push;
+                fov=Mathf.Lerp(vistaFromFov,fov,clear);
+                fromNear=.3f;
+            }
             var rotation=Quaternion.Slerp(rot,playRot,back);
             var focus=Vector3.Lerp(shot+rot*Vector3.forward*5,playPos+playRot*Vector3.forward*Rig.Distance,back);
             var pos=focus-rotation*Vector3.forward*Mathf.Lerp(5,Rig.Distance,back);
             cam.transform.SetPositionAndRotation(pos,rotation);
             // Clear the western rock spur before bringing the near plane back through it.
             float lip=Mathf.Lerp(SideNear,3.6f,Ease(.12f,.76f));
-            cam.nearClipPlane=Mathf.Lerp(Mathf.Lerp(lip,.16f,Ease(1.68f,2.95f)),1,back);
+            cam.nearClipPlane=fromNear>0f
+                ? Mathf.Lerp(Mathf.Lerp(fromNear,.16f,clear),1,back)
+                : Mathf.Lerp(Mathf.Lerp(lip,.16f,Ease(1.68f,2.95f)),1,back);
             cam.fieldOfView=Mathf.Lerp(fov,22,back);
             if(vistaTime>=VistaDuration) FinishVista();
         }
@@ -131,28 +143,12 @@ namespace PetProto
             // 從管道裡開始（接著工坊那頭爬過來的動作）：面向南邊的洞口
             SetupTunnel(PetRedEarth.TunnelPath, -1f, -5f, PetRedEarth.TunnelDuctEnd, PetRedEarth.TunnelMouthS, -1f);
             tunW = 1f; crawlK = 1f; mofuTunK = 1f;
+            // 從工坊鑽過來（使用者 2026-12-17）：不在隧道裡接著走，改成三顆從洞口摔出來（PetGame.CaveTumble.cs）
             bool crossing = Workshop != null && Workshop.Stage == RuinStage.Leaving;
-            float overshoot = crossing ? Workshop.TunnelS - Workshop.tunCut : 0f;
-            float speed = crossing ? Workshop.Player.Velocity.x : 0f;
-            Player.Teleport(PetRedEarth.StartPos + Vector3.back * overshoot + Vector3.up * .05f, 180f, Vector3.back * speed);
-            if (crossing)
-            {
-                Player.SpeedScale = RuinSpeed;
-                enteringKeys = Workshop.enteringKeys;
-            }
+            Player.Teleport(PetRedEarth.StartPos + Vector3.up * .05f, 180f);
             // 毛球：跟工坊裡吃飽後差不多大
             var mofu = Pet.Body.Find("CozyMofu");
-            if (mofu != null)
-            {
-                mofu.localScale *= .45f;
-                if (crossing)
-                {
-                    tunnelCompanion = mofu;
-                    outsideSize = mofu.localScale;
-                    mofu.localScale = Workshop.mofuT != null ? Workshop.mofuT.localScale : outsideSize;
-                    insideSize = mofu.localScale;
-                }
-            }
+            if (mofu != null) mofu.localScale *= .45f;
             Pet.PopTo(PetRedEarth.StartPos + new Vector3(0f, 0.4f, 1.6f));
             var mb = transform.Find("Map/MouthBlock");
             if (mb != null) mouthBlock = mb.GetComponent<Collider>();
@@ -177,11 +173,12 @@ namespace PetProto
             if (map != null)
                 foreach (var r in map.GetComponentsInChildren<Renderer>(true))
                     if (r.name == "ShelterRoof") shelterRoof = r;
+            SetupMouthDark();
+            if (crossing) StartTumble();
             Rig.Snap(); Rig.Follow(0f);
-            if (crossing) Trio?.Step(0f);
+            if (crossing) { Trio?.Step(0f); TumbleCamera(); StepNight(0f, 0f); }
             StepTunnel(0f);
-            Fade = crossing ? 0f : 1f;
-            if (crossing) StepNight(0f, 1f);
+            Fade = 1f;
             if (revealShown) { muralCamW=1f; StepMuralCam(0f); }
             if (!revealShown && !crossing) Banner("按 D 沿著洞穴往右走。", 3f);
         }
@@ -206,6 +203,8 @@ namespace PetProto
                 if (cave <= 0f) tunnelCompanion = null;
             }
             StepNight(dt, cave); StepFireAnim(dt, input);   // 出洞後慢慢天黑（含洞裡的暗）
+            StepMouthDark();
+            if (Tumbling) { StepTumble(dt); return; }
             if(VistaPlaying) return;
             if (!revealShown && tunW < 0.6f && TunnelS < 0f)
             {

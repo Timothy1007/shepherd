@@ -23,7 +23,18 @@ namespace PetProto
             if (pops.Count > 40) pops.RemoveAt(0);
         }
 
-        /// <summary>聲音（不是誰在說話）：不畫泡泡，只有一個會微微發抖的符號，例如地板下的「～～」、風箱的「呼~」。</summary>
+        // 工坊裡毛球的「話」和陶土碰到水的反應都用顏文字（使用者 2026-12-17：要可愛）。毛球的還是畫在泡泡裡。
+        private const string MofuWhimper = "(´；ω；`)";   // 地板下傳上來的嗚咽聲（還看不到是誰）
+        private const string MofuShy = "(´・ω・`)？";      // 剛被哄出來，怯怯的
+        private const string MofuScared = "(>_<)";          // 跟著走的路上被嚇到
+        private const string MofuRelieved = "(≧▽≦)♪";      // 踏進月光，安心了
+        private const string MofuWonder = "(・ω・)？";      // 東聞西聞：箱子上
+        private const string MofuHappy = "(*´▽`*)♪";       // 聞到麵包
+        private const string MofuPuzzled = "(・_・;)？";    // 麵包已經被拿走了
+        private const string MofuLove = "(*´ω`*)♥";        // 吃到麵包
+        private const string ClayWet = "(°ロ°;)";          // 陶土碰到水，嚇得縮回岸上
+
+        /// <summary>聲音（不是誰在說話）：不畫泡泡，只有一個會微微發抖的符號，例如地板下的嗚咽、風箱的「呼~」。</summary>
         public void Noise(string text, Vector3 world)
         {
             pops.Add(new Pop { Text = text, Pos = world, Color = Color.white, Size = 1f, Noise = true });

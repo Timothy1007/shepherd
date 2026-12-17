@@ -86,7 +86,7 @@ namespace PetProto
         /// <summary>每一幀最後呼叫（三顆球、毛球、鏡頭都在別的東西更新完之後蓋掉）。</summary>
         private void StepTunnel(float dt)
         {
-            if (tunPath == null) return;
+            if (tunPath == null || Tumbling) return;
             var pp = Player.transform.position;
             float s = PathS(pp, out float lat, out float floorY);
             bool onPath = lat < 1.6f && Mathf.Abs(pp.y - floorY) < 1.5f;
@@ -106,7 +106,8 @@ namespace PetProto
             float want = onPath && s > tunEnter && (!IsRedEarth || !revealShown) ? 1f : 0f;
             tunW = Mathf.MoveTowards(tunW,want,dt/1.28f);
             // 管道：拆成一排滾過去
-            bool crawl = want>0 && onPath && s > tunDuct0 - 0.3f && s < tunDuct1 + 0.3f;
+            // 鑽出山洞的過場（使用者 2026-12-17）：一進洞就開始滾
+            bool crawl = want>0 && onPath && (RollingOut || s > tunDuct0 - 0.3f && s < tunDuct1 + 0.3f);
             crawlK = Mathf.MoveTowards(crawlK, crawl ? 1f : 0f, dt / CrawlBlend);
             mofuTunK = Mathf.MoveTowards(mofuTunK, want>0 && onPath && s > tunEnter && s < tunExit - 0.2f ? 1f : 0f, dt / 0.6f);
             float lineLen = 0f;
@@ -123,7 +124,7 @@ namespace PetProto
                     if (crawlK <= 0.001f) continue;
                     float si = s - back;
                     var p = PathAt(si, out var dir);
-                    p.y = floorY + Trio.BallHalf(i) + 0.01f;
+                    p.y += Trio.BallHalf(i) + 0.01f;   // 路線本身的高度（管道往下斜時，後面那顆比較高）
                     float roll = si - (IsRuins ? tunCut : PetRedEarth.TunnelStartS);
                     var rot = Quaternion.AngleAxis(roll / r * Mathf.Rad2Deg, Vector3.Cross(Vector3.up, dir)) * Quaternion.LookRotation(dir);
                     var T = Trio.BallTransform(i);
@@ -140,7 +141,7 @@ namespace PetProto
                 float bottom = PetBottom();
                 float lift = Pet.transform.position.y - bottom;
                 mp -= Vector3.Cross(Vector3.up,tunnelForward)*.06f;
-                mp.y = floorY + 0.06f + lift + (crawlK > 0.5f ? 0f : 0.25f);
+                mp.y += 0.06f + lift + (crawlK > 0.5f ? 0f : 0.25f);   // PathAt 已經是那一點的地板高度
                 Pet.transform.position = Vector3.Lerp(Pet.transform.position, mp, Mathf.SmoothStep(0f, 1f, mofuTunK));
             }
             if (tunW > 0.001f) { TunnelCamera(s, floorY); tunCamDirty = true; }

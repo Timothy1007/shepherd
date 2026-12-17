@@ -60,6 +60,8 @@ namespace PetProto
         public static readonly Vector3 ExitPos = new Vector3(5.6f, 0f, 0.6f);
         /// <summary>山洞通道（東牆缺口外）：走路的那段、矮管道開始、盡頭；爬到 CutX 時切到高原。</summary>
         public const float TunnelX0 = 5.0f, DuctX0 = 9.0f, CutX = 14f, TunnelX1 = 18.5f;
+        /// <summary>管道往下斜的坡度（約 9°）：「微微斜」，滾到切換點時低了約 0.8 m，看得出在往下滾但鏡頭不會晃。</summary>
+        public const float DuctSlope = 0.16f;
         public const float DarkStart = 2.4f, DarkSmall = 5.5f, DarkLit = 9.5f;
         public const float CrateSize = 0.42f;
         public static readonly Vector3 BundleSize = new Vector3(0.62f, 0.28f, 0.32f);

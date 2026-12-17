@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using UnityEngine;
 
 namespace PetProto
@@ -143,7 +143,10 @@ namespace PetProto
             lastPos = Player.transform.position;
             // 山洞通道：進入缺口後轉入側面剖視
             float x0 = 4.6f; var zc = PetRuins.ExitPos.z;
-            SetupTunnel(new[] { new Vector3(x0, 0f, zc), new Vector3(PetRuins.TunnelX1, 0f, zc) }, PetRuins.ExitPos.x - 0.2f - x0, PetRuins.DuctX0 - x0, PetRuins.TunnelX1 - x0, float.MaxValue, PetRuins.CutX - x0);
+            // 管道從 DuctX0 開始微微往下斜（使用者 2026-12-17）：三顆球照著這條路線的高度滾下去
+            float ductDrop = (PetRuins.TunnelX1 - PetRuins.DuctX0) * PetRuins.DuctSlope;
+            SetupTunnel(new[] { new Vector3(x0, 0f, zc), new Vector3(PetRuins.DuctX0, 0f, zc), new Vector3(PetRuins.TunnelX1, -ductDrop, zc) },
+                PetRuins.ExitPos.x - 0.2f - x0, PetRuins.DuctX0 - x0, PetRuins.TunnelX1 - x0, float.MaxValue, PetRuins.CutX - x0);
             TunnelCamBase(15f, 1f);
             Fade = 1f;
             Banner("……好暗。這裡是……哪裡？", 7f);
@@ -195,6 +198,7 @@ namespace PetProto
 
             if (Stage == RuinStage.Leaving) return;
             if (Trio == null) return;
+            if (RollingOut) { StepRollOut(dt); return; }   // 鑽出山洞的過場（PetGame.CaveTumble.cs）
 
             // 窄縫：只有單獨一顆最小的鑽得過去。
             ruin.FlueGate.enabled = !Trio.SmallOnly;
@@ -227,7 +231,7 @@ namespace PetProto
                 {
                     whimperT = 6.5f;
                     var at = InCellar ? mofuSpot + Vector3.up * 0.7f : PetRuins.TrapPos + Vector3.up * 0.5f;
-                    Noise("～～", at);   // 看不到是誰，只聽到聲音：發抖的符號
+                    Noise(MofuWhimper, at);   // 看不到是誰，只聽到聲音：發抖的顏文字
                     if (!heardWhimper && !InCellar) { heardWhimper = true; Banner("……地板下面，好像有什麼聲音？", 5f); }
                 }
             }
@@ -346,7 +350,8 @@ namespace PetProto
             if (PetRuins.NearExit(pp) && !canLeave) promptAt = pp + Vector3.up * (Trio.Height + 0.35f);
             if (PetRuins.NearExit(pp) && !canLeave)
                 Prompt = !FireAbsorbed ? "外面太暗了。身體裡沒有火，走不出去" : !MofuFreed ? "……好像有什麼聲音。先別走" : !Fed ? "牠還餓著，等等牠" : "大家還沒到齊（Q 呼喚）";
-            if (canLeave && InTunnel && pp.x >= PetRuins.CutX) Stage = RuinStage.Leaving;   // 爬到管道中間
+            // 使用者 2026-12-17：一進洞就不能操控，直接播鑽出山洞的過場（滾到管道中間、全黑時換到高原）
+            if (canLeave && InTunnel && pp.x >= PetRuins.ExitPos.x + RollTriggerDepth) StartRollOut();
 
             StepHints();
 
@@ -584,8 +589,8 @@ namespace PetProto
         {
             mofuRoute.Clear();
             var cb = ruin.Crate.Col.bounds;
-            mofuRoute.Add(new MofuStop { P = new Vector3(cb.center.x, cb.max.y, cb.center.z), Pause = 1.3f, Say = "？" });
-            mofuRoute.Add(new MofuStop { P = new Vector3(PetRuins.BreadPos.x + 0.32f, PetRuins.BreadPos.y - 0.02f, PetRuins.BreadPos.z + 0.05f), Pause = 1.6f, Say = "♪" });
+            mofuRoute.Add(new MofuStop { P = new Vector3(cb.center.x, cb.max.y, cb.center.z), Pause = 1.3f, Say = MofuWonder });
+            mofuRoute.Add(new MofuStop { P = new Vector3(PetRuins.BreadPos.x + 0.32f, PetRuins.BreadPos.y - 0.02f, PetRuins.BreadPos.z + 0.05f), Pause = 1.6f, Say = MofuHappy });
             mofuRoute.Add(new MofuStop { P = MofuWarmSpot, Pause = 0f, Say = null });
             mofuLegFrom = PetRuins.TrapPos + Vector3.down * 0.5f;
             mofuSpot = mofuLegFrom; mofuPrevSpot = mofuSpot;
@@ -623,7 +628,7 @@ namespace PetProto
                 if (mofuLegT >= 1f)
                 {
                     mofuSpot = stop.P;
-                    if (stop.Say != null) Popup(HasBread && stop.Say == "♪" ? "……？" : stop.Say, Pet.transform.position + Vector3.up * 0.55f, new Color(1f, 0.9f, 0.7f), 1f);
+                    if (stop.Say != null) Popup(HasBread && stop.Say == MofuHappy ? MofuPuzzled : stop.Say, Pet.transform.position + Vector3.up * 0.55f, new Color(1f, 0.9f, 0.7f), 1f);
                     if (mofuLeg == mofuRoute.Count - 1) { mofuLeg = -1; mofuFace = PetPhys.Flat(PetRuins.FirePos - stop.P).normalized; mofuIdleT = 1.2f; }
                     else mofuPauseT = 0f;
                 }
@@ -1038,7 +1043,7 @@ namespace PetProto
             MofuOut = true;
             mofuSpot = new Vector3(mofuSpot.x, 0f, mofuSpot.z);
             Banner("是一隻毛球……牠在發抖。", 8f);
-            Popup("……？", Pet.transform.position + Vector3.up * 0.6f, new Color(1f, 0.92f, 0.8f), 0.9f);
+            Popup(MofuShy, Pet.transform.position + Vector3.up * 0.6f, new Color(1f, 0.92f, 0.8f), 0.9f);
         }
 
         /// <summary>每一疊都是一盞燈（越多顆照得越遠），加上活板門透下來的那塊月光。</summary>
@@ -1231,7 +1236,7 @@ namespace PetProto
             if (mofuScared)
             {
                 scaredPopT -= dt;
-                if (scaredPopT <= 0f) { scaredPopT = 5f; Popup("(>_<)", Pet.transform.position + Vector3.up * 0.7f, new Color(1f, 0.92f, 0.8f), 0.8f); }
+                if (scaredPopT <= 0f) { scaredPopT = 5f; Popup(MofuScared, Pet.transform.position + Vector3.up * 0.7f, new Color(1f, 0.92f, 0.8f), 0.8f); }
             }
             // 腳下的高度：地板、箱子、矮牆頂、磚台（翻牆時一跳一跳地上下）
             float gy = 0f;
@@ -1247,7 +1252,7 @@ namespace PetProto
             mofuMoving = false; mofuScared = false;
             Pet.Body.localScale = Vector3.one;
             Reach(RuinStage.MofuFreed);
-            Popup("♪", Pet.transform.position + Vector3.up * 0.7f, new Color(1f, 0.85f, 0.6f), 1.2f);
+            Popup(MofuRelieved, Pet.transform.position + Vector3.up * 0.7f, new Color(1f, 0.85f, 0.6f), 1.2f);
         }
 
         /// <summary>陶土碰到水會軟掉：一踩進水灘就縮回岸上。</summary>
@@ -1258,7 +1263,7 @@ namespace PetProto
             if (lastDry == Vector3.zero || !PetRuins.InCellar(lastDry)) lastDry = PetRuins.CellarArrive;
             Player.Teleport(lastDry, Player.transform.eulerAngles.y);
             Trio.Stomp();
-            Noise("嘶~", pp + Vector3.up * (Trio.Height + 0.3f));
+            Noise(ClayWet, pp + Vector3.up * (Trio.Height + 0.3f));
             if (!wetShown) { wetShown = true; Banner("陶土碰到水會軟掉……還是繞過去吧。", 5f); }
         }
         private Vector3? lookQuietAt, quietAt;
@@ -1279,7 +1284,7 @@ namespace PetProto
             ruin.Bread.gameObject.SetActive(false);
             Pet.Body.localRotation = Quaternion.identity;
             Pet.PopTo(Pet.transform.position + Vector3.up * 0.3f);
-            Popup("♥", Pet.transform.position + Vector3.up * 1.0f, new Color(1f, 0.55f, 0.6f), 1.6f);
+            Popup(MofuLove, Pet.transform.position + Vector3.up * 1.0f, new Color(1f, 0.55f, 0.6f), 1.6f);
             Reach(RuinStage.Fed);
             Banner("吃得好香……牠好像想跟著我們。", 7f);
         }
@@ -1408,6 +1413,7 @@ namespace PetProto
             }
             TunnelCamBase(15f, 1f);
             tunW = 0f; crawlK = 0f; mofuTunK = 0f;
+            rollOutT = -1f;   // 再走進洞裡會再播一次鑽出去的過場
             RenderSettings.fog = false;
             RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
             RenderSettings.ambientSkyColor = ambSky; RenderSettings.ambientEquatorColor = ambEq; RenderSettings.ambientGroundColor = ambGround;
@@ -1489,7 +1495,7 @@ namespace PetProto
             float a = Mathf.Clamp01((RuinPopLife - age) / 0.45f);
             if (a <= 0f) return;
             if (p.Noise) { DrawNoise(cam, p, a); return; }
-            bool emote = p.Text.Length <= 5;
+            bool emote = p.Text.Length <= 5 || p.Text.StartsWith("(");   // 顏文字也用圓泡泡、大字
             int old = sWorld.fontSize; var oldStyle = sWorld.fontStyle;
             sWorld.fontSize = emote ? 17 : 13; sWorld.fontStyle = emote ? FontStyle.Bold : FontStyle.Normal;
             var size = sWorld.CalcSize(new GUIContent(p.Text));

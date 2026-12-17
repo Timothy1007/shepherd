@@ -63,7 +63,9 @@ namespace PetProto
             var l = ToLocal(p);
             if (Mathf.Abs(l.x) < WallW * 0.5f + 1f && l.z > FaceL - 2.6f && l.z < -FaceL + 0.6f) return true;
             foreach (var pit in Pits) if (PetPhys.FlatDist(p, pit.P) < pit.R + 0.45f) return true;
-            return PetPhys.FlatDist(p, Hearth) < 1.1f || PetPhys.FlatDist(p, PuddleC) < PuddleR + 0.45f || PetPhys.FlatDist(p, SingerPos) < 1.2f;
+            // 只比平面距離，不用 SingerPos（它會算一次地形高度；種草時每一棵都問一次，進高原會多卡零點幾秒）。
+            var singerFlat = ToWorld(new Vector3(-4.1f, 0f, -1.12f));
+            return PetPhys.FlatDist(p, Hearth) < 1.1f || PetPhys.FlatDist(p, PuddleC) < PuddleR + 0.45f || PetPhys.FlatDist(p, singerFlat) < 1.2f;
         }
 
         public static Color MixColor(Mix m) => m switch

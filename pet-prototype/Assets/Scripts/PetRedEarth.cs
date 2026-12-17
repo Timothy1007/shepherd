@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using UnityEngine;
 
 namespace PetProto
@@ -13,7 +13,7 @@ namespace PetProto
     /// - 北邊是大裂谷的高牆、東邊是高原的斷崖邊（往下看得到遠方的低地和粉紅色的鹽湖）＝這塊地的自然邊界。
     /// 參考：察沃的紅土（肯亞）、大裂谷的斷崖、馬達加斯加的猴麵包樹、東非草原的金合歡和白蟻丘、提貝雷的彩繪泥屋。
     /// </summary>
-    public static class PetRedEarth
+    public static partial class PetRedEarth
     {
         public const float HalfW = 30f, HalfD = 24f;
         /// <summary>山洞口（使用者 2026-12-12：工坊在山裡面，出來只看到山的口，後面是一整座大山）。口朝南；山洞往北鑽進山裡。</summary>
@@ -273,7 +273,7 @@ namespace PetProto
                 PetArt.Solid(root,"OverlookLip",new Vector3(-16.55f,10.55f,7.5f),new Vector3(.22f,3,7.85f));
                 PetArt.Solid(root,"OverlookReturn",new Vector3(-19.15f,10.55f,3.91f),new Vector3(5.4f,3,.22f));
             }
-            BuildGround(root);
+            var ground = BuildGround(root);
             BuildDistance(root);
             BuildMouth(root);
             // 大山腳下擋起來（山坡不陡、會被走上去）；洞口留一個缺口。走出洞口以後洞口會擋住（要回去按 E）
@@ -365,7 +365,7 @@ namespace PetProto
             Mesh(root, "RedEarthProps", v, c, tr);
             RockModels(root);
             SpringBearer.Spawn(root);
-            if (!PetGame.PaintedPreview) BuildGrass(root, rng);
+            if (!PetGame.PaintedPreview) BuildGrass(root, ground);
             L.World = new PetWorldLayout { Plate = new Vector3(0f, -40f, 300f), Gate = new Vector3(20f, -40f, 300f), Exit = new Vector3(0f, -40f, 999f), Crates = new (Vector3, bool)[0], Hidden = true };
             L.Labels.Add(("乾河道", OnGround(new Vector3(11f, 0f, -2f))));
             Physics.SyncTransforms();
@@ -389,39 +389,33 @@ namespace PetProto
         }
 
         // ───────── 地面 ─────────
-        private static void BuildGround(Transform root)
+        private static GroundData BuildGround(Transform root)
         {
-            float x0 = -HalfW - 22f, x1 = EastEdge + 6f, z0 = -HalfD - (PetGame.PaintedPreview ? 18f : 4f),
-                z1 = HalfD + 48f, step = PetGame.PaintedPreview ? .25f : 1f / 3f;
-            int nx = Mathf.RoundToInt((x1 - x0) / step), nz = Mathf.RoundToInt((z1 - z0) / step);
-            var verts = new Vector3[(nx + 1) * (nz + 1)];
-            var cols = new Color[verts.Length];
-            var bedTags = new Vector4[verts.Length];
-            for (int j = 0; j <= nz; j++)
-                for (int i = 0; i <= nx; i++)
-                {
-                    float x = x0 + i * step, z = z0 + j * step;
-                    verts[j * (nx + 1) + i] = new Vector3(x, Height(x, z), z);
-                }
-            var tris = new int[nx * nz * 6];
-            int ti = 0;
-            for (int j = 0; j < nz; j++)
-                for (int i = 0; i < nx; i++)
-                {
-                    int a = j * (nx + 1) + i, b = a + 1, cc = a + nx + 1, d = cc + 1;
-                    // 山洞口：岩壁上挖一個洞（洞口的石頭框住邊緣）
-                    float cx = x0 + (i + 0.5f) * step, cz = z0 + (j + 0.5f) * step;
-                    float cy = (verts[a].y + verts[b].y + verts[cc].y) / 3f;
-                    if (Mathf.Abs(cx - MouthC.x) < 1.3f && cz > MouthC.z - 0.6f && cz < MouthC.z + 1.9f && cy < MouthFloor + 2.35f) { tris[ti++] = a; tris[ti++] = a; tris[ti++] = a; tris[ti++] = a; tris[ti++] = a; tris[ti++] = a; continue; }
-                    tris[ti++] = a; tris[ti++] = cc; tris[ti++] = b;
-                    tris[ti++] = b; tris[ti++] = cc; tris[ti++] = d;
-                }
+            var data = TakeGround();
             var mesh = new Mesh { name = "RedEarthGround", indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
-            mesh.vertices = verts; mesh.triangles = tris;
+            mesh.vertices = data.Verts; mesh.triangles = data.Tris;
             mesh.RecalculateNormals();
-            var normals = mesh.normals;
-            for (int k = 0; k < verts.Length; k++)
+            mesh.colors = data.Colors;
+            mesh.SetUVs(3, data.BedTags);
+            mesh.RecalculateBounds();
+            var go = new GameObject("GroundVisual");
+            go.transform.SetParent(root, false);
+            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            var mat = PetCozy.NewMaterial("RedEarthGround");
+            if (mat != null) { mat.SetFloat("_RimStrength", 0f); mat.SetFloat("_ShadeEdge", -0.35f); }
+            go.AddComponent<MeshRenderer>().sharedMaterial = mat != null ? mat : PetRoom.Mat("Ground", Earth1);
+            var col2 = new GameObject("Ground");
+            col2.transform.SetParent(root, false);
+            col2.AddComponent<MeshCollider>().sharedMesh = mesh;
+            PetArt.Solid(root, "SafetyFloor", new Vector3(0f, -14f, 0f), new Vector3(200f, 0.5f, 200f));
+            return data;
+        }
+
+        /// <summary>地面每一點的顏色、乾河道標記（純數學，背景執行緒也能算）。</summary>
+        private static void GroundColor(GroundData data, int k, Vector3 normal)
+        {
             {
+                var verts = data.Verts; var bedTags = data.BedTags; var cols = data.Colors;
                 var p = verts[k];
                 float big = Mathf.PerlinNoise(p.x * 0.06f + 3f, p.z * 0.06f + 3f);
                 float fine = Mathf.PerlinNoise(p.x * 0.9f, p.z * 0.9f);
@@ -451,7 +445,7 @@ namespace PetProto
                 float crack = 1f - 0.12f * Smooth(0.03f, 0f, Mathf.Abs(Mathf.PerlinNoise(p.x * 1.6f, p.z * 1.6f) - 0.5f));
                 col = Color.Lerp(col, Color.Lerp(Bed1, Bed2, fine) * crack, bed);
                 // 斷崖：一層一層的紅色岩層
-                float cliff = Smooth(0.82f, 0.55f, normals[k].y);
+                float cliff = Smooth(0.82f, 0.55f, normal.y);
                 float band = Mathf.Repeat(p.y * 1.7f + fine * 0.35f + big * 0.6f, 1f);
                 var rock = band < 0.3f ? Strata1 : band < 0.55f ? Strata2 : band < 0.62f ? StrataPale : band < 0.85f ? Strata3 : Strata2;
                 rock = Color.Lerp(rock, rock * 0.85f, fine);
@@ -459,23 +453,10 @@ namespace PetProto
                 // 大山：越高越是裸露的深色岩石
                 col = Color.Lerp(col, Color.Lerp(Hex(0x7E3E2A), Hex(0x96503A), fine), Smooth(MesaTop + 2.5f, MesaTop + 9f, p.y) * 0.8f);
                 // 斷崖頂邊緣一點亮色（夕陽照到的邊）
-                col = Color.Lerp(col, EarthLit, Smooth(0.86f, 0.95f, normals[k].y) * Smooth(0.2f, 1.5f, Slope(p)) * 0.25f);
+                col = Color.Lerp(col, EarthLit, Smooth(0.86f, 0.95f, normal.y) * Smooth(0.2f, 1.5f, data.Slope(p)) * 0.25f);
                 col.a = 1f;
                 cols[k] = col;
             }
-            mesh.colors = cols;
-            mesh.SetUVs(3, bedTags);
-            mesh.RecalculateBounds();
-            var go = new GameObject("GroundVisual");
-            go.transform.SetParent(root, false);
-            go.AddComponent<MeshFilter>().sharedMesh = mesh;
-            var mat = PetCozy.NewMaterial("RedEarthGround");
-            if (mat != null) { mat.SetFloat("_RimStrength", 0f); mat.SetFloat("_ShadeEdge", -0.35f); }
-            go.AddComponent<MeshRenderer>().sharedMaterial = mat != null ? mat : PetRoom.Mat("Ground", Earth1);
-            var col2 = new GameObject("Ground");
-            col2.transform.SetParent(root, false);
-            col2.AddComponent<MeshCollider>().sharedMesh = mesh;
-            PetArt.Solid(root, "SafetyFloor", new Vector3(0f, -14f, 0f), new Vector3(200f, 0.5f, 200f));
         }
 
         /// <summary>斷崖外面：遠方的低地（帶霧）、粉紅色的鹽湖、更遠的平頂山。</summary>
@@ -530,31 +511,7 @@ namespace PetProto
                 var p = o + new Vector3(Mathf.Lerp(-1.8f, 1.8f, k / 5f), 4.2f + (float)rng.NextDouble() * 1.4f, 1.1f + (float)rng.NextDouble() * 0.5f);
                 Ellipsoid(v, c, tr, p, new Vector3(1.1f, 0.9f, 1.0f) * (1f + (float)rng.NextDouble() * 0.3f), Color.Lerp(r1, r2, (float)rng.NextDouble()), 5, 8, r3);
             }
-            // 門框：兩根木柱＋一根橫樑（像礦坑的入口），樑上掛一串小陶片當風鈴
-            var wood = Hex(0x5A3E2A); var wood2 = Hex(0x6E4C32);
-            foreach (float sd in new[] { -0.82f, 0.82f })
-                PetGlade.AddBox(v, c, tr, o + new Vector3(sd, 1.05f, 0.25f), new Vector3(0.2f, 2.1f, 0.2f), Quaternion.Euler(0f, 0f, sd * 2f), wood);
-            PetGlade.AddBox(v, c, tr, o + new Vector3(0f, 2.15f, 0.25f), new Vector3(2.0f, 0.22f, 0.26f), Quaternion.identity, wood2);
-            for (int k = 0; k < 5; k++)
-            {
-                var p = o + new Vector3(-0.4f + k * 0.2f, 1.85f - (k % 2) * 0.08f, 0.14f);
-                PetGlade.AddBox(v, c, tr, p + Vector3.up * 0.13f, new Vector3(0.01f, 0.22f, 0.01f), Quaternion.identity, Hex(0x3A2A20));
-                Cyl(v, c, tr, p - Vector3.up * 0.05f, 0.05f, 0.09f, Hex(0xC27A4E), 6, 0.035f);
-            }
-            // 門口：晾著的陶罐、一小堆柴（看得出是陶匠住的地方）
-            foreach (var (x, z, s) in new[] { (-1.25f, -0.55f, 0.9f), (-1.0f, -1.05f, 0.65f), (1.35f, -0.7f, 1.05f), (1.1f, -0.25f, 0.6f) })
-            {
-                if (PetGame.VistaPreview) continue;
-                var p = new Vector3(o.x + x, BaseHeight(o.x + x, o.z + z), o.z + z);
-                Cyl(v, c, tr, p, 0.18f * s, 0.12f * s, Hex(0xA9583A), 9, 0.3f * s);
-                Cyl(v, c, tr, p + Vector3.up * 0.12f * s, 0.3f * s, 0.28f * s, Hex(0xB86440), 9, 0.16f * s);
-                Cyl(v, c, tr, p + Vector3.up * 0.4f * s, 0.16f * s, 0.1f * s, Hex(0xA9583A), 9, 0.2f * s);
-            }
-            for (int k = 0; k < 6; k++)
-            {
-                var p = new Vector3(o.x + 1.95f, BaseHeight(o.x + 1.95f, o.z - 0.4f) + 0.08f + (k / 3) * 0.14f, o.z - 0.75f + (k % 3) * 0.16f);
-                PetGlade.AddBox(v, c, tr, p, new Vector3(0.7f, 0.12f, 0.12f), Quaternion.Euler(0f, 5f * k, 0f), Color.Lerp(wood, wood2, (float)rng.NextDouble()));
-            }
+            // 使用者 2026-12-17：洞口要乾淨。原本的木門框、風鈴、陶罐、柴堆都拿掉，只留石頭圍出來的洞口。
             for (int i = 0; i < c.Count; i++) { var k = c[i]; k.a = 1f; c[i] = k; }
             var go = PetGlade.MeshObject(root, "CaveMouth", v, c, tr, propMat);
             go.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
@@ -744,10 +701,28 @@ namespace PetProto
         }
 
         // ───────── 草 ─────────
-        private static void BuildGrass(Transform root, System.Random rng)
+        private static readonly Color GrassBase = Hex(0x8C6A2E), GrassTip = Hex(0xD8B25A);
+
+        private static void BuildGrass(Transform root, GroundData data)
         {
-            var verts = new List<Vector3>(); var uvs = new List<Vector2>(); var cols = new List<Color>(); var tris = new List<int>();
-            var gBase = Hex(0x8C6A2E); var tip1 = Hex(0xD8B25A); var tip2 = Hex(0xE8CC80); var tip3 = Hex(0xB9A04A);
+            var mesh = new Mesh { name = "RedEarthGrass", indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
+            mesh.SetVertices(data.GrassVerts); mesh.SetUVs(0, data.GrassUvs); mesh.SetColors(data.GrassColors); mesh.SetTriangles(data.GrassTris, 0);
+            mesh.RecalculateNormals(); mesh.RecalculateBounds();
+            var go = new GameObject("Grass");
+            go.transform.SetParent(root, false);
+            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            var r2 = go.AddComponent<MeshRenderer>();
+            var sh = Shader.Find("PetProto/CozyGrass");
+            r2.sharedMaterial = sh != null ? new Material(sh) { name = "RedEarthGrass" } : PetArt.GrassMat(GrassBase, GrassTip);
+            r2.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        }
+
+        /// <summary>草叢的三角形（純數學，背景執行緒也能算）。用自己的亂數，不跟其他擺設共用，才能提早算。</summary>
+        private static void ComputeGrass(GroundData data)
+        {
+            var rng = new System.Random(GrassSeed);
+            var verts = data.GrassVerts; var uvs = data.GrassUvs; var cols = data.GrassColors; var tris = data.GrassTris;
+            var gBase = GrassBase; var tip1 = GrassTip; var tip2 = Hex(0xE8CC80); var tip3 = Hex(0xB9A04A);
             int tufts = 0;
             for (int tries = 0; tries < 80000 && tufts < 12000; tries++)
             {
@@ -755,9 +730,9 @@ namespace PetProto
                 if (!Inside(p, 0.5f, true) || PetMural.Busy(p)) continue;   // 壁畫谷裡也長草（壁畫前、坑邊除外）
                 float clump = Mathf.PerlinNoise(p.x * 0.11f + 40f, p.z * 0.11f + 40f);
                 if (clump < 0.45f + (float)rng.NextDouble() * 0.12f) continue;
-                if (TrailDist(p) < 1.1f || RiverDist(p) < 2.6f || Slope(p) > 0.5f) continue;
+                if (TrailDist(p) < 1.1f || RiverDist(p) < 2.6f || data.Slope(p) > 0.5f) continue;
                 if (PetPhys.FlatDist(p, MouthC) < 3.5f || PetPhys.FlatDist(p, VillageC) < VillageR - 0.5f) continue;
-                p.y = Height(p);
+                p.y = data.HeightAt(p.x, p.z);   // 地面網格本身就是這些格點連成的三角形，內插的高度反而更貼地
                 tufts++;
                 int blades = 8 + rng.Next(6);
                 for (int b = 0; b < blades; b++)
@@ -776,16 +751,6 @@ namespace PetProto
                     tris.Add(i0); tris.Add(i0 + 2); tris.Add(i0 + 1);
                 }
             }
-            var mesh = new Mesh { name = "RedEarthGrass", indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
-            mesh.SetVertices(verts); mesh.SetUVs(0, uvs); mesh.SetColors(cols); mesh.SetTriangles(tris, 0);
-            mesh.RecalculateNormals(); mesh.RecalculateBounds();
-            var go = new GameObject("Grass");
-            go.transform.SetParent(root, false);
-            go.AddComponent<MeshFilter>().sharedMesh = mesh;
-            var r2 = go.AddComponent<MeshRenderer>();
-            var sh = Shader.Find("PetProto/CozyGrass");
-            r2.sharedMaterial = sh != null ? new Material(sh) { name = "RedEarthGrass" } : PetArt.GrassMat(gBase, tip1);
-            r2.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         }
 
         // ───────── 小工具：圓柱、橢圓球、樹枝 ─────────
