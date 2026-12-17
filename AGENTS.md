@@ -41,7 +41,8 @@
 
 **大家共用的檔案**：要改的話，改小、在 commit 訊息寫清楚「動了共用的什麼、為什麼」，對方 pull 後會看到。
 
-- `PetRedEarth.cs` 的地形高度、全域常數、`Build` 的呼叫順序
+- `PetRedEarth.cs`（地形高度、全域常數、`Build` 的呼叫順序）、`PetRedEarth.Ground.cs`、`PetRedEarth.Prepare.cs`、`PetRedEarth.Flora.cs`
+- `PaintedWorld.cs`（`Dress`、`BuildWorld`、地面重新上色、共用的 `ClearSite`…）、`PaintedWorld.Highland.cs`、`PaintedWorld.Horizon.cs`、`PaintedWorld.Region.cs`
 - `PetRiver.Carve`（河道挖地形，GPT 為主）
 - `PlateauStudy.cs` 的共用工具（`Form`、`Flush`、`Paint`…）
 - `PlateauGouache.shader`、`CozyToon.shader`、`PetGame.cs`、`PetTrio.cs`
@@ -51,22 +52,19 @@
 
 - **GPT**：`PetRiver.cs`、`PetGame.River.cs`、`RiverFlow.cs`、`RiverLeap.cs`、`RiverWorks.cs`，以及拆出來的 `PaintedWorld.River.cs`
 - **Claude**：`PetRuins*.cs`、`PetGame.Ruins.cs`、`PetTunnel.cs`、`PetGame.Tunnel.cs`、`PetGame.CaveTumble.cs`、`PetMural.cs`，
-  以及拆出來的 `PetRedEarth.Mouth.cs`、`PetRedEarth.Village.cs`、`PaintedWorld.Lookout.cs`
+  `PetRedEarth.Mouth.cs`、`PetRedEarth.Village.cs`、`PetRedEarth.MuralValley.cs`、`PaintedWorld.Lookout.cs`
 - 新區域開工時，開新的 partial 檔（例如 `PetRedEarth.Savanna.cs`、`PaintedWorld.Savanna.cs`），寫進上面的清單。
 
-### 2.3 拆檔案（Claude 做，一次做完）
+### 2.3 拆檔案（2026-12-17 已完成）
 
-`PetRedEarth.cs`（約 830 行）和 `PaintedWorld.cs`（約 770 行）把整張高原塞在一起，兩個人各改各的區域還是會撞到。先照區域拆成 partial class：
+`PetRedEarth.cs` 和 `PaintedWorld.cs` 已照區域拆成 partial class。只搬程式、沒改邏輯，截圖對照畫面不變，測試全過。
 
 | 原檔 | 拆成 |
 |---|---|
-| `PetRedEarth.cs` | 本檔留地形高度、常數、`Build`；`.Ground.cs`（地面、草）；`.Mouth.cs`（洞口、大山腳）；`.Village.cs`（聚落）；`.Flora.cs`（樹、石頭、小工具） |
-| `PaintedWorld.cs` | 本檔留 `Dress`、`BuildWorld`、地面重新上色；`.Highland.cs`（通用的草、石、樹）；`.Lookout.cs`（觀景台、洞口）；`.River.cs`（`DressStream`、`RiverBanks`、渡口輪廓）；`.Region.cs`（整區測距圖） |
+| `PetRedEarth.cs` | 本檔留地形高度、常數、`Build`；`.Ground.cs`（地面、遠景、草）；`.Flora.cs`（岩壁模型擺放、樹、石頭、小工具）；`.Mouth.cs`（洞口）；`.Village.cs`（聚落）；`.MuralValley.cs`（壁畫谷的小東西） |
+| `PaintedWorld.cs` | 本檔留 `Dress`、`BuildWorld`、地面重新上色、共用工具；`.Highland.cs`（通用的草、石、樹）；`.Horizon.cs`（鹽湖盆地、遠方崖壁）；`.Lookout.cs`（觀景台、洞口）；`.River.cs`（渡口輪廓、`DressStream`、`RiverBanks`）；`.Region.cs`（整區測距圖） |
 
-順序：
-1. GPT 把手上的改動推上去，告訴使用者。
-2. Claude pull，只搬程式、不改邏輯，截圖對照畫面不變、測試通過後推上去。這段時間 GPT 不要改這兩個檔案。
-3. GPT pull 後再繼續。之後各改各的 partial 檔。
+GPT pull 之後再繼續，之後各改各的 partial 檔。共用檔裡的一大段如果明顯屬於某一區，拆到那一區的檔案再改。
 
 ## 3. 設計規則（使用者定的）
 
