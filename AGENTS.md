@@ -1,7 +1,7 @@
 # 協作共識（給所有在這個 repo 工作的 AI 和人）
 
 這個 repo 由兩個 AI（Claude、GPT）輪流協助同一位使用者開發。這份檔案是雙方都要遵守的規則。
-使用者在對話裡的指示永遠優先於這份檔案；改了共識就更新這裡。最後更新：2026-12-17（加入赤土高原的區域分工）。
+使用者在對話裡的指示永遠優先於這份檔案；改了共識就更新這裡。最後更新：2026-12-17（美術改由 GPT 負責，Claude 做玩法和邏輯）。
 
 ## 1. 現在在做什麼
 
@@ -34,6 +34,11 @@
 | 09 紅河谷、10 緋鹽湖 | 暫定 **GPT**（都是水域），開工前再跟使用者確認 |
 
 - **區域交界**（例如河岸的草、村子靠棧橋那一側）：歸「玩法在那裡發生」的人。不確定就寫進「待處理」問對方，不要直接改。
+- **美術改由 GPT 負責（使用者 2026-12-17）**：上表的分區現在只管**玩法和邏輯**。所有區域（包括 Claude 的 01/02/04/05）看得到的東西都歸 GPT，
+  包括岩壁、岩石、植物、房子的 Blender 模型、擺放、配色和手繪裝飾。
+  - Claude 負責：玩法、角色操作、相機、互動和狀態、地形高度和碰撞（坡道、平台、能不能走或跳）、給美術用的擺放資料和匯出工具、測試。
+  - Claude 先用灰盒把玩法做到能玩，碰撞和互動放在固定的物件上，外觀留成可替換的子物件，GPT 再把它做好看。
+  - **01/02 的底稿**：Claude 做的分層岩壁、岩堆、崖邊暮星花和藤蔓已經 commit，GPT 可以直接改或重做。說明在下面「01/02 美術底稿」。
 - **地圖改成建模的原則**：地形高度（`PetRedEarth.Height`）繼續負責高低和碰撞；看得到的崖壁、岩層、樹、石頭、房子換成 Blender 模型。
   整片地形不搬進 Blender，路線和坡道才改得快。
 
@@ -53,6 +58,13 @@
 - **GPT**：`PetRiver.cs`、`PetGame.River.cs`、`RiverFlow.cs`、`RiverLeap.cs`、`RiverWorks.cs`，以及拆出來的 `PaintedWorld.River.cs`
 - **Claude**：`PetRuins*.cs`、`PetGame.Ruins.cs`、`PetTunnel.cs`、`PetGame.Tunnel.cs`、`PetGame.CaveTumble.cs`、`PetMural.cs`，
   `PetRedEarth.Mouth.cs`、`PetRedEarth.Village.cs`、`PetRedEarth.MuralValley.cs`、`PaintedWorld.Lookout.cs`
+- **01/02 美術底稿（Claude 做的，美術已交給 GPT）**：
+  - `PaintedWorld.Lookout.cs` 的這幾個方法：`DressCliffPath`、`DressRampPaths`、`DressMeadows`、`DressRims`。
+  - `tools/blender/cliff_path/`：`build.py` 產生 `Resources/Cozy/CliffPath.fbx`，讀同一個資料夾的 `anchors.json`。
+  - `Editor/CliffPathAnchors.cs`：選單「PetProto/Export cliff path anchors」，從地形高度算出崖邊、坡道邊和岩堆的位置。
+    地形改了要重跑它，再重跑 build.py。這個匯出工具歸 Claude。
+  - `PetRedEarth.CliffPathOutcrops`（在 `PetRedEarth.Mouth.cs`）：岩堆的位置清單。
+  - 這幾份 GPT 可以直接改。
 - 新區域開工時，開新的 partial 檔（例如 `PetRedEarth.Savanna.cs`、`PaintedWorld.Savanna.cs`），寫進上面的清單。
 
 ### 2.3 拆檔案（2026-12-17 已完成）

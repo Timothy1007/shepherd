@@ -143,9 +143,9 @@ namespace PetProto
             float h = BaseHeight(x, z);
             if(PetGame.VistaPreview)
             {
+                // 使用者 2026-12-17：主路外往南下去的那條坡道拿掉，那裡變回斷崖，玩家要下去就直接跳。
                 h=Ramp(h,new Vector2(x,z),VistaTrail[4],VistaTrail[5]);
                 h=Ramp(h,new Vector2(x,z),VistaTrail[6],VistaTrail[7]);
-                h=Ramp(h,new Vector2(x,z),new Vector2(-22,-5.8f),new Vector2(-22,-14));
             }
             else
             {
@@ -157,13 +157,24 @@ namespace PetProto
         public static float Height(Vector3 p) => Height(p.x, p.z);
         public static Vector3 OnGround(Vector3 p, float lift = 0f) => new Vector3(p.x, Height(p.x, p.z) + lift, p.z);
 
+        // 坡道不要是一條筆直、等寬的帶子（使用者 2026-12-17）：中線左右微彎、寬窄稍微變，兩端不動（接點和走法不變）。
+        // Editor/CliffPathAnchors 用同樣的兩個函式把岩壁和路緣石貼在彎過的邊上。
+        public static float RampWobble(Vector2 a, float t) => 0.55f * Mathf.Sin(t * 5.2f + a.x * 1.3f) * Mathf.Sin(Mathf.PI * t);
+        public static float RampHalfWidth(Vector2 a, float t) => RampHalfW * (1f + 0.12f * Mathf.Sin(t * 7.3f + a.y));
+        /// <summary>The ramps Height() uses in vista mode, top end first; the painted path and cliff dressing follow them.</summary>
+        public static Vector2[] VistaRamps => new[] { VistaTrail[4], VistaTrail[5], VistaTrail[6], VistaTrail[7] };
+
         private static float Ramp(float h, Vector2 p, Vector2 a, Vector2 b)
         {
-            float d = SegDist(p, a, b, out float t);
-            if (d > RampHalfW + 0.8f || t <= 0f || t >= 1f) return h;
+            SegDist(p, a, b, out float t);
+            if (t <= 0f || t >= 1f) return h;
+            var ab = b - a;
+            var across = new Vector2(-ab.y, ab.x).normalized;
+            float d = Mathf.Abs(Vector2.Dot(p - a, across) - RampWobble(a, t)), half = RampHalfWidth(a, t);
+            if (d > half + 0.8f) return h;
             float ha = BaseHeight(a.x, a.y), hb = BaseHeight(b.x, b.y);
             float on = Mathf.Lerp(ha, hb, Mathf.SmoothStep(0f, 1f, t));
-            float k = 1f - Smooth(RampHalfW, RampHalfW + 0.8f, d);
+            float k = 1f - Smooth(half, half + 0.8f, d);
             return Mathf.Lerp(h, on, k);
         }
 

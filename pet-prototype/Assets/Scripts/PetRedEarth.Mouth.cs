@@ -6,6 +6,18 @@ namespace PetProto
     // 01 陶匠工坊的山洞口（負責：Claude，見 AGENTS.md 2.1）。
     public static partial class PetRedEarth
     {
+        /// <summary>
+        /// 01/02 的砂岩岩堆 (x, z, 大小)。使用者 2026-12-17：植物、岩石要像自然長的，不要平均撒。
+        /// 岩堆靠著崖腳或樹，離主路、坡道都 2.5 m 以上；Blender（tools/blender/cliff_path）照這份蓋岩堆，手繪層在旁邊長草。
+        /// (-20,-8) 和 (-11,-11) 取代原本擋在崖腳的舊石堆。
+        /// </summary>
+        public static readonly Vector3[] CliffPathOutcrops =
+        {
+            new Vector3(-18.3f, 9.6f, 1.0f), new Vector3(-25.8f, 7.2f, 0.8f),
+            new Vector3(-26f, -4f, 1.1f), new Vector3(-18.5f, -0.5f, 0.9f),
+            new Vector3(-20f, -10f, 1.2f), new Vector3(-11.3f, -11f, 1.0f), new Vector3(-9.5f, 8.2f, 0.9f),
+        };
+
         // ───────── 山洞口（使用者 2026-12-12：做個門口就好；工坊在山的肚子裡）─────────
         private static void BuildMouth(Transform root)
         {
