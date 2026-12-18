@@ -13,6 +13,23 @@ namespace PetProto.Study
             new System.Collections.Generic.List<(V,V,int,int)>();
         static bool OnDescent(V p)=>p.x>=-28 && p.x< -5 && p.z>=-12 && p.z<11;
 
+        // Small trial on the shelf between ramps. Soil and blades share a feathered boundary.
+        static readonly Rect TurfPlot=new Rect(-25,-8,12,8);
+        static float TurfCoverage(V p,out float warmth)
+        {
+            warmth=0;
+            if(!TurfPlot.Contains(new Vector2(p.x,p.z)))return 0;
+            float x=(p.x-TurfPlot.center.x)/5.65f,z=(p.z-TurfPlot.center.y)/3.55f;
+            float grain=Noise(p.x*2.7f+86,p.z*2.3f+30)-.5f;
+            warmth=Clamp01(Noise(p.x*.64f+18,p.z*.81f+24)+grain*.32f);
+            float margin=1-x*x-z*z+.28f*grain+.32f*(warmth-.5f);
+            float shelf=1-SmoothStep(0,1,InverseLerp(.15f,.49f,Abs(p.y-4.85f)));
+            // Keep a worn trail between the two slopes.
+            float track=Abs(p.z+5.6f-.21f*(p.x+19)+.19f*Sin(p.x*1.6f));
+            float wear=SmoothStep(0,1,InverseLerp(.24f,1.12f,track+.4f*grain));
+            return shelf*SmoothStep(0,1,InverseLerp(-.03f,.35f,margin))*Lerp(.07f,1,wear);
+        }
+
         void DressLookout()
         {
             var camp=AtGround(-23.52f,9.76f);
@@ -152,6 +169,12 @@ namespace PetProto.Study
                     float touch=1-SmoothStep(0,1,InverseLerp(.15f,ContactReach,toeDistance+(grain-.5f)*.35f));
                     c=C.Lerp(c,dust,touch*.45f);
                     c*=1-.2f*touch;
+                    float turf=TurfCoverage(p,out float warmth);
+                    if(turf>0)
+                    {
+                        C grass=C.Lerp(Paint(0x73853a),Paint(0xc7b44d),warmth);
+                        c=C.Lerp(c,Tone(grass,.85f+.23f*grain-.17f*touch),turf);
+                    }
                     c.a=paint[i].a;
                     paint[i]=c;
                 });
@@ -192,7 +215,7 @@ namespace PetProto.Study
                 }
                 foreach(int index in part.indices)tris.Add(first+index);
                 if(name=="Thorn")MarkWind(first,root,scale*3.9f,true);
-                else if(sway)MarkWind(first,root,scale*(name=="Flame"?1.35f:.64f),false);
+                else if(sway)MarkWind(first,root,scale*(name=="Flame"?1.35f:name.StartsWith("Turf")?.24f:.64f),false);
             }
             Stamp("Escarpment",V.zero,1,0,false);
             Stamp("Talus",V.zero,1,0,false);
@@ -286,6 +309,17 @@ namespace PetProto.Study
                     else Stamp("Flakes",AtGround(p.x,p.y),Range(.24f,.79f),Range(0,360),false);
                 }
             }
+            const float spacing=.17f; // Jitter one sample per cell to break rows without leaving large bare holes.
+            string[] turfNames={"Turf0","Turf1","Turf2"};
+            for(float x=TurfPlot.xMin;x<TurfPlot.xMax;x+=spacing)
+                for(float z=TurfPlot.yMin;z<TurfPlot.yMax;z+=spacing)
+                {
+                    V root=AtGround(x+Range(0,spacing),z+Range(0,spacing));
+                    float cover=TurfCoverage(root,out float warmth);
+                    if(cover<.13f || Range(0,1)>cover)continue;
+                    float shade=warmth+Range(-.23f,.23f);
+                    Stamp(turfNames[shade>.68f?1:shade<.35f?2:0],root,Range(.73f,1.19f)*Sqrt(cover),Range(-58,58),true);
+                }
             Flush("Sunfall • Aloe and straw");
         }
         // Layered sandstone over the shelf edges and the mountain face (tools/blender/cliff_path).

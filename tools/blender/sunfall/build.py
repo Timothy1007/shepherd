@@ -299,6 +299,19 @@ for i in range(6):
                 base = crown
             face(crown,pigment(green,tone*1.13))
 finish("Thorn")
+
+# The soil carries the continuous colour between these short strokes.
+for variant, (root, tip) in enumerate([(0x758037,0xc6ce60),(0x868135,0xe3c85a),(0x677b3a,0xaec457)]):
+    for j in range(10):
+        angle = j*2.4
+        x,z = R(-.13,.13),R(-.11,.11)
+        width = R(.015,.032)
+        dx,dz = width*cos(angle),width*sin(angle)
+        base = pigment(root,R(.86,1.1))
+        face([(x-dx,z-dz,-.033),(x+dx,z+dz,-.033),(x+.044-2*dz,z+2*dx,R(.055,.146))],
+             [base,base,pigment(tip,R(.86,1.13))])
+    finish("Turf"+str(variant))
+
 # Reuse exact fallen-block positions. Weld their flat facets and erode just the render copy.
 bpy.ops.wm.fbx_import(filepath=str(out / 'CliffPath.fbx'))
 for obj in list(bpy.context.selected_objects):
