@@ -240,6 +240,7 @@ namespace PetProto
             });
 
             PetMural.Build(root, propMat);   // 第一個顏色謎題：褪色的壁畫
+            if (PetGame.VistaPreview) BuildCrevice(root);   // 02 斷崖小徑的小副本（PetRedEarth.Crevice.cs）
             var v = new List<Vector3>(); var c = new List<Color>(); var tr = new List<int>();
             MuralEco(v, c, tr, root, rng);
             // Independent seed keeps the rest of the map stable.
@@ -265,7 +266,7 @@ namespace PetProto
             var acacias = new List<Vector3>();
             var plains = PetGame.VistaPreview ? new[] {
                 (-26.7f,9.5f,.42f),(-26.1f,-6.8f,.74f),(-25.1f,-8.9f,.52f),
-                (-18.7f,1.1f,.67f),(-15.6f,2.2f,.86f),(-16.9f,1.45f,.46f),
+                (-15.6f,2.2f,.86f),   // (-18.7,1.1)、(-16.9,1.45) 拿掉：樹冠會從鏡頭那邊蓋住小副本的岩縫（PetRedEarth.Crevice.cs）
                 (-8.8f,-6.8f,.57f),(-16.1f,-14.3f,.78f),(-17.6f,-16.6f,.5f),
                 (3.45f,.65f,.7f),(-6f,7.4f,.64f),(25.9f,-11.4f,.96f),(21.4f,-10.2f,.5f),
                 (21f,1f,.85f),(14.4f,15.4f,.69f),(19.6f,16.9f,.93f),(19.1f,-16.7f,.8f)

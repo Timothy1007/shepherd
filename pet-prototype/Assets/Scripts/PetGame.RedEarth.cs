@@ -154,6 +154,7 @@ namespace PetProto
             if (mb != null) mouthBlock = mb.GetComponent<Collider>();
             SetupMural();
             SetupFires();   // 傳火：火堆、火把、大燈；身上的火快用光了
+            SetupCrevice();   // 02 斷崖小徑的小副本（PetGame.Crevice.cs）
             if (PaintedPreview)
             {
                 Rig.Pitch = 39f;
@@ -194,6 +195,7 @@ namespace PetProto
                 if (backT >= 0.4f) BackToWorkshop();
                 return;
             }
+            if (StepCreviceMove(dt)) return;
             Fade = Mathf.Max(0f, Fade - dt / 0.5f);
             // 山洞裡很暗（只有身上的火），走出洞口越來越亮
             float cave = tunW * Mathf.SmoothStep(0f,1f,Mathf.InverseLerp(PetRedEarth.TunnelMouthS,PetRedEarth.TunnelStartS,TunnelS));
@@ -202,7 +204,7 @@ namespace PetProto
                 tunnelCompanion.localScale = Vector3.Lerp(outsideSize, insideSize, cave);
                 if (cave <= 0f) tunnelCompanion = null;
             }
-            StepNight(dt, cave); StepFireAnim(dt, input);   // 出洞後慢慢天黑（含洞裡的暗）
+            StepNight(dt, cave); ApplyCreviceDark(); StepCreviceGate(dt); StepFireAnim(dt, input);   // 出洞後慢慢天黑（含洞裡的暗）
             StepMouthDark();
             if (Tumbling) { StepTumble(dt); return; }
             if(VistaPlaying) return;
@@ -227,7 +229,9 @@ namespace PetProto
             }
             if (free && input.Switch) Trio.SwitchNext();
             if (free && input.SelectBall > 0) Trio.Select(input.SelectBall - 1);
-            if (free && input.Call && Trio.CallAll() > 0) Popup("♪", Player.transform.position + Vector3.up * (Trio.Height + 0.35f), new Color(1f, 0.9f, 0.6f), 1.2f);
+            // 洞裡叫不到外面的球（小副本：要先打開石門出去才叫得到）
+            if (free && input.Call && InCrevice) Banner("在洞裡叫，外面聽不到……", 3f);
+            else if (free && input.Call && (CallToGate() || Trio.CallAll() > 0)) Popup("♪", Player.transform.position + Vector3.up * (Trio.Height + 0.35f), new Color(1f, 0.9f, 0.6f), 1.2f);
 
             // 山洞口：走開一段再回來才出現「E 回工坊」（剛爬出來時不要馬上跳）；出來以後洞口擋住
             var pp = Player.transform.position;
@@ -259,6 +263,7 @@ namespace PetProto
                 if(free && input.Grab)
                     Banner("石上刻著三道蹄印。順著日出的方向，牠們走向畫滿角獸的岩壁。",6f);
             }
+            if (!promptAt.HasValue) StepCreviceActs(input, free);
             StepPaint(dt);
             if (!promptAt.HasValue && !AimRiverLeap(input, free, dt) && !StepRiverActs(input, free) && !StepFireActs(input, free)) StepMuralActs(input, free);
         }
