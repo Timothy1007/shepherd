@@ -16,7 +16,9 @@ namespace PetProto.EditorTools
                 var ci = (ModelImporter)assetImporter;
                 ci.addCollider = false;
                 ci.materialImportMode = ModelImporterMaterialImportMode.None;
-                ci.animationType = ModelImporterAnimationType.None;
+                // 幼獸尾巴由程式驅動，仍需保留蒙皮權重與骨架。
+                ci.animationType = assetPath.EndsWith("/CozyLightPup.fbx")
+                    ? ModelImporterAnimationType.Generic : ModelImporterAnimationType.None;
                 ci.importAnimation = false;
                 ci.importNormals = ModelImporterNormals.Import;
                 return;

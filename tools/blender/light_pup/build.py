@@ -46,6 +46,7 @@ def finish(name, pivot):
     verts.clear()
     faces.clear()
     colors.clear()
+    return obj
 
 
 def oval(center, size, color, tilt=0, n=16, alpha=1):
@@ -149,18 +150,59 @@ for s in (-1,1):
                     (.175,y+.031,-.16,0)],blue if i%3==0 else coat,.68,up,8,3)
 finish("Body",(0,.17,0))
 
-# A sweeping plume with three differently weighted lobes. Leave room for the leaf wings to open.
-lock([(0,.14,-.16,0),(0,.182,-.25,.087),(-.06,.285,-.38,.107),(-.168,.45,-.426,.14),
-      (-.29,.546,-.352,.147),(-.41,.555,-.217,.117),(-.495,.488,-.115,.067),(-.512,.433,-.09,0)],
-     coat,.88,front,32,7,plume=True)
-lock([(-.07,.28,-.37,0),(-.214,.37,-.391,.105),(-.361,.394,-.287,.104),
-      (-.46,.34,-.227,.056),(-.49,.301,-.211,0)],blue,.88,up,18,6)
-lock([(-.04,.247,-.32,0),(-.161,.29,-.329,.069),(-.269,.265,-.276,.058),(-.325,.208,-.222,0)],
-     0x70bbcf,.75,up,16)
-for i in range(4):
-    z = -.47+i*.046
-    lock([(-.025,.24,z+.06,0),(-.056,.346,z,.042),(-.109,.465,z-.028,.034),(-.133,.518,z-.049,0)],coat,.65,front)
-finish("Tail",(0,.17,-.21))
+# One curved brush. The smaller locks emerge from inside its last third.
+spine = [(0,.155,-.18,0),(0,.186,-.26,.068),(-.04,.27,-.39,.098),(-.125,.421,-.481,.137),
+         (-.235,.541,-.451,.167),(-.345,.59,-.339,.149),(-.445,.568,-.217,.096),
+         (-.49,.526,-.158,.06),(-.506,.494,-.134,0)]
+lock(spine,coat,.92,front,32,7,plume=True)
+edges = [len(verts)]
+lock([(-.17,.49,-.46,0),(-.272,.504,-.396,.122),(-.381,.472,-.317,.107),
+      (-.456,.409,-.263,.084),(-.472,.373,-.242,.056),(-.477,.352,-.237,0)],0x595dbd,.9,up,24,5)
+edges.append(len(verts))
+lock([(-.161,.42,-.471,0),(-.231,.423,-.41,.096),(-.302,.371,-.357,.073),
+      (-.341,.316,-.328,.048),(-.348,.289,-.317,0)],0x6095c5,.86,up,20,5)
+points = verts.copy()
+pivot = V((0,.17,-.21))
+tail = finish("Tail",pivot)
+
+
+def rig_brush():
+    rig = bpy.data.armatures.new("PlumeRig")
+    obj = bpy.data.objects.new("PlumeRig",rig)
+    bpy.context.collection.objects.link(obj)
+    bpy.context.view_layer.objects.active = obj
+    bpy.ops.object.mode_set(mode='EDIT')
+    path = [pivot]+[V(k[:3]) for k in spine[1:6]]
+    ends = [V(k[:3]) for k in (spine[-1],(-.477,.352,-.237),(-.348,.289,-.317))]
+    bones, groups = [], []
+    for i in range(8):
+        bone = rig.edit_bones.new("Brush"+str(i))
+        bone.head = xyz(path[min(i,5)])
+        bone.tail = xyz(path[i+1] if i<5 else ends[i-5])
+        if i:
+            bone.parent = bones[min(i-1,4)]
+        groups.append(tail.vertex_groups.new(name=bone.name))
+        bones.append(bone)
+    bpy.ops.object.mode_set(mode='OBJECT')
+    tail.modifiers.new("PlumeSkin",'ARMATURE').object = obj
+    # Project each fibre onto the shared curve. Overlapping weights soften the elbows.
+    for index,p in enumerate(points):
+        branch = int(index>=edges[0])+int(index>=edges[1])
+        curve = path+[ends[branch]]
+        def project(j):
+            d = curve[j+1]-curve[j]
+            t = max(0,min(1,(p-curve[j]).dot(d)/d.length_squared))
+            return (p-curve[j]-d*t).length_squared, j+t
+        u = min(project(j) for j in range(6))[1]
+        if branch:
+            u = max(u,4+max(0,min(2,(.54-p.y)*9)))
+        weights = [max(0,1-abs(u-j-.45)/1.38)**2 for j in range(6)]
+        for j,w in enumerate(weights):
+            if w:
+                groups[j if j<5 else 5+branch].add([index],w/sum(weights),'REPLACE')
+
+
+rig_brush()
 
 for s,name in [(-1,"WingL"),(1,"WingR")]:
     for i in range(2):
@@ -232,6 +274,6 @@ for s,name in [(-1,"FeelerL"),(1,"FeelerR")]:
                 (.203,.385+height,.105,.023),(.221,.369+height,.097,0)],butter if s==1 else blue,.79,front,16,5)
     finish(name,(s*.074,.358,.146))
 
-bpy.ops.export_scene.fbx(filepath=str(out),object_types={'MESH'},apply_unit_scale=True,
+bpy.ops.export_scene.fbx(filepath=str(out),object_types={'MESH','ARMATURE'},add_leaf_bones=False,apply_unit_scale=True,
                          apply_scale_options='FBX_SCALE_ALL',axis_forward='-Z',axis_up='Y',
-                         bake_space_transform=True,mesh_smooth_type='FACE',colors_type='SRGB',bake_anim=False)
+                         bake_space_transform=False,mesh_smooth_type='FACE',colors_type='SRGB',bake_anim=False)

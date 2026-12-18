@@ -3,7 +3,7 @@ using UnityEngine;
 namespace PetProto
 {
     /// <summary>
-    /// 蒲公英幼崽（噬光獸一階試做）的程式動畫：沒有骨架，靠零件各自轉。
+    /// 蒲公英幼崽（噬光獸一階試做）的程式動畫：新版尾巴用蒙皮骨架，其餘零件各自轉。
     /// 新版幼獸沿用原本的身體、雙翼和尾巴節點，另外提供頭和觸鬚。
     /// 只動子物件；根物件的大小和位置留給工坊、隧道、赤土高原原本的程式去調。
     /// </summary>
@@ -33,6 +33,68 @@ namespace PetProto
         private Vector3 upAxis, forwardAxis;
         private Vector3 lastWorldPosition;
         private float run, hopPhase, clock;
+        private readonly Transform[] brush = new Transform[8];
+        private readonly Quaternion[] rest = new Quaternion[8];
+        private readonly float[] extension = new float[8], steering = new float[8];
+        private Vector3 previousForward, brushOrigin;
+        private bool hasBrush;
+        private float previousRun, rebound, reboundSpeed;
+
+        private void BindBrush()
+        {
+            foreach (var bone in tail.GetComponent<SkinnedMeshRenderer>().bones)
+            {
+                for (int i = 0; i < brush.Length; i++)
+                    if (bone.name == "Brush" + i) brush[i] = bone;
+            }
+            for (int i = 0; i < brush.Length; i++)
+            {
+                if (!brush[i]) return;
+                rest[i] = brush[i].localRotation;
+            }
+            brushOrigin = brush[0].localPosition;
+            previousForward = transform.TransformDirection(forwardAxis);
+            hasBrush = true;
+        }
+
+        // 尾根先跟身體轉，尾尖慢半拍。每節都從原始姿勢計算，避免長時間累積扭曲。
+        private void SwingBrush(float dt, Vector3 lift)
+        {
+            const float turnRate = 300f; // 一秒轉近一圈就達到最大的拖曳角。
+            const float response = .056f; // 秒，讓轉彎沿五節尾身依序傳到末梢。
+            Vector3 facing = transform.TransformDirection(forwardAxis);
+            float turn = Mathf.Clamp(Vector3.SignedAngle(facing, previousForward, Vector3.up) / (dt * turnRate), -1, 1);
+            previousForward = facing;
+            reboundSpeed += Mathf.Max(0, previousRun - run) * 12f;
+            previousRun = run;
+            // 欠阻尼回彈，低幀率時仍以小步長積分。
+            for (float left = Mathf.Min(dt, .12f); left > 0; left -= .01f)
+            {
+                float step = Mathf.Min(left, .01f);
+                reboundSpeed -= (120f * rebound + 9f * reboundSpeed) * step;
+                rebound += reboundSpeed * step;
+            }
+            var up = transform.TransformDirection(upAxis);
+            var right = Vector3.Cross(up, facing);
+            var baseParent = brush[0].parent;
+            brush[0].localPosition = brushOrigin + baseParent.InverseTransformVector(transform.TransformVector(lift));
+            for (int i = 0; i < brush.Length; i++)
+            {
+                int parent = Mathf.Min(i - 1, 4);
+                float blend = 1f - Mathf.Exp(-dt / (response + Mathf.Max(0, i - 5) * .018f));
+                extension[i] = Mathf.Lerp(extension[i], i == 0 ? run : extension[parent], blend);
+                steering[i] = Mathf.Lerp(steering[i], i == 0 ? turn : steering[parent], blend);
+                float phase = wagPhase - i * .52f;
+                float yaw = Mathf.Sin(phase) * (i < 2 ? 6f : 3f) + steering[i] * 8f;
+                float pitch = Mathf.Cos(phase) * 3.8f - extension[i] * (i < 3 ? 11f : 6f) + rebound * 5f;
+                if (i >= 5)
+                    pitch += (6 - i) * (4f + 6f * Mathf.Sin(phase) + 9f * rebound);
+                Transform joint = brush[i];
+                Quaternion frame = joint.parent.rotation;
+                var bend = Quaternion.AngleAxis(yaw, up) * Quaternion.AngleAxis(pitch, right);
+                joint.localRotation = Quaternion.Inverse(frame) * bend * frame * rest[i];
+            }
+        }
 
         /// <summary>掛上動畫並把模型轉成面向 +Z（跟舊毛球一樣）。找不到零件就回傳 null。</summary>
         public static PetDandelionPupMotion Attach(Transform modelRoot)
@@ -76,6 +138,7 @@ namespace PetProto
             wingRightPosition = wingRight.localPosition; wingRightRotation = wingRight.localRotation;
             tailPosition = tail.localPosition; tailRotation = tail.localRotation;
             lastWorldPosition = transform.position;
+            if (tail.GetComponent<SkinnedMeshRenderer>()) BindBrush();
 
             var renderer = GetComponentInChildren<Renderer>();
             if (renderer != null && renderer.sharedMaterial != null && renderer.sharedMaterial.HasProperty("_Wind"))
@@ -95,7 +158,11 @@ namespace PetProto
 
         private void LateUpdate()
         {
-            float dt = Time.deltaTime;
+            Animate(Time.deltaTime);
+        }
+
+        private void Animate(float dt)
+        {
             if (dt <= 0f) return;
             clock += dt;
 
@@ -129,8 +196,12 @@ namespace PetProto
             // 大尾巴擺幅收小，起停時累積相位，避免速度改變讓尾端突然跳位。
             wagPhase += dt * TailWagSpeed * (1f + run) * (head ? .58f : 1f);
             float wag = Mathf.Sin(wagPhase) * TailWagDegrees * (1f + run * 0.5f) * (head ? .62f : 1f);
-            tail.localPosition = tailPosition + lift;
-            tail.localRotation = Quaternion.AngleAxis(wag, upAxis) * tailRotation;
+            if (hasBrush) SwingBrush(dt, lift);
+            else
+            {
+                tail.localPosition = tailPosition + lift;
+                tail.localRotation = Quaternion.AngleAxis(wag, upAxis) * tailRotation;
+            }
             if (!head) return;
             float tilt = Mathf.Sin(clock * 1.7f) * (1f - run) * 5f;
             head.localRotation = Quaternion.AngleAxis(tilt, forwardAxis) * headRest;
