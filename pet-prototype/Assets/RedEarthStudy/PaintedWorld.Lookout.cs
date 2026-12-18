@@ -9,26 +9,49 @@ namespace PetProto.Study
     public sealed partial class PlateauStudy
     {
         readonly System.Collections.Generic.List<(V root,float scale)> trailTrees=new System.Collections.Generic.List<(V,float)>();
+        readonly System.Collections.Generic.List<(V root,float scale)> bottleTrees=new System.Collections.Generic.List<(V,float)>();
         readonly System.Collections.Generic.List<(V root,V size,int first,int count)> trailMesas=
             new System.Collections.Generic.List<(V,V,int,int)>();
         static bool OnDescent(V p)=>p.x>=-28 && p.x< -5 && p.z>=-12 && p.z<11;
 
         // The meadow follows the two benches and ends at the mural approach. Leave the camp and the trail bare.
-        static readonly Rect MeadowBounds=new Rect(-28,-10,27,21);
+        static readonly Rect MeadowBounds=new Rect(-28,-15,27,26);
+        static readonly Vector2[] TrailRamps=PetRedEarth.VistaRamps;
+        static float ValleyCenter(float z)=>-10.2f+.54f*Sin((z+8)*.73f);
         static float MeadowCover(V p,float up,out float warmth)
         {
             warmth=0;
-            if(!MeadowBounds.Contains(new Vector2(p.x,p.z)) || up<.57f)return 0;
+            if(!MeadowBounds.Contains(new Vector2(p.x,p.z)))return 0;
             float grain=Noise(p.x*2.6f+86,p.z*2.1f+30)-.5f;
             float patch=Noise(p.x*.43f+18,p.z*.52f+24);
             warmth=Clamp01(.68f*patch+.32f*Noise(p.x*.17f+5,p.z*.14f+6)+grain*.25f);
             float edge=Min(Min(p.x+28,-4-p.x),Min(p.z+9,11-p.z));
             // Taper into the valley beside the beacon without covering the mural puzzle.
             float approach=4.6f-Vector2.Distance(new Vector2(p.x,p.z),new Vector2(-5.7f,-4.3f));
-            edge=Min(Max(edge,approach),PetMural.Dist(p)-PetMural.FlatR);
+            float valley=Min(3.65f-Abs(p.x-ValleyCenter(p.z)),Min(p.z+15,-3.4f-p.z));
+            edge=Min(Max(Max(edge,approach),valley),PetMural.Dist(p)-PetMural.FlatR);
             float fade=SmoothStep(0,1,InverseLerp(.1f,1.85f,edge+grain*.52f+patch*.45f));
-            float trail=PetRedEarth.TrailDist(p)+grain*.4f+.33f*(patch-.5f);
+            var site=new Vector2(p.x,p.z);
+            float distance=PetRedEarth.TrailDist(p);
+            // Match the curved walkable strip, including its steep but continuous side banks.
+            for(int i=0;i<TrailRamps.Length;i+=2)
+            {
+                var a=TrailRamps[i];
+                var ab=TrailRamps[i+1]-a;
+                float t=Vector2.Dot(site-a,ab)/ab.sqrMagnitude;
+                if(t<=0 || t>=1)continue;
+                var side=new Vector2(-ab.y,ab.x).normalized;
+                float d=Abs(Vector2.Dot(site-a,side)-PetRedEarth.RampWobble(a,t));
+                float lip=PetRedEarth.RampHalfWidth(a,t);
+                if(d>lip+1)continue;
+                distance=d;
+                up=Max(up,Lerp(.94f,0,SmoothStep(0,1,InverseLerp(lip+.48f,lip+.96f,d))));
+            }
+            float trail=distance+grain*.4f+.33f*(patch-.5f);
             float wear=SmoothStep(0,1,InverseLerp(.36f,1.08f,trail));
+            if(valley>0)
+                wear*=Lerp(1,.19f,SmoothStep(0,1,InverseLerp(1.04f,.19f,Abs(p.x-ValleyCenter(p.z))+grain*.36f))
+                    *SmoothStep(0,1,InverseLerp(0,1.85f,valley)));
             float clearing=Vector2.Distance(new Vector2(p.x,p.z),new Vector2(-22.2f,6.15f));
             float camp=SmoothStep(0,1,InverseLerp(.96f,1.78f,clearing+grain*.45f));
             return fade*camp*wear*SmoothStep(0,1,InverseLerp(.57f,.89f,up));
@@ -81,7 +104,7 @@ namespace PetProto.Study
             // The old boulder pile at (-20,-8) now sits under the new ledges and blocks the cliff foot (user, 2026-12-17).
             // Hide it here rather than skip it in PetRedEarth, so the shared random sequence stays the same.
             // The pile below the middle shelf's corner at (-11,-11) also sits in the new cliff foot (user, 2026-12-17).
-            // tools/blender/cliff_path puts new piles in the same spots (PetRedEarth.CliffPathOutcrops).
+            // The southern valley remains clear in both the old and replacement rock sets.
             var piles=new[]{new Vector2(-20,-8),new Vector2(-11,-11)};
             foreach(var t in transform.root.GetComponentsInChildren<Transform>())
             {
@@ -228,12 +251,19 @@ namespace PetProto.Study
                 bool turf=name.StartsWith("Turf");
                 bool petals=name=="MilkFlowers";
                 bool ledge=name=="Escarpment";
+                bool crown=name.StartsWith("Thorn") || name=="BottleTree" || name.StartsWith("Brush");
                 for(int j=0;j<part.points.Length;j++)
                 {
-                    verts.Add(root+turn*V.Scale(part.points[j],size??V.one)*scale);
+                    V stretch=size??V.one;
+                    if(name=="BottleTree")
+                        stretch=V.Lerp(V.one,stretch,InverseLerp(2.9f,5.3f,part.points[j].y));
+                    verts.Add(root+turn*V.Scale(part.points[j],stretch)*scale);
                     var n=part.directions[j];
-                    if(size is V s)n=P(n.x/s.x,n.y/s.y,n.z/s.z).normalized;
-                    normals.Add(turf || petals?U:turn*n);
+                    if(size.HasValue)n=P(n.x/stretch.x,n.y/stretch.y,n.z/stretch.z).normalized;
+                    // Keep the leaf tips soft under the high-contrast gouache lighting.
+                    if(crown && part.paint[j].g>part.paint[j].b && part.paint[j].g>part.paint[j].r*.36f)
+                        n=(n+U*1.42f).normalized;
+                    normals.Add(turf || petals ? U : turn*n);
                     var colour=part.paint[j];
                     if(ledge && n.y>.65f)
                     {
@@ -244,7 +274,8 @@ namespace PetProto.Study
                     colors.Add(colour);
                 }
                 foreach(int index in part.indices)tris.Add(first+index);
-                if(name=="Thorn")MarkWind(first,root,scale*3.9f,true);
+                if(name.StartsWith("Thorn"))MarkWind(first,root,scale*3.9f,true);
+                else if(name=="BottleTree")MarkWind(first,root,scale*7.1f,true);
                 else if(sway)
                 {
                     float height=turf ? .205f : petals ? .3f : name=="Flame" ? 1.35f : .76f;
@@ -272,10 +303,29 @@ namespace PetProto.Study
                 trailMesas.Clear();
             }
             Flush("Sunfall • Wind-cut sandstone");
+            // Use the existing clay silhouette when a foreground trunk or rock covers the valley path.
+            trailOccluders=new Material(mat);
+            worldMaterials.Add(trailOccluders);
+            transform.GetChild(transform.childCount-1).GetComponent<MeshRenderer>().sharedMaterial=trailOccluders;
 
-            foreach(var tree in trailTrees)Stamp("Thorn",tree.root,tree.scale,Range(-24,24),false);
+            foreach(var tree in bottleTrees)
+            {
+                // The southern crown crosses the camera ray to the valley floor. Keep the buttress and trunk at full width.
+                bool south=tree.root.z< -12;
+                Stamp("BottleTree",tree.root,tree.scale,tree.root.x*7,false,south ? P(.77f,1.28f,.77f) : V.one);
+            }
+            bottleTrees.Clear();
+            foreach(var tree in trailTrees)
+            {
+                string crown=Sin(tree.root.x*4+tree.root.z)>0?"Thorn0":"Thorn1";
+                Stamp(crown,tree.root,tree.scale,Range(-24,24),false);
+            }
             trailTrees.Clear();
-            if(verts.Count>0)Flush("Sunfall • Umbrella thorns");
+            if(verts.Count>0)
+            {
+                Flush("Sunfall • Umbrella thorns");
+                transform.GetChild(transform.childCount-1).GetComponent<MeshRenderer>().sharedMaterial=trailOccluders;
+            }
 
             void Pocket(float x,float z,float size,bool spike=false,bool flowers=false)
             {
@@ -337,10 +387,10 @@ namespace PetProto.Study
                 for(int j=0;j<36;j++)
                 {
                     float t=Range(.03f,.97f);
-                    float offset=PetRedEarth.RampHalfWidth(a,t)*Range(.52f,.98f)*(j%2==0?1:-1);
+                    float offset=PetRedEarth.RampHalfWidth(a,t)*Range(.74f,.95f)*(j%2==0?1:-1);
                     var p=a+t*delta+side*(PetRedEarth.RampWobble(a,t)+offset);
                     if(j<4)Pocket(p.x,p.y,Range(.36f,.51f));
-                    else Stamp("Flakes",AtGround(p.x,p.y),Range(.24f,.79f),Range(0,360),false);
+                    else if(j%5==0)Stamp("Flakes",AtGround(p.x,p.y),Range(.28f,.55f),Range(0,360),false);
                 }
             }
             Flush("Sunfall • Aloe and straw");
@@ -366,7 +416,7 @@ namespace PetProto.Study
             Grove(-16.81f,1.43f,1.15f,0);
             Grove(-14.44f,-6.73f,.81f,1);
             Grove(-9.2f,5.02f,1.08f,0);
-            Grove(-10.27f,-5.81f,1.22f,1);
+            Grove(-11.42f,-5.81f,.84f,1);
             Grove(-5.68f,-4.62f,.91f,0);
             Flush("Sunfall • Honey brush");
 

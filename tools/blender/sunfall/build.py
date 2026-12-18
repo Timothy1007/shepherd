@@ -113,7 +113,7 @@ def ledge(line, cave=False, ramp=False):
             offset = d+relief+.105*cos(phase+6*t)+.055*sin(phase*2-8*t)-.21*seam-.62*edge
             if ramp:
                 offset *= .47
-                height -= .07
+                height -= .14
             if cave:
                 height = max(height,LINTEL+.13+(t+.12)*.48-(1-opening)*4)
                 offset += .17*max(0,1-abs(x-DOOR_X)*.27)
@@ -266,61 +266,113 @@ for i in range(6):
     stalk((x,z,-.11),(x+.014,z,r*.41),r,r*.8,pigment(0x98402a),pigment(rng.choice([0xeb935a,0xc66940,0xf6aa62])))
 finish("Flakes")
 
-# Umbrella thorn. Keep the main fork on the axis of the original trunk.
-wood,light = pigment(0x61312b),pigment(0x96553a)
-fork = (.25,.03,2.29)
-stalk((0,0,0),(.09,.04,1.45),.32,.19,wood,light)
-stalk((.09,.04,1.4),fork,.2,.15,light,wood)
-for i in range(6):
-    angle = i*2.4
-    dx,dz = cos(angle),sin(angle)
-    stalk((.57*dx,.57*dz,0),(.06,.02,.73),.095,.16,wood,wood)
-    joint = (.25+.93*dx,.93*dz,2.35+.09*i)
-    stalk(fork if i>1 else (.09,.04,1.42),joint,.139,.072,wood,light)
-    for j in [-1,0,1]:
-        x,z,y = (.32+dx*1.63-dz*j*.59,dz*1.51+dx*j*.59,2.81+i*.145+R(-.08,.08))
-        stalk(joint,(x,z,y),.079,.037,light,wood)
-        green = rng.choice([0x899642,0xabb043,0x999f33,0xaab44b])
-        for k in range(4):
-            px,pz = x+R(-.62,.62),z+R(-.46,.46)
-            radius = R(.39,.69)
-            if not k:
-                px,pz,radius = x,z,.92
-            h = y+.055*k
-            # Uneven overlapping leaf cushions, with warm light grazing the top.
-            rays = [(cos(q*pi/5)*R(.79,1.14),sin(q*pi/5)*R(.72,1.05)) for q in range(10)]
-            tone = R(.82,1.21)
-            for layer,(width,rise,col) in enumerate([(.37,-.23,0x384937),(.98,-.06,0x637435),
-                                                     (.89,.105,green),(.54,.216,green)]):
-                crown = [(px+radius*x*width,pz+radius*z*width,h+rise+R(-.054,.054)) for x,z in rays]
-                if layer:
-                    for q in range(10):
-                        face([base[q-1],base[q],crown[q],crown[q-1]],pigment(col,tone*R(.73,.96)))
-                base = crown
-            face(crown,pigment(green,tone*1.13))
-finish("Thorn")
+# Twisted boles and forked branches taper into fans of leaves, with open sky between crowns.
+wood,lit = pigment(0x593331),pigment(0x946047)
 
-# Broad leaf clumps with sunlit amber tips. Small fans break the dome silhouette.
+
+def branch(start,elbow,end,width):
+    stalk(start,elbow,width,width*.68,wood,lit)
+    stalk(elbow,end,width*.7,width*.23,lit,wood)
+
+
+def canopy(x,z,h,rx,rz,rise,palette):
+    shade,green,gold = palette
+    count = 21
+    phase = R(0,6.28)
+    rays = []
+    for j in range(count):
+        a = j*2*pi/count
+        r = 1+.115*sin(5*a+phase)+R(-.13,.085)
+        rays.append((rx*r*cos(a),rz*r*sin(a),R(-.13,.15)+.15*cos(a+phase)))
+    for k,(radius,level,tone) in enumerate([(.18,-.86,shade),(.79,-.42,shade),
+                                             (1,.12,green),(.73,.69,green),(.32,.93,gold)]):
+        ring = [(x+u*radius+level*.09,z+v*radius,h+rise*(level+dh)) for u,v,dh in rays]
+        if k:
+            for j in range(count):
+                col = pigment(tone,R(.88,1.12))
+                face([prev[j-1],prev[j],ring[j],ring[j-1]],[lower,lower,col,col])
+        prev,lower = ring,pigment(tone)
+    face(ring,pigment(gold))
+    # Paired brush-shaped leaves break up the silhouette at play distance.
+    for i in range(58):
+        a = i*2.4
+        d = R(.28,1.02)
+        dx,dz = cos(a),sin(a)
+        u,v = x+dx*rx*d,z+dz*rz*d
+        y = h+rise*(1.09-d*d+R(-.2,.09))
+        length = rx*R(.14,.34)
+        colour = pigment(gold if d<.66 or i%4==0 else green,R(.87,1.24))
+        for twist in (-.46,.46):
+            ex,ez = cos(a+twist),sin(a+twist)
+            w = length*.25
+            face([(u,v,y-rise*.28),(u+length*.44*ex+w*ez,v+length*.44*ez-w*ex,y),
+                  (u+length*ex,v+length*ez,y+rise*.34),(u+length*.44*ex-w*ez,v+length*.44*ez+w*ex,y)],
+                 [pigment(green,.76),colour,colour,colour])
+
+
+def roots(size):
+    for i in range(7):
+        a = i*2.4
+        dx,dz = cos(a),sin(a)
+        stalk((dx*size*1.52,dz*size*1.52,-.2),(dx*size*.53,dz*size*.53,.55*size),size*.26,size*.29,wood,lit)
+
+
+olive = (0x304e39,0x638b3e,0xafb84a)
+amber = (0x41532e,0x93a23c,0xe7ad43)
+teal = (0x234843,0x387867,0x78a65d)
 for variant in range(2):
-    for j in range(13):
+    roots(.46)
+    fork = (.24,.03,1.92)
+    stalk((0,0,-.12),(.17,-.04,1.28),.32,.176,wood,lit)
+    stalk((.17,-.04,1.26),fork,.183,.155,lit,wood)
+    for i in range(5):
+        a = 2.4*i+variant*.84
+        dx,dz = cos(a),sin(a)
+        width = R(1.21,1.72)
+        end = (.24+width*dx,width*dz,2.67+i*.206)
+        branch(fork,(.26+dx*.76,dz*.74,2.14+i*.16),end,.134)
+        for side in (-1,1):
+            u,v,y = end
+            tip = (u-side*dz*.55,v+side*dx*.55,y+.29)
+            stalk(end,tip,.054,.026,wood,lit)
+            canopy(*tip,R(.8,1.18),R(.62,.95),R(.29,.44),amber if (i+variant)%4==0 else olive)
+    finish("Thorn"+str(variant))
+
+# Fluted water-storing trunk, warm ochre bark and wide, cool crowns.
+roots(1.29)
+for k,(y,r) in enumerate([(-.36,1.56),(.26,1.4),(.83,1.24),(2.25,1.33),(3.32,1.19),(4.13,.94),(4.73,.57)]):
+    ring = []
+    for j in range(40):
+        a = j*pi/20
+        rib = max(0,cos(7*a+y*.29))**2
+        w = r*(1+.055*sin(3*a+y*.6)+rib*(.035+.29*max(0,1-y)))
+        ring.append((w*cos(a)+.14*sin(y),w*sin(a)+.08*y,y))
+    if k:
+        for j in range(40):
+            tone = .88+.12*sin(j*1.17)+.07*cos(j*3)
+            face([prev[j-1],prev[j],ring[j],ring[j-1]],pigment(0x98634a,tone*(.69 if k==1 else 1)))
+    prev = ring
+face(ring,wood)
+for i in range(7):
+    a = i*2.4
+    dx,dz = cos(a),sin(a)
+    joint = (dx*1.19,dz*1.19+.24,4.97+i*.14)
+    branch((dx*.41,dz*.4+.25,3.82),(dx*.85,dz*.85+.27,4.41+i*.09),joint,.42)
+    for side in (-1,1):
+        tip = (dx*1.94-side*dz*.59,dz*1.94+side*dx*.59+.2,joint[2]+R(.46,.97))
+        branch(joint,(dx*1.66,dz*1.66+.23,joint[2]+.26),tip,.173)
+        canopy(*tip,1.26,.97,.49,teal if i%3 else olive)
+finish("BottleTree")
+
+for variant in range(2):
+    for j in range(5):
         a = j*2.4
-        radius = .49*(j/13)**.5
-        x,z = radius*cos(a),radius*sin(a)
-        h = .72-.67*radius+R(-.09,.09)
-        w = R(.22,.34)
-        low = pigment(0x30553c)
-        leaf = pigment([0x638735,0x51804b][variant],R(.88,1.15))
-        top = pigment([0xe6a439,0xb8bf56][variant],R(.81,1.15))
-        def ring(y,r):
-            return [(x+y*.16*cos(a)+r*cos(i*pi/4),z+y*.16*sin(a)+r*sin(i*pi/4),y) for i in range(8)]
-        base,mid,cap = ring(-.075,w*.33),ring(h*.57,w),ring(h*.91,w*.64)
-        for k in range(8):
-            face([base[k-1],base[k],mid[k],mid[k-1]],[low,low,leaf,leaf])
-            face([mid[k-1],mid[k],cap[k],cap[k-1]],[leaf,leaf,top,top])
-            if k%2==0:
-                u,v,y = cap[k]
-                face([mid[k-1],mid[k],(u+.075*cos(k*pi/4),v+.075*sin(k*pi/4),h+.075)],[leaf,leaf,top])
-        face(cap,top)
+        x,z = .37*cos(a),.32*sin(a)
+        if j==0:
+            x,z = 0,0
+        h = .49 if j==0 else R(.21,.36)
+        stalk((0,0,-.09),(x,z,h),.059,.024,wood,lit)
+        canopy(x,z,h,.4,.34,.29,amber if variant==0 and j!=2 else olive)
     finish("Brush"+str(variant))
 
 for i in range(6):

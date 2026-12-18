@@ -110,10 +110,10 @@ namespace PetProto.Study
             FlushRock("D • River sandstone");
         }
 
-        Material fordWall;
+        Material fordWall,trailOccluders;
         readonly Vector4[] fordBalls=new Vector4[3];
 
-        // Only the mural ridge can cover the ford in the normal exploration view.
+        // Reuse the same three projected silhouettes, with independent activation for each area.
         void UpdateFordOutline()
         {
             if (owner.Player) duskStars.Sway(owner.Player.transform.position, Time.time, Time.deltaTime);
@@ -122,14 +122,22 @@ namespace PetProto.Study
             bool nearFord=feet.x<0 && feet.x>PetRiver.Downstream && Abs(feet.z)<=PetRiver.Width(feet.x)+1.5f;
             fordWall.SetFloat("_Landscape",mat.GetFloat("_Landscape"));
             fordWall.SetFloat("_FordOutline",nearFord ? 1 : 0);
-            if(!nearFord)return;
+            var p=owner.Player.transform.position;
+            bool inValley=trailOccluders && p.x> -21 && p.x< -6 && p.z> -18 && p.z< -5;
+            if(trailOccluders)
+            {
+                trailOccluders.SetFloat("_Landscape",mat.GetFloat("_Landscape"));
+                trailOccluders.SetFloat("_FordOutline",inValley ? 1 : 0);
+            }
+            if(!nearFord && !inValley)return;
             for(int i=0;i<fordBalls.Length;i++)
             {
                 var ball=owner.Trio.BallTransform(i);
                 fordBalls[i]=ball.position;
                 fordBalls[i].w=owner.Trio.Has(i) ? PetTrio.Radius(i)*ball.lossyScale.x : 0;
             }
-            fordWall.SetVectorArray("_FordBalls",fordBalls);
+            if(nearFord)fordWall.SetVectorArray("_FordBalls",fordBalls);
+            if(inValley)trailOccluders.SetVectorArray("_FordBalls",fordBalls);
         }
 
         // Keep each gameplay transform. Consecutive sections share a miter at every bend.

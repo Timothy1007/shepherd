@@ -160,9 +160,13 @@ for side in anchors["ramp_walls"]:
     ledges(side, front_foot=.45, front_top=.2, depth=.6, fallen=False)
 finish("RampWalls")
 for x, z, foot, r in boulders:
+    # Tuck the loose block against the toe to leave room for the stacked trio.
+    if -11.6 < x < -11 and -9 < z < -8.3:
+        x -= .78
     rock(x, z, foot + r * .9, r * 1.3, r, r * 1.3, R(-1, 1), True)
 chips = []
 for x, z, s, ground, low in anchors["outcrops"]:
+    start = len(vertices), len(faces), len(chips)
     # One weathered block, a few broken-off pieces leaning on one side, and fallen chips spreading downhill,
     # the way a kopje sits in the grass rather than a single placed rock.
     bury = ground - low + .25
@@ -177,16 +181,15 @@ for x, z, s, ground, low in anchors["outcrops"]:
         a = R(0, 2 * pi)
         d = s * R(1.4, 2.6)
         chips.append((x + cos(a) * d, z + sin(a) * d, ground, R(.06, .2)))
+    # The surveyed valley anchor is now an exploration route. Consume its random draws so all
+    # other collision meshes retain exactly the same shapes and positions on regeneration.
+    if abs(x+11.3)<.05 and abs(z+11)<.05:
+        del vertices[start[0]:], colours[start[0]:], faces[start[1]:], chips[start[2]:]
 finish("Boulders")
 for x, z, ground, r in chips:
     rock(x, z, ground + r * .5, r * 1.4, r, r + .2, R(-1, 1))
 scree(shelves + middle + anchors["mountain"] + anchors["west"])
-for x, z, nx, nz, top, foot in [s for side in anchors["ramp_kerbs"] for s in side]:
-    # Kerb stones wander in and out along the ramp edge instead of lining up.
-    for i in range(2):
-        r = R(.1, .3)
-        d, s = R(-.15, .35), R(-.45, .45)
-        rock(x + nx * d - nz * s, z + nz * d + nx * s, foot + r * .5, r * 1.45, r, r + .1, R(-1, 1))
+# Small chips are grouped into the grass by Sunfall, away from the walking surface.
 finish("Scree")
 
 bpy.ops.export_scene.fbx(filepath=str(out / 'CliffPath.fbx'), use_selection=True, object_types={'MESH'},

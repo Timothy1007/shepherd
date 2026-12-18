@@ -59,6 +59,17 @@ namespace PetProto.Study
 
         void DressHighland(Transform map)
         {
+            // The legacy tree draws share the random sequence used for the mural backing and pigment colliders.
+            // Keep those draws while dropping the old triangles before batching the new trees.
+            void DiscardTree(int first,int index)
+            {
+                int count=verts.Count-first;
+                verts.RemoveRange(first,count);
+                normals.RemoveRange(first,count);
+                colors.RemoveRange(first,count);
+                motion.RemoveRange(first,count);
+                tris.RemoveRange(index,tris.Count-index);
+            }
             void TrailMesa(V foot,float radiusX,float radiusZ,float height)
             {
                 int first=tris.Count;
@@ -107,7 +118,15 @@ namespace PetProto.Study
             {
                 if(t.name=="BaobabTrunk")
                 {
-                    Baobab(AtGround(t.position.x,t.position.z),t.GetComponent<CapsuleCollider>().height/5.2f);
+                    var basePoint=AtGround(t.position.x,t.position.z);
+                    float treeSize=t.GetComponent<CapsuleCollider>().height/5.2f;
+                    int trunkStart=verts.Count,trunkIndex=tris.Count;
+                    Baobab(basePoint,treeSize);
+                    if(PetGame.VistaPreview && PetCozy.Load("Sunfall"))
+                    {
+                        DiscardTree(trunkStart,trunkIndex);
+                        bottleTrees.Add((basePoint,treeSize));
+                    }
                     continue;
                 }
                 if(t.name!="AcaciaTrunk")continue;
@@ -126,6 +145,13 @@ namespace PetProto.Study
                 var root=AtGround(site.x,site.z)-U*.18f;
                 if(PetGame.VistaPreview && OnDescent(root) && PetCozy.Load("Sunfall"))
                     trailTrees.Add((root,scale));
+                else if(PetGame.VistaPreview && root.x<5 && root.z>=-17 && root.z<9 && PetCozy.Load("Sunfall"))
+                {
+                    int treeStart=verts.Count,treeIndex=tris.Count;
+                    Acacia(root.x,root.z,scale);
+                    DiscardTree(treeStart,treeIndex);
+                    trailTrees.Add((root,scale));
+                }
                 else Acacia(root.x,root.z,scale);
                 var axis=P(.25f,2.29f,.03f)*scale;
                 t.SetPositionAndRotation(root+axis*.5f,Quaternion.FromToRotation(U,axis));
