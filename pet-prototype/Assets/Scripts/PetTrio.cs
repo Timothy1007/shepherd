@@ -97,6 +97,31 @@ namespace PetProto
         public Transform BallTransform(int i) => balls[i].T;
         public float BallHalf(int i) => balls[i].H;
 
+        static readonly string[] VesselAssets = { "ClayLarge", "ClayMedium", "ClaySmall" };
+
+        // The FBX parts share the ball's original material. Keep the two animated foot pivots outside the model.
+        static Transform AttachVessel(Ball ball)
+        {
+            var source = PetCozy.Load(VesselAssets[ball.Index]);
+            if (!source || !ball.Mat) return null;
+            var shell = source.transform.Find("Shell");
+            var left = source.transform.Find("EyeLeft");
+            var right = source.transform.Find("EyeRight");
+            var foot = source.transform.Find("Foot");
+            if (!shell || !left || !right || !foot) return null;
+            AttachPart(shell, ball.T, ball.Mat);
+            AttachPart(left, ball.T, ball.Mat);
+            AttachPart(right, ball.T, ball.Mat);
+            return foot;
+        }
+
+        static void AttachPart(Transform source, Transform parent, Material material)
+        {
+            var part = Object.Instantiate(source, parent, false);
+            part.name = source.name;
+            part.GetComponent<MeshRenderer>().sharedMaterial = material;
+        }
+
         public static PetTrio Create(Transform body, PetPlayer player, Transform world)
         {
             var tr = new PetTrio { Player = player };
@@ -118,19 +143,23 @@ namespace PetProto
                 b.T = new GameObject("Ball" + i).transform;
                 b.T.SetParent(tr.Root, false);
 
-                // 背後兩個小孔（火光從這裡漏出來）。
-                var holes = new[] { new Vector3(Mathf.PI - 0.35f, -0.1f * h, 0.02f), new Vector3(Mathf.PI + 0.35f, -0.1f * h, 0.02f) };
-                var shape = new PetClay.Shape(r, h, holes, 0f);
-                var swirls = sp.swirls; bool band = sp.band;
-                PetClay.Build(b.T, "Shell", shape, b.Mat, (a, yy) => Paint(shape, swirls, band, a, yy));
-
-                // 眼睛：直立的橢圓，貼著球面、朝外。
-                float ey = 0.1f * h, ea = 0.4f;
-                var eyeSize = new Vector3(0.27f * r, 0.46f * r, 0.1f * r);
-                foreach (float side in new[] { -1f, 1f })
+                var footModel = AttachVessel(b);
+                if (!footModel)
                 {
-                    float a = ea * side; var n = shape.Outer(a, ey).normalized;
-                    PetClay.Blob(b.T, "Eye", shape.Outer(a, ey) + n * 0.002f, eyeSize, EyeCol, b.Mat, Quaternion.LookRotation(n));
+                    // 背後兩個小孔（火光從這裡漏出來）。
+                    var holes = new[] { new Vector3(Mathf.PI - 0.35f, -0.1f * h, 0.02f), new Vector3(Mathf.PI + 0.35f, -0.1f * h, 0.02f) };
+                    var shape = new PetClay.Shape(r, h, holes, 0f);
+                    var swirls = sp.swirls; bool band = sp.band;
+                    PetClay.Build(b.T, "Shell", shape, b.Mat, (a, yy) => Paint(shape, swirls, band, a, yy));
+
+                    // 眼睛：直立的橢圓，貼著球面、朝外。
+                    float ey = 0.1f * h, ea = 0.4f;
+                    var eyeSize = new Vector3(0.27f * r, 0.46f * r, 0.1f * r);
+                    foreach (float side in new[] { -1f, 1f })
+                    {
+                        float a = ea * side; var n = shape.Outer(a, ey).normalized;
+                        PetClay.Blob(b.T, "Eye", shape.Outer(a, ey) + n * 0.002f, eyeSize, EyeCol, b.Mat, Quaternion.LookRotation(n));
+                    }
                 }
                 // 兩隻小圓腳（一半藏在球底下，前面一點）。
                 for (int k = 0; k < 2; k++)
@@ -140,7 +169,8 @@ namespace PetProto
                     foot.SetParent(b.T, false);
                     b.FootRest[k] = new Vector3(0.42f * r * side, -h + 0.04f * r * 3f - FootDrop * 0.5f, 0.22f * r);
                     foot.localPosition = b.FootRest[k];
-                    PetClay.Blob(foot, "FootMesh", Vector3.zero, new Vector3(0.5f * r, 0.32f * r, 0.6f * r), FootCol, b.Mat);
+                    if (footModel) AttachPart(footModel, foot, b.Mat);
+                    else PetClay.Blob(foot, "FootMesh", Vector3.zero, new Vector3(0.5f * r, 0.32f * r, 0.6f * r), FootCol, b.Mat);
                     b.Feet[k] = foot;
                 }
                 // 每顆自己一盞小光（拆開時光就被分掉了）。

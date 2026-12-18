@@ -10,6 +10,10 @@
 
 ## 1. 主角建模｜三顆有火的空心陶球
 
+2026-12-18 第一版已接入遊戲。[Blender 產生器](../../tools/blender/clay_trio/build.py) 依原半徑 0.2、0.165、0.14 公尺分別建立空心陶殼、雙眼和腳。移除頭箍，大球側腹和中球額側保留螺旋，小球短弧移到身側。陶壁上的細裂紋讓內火可見，呼應瓦器承載寶貝的意象。
+
+外殼、花紋、細裂與背孔內壁以頂點色的透明度通道區分透光程度，沿用各球的 CozyToon 材質、火量和光暈。兩腳沿用原本的動畫節點。拆合、碰撞、火量計算均維持原設定。
+
 保留大、中、小三顆球能疊合、拆分、各自帶火的特徵。從平常的斜俯視距離就該看得出誰在動、哪顆快沒火。靠近鏡頭時，才看見手捏陶土的起伏、燒製色差、口沿厚度和孔洞裡的暖光。
 
 | 角色 | 動作與個性提案 | 和毛球相處的例子 |
@@ -117,6 +121,6 @@
 
 ### 給接手開發者
 
-從 `pet-prototype/Assets/Scenes/PetPrototype.unity` 進入完整版。現行三球由 [PetTrio.cs](../../pet-prototype/Assets/Scripts/PetTrio.cs) 建立，使用 同檔的 `PetClay` 建形。只替換 `CozyHero.fbx` 不會更新工坊三球。毛球使用 [CozyMofu.fbx](../../pet-prototype/Assets/Resources/Cozy/CozyMofu.fbx)，跟隨與早期戰鬥行為見 [PetCompanion.cs](../../pet-prototype/Assets/Scripts/PetCompanion.cs)，地窖、餵食與體型變化見 [PetGame.Ruins.cs](../../pet-prototype/Assets/Scripts/PetGame.Ruins.cs)。既有點火表演見 [PetGame.Fire.cs](../../pet-prototype/Assets/Scripts/PetGame.Fire.cs)。
+從 `pet-prototype/Assets/Scenes/PetPrototype.unity` 進入完整版。現行三球由 [PetTrio.cs](../../pet-prototype/Assets/Scripts/PetTrio.cs) 掛上獨立的 `ClayLarge`、`ClayMedium`、`ClaySmall` FBX，缺少模型時才用 `PetClay`。只替換 `CozyHero.fbx` 不會更新工坊三球。毛球使用 [CozyMofu.fbx](../../pet-prototype/Assets/Resources/Cozy/CozyMofu.fbx)，跟隨與早期戰鬥行為見 [PetCompanion.cs](../../pet-prototype/Assets/Scripts/PetCompanion.cs)，地窖、餵食與體型變化見 [PetGame.Ruins.cs](../../pet-prototype/Assets/Scripts/PetGame.Ruins.cs)。既有點火表演見 [PetGame.Fire.cs](../../pet-prototype/Assets/Scripts/PetGame.Fire.cs)。
 
 早期脈絡見[寵物協同戰鬥原型 §5](../prototype/PET_COMPANION_PROTOTYPE_V0_1.md)與[溫馨提燈世界 §5](COZY_LANTERN_WORLD_DIRECTION_V0_1.md)。
