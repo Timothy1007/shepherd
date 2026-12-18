@@ -28,7 +28,8 @@ namespace PetProto
         public static Vector3 CaveCrack => InCrevice(0f, 5.4f);       // 鑽進來落腳的地方（北牆的縫前面）
         public static Vector3 CaveGate => InCrevice(1.6f, -5.2f);     // 石門內側
         public static Vector3 CaveBolt => InCrevice(0.2f, -5.4f);     // 門閂：小球拉得動（在門旁邊、低處）
-        public static Vector3 CaveChest => InCrevice(-3.1f, -5.1f);   // 寶箱放在高台上
+        public static Vector3 CaveChest => InCrevice(-3.1f, -5.1f);   // 寶箱高台前面（站在這裡搆）
+        public static Vector3 CaveChestSpot => InCrevice(-3.1f, -5.6f, ChestLedge);   // 寶箱擺在高台頂上
         public const float ChestLedge = 1.5f;                         // 單顆、兩顆都搆不到，三顆疊起來才搆得到
         public static Vector3 CaveTorchWest => InCrevice(-3.2f, 2.6f);
         public static Vector3 CaveTorchEast => InCrevice(3.3f, -1.4f);
@@ -76,10 +77,7 @@ namespace PetProto
             PetRoom.Box(crevice, "CaveGateBolt", InCrevice(1.0f, -l - 0.1f, 0.55f), new Vector3(2.2f, 0.16f, 0.16f), wood);
             // 寶箱的高台（西南角）
             PetRoom.Box(crevice, "CaveChestLedge", InCrevice(-3.1f, -5.6f, ChestLedge / 2f), new Vector3(1.6f, ChestLedge, 1.4f), rock);
-            var chest = PetRoom.Box(crevice, "CaveChest", InCrevice(-3.1f, -5.6f, ChestLedge + 0.2f), new Vector3(0.7f, 0.4f, 0.5f), wood);
-            Object.DestroyImmediate(chest.GetComponent<Collider>());
-            var lid = PetRoom.Box(crevice, "CaveChestLid", InCrevice(-3.1f, -5.6f, ChestLedge + 0.45f), new Vector3(0.74f, 0.1f, 0.54f), wood);
-            Object.DestroyImmediate(lid.GetComponent<Collider>());
+            // 寶箱本身是 PetChest（燼石匣），在 PetGame.SetupCrevice 放上來
         }
     }
 }

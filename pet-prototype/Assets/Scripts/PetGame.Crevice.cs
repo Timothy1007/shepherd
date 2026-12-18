@@ -15,12 +15,13 @@ namespace PetProto
     {
         public bool InCrevice { get; private set; }
         public bool CreviceGateOpen { get; private set; }
-        public bool CreviceChestOpen { get; private set; }
+        public bool CreviceChestOpen => creviceChest != null && creviceChest.IsOpen;
+        private PetChest creviceChest;
         private float creviceMoveT = -1f, creviceK;
         private bool creviceMoved, creviceToInside, toldCreviceOut;
         private Vector3 creviceTo;
         private float creviceYaw;
-        private Transform gateSlab, caveGateSlab, caveBolt, chestLid;
+        private Transform gateSlab, caveGateSlab, caveBolt;
         private Vector3 gateSlabShut, caveGateSlabShut, caveBoltShut;
         private float gateOpenK;
 
@@ -37,12 +38,16 @@ namespace PetProto
             gateSlab = crevice.Find("CreviceGateSlab");
             caveGateSlab = crevice.Find("CaveGateSlab");
             caveBolt = crevice.Find("CaveGateBolt");
-            chestLid = crevice.Find("CaveChestLid");
             gateSlabShut = gateSlab.position; caveGateSlabShut = caveGateSlab.position; caveBoltShut = caveBolt.position;
             // 洞裡的兩支火把：熄著，點不點都可以（不點也走得到，只是很暗）
             fires.Add(PetFire.Torch(crevice, PetRedEarth.CaveTorchWest, false));
             fires.Add(PetFire.Torch(crevice, PetRedEarth.CaveTorchEast, false));
             crackSlit = crevice.Find("CreviceCrackSlit");
+            // 高台上的燼石匣：三顆疊起來才搆得到（開箱的互動走 StepChestActs）。斜對著房間，鏡頭看得到正面的火紋。
+            creviceChest = PetChest.Spawn(crevice, PetChest.Kind.Ember, PetRedEarth.CaveChestSpot, 70f);
+            creviceChest.NeedsStack = true;
+            creviceChest.Reward = "燼石匣打開了！裡面暖暖的……（放什麼還沒決定）";
+            chests.Add(creviceChest);
         }
 
         private Transform crackSlit;
@@ -123,8 +128,6 @@ namespace PetProto
                 var col = slab.GetComponent<Collider>();
                 if (col != null) col.enabled = gateOpenK < 0.5f;
             }
-            if (chestLid != null && CreviceChestOpen)
-                chestLid.localRotation = Quaternion.RotateTowards(chestLid.localRotation, Quaternion.Euler(-70f, 0f, 0f), 160f * dt);
         }
 
         /// <summary>
@@ -242,23 +245,6 @@ namespace PetProto
                     {
                         toldCreviceOut = true;
                         Banner("出來了，原來在中層平台底下！把大家叫過來吧（Q 呼喚）。", 6f);
-                    }
-                }
-                return true;
-            }
-            var chestFront = PetRedEarth.CaveChest;
-            if (!CreviceChestOpen && NearCrevice(pp, chestFront, 1.6f))
-            {
-                Prompt = "E 打開寶箱";
-                promptAt = PetRedEarth.InCrevice(-3.1f, -5.6f, PetRedEarth.ChestLedge + 0.9f);
-                if (press)
-                {
-                    if (!Trio.AllTogether) Banner("太高了，搆不到……（要三顆疊起來）", 4f);
-                    else
-                    {
-                        CreviceChestOpen = true;
-                        Popup("★", promptAt.Value, new Color(1f, 0.86f, 0.4f), 1.6f);
-                        Banner("打開了！（寶箱裡放什麼還沒決定）", 5f);
                     }
                 }
                 return true;

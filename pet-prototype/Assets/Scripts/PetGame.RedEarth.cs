@@ -155,6 +155,7 @@ namespace PetProto
             SetupMural();
             SetupFires();   // 傳火：火堆、火把、大燈；身上的火快用光了
             SetupCrevice();   // 02 斷崖小徑的小副本（PetGame.Crevice.cs）
+            SetupChests();   // 各地的寶箱（PetGame.Chests.cs）
             if (PaintedPreview)
             {
                 Rig.Pitch = 39f;
@@ -204,7 +205,7 @@ namespace PetProto
                 tunnelCompanion.localScale = Vector3.Lerp(outsideSize, insideSize, cave);
                 if (cave <= 0f) tunnelCompanion = null;
             }
-            StepNight(dt, cave); ApplyCreviceDark(); StepCreviceGate(dt); StepFireAnim(dt, input);   // 出洞後慢慢天黑（含洞裡的暗）
+            StepNight(dt, cave); ApplyCreviceDark(); StepCreviceGate(dt); StepChests(dt); StepFireAnim(dt, input);   // 出洞後慢慢天黑（含洞裡的暗）
             StepMouthDark();
             if (Tumbling) { StepTumble(dt); return; }
             if(VistaPlaying) return;
@@ -264,6 +265,7 @@ namespace PetProto
                     Banner("石上刻著三道蹄印。順著日出的方向，牠們走向畫滿角獸的岩壁。",6f);
             }
             if (!promptAt.HasValue) StepCreviceActs(input, free);
+            if (!promptAt.HasValue) StepChestActs(input, free);
             StepPaint(dt);
             if (!promptAt.HasValue && !AimRiverLeap(input, free, dt) && !StepRiverActs(input, free) && !StepFireActs(input, free)) StepMuralActs(input, free);
         }

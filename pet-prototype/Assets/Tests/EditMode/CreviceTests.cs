@@ -74,7 +74,7 @@ namespace PetProto.Tests
 
                 Press(game); Run(game, 1f);
                 Assert.IsTrue(game.InCrevice);
-                Put(game, PetRedEarth.CaveChest + new Vector3(.3f, 0f, .9f));
+                Put(game, PetRedEarth.CaveChest + new Vector3(.2f, 0f, .6f));
                 Press(game);
                 Assert.IsTrue(game.CreviceChestOpen);
             }
