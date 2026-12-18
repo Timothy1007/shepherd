@@ -4,6 +4,8 @@ from math import sin, cos, pi
 from random import Random
 import json
 import bpy
+import bmesh
+from mathutils import Matrix
 import numpy as np
 
 here = Path(__file__).resolve().parent
@@ -34,6 +36,9 @@ def finish(name):
     mesh.from_pydata(vertices, [], faces)
     attr = mesh.color_attributes.new(name="Col", type='BYTE_COLOR', domain='POINT')
     attr.data.foreach_set('color', np.array(colours, dtype=np.float32).ravel())
+    if name in ("Escarpment","Butte"):
+        for polygon in mesh.polygons[:smooth_count]:
+            polygon.use_smooth = True
     mesh.update()
     obj = bpy.data.objects.new(name, mesh)
     bpy.context.collection.objects.link(obj)
@@ -43,57 +48,84 @@ def finish(name):
     colours.clear()
 
 
-# Sedimentary beds share a long tilt. Local joints cut across them, with a narrow dark return inside each split.
-def ledge(line, cave=False):
+# Positions in the surveyed path use (x, z, height). Keep the door aligned with MouthC.
+DOOR_X = -22
+FLOOR = 10.31
+JAMB_X = 1.42
+LINTEL = FLOOR + 2.23
+smooth_count = 0
+
+
+def surface(rows):
+    """Shared vertices across the bed, including the return at the upper lip."""
+    global smooth_count
+    previous = None
+    for row in rows:
+        start = len(vertices)
+        for j, (x,z,y,c) in enumerate(row):
+            vertices.append((-x,-z,y))
+            colours.append(c)
+            if j and previous is not None:
+                faces.append((previous+j-1,start+j-1,start+j,previous+j))
+        previous = start
+    smooth_count = len(faces)
+
+
+def soften(points, count):
+    # Cut the corners locally. Unlike a fitted sine curve this retains long straight runs and abrupt ledge breaks.
+    for _ in range(count):
+        values = np.asarray(points)
+        near = .73*values[:-1]+.27*values[1:]
+        far = .27*values[:-1]+.73*values[1:]
+        points = np.vstack([values[0],np.stack([near,far],axis=1).reshape(-1,values.shape[1]),values[-1]])
+    return points
+
+
+def ledge(line, cave=False, ramp=False):
+    dx,dz = line[1][0]-line[0][0],line[1][1]-line[0][1]
+    if dz*line[0][2]-dx*line[0][3]<0:
+        line = line[::-1]
+    # Thin resistant beds jut out over darker, recessed, softer layers.
     profile = [
-        (-.10, .98, 0x914438), (.10, .91, 0xa14c39), (.32, .65, 0xb05840),
-        (.345, .62, 0x863939), (.36, .78, 0xa14a35), (.41, .94, 0xc46a45),
-        (.435, .52, 0xe48b54), (.61, .61, 0xc66b46), (.84, .46, 0xbc593a),
-        (.856, .43, 0x993f33), (.88, .69, 0xd37946), (.965, .62, 0xe38c52),
-        (1, .29, 0xf3ad68), (1, -.93, 0xe99457)]
-    prev = None
-    last = None
-    for i, (x,z,nx,nz,top,foot) in enumerate(line):
-        phase = .86*x + .59*z
-        depth = .17*sin(phase)+R(-.09,.09)
-        if cave:
-            depth += .62*max(0,1-abs(x+22)/5)
-        cut = i%5 == 3 and i+1 < len(line)
+        (-.12,1.17,0x8b4235),(.045,1.06,0xb35a3c),(.12,.80,0xb55b3b),
+        (.26,.67,0x9d4335),(.30,.62,0x823437),(.324,.84,0xa24936),
+        (.36,.89,0xc36640),(.387,.81,0xe68c4f),(.415,.61,0xcb6e42),
+        (.54,.49,0xb95236),(.66,.46,0xa54534),(.675,.51,0x943c31),
+        (.69,.62,0xc1603f),(.72,.61,0xd07648),(.744,.49,0xd57b49),
+        (.82,.43,0xb75235),(.89,.48,0xc05e39),(.943,.43,0xd77542),
+        (.977,.28,0xed9654),(.995,.06,0xf4ac63),(1,-.36,0xef9d59),(.97,-1.25,0xd97d48)]
+    stations = soften([list(p)+[R(-.16,.16)] for p in line],2)
+    rows = []
+    for i,(x,z,nx,nz,top,foot,rough) in enumerate(stations):
+        length = max(.1,(nx*nx+nz*nz)**.5)
+        nx,nz = nx/length,nz/length
+        edge = max(0,1-min(i,len(stations)-1-i)/5)**2
+        phase = .57*x+.76*z
+        relief = .18*sin(phase)+.12*cos(1.71*phase)+rough
+        seam = max(0,1-abs(((x*.91+z*.71)%4.63)-2.4)*3.3)
+        opening = max(0,min(1,(1.67-abs(x-DOOR_X))/.32)) if cave else 0
         row = []
-        end = -1 if not i else 1 if i==len(line)-1 else 0
-        for t,offset,code in profile:
-            h = foot+(top-foot)*t + min(1-t,t)*(.56*sin(phase+t)+.16*cos(phase*2))
-            d = offset+depth+.12*sin(phase*2+5*t)+R(-.032,.032)
-            if cave and abs(x+22)<=1.27:
-                h = max(h,foot)
-            # Turn the bed back into the hill at its exposed ends.
-            along = end*(.25-.55*t+.15*sin(8*t))
-            d -= abs(end)*(.35+.22*t)
-            row.append((x+nx*d-nz*along,z+nz*d+nx*along,h-.045-abs(end)*.19*t))
-        def join(a,b,gain):
-            for j,(_,_,code) in enumerate(profile[1:]):
-                pts = [a[j],b[j],b[j+1],a[j+1]]
-                face(pts,pigment(code,gain*R(.96,1.04)))
-        if prev:
-            join(prev,row,R(.91,1.05))
-        else:
-            face(row[::-1],pigment(0x994635))
-        if end:
-            back = [(xx-.83*nx-.34*nz*end,zz-.83*nz+.34*nx*end,y-.12) for xx,zz,y in row]
-            join(row,back,.91)
-        if cut:
-            split = [(a+.045*(-nz)-nx*.17,b+.045*nx-nz*.17,h+.04) for a,b,h in row]
-            prev = [(a+.12*(-nz),b+.12*nx,h+.065) for a,b,h in row]
-            join(row,split,.57)
-            join(split,prev,.84)
-        else:
-            prev = row
-        if cave and abs(x+22)<2:
-            if i and last:
-                a,b = last,row[0]
-                face([a,(a[0],11.65,a[2]),(b[0],11.65,b[2]),b],pigment(0x743334))
-        last = row[0]
-    face(prev,pigment(0xa25338))
+        for t,d,code in profile:
+            mid = max(0,4*t*(1-t))
+            # Modest tilt across the slab. Recess a few joints, leaving large areas of unbroken rock.
+            height = foot+(top-foot)*t+mid*(.14*sin(phase*.69+t)+.07*cos(phase*1.41)+rough*.29)
+            height -= edge*max(t,0)*.36
+            offset = d+relief+.105*cos(phase+6*t)+.055*sin(phase*2-8*t)-.21*seam-.62*edge
+            if ramp:
+                offset *= .47
+                height -= .07
+            if cave:
+                height = max(height,LINTEL+.13+(t+.12)*.48-(1-opening)*4)
+                offset += .17*max(0,1-abs(x-DOOR_X)*.27)
+                if abs(x-DOOR_X)<2.25:
+                    offset = min(offset,z-10.17)
+            colour = pigment(code,(.97+.07*cos(phase*1.3+t)-.2*seam)*R(.985,1.015))
+            row.append((x+nx*offset,z+nz*offset,height-.042,colour))
+        rows.append(row)
+    surface(rows)
+    # Close the ends into the terrain, avoiding a bright flat cross section.
+    for row in (rows[0],rows[-1]):
+        face([p[:3] for p in row],pigment(0x974934))
 
 
 a = anchors
@@ -103,35 +135,76 @@ ledge(a['mid_east'][2:])
 for strip in (a['west'][:4],a['west'][4:14],a['west'][14:]):
     ledge(strip)
 mount = a['mountain']
-lip = [[-22+x,11.18,0,-1,17.88,h] for x,h in
-       [(-1.88,10.28),(-1.35,10.32),(-1.23,12.18),(-.63,12.54),(.53,12.42),(1.12,12.08),(1.36,10.31),(1.94,10.34)]]
+lip = [[DOOR_X+x,11.18,0,-1,17.88,FLOOR] for x in [-2,-1.6,-1.3,-1,0,1,1.3,1.6,2]]
 ledge(mount[:5]+lip+mount[5:],True)
-# Flaking slabs interrupt the exposed rim, with a shallow overhang and a sand-coloured upper face.
-def slab(x,z,y,w,depth,h):
-    loop = [(cos(i*pi/4)*R(.84,1.19),sin(i*pi/4)*R(.84,1.19)) for i in range(8)]
-    lean = R(-.12,.09)
-    for k,(size,height,code) in enumerate([(1,-1,0),(1.04,-.36,0x9c4735),(.97,-.13,0xc86a3f),(.81,0,0xe69653)]):
-        ring = [(x+dx*w*size,z+dz*depth*size,y+h*(height+lean*dx+.065*dz)) for dx,dz in loop]
+for strip in a['ramp_walls']:
+    ledge(strip,ramp=True)
+
+
+def beam(cx,z,y,width,depth,height,tint,bevel):
+    # Hand-cut arrises on the workshop timbers, inset into the natural recess.
+    w,h = width/2,height/2
+    b = bevel
+    shape = [(-w+b,-h),(w-b,-h),(w,-h+b),(w,h-b),(w-b,h),(-w+b,h),(-w,h-b),(-w,-h+b)]
+    for k,(along,inset,gain) in enumerate([(z,bevel*.48,1),(z+b,0,1.29),(z+depth,0,.71)]):
+        loop = [(cx+x*(1-inset/w),along,y+v*(1-inset/h)) for x,v in shape]
         if k:
             for j in range(8):
-                face([lower[j-1],lower[j],ring[j],ring[j-1]],pigment(code,R(.91,1.07)))
-        lower = ring
-    face(ring,pigment(0xf0a463,R(.95,1.09)))
+                face([prev[j-1],loop[j-1],loop[j],prev[j]],pigment(tint,gain))
+        else:
+            face(loop,pigment(tint))
+        prev = loop
+    face(prev[::-1],pigment(tint,.48))
 
 
-for strip in [a['west'],a['mid_south'],a['high_south'],a['mid_east'],a['high_east']]:
-    for i,(x,z,nx,nz,top,foot) in enumerate(strip):
-        if i%9 not in [0,1,5,7]:
-            continue
-        slab(x+nx*.14,z+nz*.14,top+R(.05,.16),R(.49,.91),R(.5,.85),R(.56,.99))
-        if i%3 == 0:
-            slab(x-.53*nz,z+.53*nx,top+R(.12,.29),.37,.33,.47)
-for side in [-1,1]:
-    slab(-22+side*1.86,10.48,10.92,.81,.61,1.03)
-    slab(-22+side*1.82,10.57,11.93,.59,.57,1.25)
-slab(-22.37,10.45,13.09,1.97,.82,.68)
-slab(-23.24,10.19,13.34,1.21,.67,.51)
+for sign in (-1,1):
+    x = DOOR_X+sign*JAMB_X
+    beam(x,9.97,FLOOR+1.1,.48,1.61,2.54,0x954429,.062)
+    beam(x,9.88,FLOOR+.16,.55,.72,.49,0xc3764b,.058)
+    beam(x,9.91,LINTEL-.18,.56,.82,.33,0x713326,.04)
+    for y in [.48,1.93]:
+        beam(x,9.898,FLOOR+y,.51,.29,.175,0x337579,.017)
+        for dy in [-.095,.095]:
+            beam(x,9.89,FLOOR+y+dy,.52,.28,.042,0xf0ae53,.008)
+beam(DOOR_X,9.84,LINTEL+.21,3.94,1.75,.47,0x89402a,.065)
+beam(DOOR_X,9.795,LINTEL+.46,4.07,.98,.115,0xd68742,.026)
+beam(DOOR_X,9.817,LINTEL+.118,3.74,.08,.048,0xeab45d,.009)
+for size,z,tint in [(.34,9.77,0xf3ae50),(.259,9.76,0x327476),(.126,9.75,0xffd37a)]:
+    face([(DOOR_X+cos(k*pi/2)*size,z,LINTEL+.226+sin(k*pi/2)*size) for k in range(4)],pigment(tint))
+# A dark recess hides the exposed cut terrain behind the posts during the low exit shot.
+# Deepen the narrow passage behind the posts, retaining a clear centre for the tumble.
+dark = pigment(0x24161a)
+face([(-23.7,12.85,8),(-20.3,12.85,8),(-20.3,12.85,13.5),(-23.7,12.85,13.5)],dark)
+for side in (-1,1):
+    x = DOOR_X + side*1.18
+    face([(x,10.12,FLOOR-.08),(x,12.86,FLOOR-.08),(x,12.86,LINTEL),(x,10.12,LINTEL)],
+         [pigment(0x69352c),dark,dark,pigment(0x46221e)])
+face([(-23.2,10,FLOOR+.015),(-20.8,10,FLOOR+.015),(-20.8,12.86,FLOOR+.035),(-23.2,12.86,FLOOR+.035)],
+     [pigment(0xbd7451),pigment(0xbd7451),dark,dark])
 finish("Escarpment")
+
+# A rounded mantle for the remaining free-standing stacks west of the path and beside the valley.
+def butte():
+    beds = [(-.12,1,0x8d4336),(.08,1.01,0xac5039),(.29,.91,0xaa4937),(.315,.89,0x913a32),
+            (.35,.95,0xc36340),(.38,.92,0xe38d54),(.43,.86,0xc26140),(.64,.84,0xba573c),
+            (.67,.81,0xa84a34),(.70,.87,0xd27546),(.74,.82,0xe3894d),(.87,.78,0xc96641),
+            (.885,.74,0x9d4833),(.905,.795,0xb95839),(.938,.79,0xd77243),(.985,.70,0xef9853),
+            (1.01,.57,0xf5a661),(1.014,.01,0xeea05a)]
+    rows = []
+    for j in range(32):
+        angle = j*pi/16
+        row = []
+        for h,r,code in beds:
+            radius = r*(1+.065*sin(3*angle+2*h)+.035*cos(5*angle)-.06*max(0,cos(7*angle))**6)
+            y = h+.042*sin(angle*2+h)*r+.025*cos(angle*4)*r
+            row.append((radius*cos(angle)+.085*h,radius*sin(angle)+.075*h,y,pigment(code,R(.94,1.03))))
+        rows.append(row)
+    surface(rows+[rows[0]])
+    face([row[-1][:3] for row in rows],pigment(0xeea05a))
+    finish("Butte")
+
+
+butte()
 
 
 def stalk(start,end,radius,tip,base,glow):
@@ -226,6 +299,31 @@ for i in range(6):
                 base = crown
             face(crown,pigment(green,tone*1.13))
 finish("Thorn")
+# Reuse exact fallen-block positions. Weld their flat facets and erode just the render copy.
+bpy.ops.wm.fbx_import(filepath=str(out / 'CliffPath.fbx'))
+for obj in list(bpy.context.selected_objects):
+    if obj.name != 'Boulders':
+        bpy.data.objects.remove(obj, do_unlink=True)
+        continue
+    obj.name = 'Talus'
+    mesh = obj.data
+    obj.data.transform(obj.matrix_world)
+    obj.matrix_world = Matrix.Identity(4)
+    bm = bmesh.new()
+    bm.from_mesh(mesh)
+    bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.calc_area()<.000001], context='FACES')
+    bmesh.ops.remove_doubles(bm, verts=list(bm.verts), dist=.001)
+    for _ in range(3):
+        bmesh.ops.smooth_vert(bm,verts=list(bm.verts),factor=.41,use_axis_x=True,use_axis_y=True,use_axis_z=True)
+    for polygon in bm.faces:
+        polygon.smooth = True
+    bm.to_mesh(mesh)
+    bm.free()
+    mesh.update()
+    assert mesh.color_attributes.get("Col")
+for obj in bpy.context.scene.objects:
+    obj.select_set(True)
+
 bpy.ops.export_scene.fbx(filepath=str(out / 'Sunfall.fbx'), use_selection=True, object_types={'MESH'},
                          apply_unit_scale=True, apply_scale_options='FBX_SCALE_ALL', axis_forward='-Z', axis_up='Y',
                          bake_space_transform=True, mesh_smooth_type='FACE', colors_type='SRGB', add_leaf_bones=False)

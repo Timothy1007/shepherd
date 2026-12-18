@@ -9,6 +9,8 @@ namespace PetProto.Study
     public sealed partial class PlateauStudy
     {
         readonly System.Collections.Generic.List<(V root,float scale)> trailTrees=new System.Collections.Generic.List<(V,float)>();
+        readonly System.Collections.Generic.List<(V root,V size,int first,int count)> trailMesas=
+            new System.Collections.Generic.List<(V,V,int,int)>();
         static bool OnDescent(V p)=>p.x>=-28 && p.x< -5 && p.z>=-12 && p.z<11;
 
         void DressLookout()
@@ -19,6 +21,7 @@ namespace PetProto.Study
             Place(start,camp,Quaternion.identity);
             PetArt.SolidCylinder(transform,"CampJars",camp,.31f,.72f);
             var mouth=PetRedEarth.MouthC+U*PetRedEarth.MouthFloor;
+            int lining=verts.Count;
             foreach(float side in new[]{-1f,1f})
             {
                 for(int j=0;j<4;j++)
@@ -33,6 +36,8 @@ namespace PetProto.Study
             Form(mouth+P(-.65f,3.17f,.42f),2.02f,.73f,1.21f,Paint(0xa85439),.48f,0,15,.045f);
             Form(mouth+P(-2.02f,-.24f,-.47f),.83f,.49f,.93f,Paint(0xaf5738),.44f);
             Form(mouth+P(-1.09f,3.83f,.77f),1.68f,.8f,1.41f,Paint(0x9e5137),.55f,0,13,.045f);
+            // Recess the rough lining behind the finished lintel without shifting the jamb colliders.
+            for(int i=lining;i<verts.Count;i++)verts[i]+=Z*1.14f;
             Flush("D4 • Lookout rim");
             V foot=PetRedEarth.Waystone;
             start=verts.Count;
@@ -172,15 +177,17 @@ namespace PetProto.Study
             }
             var scatter=new System.Random(4719);
             float Range(float a,float b)=>Lerp(a,b,(float)scatter.NextDouble());
-            void Stamp(string name,V root,float scale,float angle,bool sway)
+            void Stamp(string name,V root,float scale,float angle,bool sway,V? size=null)
             {
                 if(!pieces.TryGetValue(name,out var part))return;
                 int first=verts.Count;
                 var turn=Quaternion.AngleAxis(angle,U);
                 for(int j=0;j<part.points.Length;j++)
                 {
-                    verts.Add(root+turn*part.points[j]*scale);
-                    normals.Add(turn*part.directions[j]);
+                    verts.Add(root+turn*V.Scale(part.points[j],size??V.one)*scale);
+                    var n=part.directions[j];
+                    if(size is V s)n=P(n.x/s.x,n.y/s.y,n.z/s.z).normalized;
+                    normals.Add(turn*n);
                     colors.Add(part.paint[j]);
                 }
                 foreach(int index in part.indices)tris.Add(first+index);
@@ -188,6 +195,25 @@ namespace PetProto.Study
                 else if(sway)MarkWind(first,root,scale*(name=="Flame"?1.35f:.64f),false);
             }
             Stamp("Escarpment",V.zero,1,0,false);
+            Stamp("Talus",V.zero,1,0,false);
+            // Only replace the visible triangles. The MeshCollider keeps the original shared mesh.
+            var wall=transform.Find("D • Layered cliffs");
+            if(wall && pieces.ContainsKey("Butte") && trailMesas.Count>0)
+            {
+                var filter=wall.GetComponent<MeshFilter>();
+                var visible=Instantiate(filter.sharedMesh);
+                generated.Add(visible);
+                var indices=new System.Collections.Generic.List<int>(visible.triangles);
+                for(int i=trailMesas.Count-1;i>=0;i--)
+                {
+                    var mesa=trailMesas[i];
+                    indices.RemoveRange(mesa.first,mesa.count);
+                    Stamp("Butte",mesa.root,1,mesa.root.z*2,false,mesa.size);
+                }
+                visible.SetTriangles(indices,0);
+                filter.sharedMesh=visible;
+                trailMesas.Clear();
+            }
             Flush("Sunfall • Wind-cut sandstone");
 
             foreach(var tree in trailTrees)Stamp("Thorn",tree.root,tree.scale,Range(-24,24),false);
@@ -289,7 +315,8 @@ namespace PetProto.Study
                 mesh.colors=paint;
                 part.sharedMesh=mesh;
                 part.GetComponent<MeshRenderer>().sharedMaterial=mat;
-                if(skin && (part.name=="MountainFace" || part.name=="CliffHigh" || part.name=="CliffMiddle" || part.name=="WestRim"))
+                if(skin && (part.name=="MountainFace" || part.name=="CliffHigh" || part.name=="CliffMiddle" || part.name=="WestRim" ||
+                    part.name=="RampWalls" || part.name=="Boulders"))
                     part.GetComponent<MeshRenderer>().enabled=false;
                 if(part.name.StartsWith("Scree"))continue;
                 part.gameObject.AddComponent<MeshCollider>().sharedMesh=mesh;

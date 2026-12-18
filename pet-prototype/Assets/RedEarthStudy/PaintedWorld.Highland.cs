@@ -59,6 +59,13 @@ namespace PetProto.Study
 
         void DressHighland(Transform map)
         {
+            void TrailMesa(V foot,float radiusX,float radiusZ,float height)
+            {
+                int first=tris.Count;
+                Mesa(foot,radiusX,radiusZ,height);
+                if(PetGame.VistaPreview && foot.z> -14 && foot.z<7 && foot.x< -5)
+                    trailMesas.Add((foot,P(radiusX,height+.2f,radiusZ),first,tris.Count-first));
+            }
             foreach(Transform t in map)
             {
                 if(t.name.StartsWith("RedCliff") || t.name.StartsWith("RedSpire"))
@@ -69,7 +76,7 @@ namespace PetProto.Study
                     foreach(var r in renderers){ b.Encapsulate(r.bounds); r.enabled=false; }
                     var p=t.position;
                     if(t.name.StartsWith("RedSpire"))
-                        Mesa(p,1.27f,1.11f,Min(6f,b.size.y));
+                        TrailMesa(p,1.27f,1.11f,Min(6f,b.size.y));
                     else if(p.z < -21.5f)
                     {
                         var foot=P(p.x,-.2f,-23.65f);
@@ -83,9 +90,9 @@ namespace PetProto.Study
                         }
                     }
                     else if(p.x < -25)
-                        Mesa(p-X*.65f,2.05f,3.36f,3.8f);
+                        TrailMesa(p-X*.65f,2.05f,3.36f,3.8f);
                     else
-                        Mesa(P(p.x,-.26f,p.z),1.86f,2.16f,p.z < -11 ? 2.86f : 4.24f);
+                        TrailMesa(P(p.x,-.26f,p.z),1.86f,2.16f,p.z < -11 ? 2.86f : 4.24f);
                 }
             }
             for(int i=-6;i<=5;i++)
