@@ -47,8 +47,12 @@ namespace PetProto
         private Vector3 velocity;
         private float time, stuckTime, idleTime, bestDist = float.MaxValue, popT = 1f;
         private float side = 1f, recallTimer, biteCd, orbitSign = 1f;
-        private Vector3 wanderOffset;
-        private float wanderTimer;
+        private Vector3 wanderOffset, flightOffset;
+        private bool offsetReady;
+        private const float SwitchMargin = .48f; // 穿過玩家中線後留一段距離才換邊。
+        private const float OffsetResponse = 4.6f;
+        private const float CruiseResponse = 6f;
+        private float wanderTimer, blockedTime;
         private readonly List<Vector3> crumbs = new List<Vector3>();
         private PetFlash flash;
 
@@ -261,7 +265,8 @@ namespace PetProto
             // 跟隨點：玩家的斜後方。玩家往哪邊轉，牠就換到比較近的那一側（不會一直繞大圈）。
             var right = p.right; var fwd = p.forward;
             var toPet = transform.position - p.position; toPet.y = 0f;
-            if (toPet.sqrMagnitude > 0.2f) side = Vector3.Dot(toPet, right) >= 0f ? 1f : -1f;
+            float lateral = Vector3.Dot(toPet, right);
+            if (Mathf.Abs(lateral) > SwitchMargin) side = Mathf.Sign(lateral);
             float back = BackOffset + Mathf.Clamp01(playerFlatVel.magnitude / PetPlayer.WalkSpeed) * 0.6f;
             float sideOff = Retreating ? 0.8f : SideOffset;
             var slot = p.position + right * (sideOff * side) - fwd * back;
@@ -277,7 +282,19 @@ namespace PetProto
                 }
                 slot = p.position + wanderOffset;
             }
-            slot.y = p.position.y + HoverHeight + Mathf.Sin(time * 2.6f) * 0.07f;
+            // 緩轉相對位置，避免玩家轉身或閒晃目標更換時突然橫切。
+            Vector3 offset = slot - p.position;
+            if (!offsetReady || Retreating || recallTimer > 0f) flightOffset = offset;
+            else
+            {
+                float blend = 1f - Mathf.Exp(-OffsetResponse * dt);
+                float arc = Vector3.SignedAngle(flightOffset, offset, Vector3.up);
+                flightOffset = Quaternion.AngleAxis(arc * blend, Vector3.up) * flightOffset.normalized
+                    * Mathf.Lerp(flightOffset.magnitude, offset.magnitude, blend);
+            }
+            offsetReady = true;
+            slot = p.position + flightOffset;
+            slot.y += HoverHeight + Mathf.Sin(time * 2.6f) * .07f + Mathf.Sin(time * 1.13f) * .035f;
             Slot = slot;
 
             // 真的跟丟：太遠，或一直沒有更接近。
@@ -300,17 +317,36 @@ namespace PetProto
             }
             var target = slot;
             Following = false;
-            if (!Clear(transform.position, slot))
+            bool blocked = !Clear(transform.position, slot);
+            if (blocked)
             {
                 for (int i = crumbs.Count - 1; i >= 0; i--)
                     if (Clear(transform.position, crumbs[i])) { target = crumbs[i]; Following = true; break; }
             }
 
+            // 隔牆又沒有可追的腳印時，可能卡在一般距離門檻內。保留短暫沿牆繞行的機會。
+            const float strandedRange = 3f;
+            blockedTime = blocked && !Following && distToPlayer > strandedRange && !Clear(transform.position, feet)
+                ? blockedTime + dt : 0f;
+            if (blockedTime > StuckSeconds)
+            {
+                PopTo(Clear(feet, slot) ? slot : feet);
+                return;
+            }
+
             // 往目標飛：離越遠越快；快到了就慢下來。
             var to = target - transform.position;
             if (Following) to = to.normalized * Mathf.Max(to.magnitude, distToPlayer);   // 沿腳印追時不要在半路減速
-            float speed = Mathf.Min(MaxSpeed, to.magnitude * 3.2f + (playerMoving ? 1.5f : 0f));
+            bool cruising = !blocked && !Retreating && recallTimer <= 0f;
+            const float leadSpeed = 1.5f;
+            float speed = Mathf.Min(MaxSpeed, to.magnitude * 3.2f + (!cruising && playerMoving ? leadSpeed : 0f));
             var desired = to.sqrMagnitude > 1e-4f ? to.normalized * speed : Vector3.zero;
+            if (cruising)
+            {
+                // 預留一點前進速度，讓牠能滑行到玩家身旁，收勢時逐漸卸力。
+                if (playerMoving) desired += Vector3.ClampMagnitude(playerFlatVel, leadSpeed);
+                desired = Vector3.Lerp(velocity, Vector3.ClampMagnitude(desired, MaxSpeed), 1f - Mathf.Exp(-CruiseResponse * dt));
+            }
             desired = Avoid(desired, Following ? float.MaxValue : to.magnitude);
             velocity = Vector3.MoveTowards(velocity, desired, Accel * dt);
             transform.position += velocity * dt;
@@ -379,6 +415,8 @@ namespace PetProto
             bestDist = float.MaxValue;
             popT = 0f;
             Teleports++;
+            blockedTime = 0f;
+            offsetReady = false;
             crumbs.Clear();
         }
     }

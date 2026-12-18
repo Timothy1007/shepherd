@@ -104,6 +104,62 @@ namespace PetProto
             return motion;
         }
 
+        private readonly Transform[] limbs = new Transform[10];
+        private readonly Quaternion[] limbRest = new Quaternion[10];
+        private Quaternion bodyRest;
+        private float bank, glide, stroke, brake;
+        private Vector3 flightFacing;
+        private bool flying;
+
+        private void BindFlight()
+        {
+            var rig = transform.Find("FlightRig");
+            if (!rig) return;
+            string[] names = { "Hips", "Chest", "ForeL", "ForeR", "HindL", "HindR", "ForeLPaw", "ForeRPaw", "HindLPaw", "HindRPaw" };
+            var bones = rig.GetComponentsInChildren<Transform>();
+            for (int i = 0; i < names.Length; i++)
+            {
+                limbs[i] = System.Array.Find(bones, bone => bone.name == names[i]);
+                if (!limbs[i]) return;
+                limbRest[i] = limbs[i].localRotation;
+            }
+            rig.SetParent(body, true);
+            bodyRest = body.localRotation;
+            flightFacing = transform.TransformDirection(forwardAxis);
+            flying = true;
+        }
+
+        private void PoseFlight(float dt)
+        {
+            const float maxTurn = 220f;
+            var facing = transform.TransformDirection(forwardAxis);
+            float turn = Vector3.SignedAngle(flightFacing, facing, Vector3.up) / (dt * maxTurn);
+            flightFacing = facing;
+            bank = Mathf.Lerp(bank, Mathf.Clamp(turn, -1, 1) * run, 1 - Mathf.Exp(-7f * dt));
+            brake = Mathf.Min(1, brake * Mathf.Exp(-5f * dt) + Mathf.Max(0, glide - run) * dt * 11f);
+            glide = Mathf.Lerp(glide, run, 1 - Mathf.Exp(-6f * dt));
+            stroke += dt * (2.3f + 4.1f * glide);
+            float paddle = (.26f + .74f * glide) * (.62f + .38f * Mathf.Sin(clock * 2.1f));
+            float pitch = -8f + 20f * glide - 24f * brake + 2f * Mathf.Sin(stroke);
+            body.localRotation = Quaternion.AngleAxis(-16f * bank, forwardAxis)
+                * Quaternion.AngleAxis(pitch, Vector3.Cross(upAxis, forwardAxis)) * bodyRest;
+            Vector3 right = transform.TransformDirection(Vector3.Cross(upAxis, forwardAxis));
+            for (int i = 0; i < limbs.Length; i++)
+            {
+                float side = i % 2 == 0 ? -1 : 1;
+                float kick = side * paddle * Mathf.Sin(stroke - (i >= 6 ? .78f : 0));
+                float angle;
+                if (i == 0) angle = -4f * Mathf.Sin(stroke - .6f);
+                else if (i == 1) angle = 6f * Mathf.Sin(stroke);
+                else if (i < 4) angle = -4f - 19f * glide - 18f * brake + 28f * kick;
+                else if (i < 6) angle = 8f + 40f * glide - 50f * brake - 24f * kick;
+                else angle = 12f * kick + (i < 8 ? 17f - 24f * glide : 8f * glide);
+                Vector3 axis = limbs[i].parent.InverseTransformDirection(right);
+                limbs[i].localRotation = Quaternion.AngleAxis(angle, axis) * limbRest[i];
+            }
+            head.localRotation = Quaternion.AngleAxis(-pitch * .6f, body.InverseTransformDirection(right)) * head.localRotation;
+        }
+
         private bool Setup()
         {
             body = transform.Find("Body");
@@ -139,6 +195,7 @@ namespace PetProto
             tailPosition = tail.localPosition; tailRotation = tail.localRotation;
             lastWorldPosition = transform.position;
             if (tail.GetComponent<SkinnedMeshRenderer>()) BindBrush();
+            if (head) BindFlight();
 
             var renderer = GetComponentInChildren<Renderer>();
             if (renderer != null && renderer.sharedMaterial != null && renderer.sharedMaterial.HasProperty("_Wind"))
@@ -175,12 +232,14 @@ namespace PetProto
             if (run > 0.05f) hopPhase += dt * HopRate;
             else hopPhase = Mathf.MoveTowards(hopPhase, Mathf.Round(hopPhase / Mathf.PI) * Mathf.PI, dt * 6f);
             float hop = Mathf.Abs(Mathf.Sin(hopPhase)) * HopHeight * run;
+            if (flying) hop = .018f * Mathf.Sin(clock * 2.7f) + .014f * run * Mathf.Sin(stroke - .55f);
             float airborne = HopHeight > 0f ? hop / HopHeight : 0f;
             var lift = upAxis * hop;
 
             float breathe = Mathf.Sin(clock * BreatheSpeed) * BreatheAmount * (1f - run);
             // 騰空時拉長一點、落地時壓扁一點，比只上下平移有彈性。
             float stretch = 1f + (airborne - 0.35f) * 0.12f * run + breathe;
+            if (flying) stretch = 1f + breathe * .5f;
             float widen = 1f / Mathf.Sqrt(Mathf.Max(0.5f, stretch));
             body.localPosition = bodyPosition + lift;
             var squash = Vector3.one * widen + bodyUpAxis * (stretch - widen);
@@ -205,6 +264,7 @@ namespace PetProto
             if (!head) return;
             float tilt = Mathf.Sin(clock * 1.7f) * (1f - run) * 5f;
             head.localRotation = Quaternion.AngleAxis(tilt, forwardAxis) * headRest;
+            if (flying) PoseFlight(dt);
             if (leftFeeler) leftFeeler.localRotation = Quaternion.AngleAxis(9f * Mathf.Sin(wagPhase), forwardAxis) * leftRest;
             if (rightFeeler) rightFeeler.localRotation = Quaternion.AngleAxis(-7f * Mathf.Sin(wagPhase - .7f), forwardAxis) * rightRest;
         }

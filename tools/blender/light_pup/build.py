@@ -135,20 +135,75 @@ def mirrored(side, path, *args, **kwargs):
 # A small pear-shaped torso with the paws tucked underneath.
 oval((0,.173,-.078),(.161,.142,.206),coat,n=30)
 oval((0,.116,-.037),(.133,.092,.17),milk,n=26)
+weight_groups = []
 for s in (-1,1):
+    hind = len(verts)
     oval((s*.118,.113,-.154),(.073,.085,.092),blue,s*.4)
-    oval((s*.133,.052,-.137),(.056,.05,.077),milk)
-    oval((s*.098,.102,.077),(.056,.076,.067),dusk,s*.3)
-    oval((s*.085,.056,.11),(.051,.049,.064),milk)
+    heel = len(verts)
+    oval((s*.133,.029,-.144),(.056,.05,.077),milk)
+    shoulder = len(verts)
+    oval((s*.111,.082,.077),(.056,.097,.064),dusk,s*.3)
+    wrist = len(verts)
+    oval((s*.104,.009,.11),(.051,.049,.064),milk)
     for k in range(3):
-        oval((s*(.061+k*.022),.044,.156),(.016,.023,.021),milk,n=10)
+        oval((s*(.082+k*.022),-.003,.156),(.016,.023,.021),milk,n=10)
+    weight_groups.append((s,hind,heel,shoulder,wrist,len(verts)))
     for i in range(3):
         mirrored(s,[(.117,.17+i*.02,-.1,0),(.15,.17+i*.02,-.135,.026),(.174,.15+i*.02,-.196,.001)],coat,.63,up)
     for i in range(7):
         y = .109+i*.021
         mirrored(s,[(.095,y,-.045,0),(.141,y,-.082,.024),(.161,y+.006,-.121,.018),
                     (.175,y+.031,-.16,0)],blue if i%3==0 else coat,.68,up,8,3)
-finish("Body",(0,.17,0))
+torso_points = verts.copy()
+torso = finish("Body",(0,.17,0))
+
+
+def rig_body():
+    data = bpy.data.armatures.new("FlightRig")
+    obj = bpy.data.objects.new("FlightRig",data)
+    bpy.context.collection.objects.link(obj)
+    bpy.context.view_layer.objects.active = obj
+    bpy.ops.object.mode_set(mode='EDIT')
+    groups = {}
+
+    def joint(name,start,end,parent=None):
+        bone = data.edit_bones.new(name)
+        bone.head, bone.tail = xyz(V(start)),xyz(V(end))
+        bone.parent = parent
+        groups[name] = torso.vertex_groups.new(name=name)
+        return bone
+
+    hips = joint("Hips",(0,.17,-.16),(0,.17,-.04))
+    chest = joint("Chest",(0,.17,-.04),(0,.17,.10),hips)
+    limbs = {}
+    for side,a,b,c,d,e in weight_groups:
+        suffix = "L" if side<0 else "R"
+        for front_leg,first,paw,last in [(True,c,d,e),(False,a,b,c)]:
+            base = ("Fore" if front_leg else "Hind")+suffix
+            start = (.099*side,.154,.067) if front_leg else (.112*side,.153,-.13)
+            end = (.103*side,.045,.094) if front_leg else (.13*side,.077,-.153)
+            joint(base+"Paw",end,(end[0],-.02,end[2]),joint(base,start,end,chest if front_leg else hips))
+            for i in range(first,last):
+                limbs[i] = (base,i>=paw,front_leg)
+    bpy.ops.object.mode_set(mode='OBJECT')
+    torso.modifiers.new("BodySkin",'ARMATURE').object = obj
+    for i,p in enumerate(torso_points):
+        if i in limbs:
+            name,is_paw,fore = limbs[i]
+            # Blend the shoulder into the chest while leaving the toes free.
+            anchor = name if is_paw else ("Chest" if fore else "Hips")
+            moving = name+"Paw" if is_paw else name
+            weight = max(0,min(1,(((.062 if fore else .106) if is_paw else .17)-p.y)/(.048 if is_paw else .065)))
+        else:
+            anchor,moving = "Hips","Chest"
+            weight = max(0,min(1,(p.z+.118)/.16))
+        if weight<1:
+            groups[anchor].add([i],1-weight,'REPLACE')
+        if weight>0:
+            groups[moving].add([i],weight,'REPLACE')
+
+
+rig_body()
 
 # One curved brush. The smaller locks emerge from inside its last third.
 spine = [(0,.155,-.18,0),(0,.186,-.26,.068),(-.04,.27,-.39,.098),(-.125,.421,-.481,.137),

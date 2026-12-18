@@ -6,6 +6,34 @@ namespace PetProto.Tests
     public class LightPupTests
     {
         [Test]
+        public void FollowEasesAcrossReversalAndSettlesWithoutTeleporting()
+        {
+            var player = new GameObject("Leader").AddComponent<PetPlayer>();
+            var pet = new GameObject("Kit").AddComponent<PetCompanion>();
+            try
+            {
+                const float step = 1f / 60f;
+                player.transform.position = Vector3.up * 100;
+                pet.Player = player;
+                pet.transform.position = player.transform.position + new Vector3(1.3f, .75f, -.9f);
+                pet.Step(step);
+                Vector3 before = pet.Slot;
+                player.transform.rotation = Quaternion.Euler(0, 180, 0);
+                pet.Step(step);
+                Assert.Less(Vector3.Distance(before, pet.Slot), .25f);
+                for (int i = 0; i < 120; i++) pet.Step(step);
+                Assert.Greater(pet.Slot.z, .8f);
+                Assert.Less(Vector3.Distance(pet.transform.position, pet.Slot), .18f);
+                Assert.AreEqual(0, pet.Teleports);
+            }
+            finally
+            {
+                Object.DestroyImmediate(pet.gameObject);
+                Object.DestroyImmediate(player.gameObject);
+            }
+        }
+
+        [Test]
         public void KitFitsExistingFollowerAndCarriesFaceOnHead()
         {
             var parent = new GameObject("Follower");
@@ -20,8 +48,13 @@ namespace PetProto.Tests
                 var animate = typeof(PetDandelionPupMotion).GetMethod("Animate",
                     System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
                 Assert.IsEmpty(model.GetComponentsInChildren<Collider>());
-                foreach (string name in new[] { "WingL", "WingR", "Body" })
+                foreach (string name in new[] { "WingL", "WingR" })
                     Assert.IsNotNull(model.Find(name)?.GetComponent<MeshRenderer>(), name);
+                var body = model.Find("Body").GetComponent<SkinnedMeshRenderer>();
+                Assert.AreEqual(10, body.bones.Length);
+                var fore = System.Array.Find(body.bones, bone => bone.name == "ForeL");
+                var hind = System.Array.Find(body.bones, bone => bone.name == "HindR");
+                Quaternion foreStart = fore.localRotation, hindStart = hind.localRotation;
                 var skin = model.Find("Tail").GetComponent<SkinnedMeshRenderer>();
                 Assert.IsNotNull(skin);
                 Assert.AreEqual(8, skin.bones.Length);
@@ -39,6 +72,8 @@ namespace PetProto.Tests
                 Assert.Greater(Quaternion.Angle(initialRoot, root.localRotation), 2f);
                 Assert.Greater(Quaternion.Angle(initialTip, tip.localRotation), 1f);
                 Assert.Greater(Quaternion.Angle(separation, Quaternion.Inverse(tip.rotation) * tuft.rotation), .1f);
+                Assert.Greater(Quaternion.Angle(foreStart, fore.localRotation), 10f);
+                Assert.Greater(Quaternion.Angle(hindStart, hind.localRotation), 10f);
                 parent.transform.position = Vector3.zero;
                 var head = model.Find("Body/Head");
                 Assert.IsNotNull(head);
