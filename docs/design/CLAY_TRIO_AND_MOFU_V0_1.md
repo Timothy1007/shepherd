@@ -74,7 +74,9 @@
 
 ### 6.2 外型方向（一階）
 
-**待定。** 使用者正在找原型參考，找到前不要自行決定外型、也不要開始建模。
+2026-12-18 依玩家選定的抓光點設定稿試作。噬光獸幼年體有扁圓靛藍頭、小身體、奶黃色蓬鬆雙頰、深藍瞳孔與青色虹膜。兩側短觸鬚一高一低，尾巴能捲成比身體大的三瓣毛束。臉頰與尾端保留青色微光。
+
+[Blender 產生器](../../tools/blender/light_pup/build.py) 分開輸出頭、眼睛、觸鬚、身體、雙翼與尾巴。沿用既有跟隨和餵食流程，模型加上輕微側頭和觸鬚擺動。抓光點、撲空與抱尾睡覺是後續動作參考。
 
 ### 6.3 養成三層：照真的寵物去設計
 
@@ -123,6 +125,6 @@
 
 ### 給接手開發者
 
-從 `pet-prototype/Assets/Scenes/PetPrototype.unity` 進入完整版。現行三球由 [PetTrio.cs](../../pet-prototype/Assets/Scripts/PetTrio.cs) 掛上獨立的 `ClayLarge`、`ClayMedium`、`ClaySmall` FBX，缺少模型時才用 `PetClay`。只替換 `CozyHero.fbx` 不會更新工坊三球。毛球使用 [CozyMofu.fbx](../../pet-prototype/Assets/Resources/Cozy/CozyMofu.fbx)，跟隨與早期戰鬥行為見 [PetCompanion.cs](../../pet-prototype/Assets/Scripts/PetCompanion.cs)，地窖、餵食與體型變化見 [PetGame.Ruins.cs](../../pet-prototype/Assets/Scripts/PetGame.Ruins.cs)。既有點火表演見 [PetGame.Fire.cs](../../pet-prototype/Assets/Scripts/PetGame.Fire.cs)。
+從 `pet-prototype/Assets/Scenes/PetPrototype.unity` 進入完整版。現行三球由 [PetTrio.cs](../../pet-prototype/Assets/Scripts/PetTrio.cs) 掛上獨立的 `ClayLarge`、`ClayMedium`、`ClaySmall` FBX，缺少模型時才用 `PetClay`。只替換 `CozyHero.fbx` 不會更新工坊三球。毛球優先使用 [CozyLightPup.fbx](../../pet-prototype/Assets/Resources/Cozy/CozyLightPup.fbx)，場景節點仍叫 CozyMofu，跟隨與早期戰鬥行為見 [PetCompanion.cs](../../pet-prototype/Assets/Scripts/PetCompanion.cs)，地窖、餵食與體型變化見 [PetGame.Ruins.cs](../../pet-prototype/Assets/Scripts/PetGame.Ruins.cs)。既有點火表演見 [PetGame.Fire.cs](../../pet-prototype/Assets/Scripts/PetGame.Fire.cs)。
 
 早期脈絡見[寵物協同戰鬥原型 §5](../prototype/PET_COMPANION_PROTOTYPE_V0_1.md)與[溫馨提燈世界 §5](COZY_LANTERN_WORLD_DIRECTION_V0_1.md)。

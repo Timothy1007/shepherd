@@ -4,7 +4,7 @@ namespace PetProto
 {
     /// <summary>
     /// 蒲公英幼崽（噬光獸一階試做）的程式動畫：沒有骨架，靠零件各自轉。
-    /// 模型零件 Body / WingL / WingR / Tail 來自 tools/blender/dandelion_dragon/build.py。
+    /// 新版幼獸沿用原本的身體、雙翼和尾巴節點，另外提供頭和觸鬚。
     /// 只動子物件；根物件的大小和位置留給工坊、隧道、赤土高原原本的程式去調。
     /// </summary>
     public sealed class PetDandelionPupMotion : MonoBehaviour
@@ -26,6 +26,8 @@ namespace PetProto
         private const float FullRunSpeed = 3f;
 
         private Transform body, wingLeft, wingRight, tail;
+        private Transform head, leftFeeler, rightFeeler;
+        private Quaternion headRest, leftRest, rightRest;
         private Vector3 bodyPosition, bodyScale, bodyUpAxis, wingLeftPosition, wingRightPosition, tailPosition;
         private Quaternion wingLeftRotation, wingRightRotation, tailRotation;
         private Vector3 upAxis, forwardAxis;
@@ -53,6 +55,18 @@ namespace PetProto
             var towardHead = body.localPosition - tail.localPosition;
             forwardAxis = Vector3.ProjectOnPlane(towardHead, upAxis).normalized;
             FaceParentForward();
+            head = transform.Find("Head");
+            if (head != null)
+            {
+                head.SetParent(body, true);
+                headRest = head.localRotation;
+                foreach (string part in new[] { "EyeL", "EyeR", "FeelerL", "FeelerR" })
+                    transform.Find(part)?.SetParent(head, true);
+                leftFeeler = head.Find("FeelerL");
+                rightFeeler = head.Find("FeelerR");
+                if (leftFeeler) leftRest = leftFeeler.localRotation;
+                if (rightFeeler) rightRest = rightFeeler.localRotation;
+            }
 
             bodyPosition = body.localPosition;
             bodyScale = body.localScale;
@@ -105,17 +119,26 @@ namespace PetProto
             var squash = Vector3.one * widen + bodyUpAxis * (stretch - widen);
             body.localScale = Vector3.Scale(bodyScale, squash);
 
-            float flapSpeed = Mathf.Lerp(IdleFlapSpeed, RunFlapSpeed, run);
-            float flap = Mathf.Sin(clock * flapSpeed) * Mathf.Lerp(IdleFlapDegrees, RunFlapDegrees, run);
+            flapPhase += dt * Mathf.Lerp(IdleFlapSpeed, RunFlapSpeed, run);
+            float flap = Mathf.Sin(flapPhase) * Mathf.Lerp(IdleFlapDegrees, RunFlapDegrees, run);
             wingLeft.localPosition = wingLeftPosition + lift;
             wingRight.localPosition = wingRightPosition + lift;
             wingLeft.localRotation = Quaternion.AngleAxis(flap, forwardAxis) * wingLeftRotation;
             wingRight.localRotation = Quaternion.AngleAxis(-flap, forwardAxis) * wingRightRotation;
 
-            float wag = Mathf.Sin(clock * TailWagSpeed * (1f + run)) * TailWagDegrees * (1f + run * 0.5f);
+            // 大尾巴擺幅收小，起停時累積相位，避免速度改變讓尾端突然跳位。
+            wagPhase += dt * TailWagSpeed * (1f + run) * (head ? .58f : 1f);
+            float wag = Mathf.Sin(wagPhase) * TailWagDegrees * (1f + run * 0.5f) * (head ? .62f : 1f);
             tail.localPosition = tailPosition + lift;
             tail.localRotation = Quaternion.AngleAxis(wag, upAxis) * tailRotation;
+            if (!head) return;
+            float tilt = Mathf.Sin(clock * 1.7f) * (1f - run) * 5f;
+            head.localRotation = Quaternion.AngleAxis(tilt, forwardAxis) * headRest;
+            if (leftFeeler) leftFeeler.localRotation = Quaternion.AngleAxis(9f * Mathf.Sin(wagPhase), forwardAxis) * leftRest;
+            if (rightFeeler) rightFeeler.localRotation = Quaternion.AngleAxis(-7f * Mathf.Sin(wagPhase - .7f), forwardAxis) * rightRest;
         }
+
+        private float flapPhase, wagPhase;
 
         private static Vector3 Abs(Vector3 v) => new Vector3(Mathf.Abs(v.x), Mathf.Abs(v.y), Mathf.Abs(v.z));
     }

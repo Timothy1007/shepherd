@@ -16,7 +16,7 @@ namespace PetProto
         public const float FirstWaveDelay = 4f, BreakTime = 5f;
         public const float PickupReach = 1.6f, ReviveReach = 2.2f;
         public const float SmallCrateHeal = 40f, BigCratePetHp = 20f;
-        // 噬光獸一階造型試做「蒲公英幼崽」（tools/blender/dandelion_dragon）。false＝換回舊毛球。
+        // 噬光獸幼年體（tools/blender/light_pup），沿用原本的幼崽動作與切換開關。
         public static bool UseDandelionPup = true;
         // 蒲公英幼崽的絨球比舊毛球窄（0.58 m 對 0.85 m），放大到看起來差不多大。
         private const float DandelionPupScale = 1.35f;
@@ -173,7 +173,8 @@ namespace PetProto
             Transform mofu = null;
             if (UseDandelionPup)
             {
-                mofu = PetCozy.Spawn("CozyDandelionPup", body, cgo.transform.position, mofuScale * DandelionPupScale, 0f, true);
+                string pup = PetCozy.Load("CozyLightPup") ? "CozyLightPup" : "CozyDandelionPup";
+                mofu = PetCozy.Spawn(pup, body, cgo.transform.position, mofuScale * DandelionPupScale, 0f, true);
                 // 沿用舊名字，工坊、隧道、赤土高原裡找 "CozyMofu" 調大小和動作的程式都不用改。
                 if (mofu != null) mofu.name = "CozyMofu";
             }
