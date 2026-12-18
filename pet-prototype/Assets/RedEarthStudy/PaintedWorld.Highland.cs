@@ -74,7 +74,8 @@ namespace PetProto.Study
             {
                 int first=tris.Count;
                 Mesa(foot,radiusX,radiusZ,height);
-                if(PetGame.VistaPreview && foot.z> -14 && foot.z<7 && foot.x< -5)
+                bool basinRim=foot.z< -14 && foot.x>=-9 && foot.x<6;
+                if(PetGame.VistaPreview && (basinRim || (foot.z> -14 && foot.z<7 && foot.x< -5)))
                     trailMesas.Add((foot,P(radiusX,height+.2f,radiusZ),first,tris.Count-first));
             }
             foreach(Transform t in map)
@@ -97,7 +98,7 @@ namespace PetProto.Study
                             var channel=PetRiver.Lc(foot);
                             if(Abs(channel.z-PetRiver.Bend(channel.x))<PetRiver.Width(channel.x)+3.8f)
                                 foot=PetRiver.W(-26.3f,PetRiver.BankHeight-.34f,-6.15f);
-                            Mesa(foot,3.48f,1.8f,2.24f);
+                            TrailMesa(foot,3.48f,1.8f,2.24f);
                         }
                     }
                     else if(p.x < -25)
@@ -145,7 +146,8 @@ namespace PetProto.Study
                 var root=AtGround(site.x,site.z)-U*.18f;
                 if(PetGame.VistaPreview && OnDescent(root) && PetCozy.Load("Sunfall"))
                     trailTrees.Add((root,scale));
-                else if(PetGame.VistaPreview && root.x<5 && root.z>=-17 && root.z<9 && PetCozy.Load("Sunfall"))
+                else if(PetGame.VistaPreview && PetCozy.Load("Sunfall") &&
+                    ((root.x<5 && root.z>=-20 && root.z<9) || (root.x<22 && root.z>=-18 && root.z< -8)))
                 {
                     int treeStart=verts.Count,treeIndex=tris.Count;
                     Acacia(root.x,root.z,scale);

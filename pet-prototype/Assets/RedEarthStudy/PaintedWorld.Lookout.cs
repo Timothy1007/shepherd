@@ -14,8 +14,25 @@ namespace PetProto.Study
             new System.Collections.Generic.List<(V,V,int,int)>();
         static bool OnDescent(V p)=>p.x>=-28 && p.x< -5 && p.z>=-12 && p.z<11;
 
-        // The meadow follows the two benches and ends at the mural approach. Leave the camp and the trail bare.
-        static readonly Rect MeadowBounds=new Rect(-28,-15,27,26);
+        // Carry the foreground several metres beyond the southern walking limit.
+        static readonly Rect MeadowBounds=new Rect(-28,-29,39,40);
+        // Feather the lip of the basin into the west bank, leaving bare clay around the working pigments.
+        static float BasinCover(V p,float patch,float grain)
+        {
+            if(p.x< -10 || p.z>1)return 0;
+            var river=PetRiver.Lc(p);
+            float bank=river.z-PetRiver.Bend(river.x)-PetRiver.Width(river.x);
+            if(bank<.26f || PetMural.Busy(p))return 0;
+            float margin=Min(Min(p.x+10,1-p.z),Min(p.z-MeadowBounds.yMin,bank-.26f));
+            var local=PetMural.ToLocal(p);
+            float wall=Max(Abs(local.x)-PetMural.WallW*.5f-1,Abs(local.z+.95f)-2.25f);
+            margin=Min(margin,Min(wall+.16f,PetPhys.FlatDist(p,PetMural.PuddleC)-PetMural.PuddleR-.35f));
+            float drift=(Noise(p.x*.31f+7,p.z*.26f+41)-.5f)*1.55f+(patch-.5f)*.9f+grain*.32f;
+            float clearing=PetMural.Dist(p)+drift;
+            float rim=SmoothStep(0,1,InverseLerp(2.5f,5.25f,clearing));
+            float islands=SmoothStep(p.z< -20?.42f:.16f,1,InverseLerp(-.87f,.12f,drift));
+            return rim*islands*SmoothStep(0,1,InverseLerp(0,1.74f,margin+drift*.43f));
+        }
         static readonly Vector2[] TrailRamps=PetRedEarth.VistaRamps;
         static float ValleyCenter(float z)=>-10.2f+.54f*Sin((z+8)*.73f);
         static float MeadowCover(V p,float up,out float warmth)
@@ -31,6 +48,8 @@ namespace PetProto.Study
             float valley=Min(3.65f-Abs(p.x-ValleyCenter(p.z)),Min(p.z+15,-3.4f-p.z));
             edge=Min(Max(Max(edge,approach),valley),PetMural.Dist(p)-PetMural.FlatR);
             float fade=SmoothStep(0,1,InverseLerp(.1f,1.85f,edge+grain*.52f+patch*.45f));
+            fade=Max(fade,BasinCover(p,patch,grain));
+            if(fade<=0)return 0;
             var site=new Vector2(p.x,p.z);
             float distance=PetRedEarth.TrailDist(p);
             // Match the curved walkable strip, including its steep but continuous side banks.
@@ -47,14 +66,17 @@ namespace PetProto.Study
                 distance=d;
                 up=Max(up,Lerp(.94f,0,SmoothStep(0,1,InverseLerp(lip+.48f,lip+.96f,d))));
             }
-            float trail=distance+grain*.4f+.33f*(patch-.5f);
-            float wear=SmoothStep(0,1,InverseLerp(.36f,1.08f,trail));
+            // A low frequency lobe can cross one shoulder without mirroring it across the track.
+            float drift=Noise(p.x*.59f+42,p.z*.45f+55)-.5f;
+            float trail=distance+grain*.53f+.72f*(patch-.5f)+drift*1.13f;
+            float wear=SmoothStep(0,1,InverseLerp(.23f,1.21f,trail));
             if(valley>0)
                 wear*=Lerp(1,.19f,SmoothStep(0,1,InverseLerp(1.04f,.19f,Abs(p.x-ValleyCenter(p.z))+grain*.36f))
                     *SmoothStep(0,1,InverseLerp(0,1.85f,valley)));
             float clearing=Vector2.Distance(new Vector2(p.x,p.z),new Vector2(-22.2f,6.15f));
             float camp=SmoothStep(0,1,InverseLerp(.96f,1.78f,clearing+grain*.45f));
-            return fade*camp*wear*SmoothStep(0,1,InverseLerp(.57f,.89f,up));
+            float slope=p.z< -17 && p.x> -9 ? InverseLerp(.46f,.8f,up) : InverseLerp(.57f,.89f,up);
+            return fade*camp*wear*SmoothStep(0,1,slope);
         }
 
         static C MeadowColour(float warmth)
@@ -418,14 +440,78 @@ namespace PetProto.Study
             Grove(-9.2f,5.02f,1.08f,0);
             Grove(-11.42f,-5.81f,.84f,1);
             Grove(-5.68f,-4.62f,.91f,0);
+            Grove(-4.31f,-9.52f,.78f,1);
+            Grove(-4.17f,-15.8f,.71f,0);
+            Grove(-2.82f,-18.84f,.73f,1);
+            Grove(3.18f,-19.1f,.69f,0);
+            Grove(1.36f,-6.35f,.83f,1);
+            Grove(5.95f,-15.82f,.51f,1);
             Flush("Sunfall • Honey brush");
 
             const float spacing=.205f;
             string[] turfNames={"Turf0","Turf1","Turf2"};
+            // Sample the rendered triangles, not the collision mesh or the ground beneath a raised shelf.
+            void PlantShelf(Transform shelf,bool backing=false)
+            {
+                if(!shelf)return;
+                var mesh=shelf.GetComponent<MeshFilter>().sharedMesh;
+                var points=mesh.vertices;
+                var toWorld=shelf.localToWorldMatrix;
+                for(int i=0;i<points.Length;i++)points[i]=toWorld.MultiplyPoint3x4(points[i]);
+                var indices=mesh.triangles;
+                var paint=mesh.colors;
+                var slopes=mesh.normals;
+                float PocketCover(V p)
+                {
+                    float patch=Noise(p.x*.69f+33,p.z*.55f+26);
+                    float fleck=Noise(p.x*2.1f+18,p.z*1.8f+41);
+                    return SmoothStep(0,1,InverseLerp(.29f,.74f,patch*.77f+fleck*.23f));
+                }
+                for(int i=0;i<points.Length;i++)
+                {
+                    var p=points[i];
+                    if(p.x< -11 || p.z> -6 || p.y<.14f || slopes[i].y<.63f)continue;
+                    var tint=MeadowColour(.44f+.48f*PocketCover(p));
+                    tint.a=paint[i].a;
+                    paint[i]=C.Lerp(paint[i],tint,PocketCover(p)*InverseLerp(.63f,1,slopes[i].y)*.85f);
+                }
+                mesh.colors=paint;
+                const float clumpsPerSquareMetre=22;
+                for(int i=0;i<indices.Length;i+=3)
+                {
+                    var a=points[indices[i]];
+                    if(a.x< -11 || a.z> -6 || a.y<.14f)continue;
+                    var ab=points[indices[i+1]]-a;
+                    var ac=points[indices[i+2]]-a;
+                    var normal=V.Cross(ab,ac);
+                    if(normal.y<=.72f*normal.magnitude)continue;
+                    int count=FloorToInt(normal.y*.5f*clumpsPerSquareMetre+Range(0,1));
+                    for(int j=0;j<count;j++)
+                    {
+                        float u=Range(0,1),v=Range(0,1);
+                        var p=a+(u+v>1 ? ab*(1-u)+ac*(1-v) : ab*u+ac*v);
+                        if(p.y<PetRedEarth.Height(p.x,p.z) || (backing && p.y<3.21f))continue;
+                        float cover=PocketCover(p);
+                        if(Range(0,1)>cover)continue;
+                        float scale=Range(.48f,1.04f)*(.63f+.37f*cover);
+                        Stamp(turfNames[Range(0,1)<.33f?1:0],p,scale,Range(-90,90),true);
+                        if(cover>.74f && Range(0,1)<.046f)
+                            Stamp("MilkFlowers",p,scale,Range(0,360),true);
+                    }
+                }
+            }
+            PlantShelf(transform.Find("Sunfall • Wind-cut sandstone"));
+            PlantShelf(transform.Find("D • Mural backing"),true);
+            foreach(var part in transform.root.GetComponentsInChildren<MeshFilter>())
+                if(part.name=="DownstreamWest")PlantShelf(part.transform);
+            Flush("Sunfall • Shelf grasses");
             for(float x=MeadowBounds.xMin;x<MeadowBounds.xMax;x+=spacing)
                 for(float z=MeadowBounds.yMin;z<MeadowBounds.yMax;z+=spacing)
                 {
-                    V root=AtGround(x+Range(0,spacing),z+Range(0,spacing));
+                    if((x< -10.3f && z< -15.3f) || (x> -1 && z>1))continue;
+                    float sx=x+Range(0,spacing),sz=z+Range(0,spacing);
+                    if(MeadowCover(P(sx,0,sz),1,out _) < .16f)continue;
+                    V root=AtGround(sx,sz);
                     float dx=PetRedEarth.Height(root.x+.12f,root.z)-root.y;
                     float dz=PetRedEarth.Height(root.x,root.z+.12f)-root.y;
                     float up=.12f/Sqrt(.12f*.12f+dx*dx+dz*dz);
