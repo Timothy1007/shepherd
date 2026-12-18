@@ -46,21 +46,33 @@ def surface(a, b, lift=0):
     return d*(radius*(1+wobble)+lift)
 
 
+# Back centre is grid (54, 27). Offset each punch, keeping the total luminous area
+# near the old pair on the large and medium vessels. Radii in metres.
+segments, rings = 108, 54
+vent_layouts = (
+    ((48, 27, .021), (57, 32, .014), (60, 22, .015)),
+    ((59, 24, .021), (49, 30, .0155)),
+    ((52, 28, .022),),
+)
+
+
+def lip(center, row, bore, t):
+    latitude = (row/rings-.5)*pi
+    width = bore/radius*(1+.032*sin(3*t+row)+.016*cos(5*t+center))
+    return center*2*pi/segments+width*cos(t)/cos(latitude), latitude+width*sin(t)/.97
+
+
 def shell():
-    # Vents are real openings. Round the two square grid boundaries into circles.
-    segments, rings = 108, 54
-    vents = (48, 60)
-    row, pad = 25, 2
+    vents = vent_layouts[seed]
+    pad = 2
     ids = {}
     for j in range(rings+1):
         for i in range(segments if 0 < j < rings else 1):
             a, b = i*2*pi/segments, (j/rings-.5)*pi
-            for center in vents:
+            for center, row, bore in vents:
                 dx, dy = i-center, j-row
                 if max(abs(dx), abs(dy)) == pad:
-                    t = atan2(dy, dx)
-                    a = center*2*pi/segments+.02/radius*cos(t)
-                    b = -.1+.02/(radius*.97)*sin(t)
+                    a,b = lip(center,row,bore,atan2(dy,dx))
             x, y, z = unit(a, b)
             fleck = .023*sin(x*6+y*5+seed)*sin(7*z+seed)+.012*cos(15*x-13*y)*sin(17*z+9*y)
             shade = fleck*1.45+.026*y-.047*exp(-((y+.83)/.11)**2)+.009*sin(34*x+15*z)*cos(29*y+seed)
@@ -73,13 +85,13 @@ def shell():
 
     for j in range(rings):
         for i in range(segments):
-            if row-pad <= j < row+pad and any(c-pad <= i < c+pad for c in vents):
+            if any(row-pad <= j < row+pad and c-pad <= i < c+pad for c,row,_ in vents):
                 continue
             q = list(dict.fromkeys([index(i,j),index(i+1,j),index(i+1,j+1),index(i,j+1)]))
             faces.extend((q, [k+1 for k in reversed(q)]))
-    for c in vents:
-        loop = [(c-pad+i,row-pad) for i in range(4)]+[(c+pad,row-pad+i) for i in range(4)]
-        loop += [(c+pad-i,row+pad) for i in range(4)]+[(c-pad,row+pad-i) for i in range(4)]
+    for c,row,_ in vents:
+        loop = [(c-pad+i,row-pad) for i in range(2*pad)]+[(c+pad,row-pad+i) for i in range(2*pad)]
+        loop += [(c+pad-i,row+pad) for i in range(2*pad)]+[(c-pad,row+pad-i) for i in range(2*pad)]
         # Separate lip normals keep the side of the bore from flattening the surrounding clay.
         edge = []
         for p in loop:
@@ -121,6 +133,12 @@ def split(points,width):
 
 
 def markings():
+    # A short hairline grows from one lip only; leave the smallest back clean.
+    if seed < 2:
+        direction = -1 if seed == 0 else 1
+        x,y = lip(*vent_layouts[seed][0], -3*pi/4 if seed == 0 else -pi/4)
+        split([(x,y),(x+direction*.036,y-.085),(x+direction*.115,y-.104),
+               (x+direction*.14,y-.17),(x+direction*.21,y-.23)],.014)
     if seed < 2:
         x,y,size = [(-1.11,-.09,.44),(.88,.41,.29)][seed]
         curve = []
