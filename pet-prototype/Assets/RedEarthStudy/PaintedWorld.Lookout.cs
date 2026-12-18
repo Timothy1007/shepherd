@@ -13,21 +13,31 @@ namespace PetProto.Study
             new System.Collections.Generic.List<(V,V,int,int)>();
         static bool OnDescent(V p)=>p.x>=-28 && p.x< -5 && p.z>=-12 && p.z<11;
 
-        // Small trial on the shelf between ramps. Soil and blades share a feathered boundary.
-        static readonly Rect TurfPlot=new Rect(-25,-8,12,8);
-        static float TurfCoverage(V p,out float warmth)
+        // The meadow follows the two benches and ends at the mural approach. Leave the camp and the trail bare.
+        static readonly Rect MeadowBounds=new Rect(-28,-10,27,21);
+        static float MeadowCover(V p,float up,out float warmth)
         {
             warmth=0;
-            if(!TurfPlot.Contains(new Vector2(p.x,p.z)))return 0;
-            float x=(p.x-TurfPlot.center.x)/5.65f,z=(p.z-TurfPlot.center.y)/3.55f;
-            float grain=Noise(p.x*2.7f+86,p.z*2.3f+30)-.5f;
-            warmth=Clamp01(Noise(p.x*.64f+18,p.z*.81f+24)+grain*.32f);
-            float margin=1-x*x-z*z+.28f*grain+.32f*(warmth-.5f);
-            float shelf=1-SmoothStep(0,1,InverseLerp(.15f,.49f,Abs(p.y-4.85f)));
-            // Keep a worn trail between the two slopes.
-            float track=Abs(p.z+5.6f-.21f*(p.x+19)+.19f*Sin(p.x*1.6f));
-            float wear=SmoothStep(0,1,InverseLerp(.24f,1.12f,track+.4f*grain));
-            return shelf*SmoothStep(0,1,InverseLerp(-.03f,.35f,margin))*Lerp(.07f,1,wear);
+            if(!MeadowBounds.Contains(new Vector2(p.x,p.z)) || up<.57f)return 0;
+            float grain=Noise(p.x*2.6f+86,p.z*2.1f+30)-.5f;
+            float patch=Noise(p.x*.43f+18,p.z*.52f+24);
+            warmth=Clamp01(.68f*patch+.32f*Noise(p.x*.17f+5,p.z*.14f+6)+grain*.25f);
+            float edge=Min(Min(p.x+28,-4-p.x),Min(p.z+9,11-p.z));
+            // Taper into the valley beside the beacon without covering the mural puzzle.
+            float approach=4.6f-Vector2.Distance(new Vector2(p.x,p.z),new Vector2(-5.7f,-4.3f));
+            edge=Min(Max(edge,approach),PetMural.Dist(p)-PetMural.FlatR);
+            float fade=SmoothStep(0,1,InverseLerp(.1f,1.85f,edge+grain*.52f+patch*.45f));
+            float trail=PetRedEarth.TrailDist(p)+grain*.4f+.33f*(patch-.5f);
+            float wear=SmoothStep(0,1,InverseLerp(.36f,1.08f,trail));
+            float clearing=Vector2.Distance(new Vector2(p.x,p.z),new Vector2(-22.2f,6.15f));
+            float camp=SmoothStep(0,1,InverseLerp(.96f,1.78f,clearing+grain*.45f));
+            return fade*camp*wear*SmoothStep(0,1,InverseLerp(.57f,.89f,up));
+        }
+
+        static C MeadowColour(float warmth)
+        {
+            C green=C.Lerp(Paint(0x34754a),Paint(0x69a84a),Clamp01(warmth*1.63f));
+            return C.Lerp(green,Paint(0xacba4b),InverseLerp(.61f,.99f,warmth));
         }
 
         void DressLookout()
@@ -145,7 +155,17 @@ namespace PetProto.Study
                 System.Threading.Tasks.Parallel.For(0,points.Length,i=>
                 {
                     var p=toWorld.MultiplyPoint3x4(points[i]);
-                    if(!ContactArea.Contains(new Vector2(p.x,p.z)))return;
+                    if(!ContactArea.Contains(new Vector2(p.x,p.z)))
+                    {
+                        float cover=MeadowCover(p,slopes[i].y,out float sunny);
+                        if(cover>0)
+                        {
+                            var tint=MeadowColour(sunny);
+                            tint.a=paint[i].a;
+                            paint[i]=C.Lerp(paint[i],tint,cover);
+                        }
+                        return;
+                    }
                     float grain=Mathf.PerlinNoise(p.x*1.7f+3,p.z*1.7f+8);
                     C c=paint[i];
                     float soil=Noise(p.x*.68f+20,p.z*.78f+10);
@@ -169,10 +189,10 @@ namespace PetProto.Study
                     float touch=1-SmoothStep(0,1,InverseLerp(.15f,ContactReach,toeDistance+(grain-.5f)*.35f));
                     c=C.Lerp(c,dust,touch*.45f);
                     c*=1-.2f*touch;
-                    float turf=TurfCoverage(p,out float warmth);
+                    float turf=MeadowCover(p,slopes[i].y,out float warmth);
                     if(turf>0)
                     {
-                        C grass=C.Lerp(Paint(0x73853a),Paint(0xc7b44d),warmth);
+                        C grass=MeadowColour(warmth);
                         c=C.Lerp(c,Tone(grass,.85f+.23f*grain-.17f*touch),turf);
                     }
                     c.a=paint[i].a;
@@ -205,17 +225,31 @@ namespace PetProto.Study
                 if(!pieces.TryGetValue(name,out var part))return;
                 int first=verts.Count;
                 var turn=Quaternion.AngleAxis(angle,U);
+                bool turf=name.StartsWith("Turf");
+                bool petals=name=="MilkFlowers";
+                bool ledge=name=="Escarpment";
                 for(int j=0;j<part.points.Length;j++)
                 {
                     verts.Add(root+turn*V.Scale(part.points[j],size??V.one)*scale);
                     var n=part.directions[j];
                     if(size is V s)n=P(n.x/s.x,n.y/s.y,n.z/s.z).normalized;
-                    normals.Add(turn*n);
-                    colors.Add(part.paint[j]);
+                    normals.Add(turf || petals?U:turn*n);
+                    var colour=part.paint[j];
+                    if(ledge && n.y>.65f)
+                    {
+                        var point=verts[first+j];
+                        float cap=MeadowCover(point,n.y,out float sun);
+                        if(point.z<9.72f && point.y<11)colour=C.Lerp(colour,MeadowColour(sun),cap*.94f);
+                    }
+                    colors.Add(colour);
                 }
                 foreach(int index in part.indices)tris.Add(first+index);
                 if(name=="Thorn")MarkWind(first,root,scale*3.9f,true);
-                else if(sway)MarkWind(first,root,scale*(name=="Flame"?1.35f:name.StartsWith("Turf")?.24f:.64f),false);
+                else if(sway)
+                {
+                    float height=turf ? .205f : petals ? .3f : name=="Flame" ? 1.35f : .76f;
+                    MarkWind(first,root,scale*height,false);
+                }
             }
             Stamp("Escarpment",V.zero,1,0,false);
             Stamp("Talus",V.zero,1,0,false);
@@ -309,18 +343,50 @@ namespace PetProto.Study
                     else Stamp("Flakes",AtGround(p.x,p.y),Range(.24f,.79f),Range(0,360),false);
                 }
             }
-            const float spacing=.17f; // Jitter one sample per cell to break rows without leaving large bare holes.
+            Flush("Sunfall • Aloe and straw");
+
+            // Low islands of foliage in the shelter of the rocks, kept away from the centre of the descent.
+            void Grove(float x,float z,float size,int hue)
+            {
+                var origin=AtGround(x,z);
+                for(int i=0;i<4;i++)
+                {
+                    float angle=i*2.4f;
+                    float radius=i==0?0:size*Range(.54f,.96f);
+                    var p=AtGround(x+radius*Cos(angle),z+radius*Sin(angle));
+                    if(Abs(p.y-origin.y)>.39f || PetRedEarth.TrailDist(p)<1.05f)continue;
+                    Stamp(i==2?"Brush1":hue==0?"Brush0":"Brush1",p,size*(i==0?1:Range(.48f,.78f)),Range(0,360),true);
+                }
+            }
+            Grove(-25.25f,8.38f,1.12f,0);
+            Grove(-19.24f,9.36f,.99f,1);
+            Grove(-17.24f,4.52f,.83f,0);
+            Grove(-25.72f,-4.65f,1.21f,0);
+            Grove(-20.37f,.66f,1.05f,1);
+            Grove(-16.81f,1.43f,1.15f,0);
+            Grove(-14.44f,-6.73f,.81f,1);
+            Grove(-9.2f,5.02f,1.08f,0);
+            Grove(-10.27f,-5.81f,1.22f,1);
+            Grove(-5.68f,-4.62f,.91f,0);
+            Flush("Sunfall • Honey brush");
+
+            const float spacing=.205f;
             string[] turfNames={"Turf0","Turf1","Turf2"};
-            for(float x=TurfPlot.xMin;x<TurfPlot.xMax;x+=spacing)
-                for(float z=TurfPlot.yMin;z<TurfPlot.yMax;z+=spacing)
+            for(float x=MeadowBounds.xMin;x<MeadowBounds.xMax;x+=spacing)
+                for(float z=MeadowBounds.yMin;z<MeadowBounds.yMax;z+=spacing)
                 {
                     V root=AtGround(x+Range(0,spacing),z+Range(0,spacing));
-                    float cover=TurfCoverage(root,out float warmth);
-                    if(cover<.13f || Range(0,1)>cover)continue;
-                    float shade=warmth+Range(-.23f,.23f);
-                    Stamp(turfNames[shade>.68f?1:shade<.35f?2:0],root,Range(.73f,1.19f)*Sqrt(cover),Range(-58,58),true);
+                    float dx=PetRedEarth.Height(root.x+.12f,root.z)-root.y;
+                    float dz=PetRedEarth.Height(root.x,root.z+.12f)-root.y;
+                    float up=.12f/Sqrt(.12f*.12f+dx*dx+dz*dz);
+                    float cover=MeadowCover(root,up,out float warmth);
+                    if(cover<.16f || Range(0,1)>cover)continue;
+                    float shade=warmth+Range(-.18f,.18f);
+                    Stamp(turfNames[shade>.69f?1:shade<.38f?2:0],root,Range(.75f,1.2f)*Sqrt(cover),Range(-52,52),true);
+                    if(cover>.76f && Noise(root.x*.7f+25,root.z*.73f+11)>.69f && Range(0,1)<.093f)
+                        Stamp("MilkFlowers",root,Range(.77f,1.04f),Range(0,360),true);
                 }
-            Flush("Sunfall • Aloe and straw");
+            Flush("Sunfall • Short meadow");
         }
         // Layered sandstone over the shelf edges and the mountain face (tools/blender/cliff_path).
         // Terrain still owns heights and routes; the ledges cover its smooth shoulders and block the same places.

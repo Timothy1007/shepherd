@@ -300,15 +300,50 @@ for i in range(6):
             face(crown,pigment(green,tone*1.13))
 finish("Thorn")
 
+# Broad leaf clumps with sunlit amber tips. Small fans break the dome silhouette.
+for variant in range(2):
+    for j in range(13):
+        a = j*2.4
+        radius = .49*(j/13)**.5
+        x,z = radius*cos(a),radius*sin(a)
+        h = .72-.67*radius+R(-.09,.09)
+        w = R(.22,.34)
+        low = pigment(0x30553c)
+        leaf = pigment([0x638735,0x51804b][variant],R(.88,1.15))
+        top = pigment([0xe6a439,0xb8bf56][variant],R(.81,1.15))
+        def ring(y,r):
+            return [(x+y*.16*cos(a)+r*cos(i*pi/4),z+y*.16*sin(a)+r*sin(i*pi/4),y) for i in range(8)]
+        base,mid,cap = ring(-.075,w*.33),ring(h*.57,w),ring(h*.91,w*.64)
+        for k in range(8):
+            face([base[k-1],base[k],mid[k],mid[k-1]],[low,low,leaf,leaf])
+            face([mid[k-1],mid[k],cap[k],cap[k-1]],[leaf,leaf,top,top])
+            if k%2==0:
+                u,v,y = cap[k]
+                face([mid[k-1],mid[k],(u+.075*cos(k*pi/4),v+.075*sin(k*pi/4),h+.075)],[leaf,leaf,top])
+        face(cap,top)
+    finish("Brush"+str(variant))
+
+for i in range(6):
+    x,z,h = R(-.29,.29),R(-.23,.23),R(.15,.26)
+    leaf = pigment(0x739340)
+    face([(x-.012,z,-.04),(x+.012,z,-.04),(x+.032,z,h)],leaf)
+    for j in range(5):
+        a = j*2*pi/5+i
+        dx,dz = .063*cos(a),.063*sin(a)
+        face([(x+.03,z,h-.018),(x+dx-dz*.43+.03,z+dz+dx*.43,h+.022),
+              (x+dx*1.21+.03,z+dz*1.21,h+.03),(x+dx+dz*.43+.03,z+dz-dx*.43,h+.022)],
+             [pigment(0xffc744)]+[pigment(0xfffce1)]*3)
+finish("MilkFlowers")
+
 # The soil carries the continuous colour between these short strokes.
-for variant, (root, tip) in enumerate([(0x758037,0xc6ce60),(0x868135,0xe3c85a),(0x677b3a,0xaec457)]):
-    for j in range(10):
+for variant, (root, tip) in enumerate([(0x547f34,0x9cc74b),(0x789335,0xd3d459),(0x396636,0x7fba52)]):
+    for j in range(8):
         angle = j*2.4
         x,z = R(-.13,.13),R(-.11,.11)
-        width = R(.015,.032)
+        width = R(.022,.043)
         dx,dz = width*cos(angle),width*sin(angle)
         base = pigment(root,R(.86,1.1))
-        face([(x-dx,z-dz,-.033),(x+dx,z+dz,-.033),(x+.044-2*dz,z+2*dx,R(.055,.146))],
+        face([(x-dx,z-dz,-.033),(x+dx,z+dz,-.033),(x+.044-2*dz,z+2*dx,R(.078,.182))],
              [base,base,pigment(tip,R(.86,1.13))])
     finish("Turf"+str(variant))
 
