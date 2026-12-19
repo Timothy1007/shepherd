@@ -8,7 +8,7 @@
 - **主要專案：`pet-prototype/`**（Unity 2022.3.18f1、URP 14）。三顆陶土球＋噬光獸（毛球）的玩法原型。
 - 入口：`pet-prototype/Assets/Scenes/PetPrototype.unity`。導覽：[pet-prototype/README.md](pet-prototype/README.md)。
 - 設計文件：
-  - [給 Claude 的西部鏡頭試玩副本交接單](docs/design/WEST_CAMERA_PLAYTEST_CLAUDE.md)（2026-12-19，待實作，僅限副本）。
+  - [給 Claude 的西部鏡頭試玩副本交接單](docs/design/WEST_CAMERA_PLAYTEST_CLAUDE.md)（2026-12-20 結案：維持原版鏡頭，見下方「鏡頭」）。
   - [docs/design/REGION_01_RED_EARTH_PLATEAU_V0_1.md](docs/design/REGION_01_RED_EARTH_PLATEAU_V0_1.md)：赤土高原、傳火、BOSS 戰。
   - [docs/design/CLAY_TRIO_AND_MOFU_V0_1.md](docs/design/CLAY_TRIO_AND_MOFU_V0_1.md)：三球、噬光獸、養成。
 - `unity/`（《牧羊人》Case01、戰鬥、異常街道）**暫停中**，沒被要求就不要動。
@@ -88,6 +88,8 @@ GPT pull 之後再繼續，之後各改各的 partial 檔。共用檔裡的一�
 - **不放民間宗教的東西**（神桌、香爐、財神、石堆祭壇），暗房間裡不放嚇人的人偶。
 - **失序＝灰色、沒有顏色**；異域＝一整塊區域的失序。
 - **鏡頭**：不要大幅度、頻繁切換（會暈）。固定斜俯視鏡頭從西南看，高的東西會擋住它東北邊。
+  - 2026-12-20 試玩定案：一般探索**維持現在的原版鏡頭**。只有特別想讓玩家看的地方或特殊場景，才另外控制鏡頭（像出洞過場、壁畫谷推近、河上）。
+  - **設計地圖和障礙時要先想鏡頭**：高的岩壁、樹冠、房子放在路的東北邊會擋住角色和下一個目標。路線的下一個目標盡量落在畫面看得到的方向，或用遠處的火光、高地標提示。
 - **世界要多樣**：不是所有東西都是陶土。
 - **毛球不吐火**（攻擊是光球或魔法），**也不幫玩家解謎**。
 - **蓄力跳只顯示 E 下方的進度條**。大致朝向選定落點，距離決定蓄力時間，滿格後放開跳到定點。不要加星星、拋物線或虛線圓。
