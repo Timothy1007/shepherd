@@ -1,0 +1,151 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>赤土高原 第一章概念圖 V3</title>
+<style>body{margin:0;background:#FBF3E2} svg text{font-family:"Microsoft JhengHei","Noto Sans TC",sans-serif}</style></head>
+<body><svg id="map" xmlns="http://www.w3.org/2000/svg" width="1300" height="1600" viewBox="0 0 1300 1600"></svg>
+<script>
+// Game coordinates (x east, z north, metres). Screen up = north-east, the way the game camera looks.
+const S = 2.8, TX = 318, TY = 860;
+const svg = document.getElementById('map'), NS = 'http://www.w3.org/2000/svg';
+function el(tag, a, parent) { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); (parent || svg).appendChild(e); return e; }
+const P = (x, z) => [TX + S * (x - z) * Math.SQRT1_2, TY - S * (x + z) * Math.SQRT1_2];
+const pts = arr => { let s = ''; for (let i = 0; i < arr.length; i += 2) { const [a, b] = P(arr[i], arr[i + 1]); s += a.toFixed(1) + ',' + b.toFixed(1) + ' '; } return s; };
+function smooth(arr, closed) {
+  const p = []; for (let i = 0; i < arr.length; i += 2) p.push(P(arr[i], arr[i + 1]));
+  const n = p.length, at = i => closed ? p[(i + n) % n] : p[Math.max(0, Math.min(n - 1, i))];
+  let d = `M${p[0][0]},${p[0][1]}`;
+  for (let i = 0; i < (closed ? n : n - 1); i++) {
+    const p0 = at(i - 1), p1 = at(i), p2 = at(i + 1), p3 = at(i + 2);
+    d += ` C${p1[0] + (p2[0] - p0[0]) / 6},${p1[1] + (p2[1] - p0[1]) / 6} ${p2[0] - (p3[0] - p1[0]) / 6},${p2[1] - (p3[1] - p1[1]) / 6} ${p2[0]},${p2[1]}`;
+  }
+  return d + (closed ? 'Z' : '');
+}
+const defs = el('defs', {});
+const clip = el('clipPath', { id: 'frame' }, defs); el('rect', { x: 30, y: 110, width: 1240, height: 1260, rx: 14 }, clip);
+const pat = el('pattern', { id: 'grass', width: 12, height: 12, patternUnits: 'userSpaceOnUse' }, defs);
+el('rect', { width: 12, height: 12, fill: '#EBCB62' }, pat); el('path', { d: 'M2 9 l2 -4 l2 4 M7 11 l2 -4 l2 4', stroke: '#CDA944', 'stroke-width': 1, fill: 'none' }, pat);
+const maskW = el('mask', { id: 'fadeW', maskUnits: 'userSpaceOnUse', x: -60, y: -80, width: 140, height: 140 }, defs);
+const fb = el('filter', { id: 'blurW', x: '-30%', y: '-30%', width: '160%', height: '160%' }, defs); el('feGaussianBlur', { stdDeviation: 1.8 }, fb);
+el('rect', { x: -34, y: -54, width: 68, height: 82, fill: 'white', filter: 'url(#blurW)' }, maskW);
+const mk = el('marker', { id: 'arrow', viewBox: '0 0 10 10', refX: 5, refY: 5, markerWidth: 6, markerHeight: 6, orient: 'auto-start-reverse' }, defs); el('path', { d: 'M0 0 L10 5 L0 10 z', fill: '#5A3A28' }, mk);
+
+el('rect', { x: 30, y: 110, width: 1240, height: 1260, rx: 14, fill: '#EFC492' });
+const world = el('g', { 'clip-path': 'url(#frame)' });
+const W = (t, a) => el(t, a, world);
+
+// ---------- big landforms ----------
+W('polygon', { points: pts([-120, 200, 12, 200, 12, 58, -8, 50, -40, 30, -120, 30]), fill: '#B9734D' });      // north-west highland (workshop + waterfall massif)
+W('polygon', { points: pts([-120, 30, -38, 30, -38, -40, -120, -40]), fill: '#C98557' });
+W('polygon', { points: pts([-4, 58, 26, 58, 30, 200, -4, 200]), fill: '#D9A06C' });                           // upstream tableland
+W('polygon', { points: pts([-120, -40, -38, -40, -10, -140, -40, -260, -120, -260]), fill: '#D28E5E' });      // south-west red slopes
+W('path', { d: smooth([40, 60, 120, 75, 200, 68, 205, 40, 190, -20, 196, -60, 150, -75, 90, -70, 50, -50, 40, 0], true), fill: 'url(#grass)', stroke: '#C9A43E', 'stroke-width': 2 }); // 06 grassland, wide open
+W('path', { d: smooth([200, 75, 300, 85, 310, 0, 210, 0], true), fill: '#DE9A62' });                          // 08 tableland ground
+W('path', { d: smooth([110, -72, 150, -70, 195, -78, 200, -110, 170, -128, 130, -120, 108, -98], true), fill: '#EBC9A0' }); // 07 meadow ground
+
+// ---------- real terrain of the built west ----------
+const g0 = W('g', { transform: `translate(${TX},${TY}) scale(${S}) rotate(-45)`, mask: 'url(#fadeW)' });
+el('image', { href: 'red-earth-atlas-v3-west.png', x: -36, y: -56, width: 72.5, height: 86.5, preserveAspectRatio: 'none' }, g0);
+
+// ---------- rivers ----------
+const redRiver = [36, 200, 33, 60, 31, 25, 31, -10, 36, -45, 56, -88, 90, -125, 140, -150, 172, -158];
+W('path', { d: smooth(redRiver), stroke: '#8E5A47', 'stroke-width': 54, fill: 'none', 'stroke-linecap': 'round', opacity: .9 });
+W('path', { d: smooth(redRiver), stroke: '#B5543A', 'stroke-width': 18, fill: 'none', 'stroke-linecap': 'round' });
+W('path', { d: smooth(redRiver), stroke: '#D46A45', 'stroke-width': 6, fill: 'none', 'stroke-linecap': 'round' });
+const greyRiver = [11.5, -24, 10, -50, 7, -75, 16, -100, 40, -118, 70, -114];
+W('path', { d: smooth(greyRiver), stroke: '#E4BE8C', 'stroke-width': 40, fill: 'none', 'stroke-linecap': 'round' });
+W('path', { d: smooth(greyRiver), stroke: '#7E9EA4', 'stroke-width': 28, fill: 'none', 'stroke-linecap': 'round' });
+
+// ---------- mesas, trees, herds ----------
+function mesa(x, z, r, top = '#F0A86C', side = '#B4613F') {
+  const hex = []; for (let i = 0; i < 6; i++) { const a = Math.PI / 3 * i + .3; hex.push(x + r * Math.cos(a), z + r * Math.sin(a)); }
+  const g = W('g', {}); el('polygon', { points: pts(hex), fill: side, transform: `translate(0,${r * 1.6})` }, g); el('polygon', { points: pts(hex), fill: top, stroke: '#A85A3A', 'stroke-width': 1.2 }, g);
+}
+for (const [x, z, r] of [[222, 40, 13], [248, 56, 12], [262, 24, 11], [284, 48, 10], [236, 72, 9], [300, 20, 9]]) mesa(x, z, r);
+for (const [x, z, r] of [[34, -78, 7], [48, -100, 6], [20, -120, 7], [70, -78, 6], [-30, -70, 9], [-34, -100, 8], [-10, -150, 8], [30, -170, 7], [100, -160, 8], [130, -190, 7], [62, -150, 6], [230, -110, 8], [250, -140, 7], [215, -40, 8], [100, 92, 9], [150, 96, 8]]) mesa(x, z, r);
+const tree = (x, z, s = 1) => { const [a, b] = P(x, z); W('line', { x1: a, y1: b, x2: a, y2: b + 9 * s, stroke: '#6A4A32', 'stroke-width': 2 }); W('ellipse', { cx: a, cy: b, rx: 9 * s, ry: 4 * s, fill: '#7FA054', stroke: '#5E7E3A', 'stroke-width': 1 }); };
+for (const [x, z] of [[70, 40], [96, 54], [130, 50], [160, 40], [80, -20], [118, -30], [176, 0], [150, -50], [60, 10], [190, -40], [104, 20]]) tree(x, z);
+for (let i = 0; i < 9; i++) { const [a, b] = P(124 + (i % 3) * 4, 14 + Math.floor(i / 3) * 3); W('ellipse', { cx: a, cy: b, rx: 3.6, ry: 2.4, fill: '#FBF3E2', stroke: '#6A4A32', 'stroke-width': 1 }); }
+for (const [x, z] of [[150, -84, 12], [178, -96, 14], [132, -104, 10], [186, -118, 9], [160, -112, 8]]) { const [cx, cy] = P(x, z); W('ellipse', { cx, cy, rx: z / -100 * 0 + 30, ry: 16, fill: '#8E62B8', opacity: .85 }); }
+// 10 salt lake
+const [lakeX, lakeY] = P(204, -168);
+W('ellipse', { cx: lakeX, cy: lakeY, rx: 58 * S, ry: 32 * S, fill: '#F5C9C4', stroke: '#E79A93', 'stroke-width': 7, transform: `rotate(-20 ${lakeX} ${lakeY})` });
+W('ellipse', { cx: lakeX, cy: lakeY, rx: 38 * S, ry: 18 * S, fill: '#F0B0AC', transform: `rotate(-20 ${lakeX} ${lakeY})` });
+
+// ---------- proposals near the village ----------
+W('polygon', { points: pts([16, 23, 24.5, 23, 24.5, 50, 16, 50]), fill: 'rgba(40,150,80,.25)', stroke: '#27965A', 'stroke-width': 2, 'stroke-dasharray': '6 4' });
+W('polygon', { points: pts([24.5, -1, 29, -1, 29, 19, 24.5, 19]), fill: 'rgba(215,60,45,.3)', stroke: '#D73C2D', 'stroke-width': 2, 'stroke-dasharray': '6 4' });
+{ const [a, b] = P(20.5, 44); W('circle', { cx: a, cy: b, r: 6, fill: '#FFD23A', stroke: '#8A5A20', 'stroke-width': 1.5 }); }
+
+// ---------- paths, bridges, small finds ----------
+const path = (arr, color = '#6E4630', dash = '6 5', w = 2.6) => W('path', { d: smooth(arr), stroke: color, 'stroke-width': w, fill: 'none', 'stroke-dasharray': dash, 'stroke-linecap': 'round' });
+path([-22, 9.6, -24, 7, -18, 1, -15, 3, -7, -3, 2, -2.4, 6.4, -3.4]);
+path([15.2, -1.2, 18, 7, 16, 17, 14, 26, 12.4, 36]);
+path([-7, -3, -2, -8, 3.4, -11.4, 2, -40, 0, -70, 8, -92]);                         // mural → valley south
+path([20, 10, 42, 10, 70, 14, 100, 10, 130, 0]);                                   // bridge → open grassland
+path([130, 0, 160, 18, 192, 30, 214, 36, 240, 48]);                                // → painted bridge → tableland
+path([130, 0, 140, -40, 150, -80]);                                                // → meadow
+path([150, -80, 120, -96, 92, -100, 70, -110]);                                    // meadow → canyon rope bridge
+path([150, -80, 175, -120, 190, -138]);                                            // meadow → salt lake
+path([236, -170, 270, -180, 310, -186]);                                           // → next country
+path([14.6, -0.2, 10, 8, 8, 18, 7, 28, 9, 35], '#F2C640', '2 5', 3);
+const bridge = (a, b) => { const [x1, y1] = P(a[0], a[1]), [x2, y2] = P(b[0], b[1]); W('line', { x1, y1, x2, y2, stroke: '#7A4A30', 'stroke-width': 7 }); W('line', { x1, y1, x2, y2, stroke: '#E6B47C', 'stroke-width': 3 }); };
+bridge([24, 10], [42, 10]); bridge([62, -100], [80, -116]); bridge([196, 32], [212, 37]);
+const star = (x, z) => { const [a, b] = P(x, z); const s = 6, d = []; for (let i = 0; i < 10; i++) { const r = i % 2 ? s * .45 : s, t = Math.PI / 5 * i - Math.PI / 2; d.push((a + r * Math.cos(t)).toFixed(1) + ',' + (b + r * Math.sin(t)).toFixed(1)); } W('polygon', { points: d.join(' '), fill: '#FFF2B0', stroke: '#9A6A20', 'stroke-width': 1.2 }); };
+for (const [x, z] of [[60, 24], [88, 36], [112, -12], [146, 38], [172, 12], [138, -60], [100, -86], [44, -66], [-16, -60], [18, -136], [172, -142], [226, 6], [250, -60], [80, 66]]) star(x, z);
+for (const [x, z] of [[-19.5, 7], [-16.2, 1], [-5.5, -0.8], [-2.3, -9.1], [-0.1, -14.6], [15.8, 6.2], [17.8, 7.4], [4.5, 41.2], [6.4, 43.7], [9.6, 36.5]]) { const [a, b] = P(x, z); W('circle', { cx: a, cy: b, r: 3, fill: '#FF9628', stroke: '#7A4020', 'stroke-width': .8 }); }
+
+// ---------- labels ----------
+function pill(text, x, z, color, dx = 10, dy = -14, size = 16) {
+  const [a, b] = P(x, z); const t = el('text', { x: a + dx, y: b + dy + size, 'font-size': size, 'font-weight': 700, fill: '#fff' }); t.textContent = text;
+  const bb = t.getBBox(); svg.insertBefore(el('rect', { x: bb.x - 8, y: bb.y - 4, width: bb.width + 16, height: bb.height + 8, rx: 9, fill: color, opacity: .94 }), t);
+}
+function note(text, x, z, dx = 8, dy = -8, size = 13) {
+  const [a, b] = P(x, z); const t = el('text', { x: a + dx, y: b + dy + size, 'font-size': size, 'font-weight': 700, fill: '#5A3A28' }); t.textContent = text;
+  const bb = t.getBBox(); svg.insertBefore(el('rect', { x: bb.x - 4, y: bb.y - 2, width: bb.width + 8, height: bb.height + 4, rx: 4, fill: 'rgba(251,243,226,.85)' }), t);
+}
+const TEAL = '#1E4A4A', PLUM = '#603460', RUST = '#8A3A22';
+pill('01 工坊', -22, 11, TEAL, -110, -6);
+pill('02 斷崖小徑', -12, 1, TEAL, -60, 22);
+pill('03 逆流瀑潭', 3, 42, TEAL, -140, -20);
+pill('04 村口', 18.4, 9.5, TEAL, 16, 10);
+pill('主村（高台）', 20.5, 44, PLUM, 10, -30);
+note('上游台地 → 捷徑回工坊', -10, 80, -40, -10);
+pill('05 壁畫谷', 6, -70, TEAL, 16, -8);
+note('現在的壁畫＝谷口', 3.4, -11.4, 10, 4);
+note('泉窟入口・預留', -20, -112, 8, 0);
+note('赤岩荒坡', 40, -90, 4, 0);
+note('紅河', 33, 80, 10, -10);
+note('長影族的大橋', 33, 10, 8, 4);
+pill('06 金色草原（一過橋就很開闊）', 120, 20, PLUM, -120, -46);
+note('牛羊群', 128, 18, 12, 8);
+pill('08 斷崖高台', 250, 50, PLUM, -40, -50);
+note('彩繪橋', 204, 34, 6, -24);
+pill('07 暮星花原', 158, -100, PLUM, -40, 14);
+pill('09 紅河谷（長峽谷）', 110, -138, RUST, -30, 12);
+note('吊橋', 70, -108, 8, -22);
+pill('10 緋鹽湖', 204, -168, RUST, -40, -10);
+note('往下一國 →', 300, -186, -60, -24);
+
+// ---------- walking time hints ----------
+const span = (a, b, text, dx, dy) => { const [x1, y1] = P(a[0], a[1]), [x2, y2] = P(b[0], b[1]); el('line', { x1, y1, x2, y2, stroke: '#2D6ED7', 'stroke-width': 2, 'marker-start': 'url(#arrow)', 'marker-end': 'url(#arrow)', opacity: .8 }); const t = el('text', { x: (x1 + x2) / 2 + dx, y: (y1 + y2) / 2 + dy, 'font-size': 13, 'font-weight': 700, fill: '#2D5FB0' }); t.textContent = text; };
+
+
+
+
+// ---------- frame, title, legend ----------
+const T = (text, x, y, size, weight = 700, color = '#5A3A28') => { const t = el('text', { x, y, 'font-size': size, 'font-weight': weight, fill: color }); t.textContent = text; return t; };
+el('rect', { x: 30, y: 110, width: 1240, height: 1260, rx: 14, fill: 'none', stroke: '#B08A62', 'stroke-width': 2 });
+T('赤土高原 · 第一章概念圖 V3', 32, 58, 30);
+T('西部照遊戲的實際地形，維持緊湊（教學段）；過了長影族的大橋，東邊各區放大、拉開距離。畫面上方＝遊戲鏡頭看過去的方向（東北）。', 34, 92, 14, 400);
+el('line', { x1: 1205, y1: 195, x2: 1171, y2: 161, stroke: '#5A3A28', 'stroke-width': 3, 'marker-end': 'url(#arrow)' }); T('N', 1146, 156, 18);
+el('line', { x1: 60, y1: 1340, x2: 60 + 50 * S, y2: 1340, stroke: '#5A3A28', 'stroke-width': 5 }); T('50 m', 60, 1328, 14);
+const ly = 1410, key = (draw, label, x) => { draw(x); T(label, x + 44, ly + 5, 13, 400); };
+key(x => el('line', { x1: x, y1: ly, x2: x + 36, y2: ly, stroke: '#6E4630', 'stroke-width': 3, 'stroke-dasharray': '6 5' }), '步道', 40);
+key(x => el('line', { x1: x, y1: ly, x2: x + 36, y2: ly, stroke: '#F2C640', 'stroke-width': 3, 'stroke-dasharray': '2 5' }), '逆流木筏', 130);
+key(x => { const s = 7, d = []; for (let i = 0; i < 10; i++) { const r = i % 2 ? s * .45 : s, t = Math.PI / 5 * i - Math.PI / 2; d.push((x + 18 + r * Math.cos(t)) + ',' + (ly + r * Math.sin(t))); } el('polygon', { points: d.join(' '), fill: '#FFF2B0', stroke: '#9A6A20' }); }, '路上的小發現（小洞、寶箱、動物）', 250);
+key(x => el('rect', { x, y: ly - 8, width: 36, height: 16, fill: 'rgba(215,60,45,.3)', stroke: '#D73C2D', 'stroke-dasharray': '5 3' }), '村口往東擴建', 520);
+key(x => el('rect', { x, y: ly - 8, width: 36, height: 16, fill: 'rgba(40,150,80,.25)', stroke: '#27965A', 'stroke-dasharray': '5 3' }), '高台主村', 670);
+
+T('整章約 330 × 260 m。西部（01–05、村口、主村）約 60 × 85 m，其他是東邊和南邊的規劃。位置是提案，故事順序另外接。', 40, 1460, 13, 400);
+T('直線走路（每秒 5.5 m）：西部從頭到尾約 15 秒；村口過橋到斷崖高台約 45 秒；村口到鹽湖約 50 秒。', 40, 1512, 13, 400);
+T('深綠標籤＝西部現有區域　紫＝東邊（草原、花原、高台）　紅褐＝南邊（峽谷、鹽湖）', 40, 1486, 13, 400);
+</script></body></html>

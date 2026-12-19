@@ -22,7 +22,7 @@
 
 ### 2.1 赤土高原：照區域分工（使用者 2026-12-17）
 
-依[全域概念圖 V2](docs/images/pet-prototype/red-earth-atlas-v2.png)（設計文件 §13.1）的十個小區分。
+依[全域概念圖 V2](docs/images/pet-prototype/red-earth-atlas-v2.png)（設計文件 §13.1）的十個小區分。位置以照實機重畫的 [V3](docs/images/pet-prototype/red-earth-atlas-v3.png)（§13.1b）為準。
 下表只列玩法和邏輯的區域分工。所有區域的美術由 GPT 負責，跨區的操作、相機與碰撞調整先跟 Claude 協調。
 
 | 小區 | 負責 |
