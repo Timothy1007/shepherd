@@ -3,10 +3,11 @@ using UnityEngine;
 namespace PetProto
 {
     /// <summary>
-    /// 02 斷崖小徑的小副本（使用者 2026-12-18）。地形和洞穴在 PetRedEarth.Crevice.cs。
-    /// 1. 只有最小的那顆鑽得進高台崖腳的窄縫（F 拆開、換到小的）。
-    /// 2. 洞裡很暗，只有身上的火；兩支熄掉的火把要不要點，自己決定（傳火：點出去自己就暗一點）。
-    /// 3. 拉開石門的門閂 → 中層南面崖腳的石門打開，從那裡出去回到平原。
+    /// 02 斷崖小徑的小副本：守火窟（流火之民守著火種的洞）（使用者 2026-12-18）。地形和洞穴在 PetRedEarth.Crevice.cs，模型 tools/blender/fire_cellar。
+    /// 1. 只有最小的那顆鑽得進高台崖腳的窄縫（F 拆開、換到小的），爬過窄通道進到灰色（失序）的火種倉。
+    /// 2. 火種罐還留著一點火可以吸。門閂小球拉不動，要用引線燒斷撐著配重的木棍（機關在 PetGame.CellarPuzzle.cs）。
+    ///    門閂被拉開 → 中層南面崖腳的石門打開，從那裡出去回到平原。
+    /// 3. 中央的大火塘（第二段之後會改成引線點）：點亮後顏色從火塘一圈一圈回到整間。
     /// 4. Q 呼喚：另外兩顆從中層平台直直跑過來、跳下崖來會合。
     /// 5. 三顆一起從石門進去，疊起來才搆得到高台上的寶箱。
     /// 進出都是畫面暗一下、把隊伍搬過去（洞穴蓋在地底，鏡頭看不到上面的地面）。
@@ -16,18 +17,25 @@ namespace PetProto
         public bool InCrevice { get; private set; }
         public bool CreviceGateOpen { get; private set; }
         public bool CreviceChestOpen => creviceChest != null && creviceChest.IsOpen;
+        public bool CellarAwake => cellarAwake;
         private PetChest creviceChest;
         private float creviceMoveT = -1f, creviceK;
         private bool creviceMoved, creviceToInside, toldCreviceOut;
         private Vector3 creviceTo;
         private float creviceYaw;
-        private Transform gateSlab, caveGateSlab, caveBolt;
-        private Vector3 gateSlabShut, caveGateSlabShut, caveBoltShut;
+        private Transform gateSlab, caveGateSlab, caveDoor, caveBolt;
+        private Vector3 gateSlabShut, caveGateSlabShut, caveDoorShut, caveBoltShut;
+        private PetFireSpot cellarHearth;
+        private bool cellarAwake;                  // 火塘點亮過了：顏色回來、門閂看得清楚
+        private float cellarT = -1f;
+        private readonly System.Collections.Generic.List<(Mesh mesh, Color[] colour, Color[] grey, float[] reach)> cellarMeshes =
+            new System.Collections.Generic.List<(Mesh, Color[], Color[], float[])>();
+        private const float ColourWaveSpeed = 3.2f;   // 顏色從火塘往外擴散的速度（m/s）：整間大約 4 秒回滿，看得到一圈一圈
         private float gateOpenK;
 
         private const float CreviceFadeOut = 0.35f;   // 跟回工坊一樣快：暗下來就搬，不讓人等
         private const float CreviceReach = 1.4f;
-        private const float GateSlide = 1.9f;          // 石門往旁邊滑進岩壁多遠（門寬 1.8 m）
+        private const float GateSlide = 1.9f;          // 平原那一側的石門往旁邊滑進岩壁多遠（門寬 1.8 m）
         private const float GateOpenTime = 1.2f;
 
         private void SetupCrevice()
@@ -37,17 +45,28 @@ namespace PetProto
             if (crevice == null) return;
             gateSlab = crevice.Find("CreviceGateSlab");
             caveGateSlab = crevice.Find("CaveGateSlab");
-            caveBolt = crevice.Find("CaveGateBolt");
-            gateSlabShut = gateSlab.position; caveGateSlabShut = caveGateSlab.position; caveBoltShut = caveBolt.position;
-            // 洞裡的兩支火把：熄著，點不點都可以（不點也走得到，只是很暗）
-            fires.Add(PetFire.Torch(crevice, PetRedEarth.CaveTorchWest, false));
-            fires.Add(PetFire.Torch(crevice, PetRedEarth.CaveTorchEast, false));
+            var cellar = crevice.Find("FireCellar");
+            if (cellar != null)
+                foreach (var t in cellar.GetComponentsInChildren<Transform>())
+                {
+                    if (t.name == "Door") caveDoor = t;
+                    if (t.name == "Bolt") caveBolt = t;
+                }
+            gateSlabShut = gateSlab.position; caveGateSlabShut = caveGateSlab.position;
+            if (caveDoor != null) caveDoorShut = caveDoor.position;
+            if (caveBolt != null) caveBoltShut = caveBolt.position;
+            // 火種罐（亮著，可以吸火）和熄掉的大火塘（點亮它是這裡的目標）
+            fires.Add(PetFire.CellarFire(crevice, PetRedEarth.CaveEmber, 0.72f, 0.3f, true, 0.4f));
+            cellarHearth = PetFire.CellarFire(crevice, PetRedEarth.CaveHearth, 0.4f, 0.75f, false, 0.95f);
+            // 火塘熄著時不給吐火點：要靠第二段的引線燒進去（點亮後才加進 fires，變成可以吸火的地方）
+            if (cellar != null) GreyCellar(cellar);
+            SetupCellarPuzzle(crevice);
             crackSlit = crevice.Find("CreviceCrackSlit");
-            // 高台上的燼石匣：三顆疊起來才搆得到（開箱的互動走 StepChestActs）。斜對著房間，鏡頭看得到正面的火紋。
-            creviceChest = PetChest.Spawn(crevice, PetChest.Kind.Ember, PetRedEarth.CaveChestSpot, 70f);
+            // 東北岩架上的燼石匣：三顆疊起來才搆得到（開箱的互動走 StepChestActs）。正面朝西南，鏡頭看得到火紋。
+            creviceChest = PetChest.Spawn(crevice, PetChest.Kind.Ember, PetRedEarth.CaveChestSpot, 210f);
             creviceChest.NeedsStack = true;
             creviceChest.Reward = "燼石匣打開了！裡面暖暖的……（放什麼還沒決定）";
-            chests.Add(creviceChest);
+            // 寶箱先被罩子罩著：最後那條引線燒斷罩子的繩子後才加進 chests（PetGame.CellarPuzzle）
         }
 
         private Transform crackSlit;
@@ -75,6 +94,59 @@ namespace PetProto
             }
         }
 
+        /// <summary>火種倉一開始是灰的（失序）：每個網格複製一份，記下原本的頂點色和離火塘多遠，先全部換成灰色。</summary>
+        private void GreyCellar(Transform cellar)
+        {
+            var hearth = PetRedEarth.CaveHearth;
+            foreach (var mf in cellar.GetComponentsInChildren<MeshFilter>())
+            {
+                if (mf.name == "Blockers" || mf.sharedMesh == null) continue;
+                var mesh = Object.Instantiate(mf.sharedMesh);
+                mf.sharedMesh = mesh;
+                var colour = mesh.colors;
+                if (colour == null || colour.Length == 0) continue;
+                var verts = mesh.vertices;
+                var grey = new Color[colour.Length];
+                var reach = new float[colour.Length];
+                for (int i = 0; i < colour.Length; i++)
+                {
+                    var c = colour[i];
+                    float l = c.r * 0.3f + c.g * 0.59f + c.b * 0.11f;
+                    grey[i] = new Color(l * 0.85f + 0.05f, l * 0.86f + 0.05f, l * 0.9f + 0.06f, c.a);   // 帶一點冷色的灰
+                    reach[i] = PetPhys.FlatDist(mf.transform.TransformPoint(verts[i]), hearth);
+                }
+                mesh.colors = grey;
+                cellarMeshes.Add((mesh, colour, grey, reach));
+            }
+        }
+
+        /// <summary>火塘點亮後，顏色從火塘往外一圈一圈回來。</summary>
+        private void StepCellarColour(float dt)
+        {
+            if (!cellarAwake && cellarHearth != null && cellarHearth.Lit)
+            {
+                cellarAwake = true; cellarT = 0f;
+                Banner("火塘燒起來了……顏色一圈一圈回到牆上。", 6f);
+            }
+            if (cellarT < 0f) return;
+            cellarT += dt;
+            float front = cellarT * ColourWaveSpeed;
+            bool done = true;
+            var work = new System.Collections.Generic.List<Color>();
+            foreach (var (mesh, colour, grey, reach) in cellarMeshes)
+            {
+                work.Clear();
+                for (int i = 0; i < colour.Length; i++)
+                {
+                    float k = Mathf.Clamp01((front - reach[i]) / 1.4f);
+                    if (k < 1f) done = false;
+                    work.Add(Color.Lerp(grey[i], colour[i], k * k * (3f - 2f * k)));
+                }
+                mesh.SetColors(work);
+            }
+            if (done) cellarT = -1f;
+        }
+
         /// <summary>搬隊伍的轉場：暗下來 → 搬過去 → 交給 StepRedEarth 慢慢亮回來。轉場中不能操控。</summary>
         private bool StepCreviceMove(float dt)
         {
@@ -97,6 +169,7 @@ namespace PetProto
 
         private void MoveParty(Vector3 to, float yaw, bool inside)
         {
+            DropCarriedJar();
             creviceTo = to; creviceYaw = yaw; creviceToInside = inside;
             creviceMoveT = 0f; creviceMoved = false;
         }
@@ -105,7 +178,9 @@ namespace PetProto
         private void ApplyCreviceDark()
         {
             if (creviceK <= 0f) return;
-            var dark = new Color(0.38f, 0.31f, 0.28f);   // 0.035、0.2 都太黑，連牆和門閂都看不到
+            // 灰的時候偏冷、暗一點；火塘點亮後暖起來（0.035、0.2 都太黑，連牆和門閂都看不到）
+            float warm = cellarAwake ? Mathf.Clamp01(cellarT < 0f ? 1f : cellarT / 3f) : 0f;
+            var dark = Color.Lerp(new Color(0.3f, 0.3f, 0.33f), new Color(0.5f, 0.39f, 0.31f), warm);
             if (sunLight != null) sunLight.intensity = Mathf.Lerp(sunLight.intensity, 0f, creviceK);
             RenderSettings.ambientSkyColor = Color.Lerp(RenderSettings.ambientSkyColor, dark, creviceK);
             RenderSettings.ambientEquatorColor = Color.Lerp(RenderSettings.ambientEquatorColor, dark, creviceK);
@@ -114,15 +189,44 @@ namespace PetProto
             if (Rig.Camera != null) Rig.Camera.backgroundColor = Color.Lerp(Rig.Camera.backgroundColor, Color.black, creviceK);
         }
 
+        /// <summary>
+        /// 「在洞裡」照主角實際在哪裡算，不只靠按 E 進出：換成留在地圖上的那顆來控制時（或任何別的方式回到地面），
+        /// 不能還留著洞裡的黑、擋住 Q 和石門。門開了走進門口也直接出去。
+        /// </summary>
+        private void StepCreviceSide()
+        {
+            if (creviceMoveT >= 0f || Player == null) return;
+            var pp = Player.transform.position;
+            bool below = pp.y < PetRedEarth.CreviceOrigin.y + 20f;
+            if (below != InCrevice) { InCrevice = below; creviceK = below ? 1f : 0f; }
+            if (InCrevice && CreviceGateOpen && NearCrevice(pp, PetRedEarth.CaveDoorway, 0.9f)) ExitThroughGate();
+        }
+
+        private void ExitThroughGate()
+        {
+            MoveParty(PetRedEarth.OnGround(PetRedEarth.CreviceGate), 180f, false);
+            if (!toldCreviceOut && !Trio.AllTogether)
+            {
+                toldCreviceOut = true;
+                Banner("出來了，原來在中層平台底下！把大家叫過來吧（Q 呼喚）。", 6f);
+            }
+        }
+
         private void StepCreviceGate(float dt)
         {
             if (gateSlab == null) return;
+            StepCreviceSide();
+            StepCellarPuzzle(dt);
             gateOpenK = Mathf.MoveTowards(gateOpenK, CreviceGateOpen ? 1f : 0f, dt / GateOpenTime);
             float k = Mathf.SmoothStep(0f, 1f, gateOpenK);
-            // 從平原看是往西滑進岩壁；洞裡看是同一扇門的另一面，往東滑
+            StepCellarColour(dt);
+            // 平原那邊往西滑進岩壁；洞裡的門在東牆，門閂先被拉開，石門再往北滑進岩壁
+            float bolt = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(gateOpenK * 3f));
+            float door = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(gateOpenK * 1.5f - 0.5f));
             gateSlab.position = gateSlabShut + Vector3.left * GateSlide * k;
-            caveGateSlab.position = caveGateSlabShut + Vector3.right * GateSlide * k;
-            caveBolt.position = caveBoltShut + Vector3.up * 0.9f * Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(gateOpenK * 3f));
+            caveGateSlab.position = caveGateSlabShut + Vector3.forward * PetRedEarth.DoorSlide * door;
+            if (caveDoor != null) caveDoor.position = caveDoorShut + Vector3.forward * PetRedEarth.DoorSlide * door;
+            if (caveBolt != null) caveBolt.position = caveBoltShut + Vector3.back * PetRedEarth.BoltSlide * bolt;   // 被配重的繩子往南拉
             foreach (var slab in new[] { gateSlab, caveGateSlab })
             {
                 var col = slab.GetComponent<Collider>();
@@ -205,12 +309,13 @@ namespace PetProto
                 promptAt = PetRedEarth.OnGround(PetRedEarth.CreviceGateSlab) + new Vector3(0f, 2.6f, -0.3f);
                 if (press)
                 {
-                    if (CreviceGateOpen) MoveParty(PetRedEarth.CaveGate + Vector3.forward * 1.2f, 0f, true);
+                    if (CreviceGateOpen) MoveParty(PetRedEarth.CaveGate + Vector3.left * 0.6f, 270f, true);
                     else Banner("推不動。好像是從裡面閂住的。", 4f);
                 }
                 return true;
             }
             if (!InCrevice) return false;
+            if (StepCellarActs(pp, press)) return true;
 
             if (NearCrevice(pp, PetRedEarth.CaveCrack))
             {
@@ -225,28 +330,16 @@ namespace PetProto
             }
             if (!CreviceGateOpen && NearCrevice(pp, PetRedEarth.CaveBolt))
             {
-                Prompt = "E 拉開門閂";
+                Prompt = "E 看看門閂";
                 promptAt = PetRedEarth.CaveBolt + new Vector3(0f, 1.2f, 0f);
-                if (press)
-                {
-                    CreviceGateOpen = true;
-                    Banner("門閂拉開了，石門慢慢滑開……外面是平原？", 5f);
-                }
+                if (press) Banner("門閂卡得很死，小球拉不動。繩子穿過滑輪連到一塊配重石，配重底下只靠一根木棍撐著……", 6f);
                 return true;
             }
             if (CreviceGateOpen && NearCrevice(pp, PetRedEarth.CaveGate))
             {
                 Prompt = "E 出去";
-                promptAt = PetRedEarth.CaveGate + new Vector3(0f, 2.6f, 0f);
-                if (press)
-                {
-                    MoveParty(gate, 180f, false);
-                    if (!toldCreviceOut && !Trio.AllTogether)
-                    {
-                        toldCreviceOut = true;
-                        Banner("出來了，原來在中層平台底下！把大家叫過來吧（Q 呼喚）。", 6f);
-                    }
-                }
+                promptAt = PetRedEarth.CaveGate + new Vector3(0.9f, 2.6f, 0f);
+                if (press) ExitThroughGate();
                 return true;
             }
             return false;

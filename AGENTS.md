@@ -58,7 +58,7 @@
 - **GPT**：`PetRiver.cs`、`PetGame.River.cs`、`RiverFlow.cs`、`RiverLeap.cs`、`RiverWorks.cs`，以及拆出來的 `PaintedWorld.River.cs`
 - **Claude**：`PetRuins*.cs`、`PetGame.Ruins.cs`、`PetTunnel.cs`、`PetGame.Tunnel.cs`、`PetGame.CaveTumble.cs`、`PetMural.cs`，
   `PetRedEarth.Mouth.cs`、`PetRedEarth.Village.cs`、`PetRedEarth.MuralValley.cs`、`PaintedWorld.Lookout.cs`，
-  `PetRedEarth.Crevice.cs`、`PetGame.Crevice.cs`（02 斷崖小徑的小副本），
+  `PetRedEarth.Crevice.cs`、`PetGame.Crevice.cs`、`PetGame.CellarPuzzle.cs`、`PetFuse.cs`、`tools/blender/fire_cellar/`（02 斷崖小徑的小副本：守火窟，模型也由使用者 2026-12-18 指定 Claude 做），
   `PetChest.cs`、`PetGame.Chests.cs`、`tools/blender/chests/`（寶箱：使用者 2026-12-18 指定 Claude 做模型）
 - **01/02 美術底稿（Claude 做的，美術已交給 GPT）**：
   - `PaintedWorld.Lookout.cs` 的這幾個方法：`DressCliffPath`、`DressRampPaths`、`DressMeadows`、`DressRims`。

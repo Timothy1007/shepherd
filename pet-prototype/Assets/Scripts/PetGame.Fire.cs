@@ -70,6 +70,7 @@ namespace PetProto
         }
 
         // ───────── 吸火／點火的動作（使用者 2026-12-12：要用工坊那個吸的動畫，不要跳數字）─────────
+        private bool toldFuse;
         private PetFireSpot fireAct;      // 正在吸／點的那個
         private bool fireGive;            // true＝點火（吐出去），false＝吸火
         private float fireActT, fireUnitP, fireSpark;
@@ -300,6 +301,7 @@ namespace PetProto
             foreach (var f in fires)
             {
                 if (f.Source ? Trio.GroupFireRoom(ag) <= 0 : f.Lit) continue;   // 只看還能做事的（吸得進去的火堆、還沒點的火把）
+                if (Trio.Active.M.Count < f.MinStack) continue;   // 太高，疊不夠搆不到（提示由各自的關卡給）
                 float d = PetPhys.FlatDist(pp, f.Pos) - (f.Type == PetFireSpot.Kind.GreatLamp ? 2f : f.Reach) - (f.Source ? 0f : SpitReach);   // 點火是吐火球，可以站遠一點
                 if (d < 0f && d < bd && CanSeeFire(pp, f)) { bd = d; best = f; }
             }
@@ -316,6 +318,7 @@ namespace PetProto
             }
             if (best.Lit) return false;
             if (best.Type == PetFireSpot.Kind.Beacon) { if (!toldBeacon) { toldBeacon = true; Banner("牧人疊的烽火石堆……點亮了，遠遠就看得到，以後也可以回來吸火。", 6f); } }
+            else if (best.Type == PetFireSpot.Kind.Fuse) { if (!toldFuse) { toldFuse = true; Banner("油碗連著一條引線：點一下，火會自己沿著線燒過去。", 6f); } }
             else if (best.Type != PetFireSpot.Kind.GreatLamp && !toldGive) { toldGive = true; Banner("熄掉的燈：按 E 分一份火點亮它（自己會暗一點）。", 6f); }
             if (best.Type == PetFireSpot.Kind.GreatLamp && !toldLamp) { toldLamp = true; Banner("聚落的大燈……要 " + best.Cost + " 份火才點得亮。", 6f); }
             Prompt = ChargeTime(best) > SpitCharge ? HoldIgnite : "E 點火";

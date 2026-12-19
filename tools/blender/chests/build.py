@@ -5,8 +5,8 @@ Each chest is exported as its own FBX with two meshes, "Body" and "Lid". The lid
 so Unity can swing it open; PetChest also finds the hinge from bounds, so the pivot is a convenience, not a contract.
 
 Elements borrowed from common game chests: a readable silhouette (domed or barrel lid), a bright focal latch on
-the front, bands/brackets that frame the planks, and a clear tier by material (plain wood → painted with brass →
-regional beadwork → glowing stone). Colours are sRGB hex, converted to linear for Blender (AGENTS.md §5).
+the front, bands/brackets that frame the planks, and a clear tier by material (plain wood →
+glowing stone (brass and beadwork chests were cut on 2026-12-18)). Colours are sRGB hex, converted to linear for Blender (AGENTS.md §5).
 Coordinates: Blender X right, -Y front (becomes Unity +Z), Z up; the chest stands on z = 0, centred on x = y = 0.
 """
 from pathlib import Path
@@ -236,76 +236,7 @@ def acacia():
     export("ChestAcacia", [finish("Body", body), finish("Lid", lid, (0, D / 2, H))])
 
 
-# ───────── 2. 旅人的黃銅箱（漆成藍綠色、圓拱蓋、黃銅條、圓鎖片、兩側吊環、銅腳）─────────
-def brass():
-    W, D, H, LIFT = .82, .56, .38, .05
-    paint, paint2, brassy, brass_dark = 0x3e7480, 0x50909a, 0xe2ad48, 0xa8762a
-    body, lid = Part(), Part()
-    for sx in (-1, 1):                                            # little brass feet lift it off the ground
-        for sy in (-1, 1):
-            body.sphere((sx * (W / 2 - .06), sy * (D / 2 - .06), LIFT * .6), .045, lin(brassy), 8, 5, .8)
-    body.box((0, 0, LIFT + H / 2), (W, D, H), jitter(paint, .04))
-    for k in range(4):                                            # painted planks: lighter strips with grooves
-        z = LIFT + .03 + k * (H - .06) / 3.0
-        body.box((0, -(D / 2 + .003), z), (W - .1, .008, .012), lin(0x2c5560))
-    for x in (-W / 2 + .03, W / 2 - .03, -W * .18, W * .18):
-        body.box((x, 0, LIFT + H / 2), (.05 if abs(x) > .3 else .04, D + .014, H + .004), lin(brassy if abs(x) > .3 else brass_dark))
-    body.box((0, 0, LIFT + H - .015), (W + .012, D + .012, .03), lin(brassy))         # rim band
-    body.box((0, 0, LIFT + .015), (W + .012, D + .012, .03), lin(brass_dark))
-    body.cylinder((0, -(D / 2 + .012), LIFT + H - .085), .08, .02, lin(brassy), 'Y', 16)   # round lock plate
-    body.cylinder((0, -(D / 2 + .023), LIFT + H - .085), .05, .006, lin(0xf4d27a), 'Y', 16)
-    body.box((0, -(D / 2 + .028), LIFT + H - .095), (.018, .006, .045), lin(0x1a1410))
-    body.sphere((0, -(D / 2 + .028), LIFT + H - .07), .014, lin(0x1a1410), 6, 4)
-    for sx in (-1, 1):                                            # carry rings on the sides
-        body.box((sx * (W / 2 + .012), 0, LIFT + H * .62), (.02, .09, .06), lin(brass_dark))
-        body.torus((sx * (W / 2 + .03), 0, LIFT + H * .5), .055, .011, lin(brassy), 'X')
-    top = LIFT + H
-    contents(body, W, D, top, brass_dark, coins(2, W, D, 20, [0xf2c14e, 0xf7d97a, 0xe0a83a]) + [(-.15, 0, .06, 0x4fb0e0, 1.1), (.12, .06, .05, 0xd94060, 1.1)])
-    lid.arch(-W / 2, W / 2, D / 2, D / 2 * .95, jitter(paint2, .04), z=top)
-    for x in (-W / 2 + .03, W / 2 - .03):
-        lid.arch(x - .028, x + .028, D / 2 + .002, D / 2 * .95 + .002, lin(brassy), z=top, thickness=.016)
-    for x in (-W * .18, W * .18):
-        lid.arch(x - .02, x + .02, D / 2 + .002, D / 2 * .95 + .002, lin(brass_dark), z=top, thickness=.012)
-    lid.box((0, 0, top + .012), (W + .012, D + .012, .024), lin(brassy))
-    lid.box((0, -(D / 2 + .016), top + .0), (.05, .02, .07), lin(brassy))           # hasp down to the plate
-    export("ChestBrass", [finish("Body", body), finish("Lid", lid, (0, D / 2, top))])
-
-
-# ───────── 3. 流火之民的串珠籃箱（編織條紋、木柱四角、蓋緣垂下一排彩色串珠）─────────
-def weave():
-    W, D, H = .82, .56, .4
-    stripes = [0xb5452b, 0xe0a040, 0xf2e2c0, 0xb5452b, 0x5a2f20, 0xe0a040, 0xf2e2c0, 0xb5452b]
-    beads = [0xd2452f, 0x3f7fc0, 0xf0c040, 0xf4efe6, 0x5aa05a]
-    body, lid = Part(), Part()
-    band = H / len(stripes)
-    for k, code in enumerate(stripes):
-        widen = .012 * k / len(stripes)                           # basket flares a little toward the top
-        inset = .006 if k % 2 else 0
-        body.box((0, 0, band * (k + .5)), (W - inset + widen, D - inset + widen, band + .002), jitter(code, .05))
-    for k in range(6):                                            # woven uprights show through the stripes
-        x = -W / 2 + .1 + k * (W - .2) / 5
-        body.box((x, -(D / 2 + .004), H / 2), (.022, .01, H - .03), lin(0x7a4a2a))
-        body.box((x, D / 2 + .004, H / 2), (.022, .01, H - .03), lin(0x7a4a2a))
-    for sx in (-1, 1):
-        for sy in (-1, 1):
-            body.cylinder((sx * (W / 2 + .004), sy * (D / 2 + .004), H / 2 + .01), .03, H + .04, lin(0x5e351e), 'Z', 8)
-            body.sphere((sx * (W / 2 + .004), sy * (D / 2 + .004), H + .04), .03, lin(beads[(sx + sy + 2) % 5]), 8, 5)
-    contents(body, W, D, H, 0x7a4a2a, coins(3, W, D, 24, beads) + [(-.2, .02, .09, 0xe8c48a, .45)])
-    # lid: a padded flat cushion with three stripes, a leather toggle, and bead strands along the front edge
-    lid.box((0, 0, H + .045), (W + .04, D + .04, .09), lin(0xe8c48a))
-    for k, code in enumerate((0xb5452b, 0x3f7fc0, 0xb5452b)):
-        lid.box((0, -.13 + k * .13, H + .092), (W + .02, .05, .01), lin(code))
-    lid.box((0, 0, H + .1), (W * .5, D * .4, .02), lin(0xf2e2c0), taper=.2)
-    for i in range(11):
-        x = -W / 2 + .03 + i * (W - .06) / 10
-        for j in range(2 + (i % 3 == 0)):
-            lid.sphere((x, -(D / 2 + .03), H - .005 - j * .04), .018, lin(beads[(i + j) % 5]), 6, 4)
-    lid.box((0, -(D / 2 + .028), H - .03), (.05, .014, .12), lin(0x6a3a1e))
-    lid.sphere((0, -(D / 2 + .04), H - .1), .035, lin(0x3f7fc0), 10, 6)
-    export("ChestWeave", [finish("Body", body), finish("Lid", lid, (0, D / 2, H))])
-
-
-# ───────── 4. 燼石匣（紅砂岩雕的匣子，縫裡透出火光：比較稀有、跟傳火有關）─────────
+# ───────── 2. 燼石匣（紅砂岩雕的匣子，縫裡透出火光：比較稀有、跟傳火有關）─────────
 def ember():
     W, D, H, BASE = .82, .56, .36, .08
     sand, light, dark, glow, glow2 = 0xc8774e, 0xe7a473, 0x8f4632, 0xffc24a, 0xff8a2a
@@ -341,7 +272,5 @@ def ember():
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 acacia()
-brass()
-weave()
 ember()
 print("chests exported to", out)

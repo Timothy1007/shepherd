@@ -10,15 +10,16 @@ namespace PetProto
     public sealed class PetFireSpot
     {
         /// <summary>Campfire 火堆（吸火）；Torch 火把（照路）；Beacon 烽火石堆（路標，點亮以後變成可以吸火的休息點）；Brazier 火盆；GreatLamp 大燈。</summary>
-        public enum Kind { Campfire, Torch, GreatLamp, Beacon, Brazier }
+        public enum Kind { Campfire, Torch, GreatLamp, Beacon, Brazier, Hearth, Fuse }   // Hearth：守火窟的火塘和火種罐（點亮後可以吸火）；Fuse：引線起點的油碗
         public Kind Type;
         public Vector3 Pos;          // 地面上的位置
         public Vector3 FlameAt;      // 火焰的位置
         public int Cost = 1;         // 點亮要幾份火
         public bool Lit;
-        public bool Source => Type == Kind.Campfire || (Type == Kind.Beacon && Lit);   // 燒著的火堆、點亮的烽火：可以吸火（吸不完）
+        public bool Source => Type == Kind.Campfire || ((Type == Kind.Beacon || Type == Kind.Hearth) && Lit);   // 燒著的火堆、點亮的烽火：可以吸火（吸不完）
         /// <summary>E 提示的距離（從 Pos 算）。</summary>
         public float Reach = 1.5f;
+        public int MinStack = 1;     // 要幾顆疊起來才搆得到（守火窟的高油碗要 2）
         public Transform Flame;
         public Light Light;
         public float LitT;           // 剛點亮的動畫
@@ -271,6 +272,20 @@ namespace PetProto
             MakeFlame(root, sp.FlameAt, .69f, 9f, 2.2f, sp);
             PetArt.SolidCylinder(root, "CampfireCol", ground, 0.55f, 0.4f);
             sp.SetLit(true);
+            return sp;
+        }
+
+        /// <summary>
+        /// 守火窟（02 小副本）的火：外觀在 FireCellar.fbx 裡，這裡只放火焰、光和碰撞。
+        /// 熄著的時候是「點火」的對象，點亮以後跟營火一樣可以吸火。
+        /// </summary>
+        public static PetFireSpot CellarFire(Transform root, Vector3 ground, float flameHeight, float size, bool lit, float colliderRadius)
+        {
+            Mats();
+            var sp = new PetFireSpot { Type = PetFireSpot.Kind.Hearth, Pos = ground, FlameAt = ground + Vector3.up * flameHeight, Reach = 1.7f };
+            MakeFlame(root, sp.FlameAt, size, 9f * size / .69f, 2.2f, sp);
+            if (colliderRadius > 0f) PetArt.SolidCylinder(root, "CellarFireCol", ground, colliderRadius, 0.45f);
+            sp.SetLit(lit);
             return sp;
         }
 

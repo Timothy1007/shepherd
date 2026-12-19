@@ -17,11 +17,11 @@ namespace PetProto
         private static readonly (PetChest.Kind kind, Vector2 near)[] ChestSpots =
         {
             (PetChest.Kind.Acacia, new Vector2(-20.4f, 9.6f)),     // 01 出洞口的高台，營火東南邊、主路旁的空地
-            (PetChest.Kind.Weave, new Vector2(-17.0f, -4.0f)),     // 02 中層平台，火把東邊（西半邊其實是往下的坡道）
-            (PetChest.Kind.Brass, new Vector2(-21.0f, -10.6f)),    // 02 崖下平原，小副本石門西邊
+            (PetChest.Kind.Acacia, new Vector2(-17.0f, -4.0f)),     // 02 中層平台，火把東邊（西半邊其實是往下的坡道）
+            (PetChest.Kind.Ember, new Vector2(-21.0f, -10.6f)),    // 02 崖下平原，小副本石門西邊
             (PetChest.Kind.Acacia, new Vector2(0.6f, -8.8f)),      // 05 壁畫谷入口（再西一點會被大石頭擋住）
-            (PetChest.Kind.Brass, new Vector2(-11.5f, -15.0f)),    // 南邊平原的猴麵包樹旁
-            (PetChest.Kind.Weave, new Vector2(18.4f, 3.0f)),       // 04 長影村南口（西口是路和河岸，東邊在樹冠底下）
+            (PetChest.Kind.Ember, new Vector2(-11.5f, -15.0f)),    // 南邊平原的猴麵包樹旁
+            (PetChest.Kind.Acacia, new Vector2(18.4f, 3.0f)),       // 04 長影村南口（西口是路和河岸，東邊在樹冠底下）
         };
 
         private void SetupChests()

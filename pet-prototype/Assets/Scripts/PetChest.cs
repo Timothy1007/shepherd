@@ -8,7 +8,7 @@ namespace PetProto
     /// </summary>
     public sealed class PetChest
     {
-        public enum Kind { Acacia, Brass, Weave, Ember }
+        public enum Kind { Acacia, Ember }   // 黃銅箱、串珠籃箱使用者覺得醜，2026-12-18 拿掉
 
         public Kind Type { get; private set; }
         public Transform Root { get; private set; }
@@ -30,7 +30,7 @@ namespace PetProto
         private float openT = -1f;
         private Light glow;
 
-        public static readonly string[] Names = { "金合歡木箱", "旅人的黃銅箱", "流火之民的串珠籃箱", "燼石匣" };
+        public static readonly string[] Names = { "金合歡木箱", "燼石匣" };
 
         public static PetChest Spawn(Transform parent, Kind kind, Vector3 ground, float yaw, float scale = 1f)
         {
