@@ -8,6 +8,7 @@
 - **主要專案：`pet-prototype/`**（Unity 2022.3.18f1、URP 14）。三顆陶土球＋噬光獸（毛球）的玩法原型。
 - 入口：`pet-prototype/Assets/Scenes/PetPrototype.unity`。導覽：[pet-prototype/README.md](pet-prototype/README.md)。
 - 設計文件：
+  - [給 Claude 的西部鏡頭試玩副本交接單](docs/design/WEST_CAMERA_PLAYTEST_CLAUDE.md)（2026-12-19，待實作，僅限副本）。
   - [docs/design/REGION_01_RED_EARTH_PLATEAU_V0_1.md](docs/design/REGION_01_RED_EARTH_PLATEAU_V0_1.md)：赤土高原、傳火、BOSS 戰。
   - [docs/design/CLAY_TRIO_AND_MOFU_V0_1.md](docs/design/CLAY_TRIO_AND_MOFU_V0_1.md)：三球、噬光獸、養成。
 - `unity/`（《牧羊人》Case01、戰鬥、異常街道）**暫停中**，沒被要求就不要動。
