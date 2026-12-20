@@ -9,6 +9,12 @@ namespace PetProto
         Vector3[] rest, pose, normals, rotated;
         Vector2[] wind, loom;
         Material fabric, veil;
+        Vector3 maskCenter;
+        float[] swayWeight, panelSpeed;
+        float nextPose;
+        const float PoseInterval = 1f / 30f; // Subtle cloth motion is sampled independently of display refresh.
+        const float AnkleLock = .52f;
+        const float ShoulderHeight = 1.58f;
         readonly Dictionary<Vector2, Pendant> bells = new Dictionary<Vector2, Pendant>();
 
         sealed class Pendant
@@ -40,6 +46,24 @@ namespace PetProto
             var bounds = cloth.bounds;
             bounds.Expand(.9f);
             cloth.bounds = bounds;
+
+            // UV2.x is negative on the porcelain (-1) and narrow vanes (-2).
+            // Measure the mask after FBX conversion so the pivot follows the imported axes.
+            swayWeight = new float[rest.Length];
+            panelSpeed = new float[rest.Length];
+            int faceCount = 0;
+            for (int i = 0; i < rest.Length; i++)
+            {
+                if (IsMask(i)) { maskCenter += rest[i]; faceCount++; }
+                bool ribbon = wind[i].x < 0 || (i < loom.Length && loom[i].x < -1.5f);
+                float height = Mathf.InverseLerp(AnkleLock, ShoulderHeight, rest[i].y);
+                swayWeight[i] = ribbon ? 1 : Mathf.SmoothStep(0, 1, height);
+                if (i >= loom.Length || loom[i].x <= 0) continue;
+                int panel = Mathf.FloorToInt((loom[i].y + .001f) / 10);
+                panelSpeed[i] = panel == 5 ? .60f : panel == 23 ? 1.04f :
+                    panel == 26 ? .94f : panel == 7 ? .71f : .82f;
+            }
+            if (faceCount > 0) maskCenter /= faceCount;
 
             // Blender marks a bell with its ribbon tip UV, negating the amplitude.
             foreach (var uv in wind)
@@ -80,7 +104,14 @@ namespace PetProto
             target.sharedMaterials = new[] { fabric, veil };
         }
 
-        void Update() => PoseAt(Time.time);
+        bool IsMask(int index) => index < loom.Length && Mathf.Abs(loom[index].x + 1) < .01f;
+
+        void Update()
+        {
+            if (Time.time < nextPose) return;
+            nextPose = Time.time + PoseInterval;
+            PoseAt(Time.time);
+        }
 
         static Vector3 Drift(Vector2 uv, float t)
         {
@@ -93,6 +124,12 @@ namespace PetProto
 
         void PoseAt(float t)
         {
+            // A low bow passes through the torso, while the face floats slightly late.
+            float bow = Mathf.Pow(Mathf.Max(0, Mathf.Sin(t * .56f)), 6);
+            float inhale = Mathf.Sin(t * 1.63f);
+            var sway = new Vector3(.048f * Mathf.Sin(.91f * t), .026f * inhale - .084f * bow, .058f * bow);
+            var turn = Quaternion.Euler(10 * bow - 3 * inhale, 9 * Mathf.Sin(.79f * t), 5 * Mathf.Sin(.94f * t));
+            var face = maskCenter + sway + new Vector3(.016f * Mathf.Cos(t), .025f * Mathf.Sin(1.63f * t - 1), .018f * bow);
             foreach (var pair in bells)
             {
                 var uv = pair.Key;
@@ -106,23 +143,40 @@ namespace PetProto
                 // FBX rest pose already leans 30 degrees downwind.
                 bell.rotation = Quaternion.FromToRotation(new Vector3(.5f, -.8660254f, 0), pull);
                 var pivot = bell.tip.center;
-                bell.offset = pivot + Drift(uv, t) - bell.rotation * pivot;
+                bell.offset = pivot + sway + Drift(uv, t) - bell.rotation * pivot;
             }
             for (int i = 0; i < wind.Length; i++)
             {
                 var uv = wind[i];
-                if (uv.x == 0) continue;
-                if (i < loom.Length && loom[i].x > 0)
+                if (IsMask(i))
                 {
-                    // UV2 stores distance from the gathering and panel ID in tens.
-                    float panel = Mathf.Floor((loom[i].y + .001f) / 10);
-                    float across = loom[i].y - panel * 10;
-                    float speed = panel == 5 ? .60f : panel == 23 ? 1.04f :
-                        panel == 26 ? .94f : panel == 28 ? .87f : panel == 7 ? .71f : .82f;
-                    float curl = uv.x * loom[i].x * Mathf.Sin(t * 3.7f * speed - uv.y * 1.5f + across * 1.8f);
-                    pose[i] = rest[i] + Drift(uv, t * speed) + new Vector3(.047f, .063f, -.054f) * curl;
+                    pose[i] = face + turn * (rest[i] - maskCenter);
+                    rotated[i] = turn * normals[i];
+                    continue;
                 }
-                else if (uv.x > 0) pose[i] = rest[i] + Drift(uv, t);
+                var basePosition = rest[i] + swayWeight[i] * sway;
+                if (uv.x == 0) pose[i] = basePosition;
+                else if (panelSpeed[i] > 0)
+                {
+                    float along = loom[i].x;
+                    float phase = t * panelSpeed[i];
+                    // Wind runs from the common root to the free edges, with the
+                    // lighter panels lifting first and the hem rolling behind.
+                    float curl = uv.x * along * Mathf.Sin(phase * 3.45f - uv.y * 1.38f);
+                    float lift = uv.x * Mathf.Sin(phase * 2.14f - along * 5.3f);
+                    pose[i] = basePosition + Drift(uv, phase) * .68f +
+                        new Vector3(.042f * curl, .11f * lift + .072f * curl, -.048f * curl);
+                    var n = normals[i];
+                    rotated[i] = new Vector3(n.x - .32f * curl * n.y, n.y + .32f * curl * n.x, n.z).normalized;
+                }
+                else if (uv.x > 0)
+                {
+                    float ripple = Mathf.Sin(t * 4.2f - uv.y * 1.6f);
+                    pose[i] = basePosition + Drift(uv, t);
+                    // Keep the last section bound to its rigid bell.
+                    if (i < loom.Length && loom[i].x < -1.5f)
+                        pose[i].y += .095f * uv.x * (1 - loom[i].y) * ripple;
+                }
                 else
                 {
                     var bell = bells[new Vector2(-uv.x, uv.y)];
@@ -142,4 +196,3 @@ namespace PetProto
         }
     }
 }
-
