@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>赤土高原・西部四層圖 V4.1</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#1c302f;color:#fff6de;font:16px/1.65 "Microsoft JhengHei",sans-serif}
+main{display:grid;grid-template-columns:min(100vh,calc(100vw - 345px)) 1fr;max-width:150vh;margin:auto}
+svg{width:100%;display:block}aside{padding:clamp(18px,2.3vw,42px);align-self:center}
+header{letter-spacing:3px;color:#ffcc7d;font-weight:bold;font-size:14px}h1{font-size:31px;margin:10px 0 20px}
+nav{display:grid;grid-template-columns:1fr 1fr;gap:8px}button{font:inherit;border:1px solid #658076;color:#fff6de;background:transparent;
+padding:9px 3px;border-radius:7px;cursor:pointer}button[aria-pressed=true]{background:#ffe0a3;color:#213833;font-weight:bold}
+h2{font-size:23px;margin:26px 0 10px;color:#ffdfab}p{margin:6px 0 18px}footer{border-top:1px solid #516967;padding-top:15px;color:#c2d5c8;font-size:14px}
+text{font:bold 23px "Microsoft JhengHei";fill:#fff8dc}g[hidden]{display:none} .sign{fill:#213330;stroke:#ffdc94;stroke-width:1.7}
+.track{fill:none;stroke-linecap:round;stroke-linejoin:round}#legend{font-size:15px}
+@media(max-width:800px){main{display:flex;flex-direction:column}aside{width:100%;padding:14px}h1,header{display:none}h2{margin-top:10px}}
+</style>
+<main>
+<svg viewBox="0 0 1254 1254" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<g id="house" stroke="#63372a" stroke-width="2.6" stroke-linejoin="round">
+<path d="M-18 -23H18V-4Q0 4 -18 -4Z" fill="#fac476"/><path d="M-23 -20L-3 -38L24 -20Z" fill="#bb5632"/>
+<path d="M-5 -1V-12Q0 -19 5 -12V-1" fill="#6d3d31"/><path d="M-20 -22H20" stroke="#ffdd80"/></g>
+<g id="light"><circle cy="-48" r="23" fill="#ffda65" opacity=".4"/>
+<path d="M-10 0L-6 -38H6L10 0Z" fill="#a6492d" stroke="#592e28" stroke-width="3"/>
+<path d="M-14 -41H14L7 -32H-7Z" fill="#503630"/><path d="M0 -39Q-14 -46 2 -68Q14 -44 0 -39" fill="#ffffa1"/></g>
+<marker id="head" markerWidth="3.5" markerHeight="3.5" refX="2.5" refY="1.75" orient="auto"><path d="M0 0L3 1.75L0 3.5Z" fill="#fff9d9"/></marker>
+</defs>
+<image href="west-v41.png" width="1254" height="1254"/>
+<g id="civil">
+<g stroke="#633728" stroke-width="4" fill="#efb56e">
+<path d="M560 351L621 351L643 363L558 365Z"/><path d="M561 343V377M582 343V377M606 347V376"/>
+<path d="M1047 594L1070 562L1104 573L1076 607Z"/><path d="M1057 596L1081 566M1068 601L1092 569"/>
+<path d="M135 1102L142 1044L210 1026L222 1086M134 1061L220 1039" fill="none" stroke-width="8"/>
+</g>
+<g transform="translate(571 600) skewY(-12)" stroke="#ffdf9a" stroke-width="5" fill="none" stroke-linecap="round">
+<circle r="14"/><circle r="25" stroke-dasharray="1 12"/>
+<path d="M-110 22Q-72 12 -37 25T40 25T119 15" stroke="#83d9cb"/>
+<path id="deer" d="M-90 1L-61 1L-53 -15L-62 -25M-53 -15L-48 -27M-88 1L-92 12M-65 1L-62 12"/>
+<use href="#deer" transform="scale(-1 1)"/></g>
+<path d="M695 648q-33 -42 -5 -72q-7 39 24 54Z" fill="#395b6b" stroke="#fed37c" stroke-width="4"/>
+<g id="buildings"></g></g>
+<g id="roads"></g><g id="focus"></g><g id="labels"></g><g id="steps"></g>
+</svg>
+<aside><header>赤土高原　／　V4.1</header><h1>從洞口到瀑頂</h1><nav></nav>
+<article aria-live="polite"><h2></h2><p id="copy"></p><div id="legend"></div></article>
+<footer>畫面上方為遊戲前方（東北）<br>地貌與動線討論稿 · 非等比例實機圖<br>按 1～4 或左右鍵比較各層</footer>
+</aside></main>
+<script>
+const $=id=>document.getElementById(id);
+function add(id,tag,attrs,words=''){
+ const el=document.createElementNS('http://www.w3.org/2000/svg',tag);
+ for(const k in attrs)el.setAttribute(k,attrs[k]);
+ el.textContent=words;$(id).appendChild(el);
+}
+for(let [x,y,s=1] of [[731,172],[787,163],[854,180],[899,149],[941,132],[995,160],[854,306],[918,323],[979,296],[1032,314],
+ [1004,460],[1051,477],[1090,440],[1134,426],[1176,544,.8]]){
+ add('buildings','use',{href:'#house',transform:'translate('+x+' '+y+') scale('+s+')'});
+}
+for(let [x,y] of [[962,104],[980,463],[206,1098]])add('buildings','use',{href:'#light',x,y});
+function sign(x,y,t,ax,ay){
+ const w=t.length*24+24;
+ add('labels','path',{d:'M'+x+' '+y+'L'+ax+' '+ay,stroke:'#fff2bc','stroke-width':3});
+ add('labels','circle',{cx:ax,cy:ay,r:5,fill:'#ffe393',stroke:'#553728','stroke-width':2});
+ add('labels','rect',{x:x-w/2,y:y-21,width:w,height:42,rx:10,class:'sign'});
+ add('labels','text',{x,y:y+8,'text-anchor':'middle'},t);
+}
+for(let a of [[120,1150,'工坊洞口',176,1081],[282,967,'守火窟',298,1005],[520,977,'麵包樹草坡',481,917],
+ [548,512,'壁畫谷',570,565],[117,305,'天然岩拱',163,353],[898,731,'跳石渡口',979,636],[1163,619,'造筏灘',1086,590],
+ [1125,365,'村口',1062,440],[1041,196,'高台主村',985,153],[389,221,'逆流瀑布',501,202],
+ [671,304,'釣魚棧橋',586,351],[1159,66,'往金色草原',1200,109]])sign(...a);
+const legs=[
+'M207 1083Q275 1105 338 1060T548 985Q646 900 606 831Q570 745 663 679',
+'M663 679Q723 705 831 683T947 641L1056 623L1082 587',
+'M1061 577Q1038 559 978 567T823 540Q792 516 835 479T803 438Q729 422 656 430T516 401Q478 378 560 359',
+'M609 356Q645 349 684 300L751 270Q839 249 836 209L782 179Q846 127 947 111',
+'M961 111Q1056 103 1135 117L1240 95'];
+const branches=[
+'M335 1064Q348 1016 298 1005M298 1005Q389 1048 461 1005',
+'M546 983Q377 960 291 881Q243 843 270 765T423 699L663 679',
+'M270 765Q65 692 96 576L147 450Q273 393 400 412T643 451L725 451',
+'M1083 580Q1150 540 1082 492T961 447Q994 378 1089 333L1170 280Q1211 248 1114 195L982 159'];
+function route(d,color,width,dash='',id='roads'){
+ for(let [stroke,w] of [['#44242199',width+5],[color,width]]){
+  add(id,'path',{class:'track',d,stroke,'stroke-width':w,'stroke-dasharray':dash});
+ }
+}
+branches.forEach(d=>route(d,'#fff2bc',5,'10 12'));
+legs.forEach((d,i)=>route(d,['#ffcf63','#ffcf63','#9cfeff','#d4c3ff','#ffcf63'][i],8,i===2?'18 9':''));
+for(let [x,y,a] of [[339,1060,-25],[605,833,17],[934,639,66],[1044,551,-83],[802,437,-81],[738,273,62],[1099,111,96]]){
+ add('focus','path',{d:'M-43 -85Q0 -110 43 -85L0 0Z',transform:'translate('+x+' '+y+') rotate('+a+')',
+ fill:'#ffffce55',stroke:'#fff9d9','stroke-width':2});
+}
+for(let d of ['M358 1051Q418 1019 466 1009','M626 901Q623 859 606 837','M720 693L796 686','M925 560L862 550',
+'M767 432L688 429','M695 291L743 273','M1037 108L1100 115']){
+ add('steps','path',{d,fill:'none',stroke:'#fff9d9','stroke-width':6,'marker-end':'url(#head)'});
+}
+for(let [i,[x,y]] of [[336,1060],[603,772],[944,642],[1075,580],[566,364],[781,181]].entries()){
+ add('steps','circle',{cx:x,cy:y,r:20,fill:'#963b28',stroke:'#fff4cf','stroke-width':3});
+ add('steps','text',{x,y:y+8,'text-anchor':'middle'},i+1);
+}
+const layers=[
+ ['自然地貌','先看水與岩層','視線從左下的洞口出發，穿過草坡，落在中央的紅砂岩。河流自高台跌入水潭，繞過岩脊，到了右側淺灘才露出一排落石。','先看沒有地名的版本。你會想靠近哪裡？<p>水色表示恢復後的樣貌。失序時河流與瀑布呈灰色逆流。</p>'],
+ ['地標聚落','沿著水岸生活','平整岩面留給壁畫，淺灘旁收木造筏，村口設在高於水面的草階。聚落沿台地向上，大燈留在最高層。','<p>標記是位置示意，村名待定。左下崖腳是守火窟支線，毛球可以注意到異響。</p>'],
+ ['道路支線','讓支路在前面會合','洞口先向右，繞過樹冠再向右上看見壁畫。從岩腳橫移到渡口，造筏後往左上逆流。沿草坡西側也能繞回壁畫前。','<p>金線　主要步行<br>米白虛線　支線與居民步道<br>青色虛線　逆流木筏<br>淡紫線　修復後乘風上台地</p>'],
+ ['視線玩法','六個視線檢查點','白色扇形標示視線方向。測試時用原版固定鏡頭，確認近處不遮角色，遠方露出下一個線索。',
+ '<p>① 崖腳聽見動靜，自由選擇是否進洞<br>② 繞過巨樹，抬眼看見壁畫<br>③ 從渡口看見對岸的木材<br>④ 乘筏轉彎，瀑布逐步露出<br>⑤ 從棧橋找攀登點，滑翔回來<br>⑥ 登上主村，看見東部草原</p>']];
+const nav=document.querySelector('nav');
+layers.forEach(([t],i)=>{let b=document.createElement('button');b.textContent='0'+(i+1)+'　'+t;b.onclick=()=>show(i);nav.append(b)});
+let current;
+function show(n){
+ current=(n+4)%4;
+ ['civil','labels','roads','focus','steps'].forEach((id,i)=>$(id).toggleAttribute('hidden',current<[1,1,2,3,3][i]));
+ [...nav.children].forEach((b,i)=>b.setAttribute('aria-pressed',i===current));
+ let [,title,copy,key]=layers[current];document.querySelector('h2').textContent=title;$('copy').textContent=copy;$('legend').innerHTML=key;
+}
+onkeydown=e=>{if(/^[1-4]$/.test(e.key))show(+e.key-1);if(e.key==='ArrowRight')show(current+1);if(e.key==='ArrowLeft')show(current-1)};
+show((+location.hash.slice(1)||1)-1);
+</script></html>
