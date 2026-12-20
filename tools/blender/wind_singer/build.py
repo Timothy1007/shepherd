@@ -80,7 +80,7 @@ from random import Random
 rng=Random(52)
 def coat(a,t):
     r=.025+.59*sin(t*1.87)**.94
-    return Vector((.24-.39*t*t+r*sin(a),-.85*r*cos(a),2.43-1.56*t+.058*sin(6*a+2*t)*t))
+    return Vector((.24-.39*t*t+.84*r*sin(a),-.85*r*cos(a),2.43-1.56*t+.058*sin(6*a+2*t)*t))
 blues=['25275a','292e66','343d77','374e7d','40658a','567e92']
 last=None
 for j in range(13):
@@ -89,24 +89,33 @@ for j in range(13):
     if last: join(row,last)
     last=row
 F.append(last[::-1])
-for j in range(7):
-    for i in range(26):
-        a=(i-13+rng.random())*.145
-        t=.29+j*.104+rng.uniform(-.026,.026)
-        size=rng.uniform(.127,.211)
-        last=None
-        for k,width in enumerate((.118,.152,.112,.003)):
-            u=k/3
-            q=t+size*u
-            row=[]
-            for side in (-1,0,1):
-                b=a+side*width-.035*u*u
-                v=coat(b,q)+Vector((-.044*u*u,-(.012+.036*u+.012*(1-abs(side))),.018*sin(i)*u))
-                color=blues[min(5,max(0,int(q*q*4.3)+rng.choice([0,0,0,1])-int(side==1)))]
-                row.append(point(v,color,(.16*q*q,q*2)))
-            if last:
-                for l in (0,1): F.append((last[l],row[l],row[l+1],last[l+1]))
-            last=row
+# Overlapping down. Each curved lock lifts away at the belly and breaks
+# into shorter guard hairs near the silhouette. Roots stay in the blue core.
+for j in range(9):
+    for i in range(30):
+        a=(i-15+rng.random())*.106
+        t=.31+j*.076+rng.uniform(-.034,.034)
+        size=rng.uniform(.12,.195)
+        spread=rng.uniform(.085,.152)
+        sweep=rng.uniform(-.18,.01)
+        shade=rng.randrange(3)*.035+.91
+        for fine in range(2 if i%3==0 else 1):
+            last=None
+            for k,width in enumerate((.63,1,.91,.62,.055)):
+                u=k/4
+                q=t+size*u*(1+.13*fine)
+                row=[]
+                for side in (-1,0,1):
+                    b=a+side*width*spread*(1-.69*fine)+sweep*u*u+.064*fine
+                    loft=.006+.049*sin(2.05*u)+.023*u+.016*(1-abs(side))+.015*fine
+                    v=coat(b,q)+Vector((loft*sin(b)-.036*u*u,-loft*cos(b),.015*sin(i)*u))
+                    dyeIndex=min(5,int(q*q*4.05))
+                    tint=shade+.12*u+.08*(1-abs(side))+.09*fine
+                    col=''.join('%02x'%round(int(blues[dyeIndex][l:l+2],16)*tint) for l in (0,2,4))
+                    row.append(point(v,col,(.104*q*q+.059*u*u,q*2+.34*sin(a*5)+.38*u)))
+                if last:
+                    for l in (0,1): F.append((last[l],row[l],row[l+1],last[l+1]))
+                last=row
 
 # Each row describes a cross-section from the windward edge to the trailing hem.
 # Cubic interpolation lets the hanging and wind-lifted edges turn independently.
@@ -123,11 +132,11 @@ def dye(hexcode,value):
 # Rails run down the cloth from its gathering to its weighted free edge.
 # The cross-section passes through the rails, including the turn of the hem.
 weave={}
-pieces={}
-silk_start=len(F)
-def drape(name,rails,palette,phase,weight,gauge,trim=0):
+pieces={'Feet':range(torso_start),'Down':range(torso_start,len(V))}
+
+def drape(name,rails,pigment,phase,weight,gauge):
     first=len(V)
-    n,m=36,20 if trim or phase==2.3 else 16
+    n,m=36,18
     front,back=[],[]
     paths=[[Vector((.24,0,2.43))]+r for r in rails]
     for j in range(n+1):
@@ -161,13 +170,9 @@ def drape(name,rails,palette,phase,weight,gauge,trim=0):
             p.x+=.028*t*sin(fold+3*t)
             tone=.91-.126*pleat+.05*cos(fold+.6)+.025*sin(19*u+3*t)+rng.uniform(-.023,.023)
             tone*=.82+.18*sin(t*pi*.8)
-            c=palette[min(len(palette)-1,int(u*len(palette)))]
-            if trim and i<=trim:
-                c='c66023' if i in (0,trim) else 'ffc052'
-                tone=.94+.09*cos(fold)
-            if j<7: c=['a44824','bf5320','d7702a','e69639','f2ad44','ffbd54','ffcd6c'][j]
-            # Raise only the cool yarns, leaving ivory, ochre and binding intact.
-            if int(c[:2],16)<int(c[4:],16): tone*=1.12
+            c=pigment
+            # A woven selvedge catches the light without changing yarn colour.
+            if i in (0,m): tone*=1.11
             if j==n: tone*=.94
             w=(weight*t**1.55,3.65*t+phase+.91*fan+.19*sin(fold))
             k=point(p,dye(c,tone),w)
@@ -198,7 +203,7 @@ def drape(name,rails,palette,phase,weight,gauge,trim=0):
         a,b=rim[idx-1]
         F.append((front[j][i],front[a][b],back[a][b],back[j][i]))
 
-    pieces[name]=range(first,len(V))
+    pieces["Mantle_"+name.replace(" ","_")]=range(first,len(V))
 
 # The mantle grows from a single point. Rear vanes arch above the denser,
 # trailing undercoat. The two near vanes turn back to show their pale lining.
@@ -207,81 +212,100 @@ drape('Twilight lining',[
  [(-.05,.37,1.94),(-.41,.57,1.23),(-.83,.44,.70),(-1.08,-.04,.38)],
  [(.34,.37,1.93),(.43,.56,1.27),(.27,.43,.79),(-.32,-.14,.50)],
  [(.54,.08,1.96),(.69,.24,1.32),(.65,.19,1.02),(.41,-.09,.53)]],
- ['414474','554c77','70607b','424776'],.5,.28,.009)
+ '48466f',.5,0.33,0.012)
 drape('Midnight crest',[
  [(-.27,.14,2.11),(-1.03,.19,1.57),(-1.87,.19,1.72),(-2.46,.16,1.15)],
  [(-.29,.23,2.13),(-1.12,.32,1.72),(-1.84,.42,1.97),(-2.38,.30,1.47)],
  [(-.31,.32,2.16),(-1.21,.46,1.82),(-1.74,.53,1.98),(-2.13,.48,1.67)]],
- ['403e76','273471','394e93'],.7,.54,.008)
+ '35438b',.7,0.54,0.011)
 drape('Jade crest',[
  [(-.23,-.04,2.07),(-1.07,-.09,1.52),(-1.84,-.09,1.47),(-2.24,-.17,.96)],
  [(-.27,.01,2.09),(-1.14,.02,1.64),(-1.98,.03,1.82),(-2.39,-.05,1.18)],
  [(-.30,.05,2.12),(-1.19,.11,1.69),(-2.02,.12,1.78),(-2.37,.09,1.36)]],
- ['297674','46ab99','76c0a2'],2.6,.61,.005)
+ '57bda6',2.6,0.61,0.004)
 drape('Indigo flight',[
  [(-.16,-.27,1.96),(-.75,-.35,1.31),(-1.44,-.33,1.03),(-1.91,-.31,.57)],
  [(-.21,-.21,2.03),(-.86,-.29,1.43),(-1.53,-.25,1.23),(-1.97,-.24,.84)],
  [(-.23,-.15,2.07),(-1.02,-.21,1.51),(-1.72,-.19,1.46),(-2.08,-.21,.98)]],
- ['384384','2c356f','495896'],1.2,.45,.008,5)
+ '3a4896',1.2,0.52,0.011)
 drape('Far shoulder',[
- [(.43,-.17,2.04),(.58,-.25,1.54),(.65,-.22,1.01),(.59,-.21,.64)],
- [(.52,-.08,2.04),(.71,-.14,1.54),(.88,-.10,1.13),(.86,-.04,.79)],
- [(.55,.01,2.04),(.72,-.03,1.55),(.79,.01,1.18),(.91,.09,.92)]],
- ['30516e','308a86','363c76'],1.4,.33,.006)
+ [(.46,-.27,2.04),(.61,-.35,1.54),(.65,-.30,1.01),(.59,-.21,.64)],
+ [(.55,-.16,2.04),(.76,-.21,1.54),(.88,-.10,1.13),(.86,-.04,.79)],
+ [(.60,.01,2.04),(.83,-.03,1.55),(.79,.01,1.18),(.91,.09,.92)]],
+ '317f81',1.4,0.42,0.01)
 drape('Short inner lip',[
- [(.32,-.36,2.02),(.38,-.51,1.59),(.52,-.51,1.14),(.35,-.48,.77)],
+ [(.32,-.38,2.02),(.38,-.55,1.59),(.52,-.51,1.14),(.35,-.48,.77)],
  [(.39,-.31,2.02),(.47,-.47,1.62),(.63,-.43,1.22),(.49,-.41,.95)],
- [(.45,-.26,2.02),(.54,-.41,1.63),(.64,-.37,1.25),(.64,-.32,.82)]],
- ['ffebca','ffe0ad','b97339'],.9,.29,.006,4)
+ [(.45,-.32,2.02),(.54,-.45,1.63),(.64,-.37,1.25),(.64,-.32,.82)]],
+ 'ffdfad',.9,0.37,0.011)
 drape('Kingfisher mantle',[
  [(.09,-.39,1.98),(-.17,-.61,1.47),(-.68,-.69,.93),(-.91,-.72,.32)],
  [(.02,-.38,1.99),(-.31,-.64,1.44),(-.92,-.71,1.06),(-1.12,-.76,.71)],
  [(-.08,-.35,2.00),(-.44,-.58,1.53),(-1.09,-.62,1.14),(-1.61,-.65,.64)],
  [(-.14,-.31,2.01),(-.57,-.49,1.58),(-1.22,-.44,1.33),(-1.80,-.42,1.04)]],
- ['6eb19e','398e83','387575','529b8d'],1.7,.46,.008,5)
+ '489987',1.7,0.5,0.011)
 drape('Moonlit silk',[
  [(.06,-.40,1.96),(-.32,-.71,1.40),(-.94,-.89,1.12),(-1.24,-.81,.72)],
- [(-.02,-.39,1.99),(-.46,-.70,1.49),(-1.08,-.89,1.49),(-1.57,-.87,1.32)],
- [(-.13,-.34,2.01),(-.58,-.70,1.61),(-1.15,-.76,1.52),(-1.78,-.77,1.13)]],
- ['ffedc7','ffdfa8','fff4d9'],2.3,.56,.004)
+ [(-.02,-.39,1.99),(-.46,-.70,1.49),(-1.08,-.89,1.49),(-1.55,-.87,1.33)],
+ [(-.13,-.34,2.01),(-.58,-.70,1.61),(-1.15,-.76,1.52),(-1.72,-.78,1.03)]],
+ 'ffebc6',2.3,0.62,0.004)
 # Short overlapping amber pinions frame the dark opening; no separate hat.
 drape('Sun pinion',[
  [(.19,-.54,2.01),(.06,-.78,1.87),(-.27,-.9,1.74),(-.91,-.96,1.58)],
  [(.02,-.52,2.04),(-.19,-.74,1.97),(-.43,-.79,1.83),(-.72,-.88,1.7)],
  [(-.12,-.44,2.09),(-.28,-.46,2.01),(-.54,-.49,1.89),(-.73,-.74,1.77)]],
- ['de722a','ffc058','ffda7d'],1.9,.16,.006,6)
+ 'ffb940',1.9,0.4,0.019)
 drape('Sun counterfold',[
- [(.22,-.45,2.04),(.35,-.58,1.94),(.45,-.59,1.75),(.57,-.57,1.49)],
- [(.38,-.39,2.08),(.46,-.51,1.97),(.55,-.49,1.80),(.62,-.45,1.63)],
- [(.48,-.24,2.12),(.54,-.36,2.00),(.61,-.34,1.81),(.69,-.32,1.58)]],
- ['ffc154','ffd576','cd6225'],2.0,.12,.006,5)
-silk_end=len(F)
+ [(.22,-.50,2.04),(.35,-.65,1.94),(.45,-.68,1.75),(.57,-.57,1.49)],
+ [(.38,-.43,2.08),(.46,-.58,1.97),(.55,-.57,1.80),(.62,-.45,1.63)],
+ [(.48,-.35,2.12),(.54,-.43,2.00),(.61,-.47,1.81),(.69,-.32,1.58)]],
+ 'ffae37',2.0,0.36,0.018)
 
 
-# Red binding at the root of the vanes, tapering into the streamers.
-lathe((.24,0,2.43),[(-.096,.112,.103,'9f4222'),(-.072,.097,.097,'ffb33a'),
-    (-.038,.079,.074,'b54322'),(-.018,.067,.065,'ef8324'),
-    (.017,.044,.043,'a73c21'),(.114,.009,.009,'ffbc45')],16)
+
+# A short braided join gathers the roots under a swept, tapered horn.
+binding_start=len(V)
+last=None
+for z,r,c in [(-.134,.188,'9d4624'),(-.098,.156,'da6a20'),(-.055,.105,'cb5720'),
+              (-.007,.075,'923621'),(.048,.051,'e38128'),(.108,.028,'ffc456'),(.157,.003,'ffe894')]:
+    row=[point((.24+.041*(z/.15)**3+r*cos(i*pi/12),.86*r*sin(i*pi/12),2.43+z),c) for i in range(24)]
+    if last: join(last,row)
+    last=row
+F.append(last)
+for slope,z,r in [(1,-.078,.136),(-1,-.036,.099)]:
+    last=None
+    for i in range(33):
+        a=2*pi*i/32
+        rise=.021*slope*cos(a)
+        row=[]
+        for j in range(8):
+            b=j*pi/4
+            radius=r-.8*rise+.013*cos(b)
+            row.append(point((.24+radius*cos(a),.88*radius*sin(a),2.43+z+rise+.017*sin(b)),
+                             'ffca62' if j<4 else 'df8526'))
+        if last: join(row,last)
+        last=row
+pieces['Binding']=range(binding_start,len(V))
 mask_start=len(V)
-lathe((.045,-.485,1.41),[(-.167,.014,.012,rust),(-.14,.067,.025,milk),
-    (-.069,.109,.047,'f6dab5'),(.036,.128,.053,milk),(.104,.114,.042,milk),
-    (.147,.071,.028,'fff7db'),(.157,.02,.013,gold)],20)
+lathe((.045,-.485,1.41),[(z,x,y,'ffffff') for z,x,y in [
+    (-.167,.014,.012),(-.14,.067,.025),(-.069,.109,.047),(.036,.128,.053),
+    (.104,.114,.042),(.147,.071,.028),(.157,.02,.013)]],24)
 for k in (-1,1):
-    rod((.045+k*.021,-.539,1.434),(.045+k*.102,-.52,1.46),.012,.006,ink)
-    rod((.045+k*.076,-.528,1.413),(.045+k*.079,-.519,1.375),.009,.003,rust)
-oval((.045,-.534,1.495),.014,.009,.027,'c87a29')
+    oval((.045+k*.053,-.534,1.419),.015,.010,.019,'141628')
 pivot=Vector((.045,-.485,1.41))
 for i in range(mask_start,len(V)):
     V[i]=Matrix.Rotation(-.32,3,'X')@((Vector(V[i])-pivot)*.42)+Vector((.089,-.67,1.45))
     weave[i]=(-1,0)
 # UV encodes wind amplitude and travel phase. Bells share their tips' motion.
 ribbon_start=len(V)
+pieces["Porcelain"]=range(mask_start,ribbon_start)
 # Separate depth lanes allow projected crossings without knotting the streamers.
 for h,(length,end,width,c,depth,phase) in enumerate([
  (2.28,2.11,.066,navy,.41,1.5),(1.43,2.41,.052,gold,.30,3.1),
  (2.80,1.65,.094,milk,.18,4.6),(1.89,2.17,.05,sea,.02,2.1),
  (3.02,2.43,.057,milk,-.15,.2),(2.50,2.48,.067,'ffa638',-.32,4.3),
  (1.19,2.35,.038,'cd5223',-.48,2.8)]):
+    start=len(V)
     last=None
     for j in range(53):
         t=j/52
@@ -304,6 +328,7 @@ for h,(length,end,width,c,depth,phase) in enumerate([
                 F.extend([f,f[::-1]])
         last=row
     bell((x,y,z),w)
+    pieces[f"Streamer_{h+1}"]=range(start,len(V))
 # Lean over the planted legs. Blend through the hips, carrying the rigid
 # porcelain and the complete ribbon assemblies with the upper torso.
 reach=Vector((.36,-.13,-.062))
@@ -314,23 +339,32 @@ for i in range(torso_start,len(V)):
     if i>=mask_start:
         blend=1 if i>=ribbon_start else .86
     V[i]=p+reach*blend
-mesh=bpy.data.meshes.new('WindSinger')
-mesh.from_pydata(V,[],F)
-mesh.update()
-for i in range(silk_start,silk_end): mesh.polygons[i].use_smooth=True
-attr=mesh.color_attributes.new(name='Col',type='BYTE_COLOR',domain='POINT')
-for el,col in zip(attr.data,C): el.color_srgb=col
-uv=mesh.uv_layers.new(name='Wind')
-for loop in mesh.loops: uv.data[loop.index].uv=W[loop.vertex_index]
-loom=mesh.uv_layers.new(name='Weave')
-for loop in mesh.loops: loom.data[loop.index].uv=weave.get(loop.vertex_index,(0,0))
-mesh.uv_layers.active_index=0
-ob=bpy.data.objects.new('WindSinger',mesh)
+# One FBX hierarchy, independent local meshes. Keep the common coordinate
+# system so a single shoulder motion carries every bound end together.
+faces={key:[] for key in pieces}
+owner={i:key for key,group in pieces.items() for i in group}
+assert len(owner)==len(V)
+for f in F:
+    key=owner[f[0]]
+    assert all(owner[v]==key for v in f)
+    faces[key].append([v-pieces[key].start for v in f])
 for name,indices in pieces.items():
-    ob.vertex_groups.new(name=name).add(list(indices),1.0,'REPLACE')
-bpy.context.collection.objects.link(ob)
-ob.select_set(True)
-bpy.context.view_layer.objects.active=ob
+    mesh=bpy.data.meshes.new(name)
+    mesh.from_pydata([V[i] for i in indices],[],faces[name])
+    mesh.update()
+    if not name.startswith("Streamer"):
+        for face in mesh.polygons: face.use_smooth=True
+    attr=mesh.color_attributes.new(name='Col',type='BYTE_COLOR',domain='POINT')
+    for el,i in zip(attr.data,indices): el.color_srgb=C[i]
+    uv=mesh.uv_layers.new(name='Wind')
+    for loop in mesh.loops: uv.data[loop.index].uv=W[indices[loop.vertex_index]]
+    loom=mesh.uv_layers.new(name='Weave')
+    for loop in mesh.loops: loom.data[loop.index].uv=weave.get(indices[loop.vertex_index],(0,0))
+    mesh.uv_layers.active_index=0
+    ob=bpy.data.objects.new(name,mesh)
+    bpy.context.collection.objects.link(ob)
+    ob.select_set(True)
+    bpy.context.view_layer.objects.active=ob
 if '--preview' in __import__('sys').argv:
     exec((base/'preview.py').read_text())
     raise SystemExit(0)
