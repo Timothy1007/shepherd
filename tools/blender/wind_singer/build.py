@@ -153,38 +153,36 @@ rng=Random(124)
 # Contour feathers keep a convex vane and a softer, paler leading edge.
 # Only the tips bend freely. Long primary feathers have a second shallow
 # split just inside the edge so the silhouette reads against sandstone.
-def plume(a,b,c,d,width,axis,palette,phase,weight,primary=False):
+def plume(a,b,c,d,width,palette,phase):
     a,b,c,d=map(Vector,(a,b,c,d))
-    axis=Vector(axis).normalized()
     last=None
-    steps=58 if primary else 13
+    steps=58
     cuts={}
     for sign in (-1,1):
-        for offset in ([.34,.51,.63,.74,.85] if primary else [.67]):
+        for offset in [.34,.51,.63,.74,.85]:
             cuts[sign,round(steps*(offset+rng.uniform(-.042,.042)))]=rng.uniform(.22,.52)
     # Sweep the barbs toward the tip. Cuts in the margin follow this
     # sweep, leaving a continuous central shaft and two unequal vanes.
     for j in range(steps+1):
         t=j/steps
         row=[]
-        for l in range(16 if primary else 8):
-            angle=l*pi/(8 if primary else 4)
+        for l in range(16):
+            angle=l*pi/8
             x=cos(angle)
             notch=cuts.get((1 if x>0 else -1,j),0)
             x*=1-notch*abs(x)**3
-            v=t+(.125 if primary else .18)*abs(x)*sin(pi*t)
+            v=t+.125*abs(x)*sin(pi*t)
             s=1-v
             center=a*s**3+3*b*v*s*s+3*c*v*v*s+d*v**3
-            tangent=((b-a)*s*s+2*(c-b)*s*v+(d-c)*v*v).normalized()
-            n=tangent.cross(axis).normalized()
+            tangent=(b-a)*s*s+2*(c-b)*s*v+(d-c)*v*v
+            tangent.y=0
+            tangent.normalize()
+            n=Vector((0,1,0))
             side=n.cross(tangent)
-            roll=(.37 if primary else .22)*sin(4.6*v+phase)
-            side=side*cos(roll)+n*sin(roll)
-            n=tangent.cross(side)
             r=width*(.009+sin(pi*v)**.72*(1.1-.18*v))
-            arch=.16*x*x+.083*sin(angle)
+            arch=.048*x*x+.066*sin(angle)
             p=center+side*(r*x*(1-.14*x))+n*(r*arch)
-            k=point(p,palette[0],(weight*v*v,phase+2.5*v))
+            k=point(p,palette[0],(v,phase))
             weave[k]=(-6-t,x)
             blend=min(1,.12+t*.94)
             light=1.04+.13*x-.105*abs(x)+.027*sin(j*2.45+phase)+.095*t
@@ -205,17 +203,23 @@ honey=('bc5721','ffc559')
 ivory=('ba804a','fff1bf')
 lake=('253a66','388690')
 violet=('302957','65619c')
-for i,(mid,turn,end,w,color) in enumerate([
-    ((-.67,.18,1.60),(-1.66,.18,2.10),(-2.46,.12,1.04),.276,indigo),
-    ((-.86,.22,1.39),(-1.80,.22,1.96),(-2.19,.18,1.11),.208,lake),
-    ((-.79,-.14,1.37),(-1.67,-.18,2.06),(-2.28,-.21,.76),.235,jade),
-    ((-.59,-.27,1.03),(-1.67,-.28,1.41),(-1.99,-.26,.48),.255,indigo),
-    ((-.52,.16,.61),(-1.33,.17,1.03),(-1.69,.08,.31),.255,violet),
-    ((-.56,-.38,1.19),(-1.33,-.48,1.59),(-1.77,-.50,.88),.143,ivory),
-    ((-.61,-.46,.91),(-1.08,-.51,1.11),(-1.39,-.52,.42),.147,lake),
-    ((-.42,-.56,1.14),(-.87,-.54,.98),(-1.07,-.57,.68),.108,ivory)]):
+# Lay the train in separate planes. The front pairs frame the mask like
+# open lapels, turning down the breast before the wind catches the tips.
+for i,(root,mid,turn,end,w,color) in enumerate([
+    ((-.07,.08),(-.88,.08,2.07),(-1.66,.08,2.10),(-2.46,.08,1.04),.276,indigo),
+    ((-.06,.17),(-.88,.20,1.99),(-1.80,.20,1.96),(-2.19,.20,1.11),.208,lake),
+    ((-.08,-.03),(-.93,-.06,1.96),(-1.67,-.06,2.06),(-2.28,-.06,.76),.235,jade),
+    ((-.06,-.12),(-.97,-.20,1.73),(-1.67,-.20,1.51),(-1.99,-.20,.79),.255,indigo),
+    ((-.02,.245),(-1.03,.42,1.87),(-1.43,.42,1.24),(-1.78,.42,.92),.205,violet),
+    ((.035,-.205),(-.88,-.38,1.76),(-1.33,-.35,1.59),(-1.77,-.35,.88),.143,ivory),
+    ((.11,-.249),(-.80,-.53,1.56),(-1.08,-.50,1.11),(-1.39,-.50,.81),.147,lake),
+    ((.17,-.284),(-.68,-.70,1.45),(-.87,-.65,1.14),(-1.13,-.65,.91),.108,ivory),
+    ((.12,-.30),(-.49,-.86,1.79),(-.55,-.78,1.32),(-1.07,-.78,1.04),.165,jade),
+    ((.19,-.31),(-.33,-1.05,1.69),(-.27,-.93,1.23),(-.94,-.93,1.08),.131,indigo),
+    ((.35,-.13),(.91,-.70,1.79),(.71,-.60,1.16),(.14,-.60,.87),.149,indigo),
+    ((.29,-.22),(.69,-.91,1.64),(.54,-.84,1.18),(.09,-.84,1.00),.134,jade)]):
     start=len(V)
-    plume((.16,mid[1]*.18,1.94-i*.007),mid,turn,end,w,(0,0,1),color,i*1.31,1-i*.055,True)
+    plume((*root,1.952),mid,turn,end,w,color,i*1.31)
     pieces[f'Flight_{i+1}']=range(start,len(V))
 
 # Fitted ruff, with a true central opening and uneven banks of curled down.
@@ -273,7 +277,7 @@ for k in (-1,1):
     oval((.045+k*.053,-.534,1.419),.015,.010,.019,'141628')
 pivot=Vector((.045,-.485,1.41))
 for i in range(mask_start,len(V)):
-    V[i]=Matrix.Rotation(-.32,3,'X')@((Vector(V[i])-pivot)*.47)+Vector((-.048,-.719,1.474))
+    V[i]=Matrix.Rotation(-.32,3,'X')@((Vector(V[i])-pivot)*.47)+Vector((.151,-.756,1.612))
     weave[i]=(-1,0)
 pieces["Porcelain"]=range(mask_start,len(V))
 # Lean over the planted legs, leaving the mask rigid.
@@ -291,7 +295,7 @@ for i in range(torso_start,len(V)):
 for h,color in enumerate(('325194','f59928',milk,sea,'d45420')):
     start=len(V)
     a=h*2*pi/5
-    bell((.20-1.23*cos(a),-.1-1.03*sin(a),1.36),color)
+    bell((.29-1.53*cos(a),-.19-1.27*sin(a),1.36),color)
     pieces[f'Chime_{h+1}']=range(start,len(V))
 faces={key:[] for key in pieces}
 owner={i:key for key,group in pieces.items() for i in group}

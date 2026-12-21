@@ -23,6 +23,7 @@ namespace PetProto
         float nextPose;
         const float PoseInterval = 1f / 30f;
         const float AnkleLock = .52f;
+        const int TrainCount = 8;
         const float ShoulderHeight = 1.58f;
 
         void Awake()
@@ -87,7 +88,7 @@ namespace PetProto
                 }
                 if (piece.StartsWith("Flight_"))
                 {
-                    part.feather = new Feather(part);
+                    part.feather = new Feather(part,int.Parse(piece.Substring("Flight_".Length)) > TrainCount);
                     continue;
                 }
                 part.swayWeight = new float[mesh.vertexCount];
@@ -126,9 +127,11 @@ namespace PetProto
             readonly Quaternion[] turns = new Quaternion[Sections+1];
             readonly int[] section;
             readonly float delay;
+            readonly bool lapel;
 
-            public Feather(Part part)
+            public Feather(Part part, bool lapel)
             {
+                this.lapel = lapel;
                 section = new int[part.rest.Length];
                 var counts = new int[shaft.Length];
                 for (int i=0;i<section.Length;i++)
@@ -152,8 +155,9 @@ namespace PetProto
                     float u = j/(float)Sections;
                     float wave = t*2.65f-4.9f*u-delay;
                     float lift = 16*gust*Mathf.Sin(wave)+7*u*Mathf.Sin(wave*1.74f+delay);
-                    float twist = 15*Mathf.Sin(wave-.8f);
-                    var turn = Quaternion.Euler(u*twist,5*u*Mathf.Sin(wave*.84f),u*lift);
+                    float twist = 4*Mathf.Sin(wave-.8f);
+                    float flex = lapel ? u*u : u;
+                    var turn = Quaternion.Euler(flex*twist,0,flex*lift);
                     if (j>0) center += turn*(shaft[j]-shaft[j-1]);
                     offsets[j] = center-turn*shaft[j];
                     turns[j] = turn;
@@ -167,12 +171,13 @@ namespace PetProto
             }
         }
 
-        // Keep the orbit horizontal so the back arc passes behind the torso.
+        // Follow the torso horizontally except for a dip under the train.
         // Shared angular speed keeps the five spirits from overtaking each other.
         const float OrbitPeriod = 14f;
-        const float LongRadius = 1.23f;
-        const float ShortRadius = 1.03f;
-        static readonly Vector3 OrbitCenter = new Vector3(-.20f,1.36f,.10f);
+        const float TailClearanceDrop = .80f;
+        const float LongRadius = 1.53f;
+        const float ShortRadius = 1.27f;
+        static readonly Vector3 OrbitCenter = new Vector3(-.29f,1.36f,.19f);
         static readonly Vector3 PaperHinge = Vector3.down*.24f;
 
         static void Orbit(Part part, float t, Vector3 sway)
@@ -181,8 +186,10 @@ namespace PetProto
             float a = phase+t*(2*Mathf.PI/OrbitPeriod)+.09f*Mathf.Sin(t*1.27f+phase);
             float x = Mathf.Cos(a), z = Mathf.Sin(a);
             float bob = .048f*Mathf.Sin(t*1.92f+phase*2);
-            float radius = 1+.04f*Mathf.Sin(t*1.33f+phase);
+            float radius = 1+.018f*Mathf.Sin(t*1.33f+phase);
             var pivot = OrbitCenter+sway+new Vector3(LongRadius*radius*x,bob,ShortRadius*radius*z);
+            // Pass beneath the trailing vanes at the back of the orbit.
+            pivot.y -= TailClearanceDrop*Mathf.SmoothStep(0,1,Mathf.InverseLerp(.22f,.82f,pivot.x));
             // Glass stays nearly upright. Lighter paper trails the tangent and catches the breeze.
             var tilt = Quaternion.Euler(-4*x,0,5*z+3*Mathf.Sin(t*2+phase));
             var flutter = Quaternion.Euler(-18*x,0,15+24*z+10*Mathf.Sin(t*4+phase));

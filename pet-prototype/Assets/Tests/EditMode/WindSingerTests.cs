@@ -55,7 +55,7 @@ namespace PetProto.Tests
                 Assert.IsTrue(System.Array.Exists(tags, v => v.x == -4 && v.y == 1), "Paper tag: " + filter.name);
             }
             Assert.AreEqual(5, chimes);
-            Assert.AreEqual(8, feathers);
+            Assert.AreEqual(12, feathers);
             Assert.IsFalse(names.Contains("Coverts"));
             foreach (string part in new[] { "Ruff", "Porcelain", "Feet", "Down" })
                 Assert.IsTrue(names.Contains(part), part);
