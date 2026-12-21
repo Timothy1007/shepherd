@@ -108,6 +108,7 @@ namespace PetProto
         /// </summary>
         private void StepMuralCam(float dt)
         {
+            StepWestV43Camera(dt);   // V4.3 灰盒：廣場裡緩轉 30°（PetGame.WestV43.cs）
             var cam = Rig != null ? Rig.Camera : null;
             if (cam == null || mural == null || Player == null) return;
             var pp = Player.transform.position;

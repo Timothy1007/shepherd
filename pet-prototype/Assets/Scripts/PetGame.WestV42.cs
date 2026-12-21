@@ -18,6 +18,7 @@ namespace PetProto
             {
                 v42GateOpen = true;
                 PetRedEarth.OpenV42RampGate();
+                if (PetRedEarth.WestV43) PetRedEarth.OpenV43Shortcut();   // 坡底往南穿過長崖回主路的捷徑
                 Banner("壁畫的顏色流到旁邊的岩壁上，褪色的石階也回來了。右邊可以爬上去了。", 6f);
             }
             if (v42GateOpen && !v42OverlookTold && PetPhys.FlatDist(Player.transform.position,

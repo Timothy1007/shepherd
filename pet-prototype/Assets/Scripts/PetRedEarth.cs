@@ -159,7 +159,10 @@ namespace PetProto
             }
             if (WestV42) h = V42EastRamps(h, new Vector2(x, z));   // 灰盒東岸：村口 → 中台 → 高台主村
             h = PetRiver.Carve(x, z, h);   // 逆流河、渡口與瀑潭共用地形
-            return WestV42 ? V42TerraceToTheRiver(x, z, h) : h;
+            if (!WestV42) return h;
+            h = V42TerraceToTheRiver(x, z, h);
+            // V4.3：暮星花窪和谷口乾河床最後才挖（主路整平、河岸補崖都會把低於 0 的地方墊回 0）
+            return WestV43 ? V43Reshape(x, z, h) - V42DryWash(x, z) : h;
         }
         public static float Height(Vector3 p) => Height(p.x, p.z);
         public static Vector3 OnGround(Vector3 p, float lift = 0f) => new Vector3(p.x, Height(p.x, p.z) + lift, p.z);
@@ -260,7 +263,8 @@ namespace PetProto
                 : new[] { (-1.65f,-5.1f,.54f), (7.55f,-13.65f,.72f), (4.8f,-20.3f,.62f) };
             if (WestV42) valleyTrees[0] = (V42ValleyTree.x, V42ValleyTree.y, valleyTrees[0].Item3);
             foreach (var (x, z, scale) in valleyTrees)
-                Acacia(v,c,tr,root,OnGround(new Vector3(x,0,z)),scale,35f,grove);
+                if (!(WestV43 && x == V42ValleyTree.x && z == V42ValleyTree.y))   // V4.3：這一點換成遠古樹的灰盒
+                    Acacia(v,c,tr,root,OnGround(new Vector3(x,0,z)),scale,35f,grove);
             // Small clumps around the perimeter; keep the three colour routes readable.
             for(int n=0;n<46;n++)
             {
@@ -326,6 +330,7 @@ namespace PetProto
             }
             Village(v, c, tr, root, rng);
             if (WestV42) V42Build(root);
+            if (WestV43) V43Build(root);
             Mesh(root, "RedEarthProps", v, c, tr);
             RockModels(root);
             SpringBearer.Spawn(root);

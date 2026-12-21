@@ -36,6 +36,18 @@ namespace PetProto
             (PetChest.Kind.Ember, new Vector2(38.5f, 17.5f)),      // 東岸中台（牧場），兩段坡道中間
         };
 
+        // V4.3：多一個放在折谷西北彎外側的側袋（施工單 06：折彎處留 2 m 側袋放可選藏物）。
+        private static readonly (PetChest.Kind kind, Vector2 near)[] V43ChestSpots =
+            WithExtra(V42ChestSpots, (PetChest.Kind.Ember, new Vector2(-30.1f, 12.6f)));
+
+        private static T[] WithExtra<T>(T[] list, T extra)
+        {
+            var all = new T[list.Length + 1];
+            list.CopyTo(all, 0);
+            all[list.Length] = extra;
+            return all;
+        }
+
         private void SetupChests()
         {
             if (!VistaPreview) return;
@@ -44,7 +56,7 @@ namespace PetProto
             var root = new GameObject("Chests").transform;
             root.SetParent(map, false);
             var rng = new System.Random(1218);
-            foreach (var (kind, near) in PetRedEarth.WestV42 ? V42ChestSpots : ChestSpots)
+            foreach (var (kind, near) in PetRedEarth.WestV43 ? V43ChestSpots : PetRedEarth.WestV42 ? V42ChestSpots : ChestSpots)
             {
                 var spot = FindChestSpot(near);
                 if (!spot.HasValue) continue;

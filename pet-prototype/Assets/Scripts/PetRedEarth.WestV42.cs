@@ -64,7 +64,7 @@ namespace PetProto
         // 整條谷筆直朝東北（畫面上方）：鏡頭從西南沿著谷看進去，兩側岩壁只在角色左右，不會擋在鏡頭和角色之間。
         // 座標都從壁畫廣場中心（ZoneC）量：along 往東北為正，across 往東南（畫面右邊）為正。
         public static readonly Vector2 V42ZoneC = new Vector2(-8.3f, 17.7f);
-        public static Vector3 V42WallC => new Vector3(V42ZoneC.x + 2.2f, 0f, V42ZoneC.y + 2.2f);
+        public static Vector3 V42WallC => V43Turn(new Vector3(V42ZoneC.x + 2.2f, 0f, V42ZoneC.y + 2.2f));
         private static readonly Vector2 CanyonAlong = new Vector2(0.70710678f, 0.70710678f), CanyonAcross = new Vector2(0.70710678f, -0.70710678f);
         // 第四輪（使用者 2026-12-21：谷太方正、入口兩道牆太刻意）：照真的峽谷做。
         // - 谷是水沖出來的：出口攤成一片沙地（沖積扇），寬 11 m，跟草坡自然接；岩壁在谷口只有 2～3 m，往裡面才慢慢升到 6.5 m。
@@ -88,9 +88,9 @@ namespace PetProto
         public static Vector2 V42RampTop => V42Canyon(CanyonRampTo, CanyonRampAcross);
         public static Vector2 V42Overlook => V42Canyon(OverlookAlong, CanyonRampAcross);
         /// <summary>谷的中線（測試用）：谷口沙地到壁畫廣場。</summary>
-        public static Vector2[] V42CanyonSpine => System.Array.ConvertAll(CanyonSpine, s => new Vector2(s.x, s.y));
+        public static Vector2[] V42CanyonSpine => System.Array.ConvertAll(ActiveSpine, s => new Vector2(s.x, s.y));
         /// <summary>中線上某點的谷底半寬（測試用）。</summary>
-        public static float V42CanyonHalfWidth(int index) => CanyonSpine[index].z;
+        public static float V42CanyonHalfWidth(int index) => ActiveSpine[index].z;
 
         private static void CanyonCoords(float x, float z, out float along, out float across)
         {
@@ -103,12 +103,13 @@ namespace PetProto
         private static float CanyonSpineEdge(Vector2 p, out float t)
         {
             float best = float.MaxValue, walked = 0f; t = 0f;
-            for (int i = 0; i + 1 < CanyonSpine.Length; i++)
+            var spine = ActiveSpine;
+            for (int i = 0; i + 1 < spine.Length; i++)
             {
-                Vector2 a = new Vector2(CanyonSpine[i].x, CanyonSpine[i].y), b = new Vector2(CanyonSpine[i + 1].x, CanyonSpine[i + 1].y);
+                Vector2 a = new Vector2(spine[i].x, spine[i].y), b = new Vector2(spine[i + 1].x, spine[i + 1].y);
                 var ab = b - a; float len = ab.magnitude;
                 float k = Mathf.Clamp01(Vector2.Dot(p - a, ab) / (len * len));
-                float edge = Vector2.Distance(p, a + ab * k) - Mathf.Lerp(CanyonSpine[i].z, CanyonSpine[i + 1].z, Mathf.SmoothStep(0f, 1f, k));
+                float edge = Vector2.Distance(p, a + ab * k) - Mathf.Lerp(spine[i].z, spine[i + 1].z, Mathf.SmoothStep(0f, 1f, k));
                 if (edge < best) { best = edge; t = walked + k * len; }
                 walked += len;
             }
@@ -132,11 +133,14 @@ namespace PetProto
         {
             var p = new Vector2(x, z);
             // 岩壁邊緣兩層起伏：大的讓崖面一凹一凸，小的讓邊不整齊
-            float wobble = (Mathf.PerlinNoise(x * 0.22f + 61f, z * 0.22f + 7f) - 0.5f) * 1.4f + (Mathf.PerlinNoise(x * 0.8f + 3f, z * 0.8f + 40f) - 0.5f) * 0.5f;
-            float edge = Mathf.Min(CanyonSpineEdge(p, out _), Vector2.Distance(p, V42ZoneC) - PlazaRadiusAt(p)) + wobble;
+            // V4.3 的折谷轉得緊，起伏和落石坡都收小，折彎中間的岩嘴才留得住
+            // 陡壁也收到 0.3 m 內立起來：鏡頭那側被壓成 1.6 m 的矮牆時，0.6 m 寬的陡壁下半段會變成走得上去的斜面
+            float rough = WestV43 ? 0.5f : 1f, talus = WestV43 ? 0.8f : 1.6f, talusPart = WestV43 ? 0.1f : 0.18f, steep = WestV43 ? 0.3f : 0.6f;
+            float wobble = ((Mathf.PerlinNoise(x * 0.22f + 61f, z * 0.22f + 7f) - 0.5f) * 1.4f + (Mathf.PerlinNoise(x * 0.8f + 3f, z * 0.8f + 40f) - 0.5f) * 0.5f) * rough;
+            float edge = Mathf.Min(Mathf.Min(CanyonSpineEdge(p, out _), Vector2.Distance(p, V42ZoneC) - PlazaRadiusAt(p)), V43ExtraFloorEdge(p)) + wobble;
             float ledge = 1.6f + (Mathf.PerlinNoise(x * 0.4f + 21f, z * 0.4f + 55f) - 0.5f) * 1.6f;
-            float wall = 0.18f * Smooth(-1.6f, 0f, edge) + 0.37f * Smooth(0f, 0.6f, edge) + 0.45f * Smooth(ledge, ledge + 0.7f, edge);
-            CanyonCoords(x, z, out float along, out _);
+            float wall = talusPart * Smooth(-talus, 0f, edge) + (0.55f - talusPart) * Smooth(0f, steep, edge) + 0.45f * Smooth(ledge, ledge + 0.7f, edge);
+            float along = MuralBackAlong(x, z);
             float back = Smooth(WallBack - 0.4f, WallBack + 0.5f, along) * (1f - Smooth(PlazaRadius + 2f, PlazaRadius + 4f, Vector2.Distance(p, V42ZoneC)));
             return 1f - Mathf.Max(wall, back);
         }
@@ -161,7 +165,7 @@ namespace PetProto
         /// <summary>谷口那段的岩壁比較矮：離谷口沙地越近越矮，往裡面 12 m 才到全高（從草坡看是一道慢慢變深的溝，不是一扇門）。</summary>
         private static float CanyonMouthLowering(float x, float z)
         {
-            var mouth = new Vector2(CanyonSpine[1].x, CanyonSpine[1].y);
+            var mouth = new Vector2(ActiveSpine[1].x, ActiveSpine[1].y);
             float d = Vector2.Distance(new Vector2(x, z), mouth) + (Mathf.PerlinNoise(x * 0.3f + 90f, z * 0.3f) - 0.5f) * 3f;
             return Mathf.Lerp(MouthLowWall, 1f, Smooth(2f, 12f, d));
         }
@@ -181,7 +185,7 @@ namespace PetProto
         }
 
         // 壁畫的東西都照原版跟牆的相對位置擺（三色坑、水窪、火堆、歌者的火把），整組在壁畫廣場裡；斜坡在它們東南邊 1 m 外。
-        private static Vector3 V42Mural(float dx, float dz) => V42WallC + new Vector3(dx, 0f, dz);
+        private static Vector3 V42Mural(float dx, float dz) => V43Turn(new Vector3(V42ZoneC.x + 2.2f + dx, 0f, V42ZoneC.y + 2.2f + dz));
         public static Vector3 V42PitRed => V42Mural(-3.98f, 0.28f);
         public static Vector3 V42PitYellow => V42Mural(-2.99f, -3.55f);
         public static Vector3 V42PitBlue => V42Mural(0f, -4.68f);
@@ -294,7 +298,7 @@ namespace PetProto
             h = Mathf.Max(h, V42EastTerrace(x, z));
             // 長崖：折線東北邊是台地。崖面 2 m 內從 0 升到 6.5 m（坡度 > 70°，走不上去），崖頂有一點起伏。
             h = Mathf.Max(h, V42Upland(x, z));
-            return h - V42DryWash(x, z);
+            return WestV43 ? h : h - V42DryWash(x, z);   // V4.3 在 Height 最後才挖
         }
 
         /// <summary>長崖台地加上斜坡（斜坡從廣場地面爬到崖頂，坡頂的高度跟那裡的崖頂一樣，接得平）。</summary>
@@ -313,13 +317,18 @@ namespace PetProto
         private static float V42Terrace(float x, float z)
         {
             float side = V42CliffSide(new Vector2(x, z)) + (Mathf.PerlinNoise(x * 0.3f + 13f, z * 0.3f + 29f) - 0.5f) * 1.4f;
-            if (side < -1f) return 0f;
+            if (side < -1f && !WestV43) return 0f;
             // 只在河的西岸：長崖東端接到渡口北邊的河岸，折線往東延伸過河的那一側是村子
             float westBank = Smooth(0f, 2f, PetRiver.Lc(new Vector3(x, 0f, z)).z);
             // 斜坡頂以後（along > CanyonRampTo）坡面已經跟崖頂一樣高，不用再挖開台地，望台才是整片的崖頂
             float ramp = V42RampStrip(x, z, out float along);
             float open = Mathf.Max(V42CanyonFloor(x, z), ramp * (1f - Smooth(CanyonRampTo - 1f, CanyonRampTo, along)));
-            return V42TerraceTop(x, z) * CanyonMouthLowering(x, z) * Smooth(0f, 2f, side) * (1f - open) * westBank;
+            if (!WestV43) return V42TerraceTop(x, z) * CanyonMouthLowering(x, z) * Smooth(0f, 2f, side) * (1f - open) * westBank;
+            // V4.3：折谷有一段繞到長崖外面，谷四周另外圍一圈岩（V43Rim）；崖面一律 0.5 m 內立起來。
+            // 先挖完谷再壓鏡頭那側，壓低的地方才是直上直下的矮牆，不會變成走得上去的緩坡。
+            float mass = Mathf.Max(Smooth(0f, 0.5f, side), V43Rim(x, z));
+            float full = V42TerraceTop(x, z) * mass * (1f - open) * westBank;
+            return Mathf.Min(full, V43CameraSideCap(x, z));
         }
 
         /// <summary>
@@ -353,9 +362,10 @@ namespace PetProto
         private static float V42CliffSide(Vector2 p)
         {
             float best = float.MaxValue, sign = -1f;
-            for (int i = 0; i + 1 < V42CliffLine.Length; i++)
+            var cliff = V42CliffLine;
+            for (int i = 0; i + 1 < cliff.Length; i++)
             {
-                var a = V42CliffLine[i]; var b = V42CliffLine[i + 1];
+                var a = cliff[i]; var b = cliff[i + 1];
                 float d = SegDist(p, a, b, out float t);
                 if (d >= best) continue;
                 best = d;
@@ -382,7 +392,7 @@ namespace PetProto
             // 失序＝灰色：解完壁畫前，斜坡底有一道褪了色的石階擋著（PetGame.WestV42 解完就打開）。
             var gate = V42Canyon(CanyonRampFrom - 0.6f, CanyonRampAcross);
             v42RampGate = PetRoom.Box(root, "褪色石階（解完壁畫才打開）", new Vector3(gate.x, Height(gate.x, gate.y) + 1.4f, gate.y),
-                new Vector3(CanyonRampHalfWidth * 2f + 1.2f, 2.8f, 0.8f), v42Grey, new Vector3(0f, PetMural.WallYaw, 0f));
+                new Vector3(CanyonRampHalfWidth * 2f + 1.2f, 2.8f, 0.8f), v42Grey, new Vector3(0f, 45f, 0f));   // 斜坡維持 V4.2 的方向（V4.3 壁畫轉了，坡沒轉）
             // 高台主村：大燈在 PetGame.Fire；這裡先放幾間灰盒房子，看得出是最高層的聚落。
             var house = new Material(v42Grey) { color = new Color(0.78f, 0.62f, 0.46f) };
             foreach (var (dx, dz, w, d, hgt) in new[] { (-4f, 2f, 3f, 2.6f, 2.4f), (3.5f, 3f, 2.6f, 3f, 2.2f), (-1f, 6f, 4f, 3f, 2.8f), (5f, -2.5f, 2.4f, 2.4f, 2f) })

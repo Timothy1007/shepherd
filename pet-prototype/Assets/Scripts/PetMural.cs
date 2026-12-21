@@ -13,10 +13,13 @@ namespace PetProto
     {
         // 西南面朝向高原鏡頭。玩法、渲染與碰撞共用這組座標。
         public static Vector2 ZoneC => PetRedEarth.WestV42 ? PetRedEarth.V42ZoneC : new Vector2(1.2f, -13.6f);   // V4.2 灰盒搬到長崖上的壁畫谷底
-        public const float FlatR = 6.5f, ClearR = 7.5f;
+        // V4.3 灰盒：轉過最後一個彎、進到半徑 7 m 才推近，走出 9 m 才復位（往坡道或折返都不會一進一出）
+        public static float FlatR => PetRedEarth.WestV43 ? 7f : 6.5f;
+        public static float ClearR => PetRedEarth.WestV43 ? 9f : 7.5f;
         /// <summary>壁畫中心（靠著谷北岩台）。壁畫在自己的座標裡是「畫面朝 -Z」，轉 WallYaw 以後朝西南。</summary>
         public static Vector3 WallC => PetRedEarth.WestV42 ? PetRedEarth.V42WallC : new Vector3(3.4f, 0f, -11.4f);
-        public const float WallYaw = 45f;
+        /// <summary>V4.3 灰盒整組繞廣場中心轉 −30°，正面朝西南偏南（配合谷裡鏡頭從 45° 轉到 15°）。</summary>
+        public static float WallYaw => PetRedEarth.WestV43 ? 15f : 45f;
         public const float WallW = 7.2f, WallH = 2.6f, WallD = 1.2f;
         public const float FaceL = -WallD * 0.5f;
         public static Quaternion WallRot => Quaternion.Euler(0f, WallYaw, 0f);
