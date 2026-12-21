@@ -149,14 +149,14 @@ namespace PetProto
             public void Bend(Part part, float t, Vector3 sway)
             {
                 var center = shaft[0]+sway;
-                float gust = 1+.23f*Mathf.Sin(.94f*t);
+                float gust = 1+.16f*Mathf.Sin(.94f*t);
                 for (int j=0;j<=Sections;j++)
                 {
                     float u = j/(float)Sections;
-                    float wave = t*2.65f-4.9f*u-delay;
-                    float lift = 16*gust*Mathf.Sin(wave)+7*u*Mathf.Sin(wave*1.74f+delay);
+                    float wave = t*2.14f-4.3f*u-delay*.75f;
+                    float lift = 12*gust*Mathf.Sin(wave)+4*u*Mathf.Sin(wave*1.74f+delay);
                     float twist = 4*Mathf.Sin(wave-.8f);
-                    float flex = lapel ? u*u : u;
+                    float flex = lapel ? .68f*u*u : u;
                     var turn = Quaternion.Euler(flex*twist,0,flex*lift);
                     if (j>0) center += turn*(shaft[j]-shaft[j-1]);
                     offsets[j] = center-turn*shaft[j];
