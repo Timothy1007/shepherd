@@ -41,7 +41,10 @@ namespace PetProto.Tests
                 if (filter.name.StartsWith("Flight_"))
                 {
                     feathers++;
-                    Assert.AreEqual(mesh.vertexCount, mesh.uv2.Length);
+                    var sections = new HashSet<int>();
+                    foreach (var uv in mesh.uv2)
+                        if (Mathf.Abs(uv.y) < .01f) sections.Add(Mathf.RoundToInt((-uv.x-6)*58));
+                    CollectionAssert.AreEquivalent(System.Linq.Enumerable.Range(0,59), sections, filter.name);
                     Assert.IsTrue(System.Array.TrueForAll(mesh.uv, uv => uv.x >= 0), filter.name);
                 }
                 Assert.IsFalse(filter.name.StartsWith("Streamer_"));
@@ -53,7 +56,8 @@ namespace PetProto.Tests
             }
             Assert.AreEqual(5, chimes);
             Assert.AreEqual(8, feathers);
-            foreach (string part in new[] { "Ruff", "Coverts", "Porcelain", "Feet", "Down" })
+            Assert.IsFalse(names.Contains("Coverts"));
+            foreach (string part in new[] { "Ruff", "Porcelain", "Feet", "Down" })
                 Assert.IsTrue(names.Contains(part), part);
         }
     }

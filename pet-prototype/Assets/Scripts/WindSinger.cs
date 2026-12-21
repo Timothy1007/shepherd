@@ -12,7 +12,8 @@ namespace PetProto
             public Vector3[] rest, pose, normals, rotated;
             public Vector2[] wind, loom;
             public float[] swayWeight;
-            public bool mask, ruff, flight;
+            public bool mask, ruff;
+            public Feather feather;
             public int chimeIndex = -1;
             public Vector3 pivot;
         }
@@ -48,7 +49,7 @@ namespace PetProto
                     mesh = mesh, rest = mesh.vertices, pose = mesh.vertices,
                     normals = mesh.normals, rotated = mesh.normals, wind = mesh.uv, loom = mesh.uv2,
                     mask = piece == "Porcelain", ruff = piece == "Ruff",
-                    flight = piece.StartsWith("Flight_"), pivot = mesh.bounds.center
+                    pivot = mesh.bounds.center
                 };
                 parts.Add(part);
                 var bounds = mesh.bounds;
@@ -84,11 +85,16 @@ namespace PetProto
                     mesh.bounds = new Bounds(Vector3.up*1.8f,Vector3.one*9);
                     continue;
                 }
+                if (piece.StartsWith("Flight_"))
+                {
+                    part.feather = new Feather(part);
+                    continue;
+                }
                 part.swayWeight = new float[mesh.vertexCount];
                 for (int i = 0; i < part.rest.Length; i++)
                 {
                     float height = Mathf.InverseLerp(AnkleLock, ShoulderHeight, part.rest[i].y);
-                    part.swayWeight[i] = part.flight ? 1 : Mathf.SmoothStep(0, 1, height);
+                    part.swayWeight[i] = Mathf.SmoothStep(0, 1, height);
                 }
             }
             PoseAt(Time.time);
@@ -110,12 +116,63 @@ namespace PetProto
                 .11f * Mathf.Cos(phase * .72f));
         }
 
-        // Ellipse encloses the swept feather tips as well as the breast.
+        // Rotate shaft segments from root to tip so a gust bends the vane
+        // without stretching the shaft. The second UV set follows the barbs.
+        sealed class Feather
+        {
+            const int Sections = 58; // Matches the flight mesh in build.py.
+            readonly Vector3[] shaft = new Vector3[Sections+1];
+            readonly Vector3[] offsets = new Vector3[Sections+1];
+            readonly Quaternion[] turns = new Quaternion[Sections+1];
+            readonly int[] section;
+            readonly float delay;
+
+            public Feather(Part part)
+            {
+                section = new int[part.rest.Length];
+                var counts = new int[shaft.Length];
+                for (int i=0;i<section.Length;i++)
+                {
+                    int j = Mathf.Clamp(Mathf.RoundToInt((-part.loom[i].x-6)*Sections),0,Sections);
+                    section[i] = j;
+                    if (Mathf.Abs(part.loom[i].y) > .01f) continue;
+                    shaft[j] += part.rest[i];
+                    counts[j]++;
+                    if (j == 0) delay = part.wind[i].y*.52f;
+                }
+                for (int j=0;j<=Sections;j++) shaft[j] /= counts[j];
+            }
+
+            public void Bend(Part part, float t, Vector3 sway)
+            {
+                var center = shaft[0]+sway;
+                float gust = 1+.23f*Mathf.Sin(.94f*t);
+                for (int j=0;j<=Sections;j++)
+                {
+                    float u = j/(float)Sections;
+                    float wave = t*2.65f-4.9f*u-delay;
+                    float lift = 16*gust*Mathf.Sin(wave)+7*u*Mathf.Sin(wave*1.74f+delay);
+                    float twist = 15*Mathf.Sin(wave-.8f);
+                    var turn = Quaternion.Euler(u*twist,5*u*Mathf.Sin(wave*.84f),u*lift);
+                    if (j>0) center += turn*(shaft[j]-shaft[j-1]);
+                    offsets[j] = center-turn*shaft[j];
+                    turns[j] = turn;
+                }
+                for (int i=0;i<section.Length;i++)
+                {
+                    int j = section[i];
+                    part.pose[i] = offsets[j]+turns[j]*part.rest[i];
+                    part.rotated[i] = turns[j]*part.normals[i];
+                }
+            }
+        }
+
+        // Keep the orbit horizontal so the back arc passes behind the torso.
         // Shared angular speed keeps the five spirits from overtaking each other.
         const float OrbitPeriod = 14f;
-        const float LongRadius = 2.04f;
-        const float ShortRadius = 1.24f;
-        static readonly Vector3 OrbitCenter = new Vector3(.53f,1.86f,.13f);
+        const float LongRadius = 1.23f;
+        const float ShortRadius = 1.03f;
+        static readonly Vector3 OrbitCenter = new Vector3(-.20f,1.36f,.10f);
         static readonly Vector3 PaperHinge = Vector3.down*.24f;
 
         static void Orbit(Part part, float t, Vector3 sway)
@@ -123,9 +180,9 @@ namespace PetProto
             float phase = part.chimeIndex*(2*Mathf.PI/5);
             float a = phase+t*(2*Mathf.PI/OrbitPeriod)+.09f*Mathf.Sin(t*1.27f+phase);
             float x = Mathf.Cos(a), z = Mathf.Sin(a);
-            float bob = .14f*Mathf.Sin(t*1.92f+phase*2)+.07f*Mathf.Sin(t*.87f+phase);
+            float bob = .048f*Mathf.Sin(t*1.92f+phase*2);
             float radius = 1+.04f*Mathf.Sin(t*1.33f+phase);
-            var pivot = OrbitCenter+sway+new Vector3(LongRadius*radius*x,.26f*x-.37f*z+bob,ShortRadius*radius*z);
+            var pivot = OrbitCenter+sway+new Vector3(LongRadius*radius*x,bob,ShortRadius*radius*z);
             // Glass stays nearly upright. Lighter paper trails the tangent and catches the breeze.
             var tilt = Quaternion.Euler(-4*x,0,5*z+3*Mathf.Sin(t*2+phase));
             var flutter = Quaternion.Euler(-18*x,0,15+24*z+10*Mathf.Sin(t*4+phase));
@@ -153,6 +210,7 @@ namespace PetProto
             foreach (var part in parts)
             {
                 if (part.chimeIndex >= 0) Orbit(part,t,sway);
+                else if (part.feather != null) part.feather.Bend(part,t,sway);
                 else if (part.ruff)
                 {
                     for (int i=0;i<part.rest.Length;i++) part.pose[i] = part.rest[i]+sway;
@@ -169,7 +227,7 @@ namespace PetProto
                 else
                 {
                     for (int i=0;i<part.rest.Length;i++)
-                        part.pose[i] = part.rest[i]+part.swayWeight[i]*sway+Drift(part.wind[i],part.flight ? t*.71f : t);
+                        part.pose[i] = part.rest[i]+part.swayWeight[i]*sway+Drift(part.wind[i],t);
                 }
                 part.mesh.SetVertices(part.pose, 0, part.pose.Length, MeshUpdateFlags.DontRecalculateBounds);
                 part.mesh.SetNormals(part.rotated);

@@ -108,19 +108,19 @@ oval((-.045,.015,.953),.404,.318,.266,'2e3759')
 from random import Random
 rng=Random(52)
 def coat(a,t):
-    r=.04+.65*sin(t*1.91)**.58
-    return Vector((.24-.33*t*t+.87*r*sin(a),-.85*r*cos(a),1.91-1.10*t+.058*sin(6*a+2*t)*t))
-blues=['25275a','292e66','343d77','374e7d','40658a','567e92']
+    r=.04+.65*sin(t*1.91)**.58+.185*max(0,1-t/.32)**2
+    return Vector((.24-.33*t*t+.87*r*sin(a),-.85*r*cos(a),1.95-1.14*t+.058*sin(6*a+2*t)*t))
+blues=['303369','353f78','3a4b80','374e7d','40658a','567e92']
 last=None
 for j in range(13):
     t=j/12
-    row=[point(coat(i*pi/24,t),blues[min(5,int(t*t*5))],(.16*t*t,t*2)) for i in range(48)]
+    row=[point(coat(i*pi/24,t),blues[min(5,int(t*5))],(.16*t*t,t*2)) for i in range(48)]
     if last: join(row,last)
     last=row
 F.append(last[::-1])
 # Overlapping down. Each curved lock lifts away at the belly and breaks
 # into shorter guard hairs near the silhouette. Roots stay in the blue core.
-for j in range(9):
+for j in list(range(9))+[-3,-2,-1]:
     for i in range(30):
         a=(i-15+rng.random())*.106
         t=.31+j*.076+rng.uniform(-.034,.034)
@@ -138,7 +138,7 @@ for j in range(9):
                     b=a+side*width*spread*(1-.69*fine)+sweep*u*u+.064*fine
                     loft=.006+.049*sin(2.05*u)+.023*u+.016*(1-abs(side))+.015*fine
                     v=coat(b,q)+Vector((loft*sin(b)-.036*u*u,-loft*cos(b),.015*sin(i)*u))
-                    dyeIndex=min(5,int(q*q*4.05))
+                    dyeIndex=min(5,int(q*4.55))
                     tint=shade+.12*u+.08*(1-abs(side))+.09*fine
                     col=''.join('%02x'%round(int(blues[dyeIndex][l:l+2],16)*tint) for l in (0,2,4))
                     row.append(point(v,col,(.104*q*q+.059*u*u,q*2+.34*sin(a*5)+.38*u)))
@@ -149,6 +149,7 @@ for j in range(9):
 weave={}
 pieces={'Feet':range(torso_start),'Down':range(torso_start,len(V))}
 
+rng=Random(124)
 # Contour feathers keep a convex vane and a softer, paler leading edge.
 # Only the tips bend freely. Long primary feathers have a second shallow
 # split just inside the edge so the silhouette reads against sandstone.
@@ -217,22 +218,6 @@ for i,(mid,turn,end,w,color) in enumerate([
     plume((.16,mid[1]*.18,1.94-i*.007),mid,turn,end,w,(0,0,1),color,i*1.31,1-i*.055,True)
     pieces[f'Flight_{i+1}']=range(start,len(V))
 
-# Rounded shoulder with several ranks of overlapping coverts.
-start=len(V)
-for band in range(3):
-    for i in range(14):
-        a=(i+.45*(band%2))*pi/7
-        def shell(radius,z,trail):
-            return (.16+radius*sin(a)-trail,-radius*.92*cos(a),z)
-        palette=([jade,lake,jade,honey,indigo,ivory,lake],[lake,indigo,jade,indigo,lake,indigo,ivory],
-                 [indigo,violet,indigo,lake,indigo,indigo,lake])[band][(i+3*band)%7]
-        radius=.47+.07*band
-        z=1.94-.15*band
-        plume(shell(.105+band*.10,z+.055,0),shell(radius*.83,z-.01,.015),shell(radius,z-.16,.06),
-              shell(radius+.06,z-.32-rng.random()*.13,.15+band*.045),.145,
-              (cos(a),sin(a),0),palette,a,.10)
-pieces['Coverts']=range(start,len(V))
-
 # Fitted ruff, with a true central opening and uneven banks of curled down.
 start=len(V)
 def collar(a,r,h):
@@ -248,21 +233,20 @@ def sunlit(p,b,light):
 last=None
 for i in range(49):
     a=i*pi/24
-    row=[sunlit(fleece(a,j*pi/10),j*pi/10,.91) for j in range(20)]
+    row=[sunlit(fleece(a,j*pi/10),j*pi/10,.978) for j in range(20)]
     if last: join(row,last)
     last=row
-# Fine bent locks lie along the ring, with smaller flyaways along its silhouette.
-for i in range(620):
+# Broad overlapping locks share a low-contrast base with the collar.
+for i in range(138):
     a=rng.uniform(-pi,pi)
     b=rng.uniform(-1.54,2.26)
-    fine=i%3==0
-    length=rng.uniform(.062,.137)
-    width=rng.uniform(.012,.024) if fine else rng.uniform(.028,.054)
-    lift=rng.uniform(.038,.074) if fine else rng.uniform(.022,.062)
-    tone=rng.uniform(.94,1.09)
-    drift=rng.uniform(-.38,.35)
+    length=rng.uniform(.095,.17)
+    width=rng.uniform(.052,.088)
+    lift=rng.uniform(.027,.055)
+    tone=rng.uniform(.985,1.035)
+    drift=rng.uniform(-.28,.22)
     last=None
-    for j,factor in enumerate((.56,1,.62,.018)):
+    for j,factor in enumerate((.68,1,.76,.045)):
         t=j/3
         row=[]
         for side in (-1,0,1):
@@ -270,16 +254,16 @@ for i in range(620):
             h=b+side*width*factor/.19+drift*t+.25*sin(pi*t)
             loft=-.012+lift*t+.026*sin(pi*t)+.008*(1-abs(side))
             p=fleece(angle,h,loft)+Vector((-length*t*t*.64,0,.018*t))
-            row.append(sunlit(p,h,tone*(.88+.21*t+.055*(1-abs(side)))))
+            row.append(sunlit(p,h,tone*(.95+.075*t+.025*(1-abs(side)))))
         if last:
             for l in (0,1):
                 face=(last[l],row[l],row[l+1],last[l+1])
                 F.append(face if sin(a)>0 else face[::-1])
         last=row
-# Seat the lower edge inside the first row of coverts. Halve volume, not diameter.
+# Seat the lower edge against the blue down. Halve volume, not diameter.
 collar_scale=.5**(1/3)
 for i in range(start,len(V)):
-    V[i]=Vector((.16,0,2.026))+(Vector(V[i])-Vector((.19,0,2.419)))*collar_scale
+    V[i]=Vector((.16,0,1.986))+(Vector(V[i])-Vector((.19,0,2.419)))*collar_scale
 pieces['Ruff']=range(start,len(V))
 mask_start=len(V)
 lathe((.045,-.485,1.41),[(z,x,y,'ffffff') for z,x,y in [
@@ -307,7 +291,7 @@ for i in range(torso_start,len(V)):
 for h,color in enumerate(('325194','f59928',milk,sea,'d45420')):
     start=len(V)
     a=h*2*pi/5
-    bell((-.68-2.04*cos(a),-.13-1.10*sin(a),1.86+.26*cos(a)),color)
+    bell((.20-1.23*cos(a),-.1-1.03*sin(a),1.36),color)
     pieces[f'Chime_{h+1}']=range(start,len(V))
 faces={key:[] for key in pieces}
 owner={i:key for key,group in pieces.items() for i in group}
