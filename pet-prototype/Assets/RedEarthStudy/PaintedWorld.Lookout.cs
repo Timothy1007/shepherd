@@ -50,6 +50,7 @@ namespace PetProto.Study
                 // The greybox meadow runs from the shelf foot across the baobab slope and the river bend.
                 edge=Min(Min(p.x+68,6-p.x),Min(p.z-PetRedEarth.SouthLimit(p.x)+3,22-p.z));
                 approach=valley=-1;
+                if(PetRedEarth.WestV43)edge=Min(edge,WestWashEdge(p));
             }
             else
             {
@@ -346,13 +347,16 @@ namespace PetProto.Study
             {
                 // The southern crown crosses the camera ray to the valley floor. Keep the buttress and trunk at full width.
                 bool south=tree.root.z< -12;
-                Stamp("BottleTree",tree.root,tree.scale,tree.root.x*7,false,south ? P(.77f,1.28f,.77f) : V.one);
+                if(westParts!=null) WestTree("Old",tree.root,tree.scale,tree.root.x*7);
+                else Stamp("BottleTree",tree.root,tree.scale,tree.root.x*7,false,south ? P(.77f,1.28f,.77f) : V.one);
             }
             bottleTrees.Clear();
             foreach(var tree in trailTrees)
             {
                 string crown=Sin(tree.root.x*4+tree.root.z)>0?"Thorn0":"Thorn1";
-                Stamp(crown,tree.root,tree.scale,Range(-24,24),false);
+                float angle=Range(-24,24);
+                if(westParts!=null) WestTree(crown=="Thorn0"?"Flat":"Thorn",tree.root,tree.scale,angle);
+                else Stamp(crown,tree.root,tree.scale,angle,false);
             }
             trailTrees.Clear();
             if(verts.Count>0)

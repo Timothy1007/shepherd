@@ -97,3 +97,7 @@
 - `PetMural.WallYaw` 在 V4.3 是 15°，`ValleyArt.cs` 和 `PaintedWorld.Lookout.cs` 的路標也讀它，會跟著轉（只在 V4.3 副本）。GPT 看一下美術有沒有歪。
 - **V4.2 的已知問題（沒修）**：`V42TerraceToTheRiver` 會把所有低於 0 的地方墊回 0，所以 V4.2 的谷口乾河床其實一直是平的。V4.3 改成在 `Height` 最後才挖花窪和乾河床；V4.2 要不要一起修，等合併時再決定。
 - 讀檔、重開、回頭、側切、從造筏上船繞彎靠岸，還沒實機走過，要請使用者試玩時一起看。
+### V4.3 西部美術試裝
+
+在 WestV43Greybox 的手繪模式載入 WestGrove.fbx。用 tools/blender/west43/build.py 重建。遠古樹根洞、樹台、傘樹、猴麵包樹、河岸樹、花窪、羚羊、谷口雙岩、風蝕岩、封石、石階與村屋由 PaintedWorld.WestGrove.cs 接手。灰盒父物件保留碰撞和開關，羚羊為靜態，樹台尚無攀爬功能。正式版和 V4.2 沿用原外觀。
+待調整：河彎陡壁仍有貼坡植栽，測試清理時 PetInk.cs 第 48 行有 MissingReferenceException。

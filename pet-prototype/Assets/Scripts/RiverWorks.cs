@@ -149,6 +149,16 @@ namespace PetProto
                     var trunk=W(along,0,side*(Width(along)+1.62f));
                     trunk.y=PetRedEarth.Height(trunk.x,trunk.z);
                     float tall=2.3f+Next()*1.5f;
+                    if(PetRedEarth.WestV43 && PetGame.PaintedPreview && PetCozy.Load("WestGrove"))
+                    {
+                        // Preserve downstream scenery draws while the painted pass replaces the seven ellipsoids.
+                        var anchor=new GameObject("WestBankTree").transform;
+                        anchor.SetParent(riverRoot.parent,false);
+                        anchor.position=trunk;
+                        anchor.localScale=Vector3.one*(tall/3.1f);
+                        for(int draw=0;draw<6*4;draw++)Next();
+                        continue;
+                    }
                     Tuft(trunk+Vector3.up*tall*.48f,new Vector3(.22f,tall*.62f,.23f),new Color(.43f,.22f,.14f));
                     for(int j=0;j<6;j++)
                         Tuft(trunk+new Vector3(Next()*2-1,tall+Next()*.62f,Next()*1.8f-.9f),

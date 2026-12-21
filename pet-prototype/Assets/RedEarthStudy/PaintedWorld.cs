@@ -49,8 +49,10 @@ namespace PetProto.Study
         void LateUpdate()
         {
             if(!world || !owner || !mat)return;
-            mat.SetFloat("_Landscape",owner.VistaPlaying ?
-                V.Distance(cam.transform.position,owner.Player.transform.position) : owner.Rig.Distance);
+            float range=owner.VistaPlaying ? V.Distance(cam.transform.position,owner.Player.transform.position) : owner.Rig.Distance;
+            // The new meadow is 40 m deeper. Keep the middle-distance grove visible through the opening haze.
+            if(PetRedEarth.WestV43 && owner.VistaPlaying)range+=19f;
+            mat.SetFloat("_Landscape",range);
             if(large)return;
             UpdateFordOutline();
             Shader.SetGlobalVector("_D2Walker",owner.Player.transform.position);

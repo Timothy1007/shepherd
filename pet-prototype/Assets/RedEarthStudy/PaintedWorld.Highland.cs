@@ -59,6 +59,7 @@ namespace PetProto.Study
 
         void DressHighland(Transform map)
         {
+            if(PetRedEarth.WestV43) LoadWestGrove();
             // The legacy tree draws share the random sequence used for the mural backing and pigment colliders.
             // Keep those draws while dropping the old triangles before batching the new trees.
             void DiscardTree(int first,int index)
@@ -157,7 +158,16 @@ namespace PetProto.Study
                     DiscardTree(treeStart,treeIndex);
                     trailTrees.Add((root,scale));
                 }
-                else Acacia(root.x,root.z,scale);
+                else
+                {
+                    int firstVertex=verts.Count,firstIndex=tris.Count;
+                    Acacia(root.x,root.z,scale);
+                    if(westParts!=null)
+                    {
+                        DiscardTree(firstVertex,firstIndex);
+                        trailTrees.Add((root,scale));
+                    }
+                }
                 var axis=P(.25f,2.29f,.03f)*scale;
                 t.SetPositionAndRotation(root+axis*.5f,Quaternion.FromToRotation(U,axis));
                 trunk.radius=.265f*scale;
@@ -256,6 +266,7 @@ namespace PetProto.Study
             seeds.GetComponent<Renderer>().shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
             var mesh=seeds.GetComponent<MeshFilter>().sharedMesh;
             var bounds=mesh.bounds;bounds.Expand(6);mesh.bounds=bounds;
+            if(westParts!=null) DressWestLandmarks(map);
         }
 
         void DressSavanna()
