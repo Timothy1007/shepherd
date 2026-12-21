@@ -33,9 +33,9 @@ def rod(a,b,r,s,c,w=(0,0)):
     def ring(p,t):
         return [point(Vector(p)+t*(u*cos(i*pi/4)+v*sin(i*pi/4)),c,w) for i in range(8)]
     join(ring(a,r),ring(b,s))
-def bell(p,w,pigment):
+def bell(p,pigment):
     x,y,z=p
-    w=(-w[0],0)
+    w=(0,0)
     first=len(V)
     rod(p,(x,y,z-.052),.008,.006,'703428',w)
     oval((x,y,z-.049),.019,.019,.02,gold,w)
@@ -76,8 +76,7 @@ def bell(p,w,pigment):
         if last: join(last,row)
         last=row
     for i in range(shell,len(V)): weave[i]=(-3,0)
-    tilt=Matrix.Rotation(pi/6,3,'Y')
-    for i in range(first,len(V)): V[i]=tilt@(Vector(V[i])-Vector(p))+Vector(p)
+    for i in range(first,first+8): weave[i]=(-5,0)
 for k in (-1,1):
     foot=(k*.185,k*.065,.058)
     knee=(k*.15,.056,.49)
@@ -147,45 +146,8 @@ for j in range(9):
                     for l in (0,1): F.append((last[l],row[l],row[l+1],last[l+1]))
                 last=row
 
-# Cut straight-grain rectangles, including the hidden side and four hems.
-# Unity gathers one short edge and bends the material in world-length units.
 weave={}
 pieces={'Feet':range(torso_start),'Down':range(torso_start,len(V))}
-
-def streamer(name,length,width,pigment,anchor):
-    start=len(V)
-    n,m=36,4
-    thickness=.004
-    x,y,z=anchor
-    sides=[]
-    for face in (1,-1):
-        rows=[]
-        for j in range(n+1):
-            t=j/n
-            row=[]
-            for i in range(m+1):
-                u=i/m
-                distance=length*t
-                across=width*(u-.5)
-                p=(x-distance,y-face*thickness*.5,z+across)
-                v=point(p,pigment,(distance,across))
-                weave[v]=(-2,t)
-                light=(1 if face>0 else .90)*(.99 if i not in (0,m) else 1.06)
-                C[v]=[min(1,c*light) for c in C[v][:3]]+[1]
-                row.append(v)
-            rows.append(row)
-        for j in range(n):
-            for i in range(m):
-                f=(rows[j][i],rows[j][i+1],rows[j+1][i+1],rows[j+1][i])
-                F.append(f if face>0 else f[::-1])
-        sides.append(rows)
-    front,back=sides
-    rim=[(j,0) for j in range(n)]+[(n,i) for i in range(m)]+[(j,m) for j in range(n,0,-1)]+[(0,i) for i in range(m,0,-1)]
-    for index,(j,i) in enumerate(rim):
-        a,b=rim[index-1]
-        F.append((front[a][b],front[j][i],back[j][i],back[a][b]))
-    bell((x-length,y,z),(length,0),pigment)
-    pieces[name]=range(start,len(V))
 
 # Contour feathers keep a convex vane and a softer, paler leading edge.
 # Only the tips bend freely. Long primary feathers have a second shallow
@@ -252,7 +214,7 @@ for i,(mid,turn,end,w,color) in enumerate([
     ((-.61,-.46,.91),(-1.08,-.51,1.11),(-1.39,-.52,.42),.147,lake),
     ((-.42,-.56,1.14),(-.87,-.54,.98),(-1.07,-.57,.68),.108,ivory)]):
     start=len(V)
-    plume((.14,mid[1]*.65,1.69-i*.077),mid,turn,end,w,(0,0,1),color,i*1.31,1-i*.055,True)
+    plume((.16,mid[1]*.18,1.94-i*.007),mid,turn,end,w,(0,0,1),color,i*1.31,1-i*.055,True)
     pieces[f'Flight_{i+1}']=range(start,len(V))
 
 # Rounded shoulder with several ranks of overlapping coverts.
@@ -266,12 +228,12 @@ for band in range(3):
                  [indigo,violet,indigo,lake,indigo,indigo,lake])[band][(i+3*band)%7]
         radius=.47+.07*band
         z=1.94-.15*band
-        plume(shell(.13+band*.10,z,0),shell(radius*.83,z-.01,.015),shell(radius,z-.16,.06),
+        plume(shell(.105+band*.10,z+.055,0),shell(radius*.83,z-.01,.015),shell(radius,z-.16,.06),
               shell(radius+.06,z-.32-rng.random()*.13,.15+band*.045),.145,
               (cos(a),sin(a),0),palette,a,.10)
 pieces['Coverts']=range(start,len(V))
 
-# Suspended ruff, with a true central opening and uneven banks of curled down.
+# Fitted ruff, with a true central opening and uneven banks of curled down.
 start=len(V)
 def collar(a,r,h):
     return (.19+r*.94*cos(a),r*.88*sin(a),2.419+h+.048*cos(a+.35)+.018*sin(3*a)+.023*sin(a))
@@ -314,6 +276,10 @@ for i in range(620):
                 face=(last[l],row[l],row[l+1],last[l+1])
                 F.append(face if sin(a)>0 else face[::-1])
         last=row
+# Seat the lower edge inside the first row of coverts. Halve volume, not diameter.
+collar_scale=.5**(1/3)
+for i in range(start,len(V)):
+    V[i]=Vector((.16,0,2.026))+(Vector(V[i])-Vector((.19,0,2.419)))*collar_scale
 pieces['Ruff']=range(start,len(V))
 mask_start=len(V)
 lathe((.045,-.485,1.41),[(z,x,y,'ffffff') for z,x,y in [
@@ -326,11 +292,7 @@ for i in range(mask_start,len(V)):
     V[i]=Matrix.Rotation(-.32,3,'X')@((Vector(V[i])-pivot)*.47)+Vector((-.048,-.719,1.474))
     weave[i]=(-1,0)
 pieces["Porcelain"]=range(mask_start,len(V))
-for h,(length,width,color) in enumerate([
-    (2.26,.073,'325194'),(1.51,.068,'f59928'),(2.69,.077,milk),(1.86,.062,sea),(1.08,.058,'d45420')]):
-    streamer(f'Streamer_{h+1}',length,width,color,collar(pi-.70+.35*h,.345,.024))
-# Lean over the planted legs. Blend through the hips, carrying the rigid
-# porcelain and the complete ribbon assemblies with the upper torso.
+# Lean over the planted legs, leaving the mask rigid.
 reach=Vector((.36,-.13,-.062))
 for i in range(torso_start,len(V)):
     p=Vector(V[i])
@@ -341,8 +303,12 @@ for i in range(torso_start,len(V)):
     elif i>=pieces['Down'].stop:
         blend=1
     V[i]=p+reach*blend
-# One FBX hierarchy, independent local meshes. Keep the common coordinate
-# system so a single shoulder motion carries every bound end together.
+# Detached chimes, previewed in orbit. Unity tracks the upper eyelet of each dome.
+for h,color in enumerate(('325194','f59928',milk,sea,'d45420')):
+    start=len(V)
+    a=h*2*pi/5
+    bell((-.68-2.04*cos(a),-.13-1.10*sin(a),1.86+.26*cos(a)),color)
+    pieces[f'Chime_{h+1}']=range(start,len(V))
 faces={key:[] for key in pieces}
 owner={i:key for key,group in pieces.items() for i in group}
 assert len(owner)==len(V)
