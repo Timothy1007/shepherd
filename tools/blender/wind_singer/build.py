@@ -33,21 +33,51 @@ def rod(a,b,r,s,c,w=(0,0)):
     def ring(p,t):
         return [point(Vector(p)+t*(u*cos(i*pi/4)+v*sin(i*pi/4)),c,w) for i in range(8)]
     join(ring(a,r),ring(b,s))
-def bell(p,w):
+def bell(p,w,pigment):
     x,y,z=p
-    # Negative weight marks a rigid pendant sharing the tip's travel phase.
-    w=(-w[0],w[1])
+    w=(-w[0],0)
     first=len(V)
-    rod(p,(x,y,z-.084),.012,.009,'7c3929',w)
-    oval((x,y,z-.068),.021,.021,.026,gold,w)
-    lathe((x,y,z-.083),[(-.066,.034,.034,ink),(-.125,.063,.063,'54233a'),
-        (-.126,.078,.078,gold),(-.107,.078,.078,'e68a32'),(-.101,.065,.065,'8f3726'),
-        (-.078,.057,.057,'c85921'),(-.034,.05,.05,'ef8c34'),
-        (-.013,.039,.039,gold),(0,.016,.016,rust)],12,w)
-    rod((x,y,z-.15),(x,y,z-.224),.009,.009,ink,w)
-    oval((x,y,z-.222),.022,.022,.026,gold,w)
+    rod(p,(x,y,z-.052),.008,.006,'703428',w)
+    oval((x,y,z-.049),.019,.019,.02,gold,w)
+    # A single twisted glass ribbon inside the clear, open dome.
+    last=None
+    for i in range(21):
+        t=i/20
+        a=t*3*pi
+        r=.047*sin(pi*t)
+        row=[]
+        for j in range(6):
+            b=j*pi/3
+            row.append(point((x+(r+.019*cos(b))*cos(a),y+(r+.019*cos(b))*sin(a),
+                              z-.068-.117*t+.021*sin(b)),('ffb025' if j<3 else 'e03318'),w))
+        if last: join(last,row)
+        last=row
+    rod((x,y,z-.14),(x,y,z-.246),.005,.004,'733e31',w)
+    oval((x,y,z-.213),.012,.012,.014,gold,w)
+    last=None
+    for i in range(9):
+        t=i/8
+        row=[]
+        for side in (-1,1):
+            v=point((x+.034*side-.043*t*t,y+side*.013*cos(3*t),z-.24-.146*t),
+                    'f5d18b' if i==1 else pigment,w)
+            weave[v]=(-4,t)
+            row.append(v)
+        if last:
+            f=(last[0],last[1],row[1],row[0])
+            F.extend([f,f[::-1]])
+        last=row
+    shell=len(V)
+    last=None
+    for i in range(13):
+        a=-.96+2.51*i/12
+        r=.088*cos(a)
+        row=[point((x+r*cos(j*pi/10),y+r*sin(j*pi/10),z-.133+.084*sin(a)),milk,w) for j in range(20)]
+        if last: join(last,row)
+        last=row
+    for i in range(shell,len(V)): weave[i]=(-3,0)
     tilt=Matrix.Rotation(pi/6,3,'Y')
-    for i in range(first,len(V)): V[i]=tilt@((Vector(V[i])-Vector(p))*.75)+Vector(p)
+    for i in range(first,len(V)): V[i]=tilt@(Vector(V[i])-Vector(p))+Vector(p)
 for k in (-1,1):
     foot=(k*.185,k*.065,.058)
     knee=(k*.15,.056,.49)
@@ -79,8 +109,8 @@ oval((-.045,.015,.953),.404,.318,.266,'2e3759')
 from random import Random
 rng=Random(52)
 def coat(a,t):
-    r=.025+.59*sin(t*1.87)**.94
-    return Vector((.24-.39*t*t+.84*r*sin(a),-.85*r*cos(a),2.43-1.56*t+.058*sin(6*a+2*t)*t))
+    r=.04+.65*sin(t*1.91)**.58
+    return Vector((.24-.33*t*t+.87*r*sin(a),-.85*r*cos(a),1.91-1.10*t+.058*sin(6*a+2*t)*t))
 blues=['25275a','292e66','343d77','374e7d','40658a','567e92']
 last=None
 for j in range(13):
@@ -95,7 +125,7 @@ for j in range(9):
     for i in range(30):
         a=(i-15+rng.random())*.106
         t=.31+j*.076+rng.uniform(-.034,.034)
-        size=rng.uniform(.12,.195)
+        size=rng.uniform(.12,.204)
         spread=rng.uniform(.085,.152)
         sweep=rng.uniform(-.18,.01)
         shade=rng.randrange(3)*.035+.91
@@ -122,10 +152,11 @@ for j in range(9):
 weave={}
 pieces={'Feet':range(torso_start),'Down':range(torso_start,len(V))}
 
-def scarf(name,length,width,thickness,pigment,panel):
+def streamer(name,length,width,pigment,anchor):
     start=len(V)
-    ribbon=panel==0
-    n,m=36,4 if ribbon else 16
+    n,m=36,4
+    thickness=.004
+    x,y,z=anchor
     sides=[]
     for face in (1,-1):
         rows=[]
@@ -136,10 +167,9 @@ def scarf(name,length,width,thickness,pigment,panel):
                 u=i/m
                 distance=length*t
                 across=width*(u-.5)
-                p=(.24-distance,-face*thickness*.5,2.43+across)
+                p=(x-distance,y-face*thickness*.5,z+across)
                 v=point(p,pigment,(distance,across))
-                # Keep the two sheer cloth IDs used by SingerLinen.
-                weave[v]=(-2,t) if ribbon else (t,10*panel+2+u)
+                weave[v]=(-2,t)
                 light=(1 if face>0 else .90)*(.99 if i not in (0,m) else 1.06)
                 C[v]=[min(1,c*light) for c in C[v][:3]]+[1]
                 row.append(v)
@@ -154,47 +184,119 @@ def scarf(name,length,width,thickness,pigment,panel):
     for index,(j,i) in enumerate(rim):
         a,b=rim[index-1]
         F.append((front[a][b],front[j][i],back[j][i],back[a][b]))
-    if ribbon:
-        bell((.24-length,0,2.43),(length,0))
+    bell((x-length,y,z),(length,0),pigment)
     pieces[name]=range(start,len(V))
 
-# Length, width and gauge are independent of the wind and camera.
-for name,length,width,gauge,color,panel in [
-    ('Twilight_lining',2.58,.85,.012,'48466f',5),
-    ('Midnight_crest',3.32,.41,.011,'35438b',7),
-    ('Jade_crest',3.16,.42,.004,'57bda6',26),
-    ('Indigo_flight',3.01,.48,.011,'3a4896',12),
-    ('Far_shoulder',1.84,.39,.010,'317f81',14),
-    ('Short_inner_lip',1.89,.26,.011,'ffdfad',9),
-    ('Kingfisher_mantle',2.71,.52,.011,'489987',17),
-    ('Moonlit_silk',2.89,.33,.004,'ffebc6',23),
-    ('Sun_pinion',1.58,.36,.019,'ffb940',19),
-    ('Sun_counterfold',1.28,.28,.018,'ffae37',20)]:
-    scarf('Mantle_'+name,length,width,gauge,color,panel)
+# Contour feathers keep a convex vane and a softer, paler leading edge.
+# Only the tips bend freely. Long primary feathers have a second shallow
+# split just inside the edge so the silhouette reads against sandstone.
+def plume(a,b,c,d,width,axis,palette,phase,weight,primary=False):
+    a,b,c,d=map(Vector,(a,b,c,d))
+    axis=Vector(axis).normalized()
+    last=None
+    steps=28 if primary else 9
+    for j in range(steps+1):
+        t=j/steps
+        s=1-t
+        center=a*s**3+3*b*t*s*s+3*c*t*t*s+d*t**3
+        tangent=((b-a)*s*s+2*(c-b)*s*t+(d-c)*t*t).normalized()
+        n=tangent.cross(axis).normalized()
+        side=n.cross(tangent)
+        roll=(.5 if primary else .22)*sin(4.6*t+phase)
+        side=side*cos(roll)+n*sin(roll)
+        n=tangent.cross(side)
+        r=width*(.035+sin(pi*t)**(.72 if primary else .52)*(1.24-.55*t))
+        row=[]
+        for l in range(12):
+            angle=l*pi/6
+            across=cos(angle)
+            notch=1
+            if primary:
+                for cut in (.57,.82):
+                    gap=max(0,1-abs(t-cut-.085*(1-abs(across)))*27)
+                    notch-=.28*gap*abs(across)**3
+            p=center+side*(r*across*notch)+n*(r*(.23*sin(angle)+.11*across*across))
+            k=point(p,palette[0],(weight*t*t,phase+2.5*t))
+            blend=min(1,t*1.36)
+            light=.86+.13*across+.13*abs(sin(angle))+.14*(l in (3,9))
+            for channel in range(3):
+                u=2*channel
+                low,high=[int(tone[u:u+2],16) for tone in palette]
+                C[k][channel]=min(1,light*(low+(high-low)*blend)/255)
+            row.append(k)
+        if last: join(last,row)
+        else: F.append(row[::-1])
+        last=row
+    F.append(last)
 
-# A short braided join gathers the roots under a swept, tapered horn.
-binding_start=len(V)
+# Windward edges and the trailing tips are intentionally staggered.
+indigo=('272755','414f99')
+jade=('245775','4bb4a0')
+honey=('bc5721','ffc559')
+ivory=('ba804a','fff1bf')
+lake=('253a66','388690')
+violet=('302957','65619c')
+for i,(mid,turn,end,w,color) in enumerate([
+    ((-.67,.18,1.60),(-1.66,.18,2.10),(-2.46,.12,1.04),.276,indigo),
+    ((-.86,.22,1.39),(-1.80,.22,1.96),(-2.19,.18,1.11),.208,lake),
+    ((-.79,-.14,1.37),(-1.67,-.18,2.06),(-2.28,-.21,.76),.235,jade),
+    ((-.59,-.27,1.03),(-1.67,-.28,1.41),(-1.99,-.26,.48),.255,indigo),
+    ((-.52,.16,.61),(-1.33,.17,1.03),(-1.69,.08,.31),.255,violet),
+    ((-.56,-.38,1.19),(-1.33,-.48,1.59),(-1.77,-.50,.88),.143,ivory),
+    ((-.61,-.46,.91),(-1.08,-.51,1.11),(-1.39,-.52,.42),.147,lake),
+    ((-.42,-.56,1.14),(-.87,-.54,.98),(-1.07,-.57,.68),.108,ivory)]):
+    start=len(V)
+    plume((.14,mid[1]*.65,1.69-i*.077),mid,turn,end,w,(0,0,1),color,i*1.31,1-i*.055,True)
+    pieces[f'Flight_{i+1}']=range(start,len(V))
+
+# Rounded shoulder with several ranks of overlapping coverts.
+start=len(V)
+for band in range(3):
+    for i in range(14):
+        a=(i+.45*(band%2))*pi/7
+        def shell(radius,z,trail):
+            return (.16+radius*sin(a)-trail,-radius*.92*cos(a),z)
+        palette=([jade,lake,jade,honey,indigo,ivory,lake],[lake,indigo,jade,indigo,lake,indigo,ivory],
+                 [indigo,violet,indigo,lake,indigo,indigo,lake])[band][(i+3*band)%7]
+        radius=.47+.07*band
+        z=1.94-.15*band
+        plume(shell(.13+band*.10,z,0),shell(radius*.83,z-.01,.015),shell(radius,z-.16,.06),
+              shell(radius+.06,z-.32-rng.random()*.13,.15+band*.045),.145,
+              (cos(a),sin(a),0),palette,a,.10)
+pieces['Coverts']=range(start,len(V))
+
+# Suspended ruff, with a true central opening and uneven banks of curled down.
+start=len(V)
+def collar(a,r,h):
+    return (.19+r*.94*cos(a),r*.88*sin(a),2.419+h+.048*cos(a+.35)+.018*sin(3*a)+.023*sin(a))
 last=None
-for z,r,c in [(-.134,.188,'9d4624'),(-.098,.156,'da6a20'),(-.055,.105,'cb5720'),
-              (-.007,.075,'923621'),(.048,.051,'e38128'),(.108,.028,'ffc456'),(.157,.003,'ffe894')]:
-    row=[point((.24+.041*(z/.15)**3+r*cos(i*pi/12),.86*r*sin(i*pi/12),2.43+z),c) for i in range(24)]
+for i in range(49):
+    a=i*pi/24
+    row=[]
+    for j in range(16):
+        b=j*pi/8
+        row.append(point(collar(a,.309+.114*cos(b),.186*sin(b)),('eba33d' if j<8 else 'b45b21')))
     if last: join(last,row)
     last=row
-F.append(last)
-for slope,z,r in [(1,-.078,.136),(-1,-.036,.099)]:
-    last=None
-    for i in range(33):
-        a=2*pi*i/32
-        rise=.021*slope*cos(a)
-        row=[]
-        for j in range(8):
-            b=j*pi/4
-            radius=r-.8*rise+.013*cos(b)
-            row.append(point((.24+radius*cos(a),.88*radius*sin(a),2.43+z+rise+.017*sin(b)),
-                             'ffca62' if j<4 else 'df8526'))
-        if last: join(row,last)
-        last=row
-pieces['Binding']=range(binding_start,len(V))
+# Overlap uneven soft curls around the rim, with the long fibres swept
+# rearward. Keep the throat open and use a warmer shadow underneath.
+for band,count in enumerate((15,18,14)):
+    for i in range(count):
+        a=(i+rng.uniform(-.27,.27))*2*pi/count
+        z=[.117,.009,-.105][band]+rng.uniform(-.03,.03)
+        r=[.323,.377,.334][band]+rng.uniform(-.016,.018)
+        tint=rng.choice([('ed9b3b','ffeda4'),('ec9735','fff3c2'),('d97528','ffd772')]) if band==0 else (
+            ('de8322','ffca53') if band==1 else ('ae4d25','f9a738'))
+        center=Vector(collar(a,r,z))
+        rad=rng.uniform(.080,.119)
+        oval(center,rad*1.15,rad*.96,rad*.92,tint[1])
+        tip=center+Vector((-rad*1.94,rad*sin(a)*.84,rad*rng.uniform(-.85,.52)))
+        plume(center+Vector((.04,0,-.026)),center+Vector((0,0,.074)),
+              tip+Vector((.06,.01,.055)),tip,rad*.77,(0,.9,.4),tint,a,0)
+        tuft=center+Vector((0,-rad*.57,rad*.54))
+        plume(tuft+Vector((.07,.018,0)),tuft+Vector((0,-.025,.09)),
+              tuft+Vector((-.096,-.04,.055)),tuft+Vector((-.158,-.04,.002)),rad*.61,(0,.66,.76),tint,a,0)
+pieces['Ruff']=range(start,len(V))
 mask_start=len(V)
 lathe((.045,-.485,1.41),[(z,x,y,'ffffff') for z,x,y in [
     (-.167,.014,.012),(-.14,.067,.025),(-.069,.109,.047),(.036,.128,.053),
@@ -203,13 +305,12 @@ for k in (-1,1):
     oval((.045+k*.053,-.534,1.419),.015,.010,.019,'141628')
 pivot=Vector((.045,-.485,1.41))
 for i in range(mask_start,len(V)):
-    V[i]=Matrix.Rotation(-.32,3,'X')@((Vector(V[i])-pivot)*.42)+Vector((.089,-.67,1.45))
+    V[i]=Matrix.Rotation(-.32,3,'X')@((Vector(V[i])-pivot)*.47)+Vector((-.048,-.719,1.474))
     weave[i]=(-1,0)
 pieces["Porcelain"]=range(mask_start,len(V))
 for h,(length,width,color) in enumerate([
-    (2.36,.066,navy),(1.34,.052,gold),(2.79,.094,milk),(1.77,.05,sea),
-    (3.19,.057,milk),(2.08,.067,'ffa638'),(.91,.041,'cd5223')]):
-    scarf(f'Streamer_{h+1}',length,width,.003,color,0)
+    (2.26,.073,'325194'),(1.51,.068,'f59928'),(2.69,.077,milk),(1.86,.062,sea),(1.08,.058,'d45420')]):
+    streamer(f'Streamer_{h+1}',length,width,color,collar(pi-.70+.35*h,.345,.024))
 # Lean over the planted legs. Blend through the hips, carrying the rigid
 # porcelain and the complete ribbon assemblies with the upper torso.
 reach=Vector((.36,-.13,-.062))
@@ -235,8 +336,7 @@ for name,indices in pieces.items():
     mesh=bpy.data.meshes.new(name)
     mesh.from_pydata([V[i] for i in indices],[],faces[name])
     mesh.update()
-    if not name.startswith(("Streamer","Mantle")):
-        for face in mesh.polygons: face.use_smooth=True
+    for face in mesh.polygons: face.use_smooth=True
     attr=mesh.color_attributes.new(name='Col',type='BYTE_COLOR',domain='POINT')
     for el,i in zip(attr.data,indices): el.color_srgb=C[i]
     uv=mesh.uv_layers.new(name='Wind')
