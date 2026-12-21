@@ -14,9 +14,8 @@ namespace PetProto
             public Vector3[] rest, pose, normals, rotated;
             public Vector2[] wind, loom;
             public float[] swayWeight;
-            public bool mask, ribbon, mantle;
-            public float speed, phase;
-            public Vector2 pendant;
+            public bool mask;
+            public Scarf scarf;
             public Vector3 pivot;
         }
 
@@ -50,47 +49,27 @@ namespace PetProto
                 {
                     mesh = mesh, rest = mesh.vertices, pose = mesh.vertices,
                     normals = mesh.normals, rotated = mesh.normals, wind = mesh.uv, loom = mesh.uv2,
-                    mask = piece == "Porcelain", ribbon = piece.StartsWith("Streamer_"),
-                    mantle = piece.StartsWith("Mantle_"), pivot = mesh.bounds.center
+                    mask = piece == "Porcelain", pivot = mesh.bounds.center
                 };
                 parts.Add(part);
                 var bounds = mesh.bounds;
                 bounds.Expand(.94f);
                 mesh.bounds = bounds;
                 if (part.mask) continue;
-                if (part.ribbon)
+                if (piece.StartsWith("Streamer_") || piece.StartsWith("Mantle_"))
                 {
-                    // Rigid bell vertices carry the negated amplitude of the last ribbon row.
-                    var tip = new Bounds();
-                    bool found = false;
-                    for (int i = 0; i < part.wind.Length; i++)
-                    {
-                        if (part.loom[i].x != -2 || part.loom[i].y < .999f) continue;
-                        if (!found) tip = new Bounds(part.rest[i], Vector3.zero);
-                        else tip.Encapsulate(part.rest[i]);
-                        part.pendant = part.wind[i];
-                        found = true;
-                    }
-                    part.pivot = tip.center;
-                }
-                if (part.mantle)
-                {
-                    // IDs match the phase in build.py. Amber is slower than the two gauzes.
-                    int panel = Mathf.FloorToInt(part.loom[0].y / 10);
-                    part.phase = panel * .1f;
-                    part.speed = panel switch
-                    {
-                        5 => .58f, 7 => .76f, 9 => .83f, 12 => .79f, 14 => .86f,
-                        17 => .74f, 19 => .65f, 20 => .69f, 23 => 1.03f, 26 => .96f, _ => .8f
-                    };
+                    part.scarf = new Scarf(part,piece);
+                    mesh.bounds = new Bounds(Vector3.up*1.8f,Vector3.one*9);
+                    continue;
                 }
                 part.swayWeight = new float[mesh.vertexCount];
                 for (int i = 0; i < part.rest.Length; i++)
                 {
                     float height = Mathf.InverseLerp(AnkleLock, ShoulderHeight, part.rest[i].y);
-                    part.swayWeight[i] = part.ribbon ? 1 : Mathf.SmoothStep(0, 1, height);
+                    part.swayWeight[i] = Mathf.SmoothStep(0, 1, height);
                 }
             }
+            PoseAt(Time.time);
         }
 
         void Update()
@@ -109,14 +88,185 @@ namespace PetProto
                 .11f * Mathf.Cos(phase * .72f));
         }
 
-        static Quaternion BellRotation(Vector2 uv, float t)
+        // A strip of hinged, inextensible links. Wind pressure and gravity turn
+        // each link with damped inertia. Width and thickness come from the flat cut.
+        sealed class Scarf
         {
-            float lag = t - .14f - .045f * Mathf.Sin(uv.y);
-            const float dt = .06f;
-            var acceleration = (Drift(uv, lag + dt) - 2 * Drift(uv, lag) + Drift(uv, lag - dt)) / (dt * dt);
-            float drag = uv.x * (6f + 3.6f * Mathf.Sin(.84f * lag) + 1.6f * Mathf.Sin(2.65f * lag - uv.y));
-            var pull = Vector3.down * 9.81f + Vector3.right * drag - acceleration;
-            return Quaternion.FromToRotation(new Vector3(.5f, -.8660254f, 0), pull);
+            const int Links = 36;
+            const float Gravity = 9.81f;
+            const float WaveSpeed = 1.22f;
+            readonly Vector3[] path = new Vector3[Links+1];
+            readonly Vector3[] direction = new Vector3[Links];
+            readonly Vector3[] velocity = new Vector3[Links];
+            readonly Vector3[] width = new Vector3[Links+1];
+            readonly Vector3[] lightingNormal = new Vector3[Links+1];
+            readonly Vector3[] normal = new Vector3[Links+1];
+            readonly int[] row;
+            readonly float[] depth, pleat, slopeAcross;
+            readonly Vector3 origin, tip;
+            readonly float layer, length, step, drag, bearing, stiffness, phase;
+            readonly bool ribbon;
+            float previous = -1;
+            Vector3 previousTip, bellAxis = new Vector3(.5f,-.8660254f,0);
+
+            public Scarf(Part p, string name)
+            {
+                ribbon = name.StartsWith("Streamer_");
+                // Direction around the tied neck, exposure to the prevailing wind,
+                // and response rate. No control points or pre-bent hems.
+                (float angle,float exposure,float response) = name switch
+                {
+                    "Mantle_Midnight_crest" => (-24f, 2.22f, 7f),
+                    "Mantle_Jade_crest" => (-6f, 1.81f, 9f),
+                    "Mantle_Indigo_flight" => (23f, 1.18f, 7f),
+                    "Mantle_Kingfisher_mantle" => (50f, .73f, 6f),
+                    "Mantle_Moonlit_silk" => (64f, 1.34f, 10f),
+                    "Mantle_Sun_pinion" => (72f, 1.52f, 4.9f),
+                    "Mantle_Sun_counterfold" => (123f, .19f, 4.7f),
+                    "Mantle_Far_shoulder" => (159f, .35f, 6f),
+                    "Mantle_Short_inner_lip" => (147f, .31f, 7f),
+                    "Mantle_Twilight_lining" => (-41f, .66f, 5f),
+                    "Streamer_1" => (-26f, 4.4f, 9f),
+                    "Streamer_2" => (-17f, 8.5f, 9f),
+                    "Streamer_3" => (-9f, 4.1f, 9f),
+                    "Streamer_4" => (1f, 5.5f, 9f),
+                    "Streamer_5" => (9f, 9f, 9f),
+                    "Streamer_6" => (17f, 7f, 9f),
+                    _ => (26f, 7.4f, 9f)
+                };
+                // Keep overlapping scarves in separate depth bands. Gather these
+                // bands at the knot and leave the final few centimetres free to twist.
+                layer = name switch
+                {
+                    "Mantle_Twilight_lining" => -.38f,
+                    "Mantle_Midnight_crest" => -.19f,
+                    "Mantle_Jade_crest" => .04f,
+                    "Mantle_Indigo_flight" => .30f,
+                    "Mantle_Kingfisher_mantle" => .59f,
+                    "Mantle_Moonlit_silk" => .84f,
+                    "Mantle_Sun_pinion" => 1.03f,
+                    "Mantle_Sun_counterfold" => .92f,
+                    "Mantle_Short_inner_lip" => .69f,
+                    "Mantle_Far_shoulder" => .38f,
+                    _ => angle*.014f
+                };
+                bearing = angle * Mathf.Deg2Rad;
+                drag = exposure;
+                stiffness = response;
+                phase = bearing * (ribbon ? 8f : 3f);
+                var root = new Bounds();
+                bool found = false;
+                for (int i=0;i<p.wind.Length;i++)
+                {
+                    length = Mathf.Max(length,p.wind[i].x);
+                    if (p.wind[i].x != 0) continue;
+                    if (!found) root = new Bounds(p.rest[i],Vector3.zero);
+                    else root.Encapsulate(p.rest[i]);
+                    found = true;
+                }
+                origin = root.center;
+                step = length/Links;
+                tip = origin + Vector3.right * length;
+                row = new int[p.rest.Length];
+                depth = new float[row.Length];
+                pleat = new float[row.Length];
+                slopeAcross = new float[row.Length];
+                for (int i=0;i<row.Length;i++)
+                {
+                    var uv = p.wind[i];
+                    row[i] = Mathf.Clamp(Mathf.RoundToInt(uv.x/step),0,Links);
+                    depth[i] = p.rest[i].z-origin.z;
+                    if (!ribbon)
+                    {
+                        float u = p.loom[i].y % 10 - 2;
+                        pleat[i] = Mathf.Sin(8.5f*u+phase)*.014f;
+                        slopeAcross[i] = .47f*Mathf.Cos(8.5f*u+phase);
+                    }
+                }
+            }
+
+            public void Solve(Part p, float t, Vector3 sway)
+            {
+                float dt = Mathf.Clamp(t-previous,0,.05f);
+                bool settle = previous < 0 || t < previous || t-previous > .25f;
+                previous = t;
+                path[0] = origin+sway;
+                float breeze = 1+.11f*Mathf.Sin(t*.76f);
+                for (int j=0;j<Links;j++)
+                {
+                    float s = (j+.5f)*step;
+                    float gust = (t-s/WaveSpeed)*3.05f + phase;
+                    float pulse = Mathf.Sin(gust)+.24f*Mathf.Sin(gust*.57f+phase);
+                    // A short outward pull at the binding clears the shoulders.
+                    // The wind takes over progressively as the cloth leaves the body.
+                    float spread = Mathf.Exp(-s*(ribbon ? 2.3f : 1.32f));
+                    float outward = spread*(ribbon ? drag : 1.65f);
+                    float wind = drag*breeze*(1-spread*.8f);
+                    float lift = (ribbon ? (length < 1 ? .15f : .34f)*drag : .46f)*pulse;
+                    if (!ribbon) lift -= .42f*Mathf.Pow(s/length,5);
+                    if (ribbon) lift += (length < 1 ? 2.66f : 1.63f) - 1.55f*Mathf.Pow(s/length,5);
+                    var force = Gravity*new Vector3(wind+outward*Mathf.Cos(bearing),lift-1,
+                        outward*Mathf.Sin(bearing)+.043f*Mathf.Cos(gust*.75f));
+                    var target = force.normalized;
+                    if (settle)
+                    {
+                        direction[j] = target;
+                        velocity[j] = Vector3.zero;
+                    }
+                    else
+                    {
+                        velocity[j] += (target-direction[j])*(stiffness*stiffness*dt);
+                        velocity[j] *= Mathf.Exp(-1.35f*stiffness*dt);
+                        direction[j] = (direction[j]+velocity[j]*dt).normalized;
+                    }
+                    // Project the link into its layer without changing its length.
+                    float spreadRate = ribbon ? 2.15f : 1.16f;
+                    float targetDepth = layer*(1-Mathf.Exp(-spreadRate*(s+step*.5f)));
+                    float freeDepth = path[j].z-path[0].z+direction[j].z*step;
+                    float gap = ribbon ? .009f : .012f;
+                    float z = Mathf.Clamp(freeDepth,targetDepth-gap,targetDepth+gap);
+                    float slope = Mathf.Clamp((z-(path[j].z-path[0].z))/step,-.87f,.87f);
+                    var planar = new Vector3(direction[j].x,direction[j].y,0).normalized;
+                    path[j+1] = path[j]+step*(planar*Mathf.Sqrt(1-slope*slope)+Vector3.forward*slope);
+                }
+                for (int j=0;j<=Links;j++)
+                {
+                    var tangent = (path[Mathf.Min(Links,j+1)]-path[Mathf.Max(0,j-1)]).normalized;
+                    float distance = j*step;
+                    float flutter = Mathf.Sin(2.2f*t-3*distance+phase);
+                    float roll = ribbon ? .72f*flutter : (.22f+.51f*Mathf.Pow(distance/length,3))*flutter;
+                    // A free corner can turn edge-on; avoid rolling the entire seam at the knot.
+                    var side = Vector3.Cross(Vector3.forward,tangent).normalized;
+                    var up = Vector3.forward;
+                    width[j] = (side*Mathf.Cos(roll)+up*Mathf.Sin(roll))*
+                        Mathf.Lerp(.12f,1,Mathf.SmoothStep(0,1,distance/(ribbon ? .14f : .64f)));
+                    normal[j] = up*Mathf.Cos(roll)-side*Mathf.Sin(roll);
+                    lightingNormal[j] = normal[j]-tangent*Vector3.Dot(tangent,normal[j]);
+                }
+                var rotation = Quaternion.identity;
+                if (ribbon)
+                {
+                    var speed = settle || dt <= 0 ? Vector3.zero : (path[Links]-previousTip)/dt;
+                    previousTip = path[Links];
+                    var pull = (new Vector3(5.8f*breeze,-Gravity,0)-speed*3).normalized;
+                    bellAxis = settle ? pull : Vector3.Slerp(bellAxis,pull,1-Mathf.Exp(-7*dt));
+                    rotation = Quaternion.FromToRotation(new Vector3(.5f,-.8660254f,0),bellAxis);
+                }
+                for (int i=0;i<p.pose.Length;i++)
+                {
+                    var uv = p.wind[i];
+                    int j = row[i];
+                    if (uv.x < 0)
+                    {
+                        p.pose[i] = path[Links]+rotation*(p.rest[i]-tip);
+                        p.rotated[i] = rotation*p.normals[i];
+                        continue;
+                    }
+                    p.pose[i] = path[j]+width[j]*uv.y+normal[j]*(depth[i]+pleat[i]);
+                    float tilt = slopeAcross[i];
+                    p.rotated[i] = (lightingNormal[j]-tilt*width[j]).normalized*Mathf.Sign(depth[i]);
+                }
+            }
         }
 
         void PoseAt(float t)
@@ -128,40 +278,20 @@ namespace PetProto
             var face = sway + new Vector3(.016f * Mathf.Cos(t), .025f * Mathf.Sin(1.63f * t - 1), .018f * bow);
             foreach (var part in parts)
             {
-                var rotation = part.ribbon ? BellRotation(part.pendant, t) : turn;
-                var offset = part.pivot - rotation * part.pivot + (part.ribbon ? sway + Drift(part.pendant, t) : face);
-                float time = t * part.speed;
-                for (int i = 0; i < part.rest.Length; i++)
+                if (part.scarf != null) part.scarf.Solve(part,t,sway);
+                else if (part.mask)
                 {
-                    var uv = part.wind[i];
-                    if (part.mask || uv.x < 0)
+                    var offset = part.pivot - turn*part.pivot+face;
+                    for (int i=0;i<part.rest.Length;i++)
                     {
-                        part.pose[i] = rotation * part.rest[i] + offset;
-                        part.rotated[i] = rotation * part.normals[i];
-                        continue;
+                        part.pose[i] = turn*part.rest[i]+offset;
+                        part.rotated[i] = turn*part.normals[i];
                     }
-                    var position = part.rest[i] + part.swayWeight[i] * sway;
-                    if (part.mantle)
-                    {
-                        float along = part.loom[i].x;
-                        float across = part.loom[i].y - Mathf.Floor(part.loom[i].y / 10) * 10 - 2.5f;
-                        float curl = uv.x * along * Mathf.Sin(time * 3.45f - uv.y * 1.38f + across);
-                        float lift = uv.x * Mathf.Sin(time * 2.14f - along * 5.3f - part.phase);
-                        // Keep depth travel small where the shoulders overlap. The free edges
-                        // roll across the wind instead of moving like rigid pendulums.
-                        var drift = Drift(uv, time);
-                        position += new Vector3(drift.x + .06f * curl, .68f * drift.y + .14f * lift + .12f * across * curl,
-                            .26f * drift.z - .026f * curl);
-                        var n = part.normals[i];
-                        part.rotated[i] = new Vector3(n.x - .32f * curl * n.y, n.y + .32f * curl * n.x, n.z).normalized;
-                    }
-                    else if (part.ribbon)
-                    {
-                        position += Drift(uv, t);
-                        position.y += .095f * uv.x * (1 - part.loom[i].y) * Mathf.Sin(t * 4.2f - uv.y * 1.6f);
-                    }
-                    else if (uv.x > 0) position += Drift(uv, t);
-                    part.pose[i] = position;
+                }
+                else
+                {
+                    for (int i=0;i<part.rest.Length;i++)
+                        part.pose[i] = part.rest[i]+part.swayWeight[i]*sway+Drift(part.wind[i],t);
                 }
                 part.mesh.SetVertices(part.pose, 0, part.pose.Length, MeshUpdateFlags.DontRecalculateBounds);
                 part.mesh.SetNormals(part.rotated);
