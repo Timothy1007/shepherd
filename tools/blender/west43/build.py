@@ -25,6 +25,40 @@ def face(points, color, light=1):
     colors.append(tint(color, light))
 
 
+def fuse_bark(obj):
+    from mathutils.noise import noise
+    bpy.context.view_layer.objects.active = obj
+    obj.select_set(True)
+    # Fuse buttresses to trunk before carving grain so seams do not restart at each root.
+    obj.data.remesh_voxel_size = .066
+    bpy.ops.object.voxel_remesh()
+    smooth = obj.modifiers.new("Branch junctions", "SMOOTH")
+    smooth.factor = .83
+    smooth.iterations = 12
+    bpy.ops.object.modifier_apply(modifier=smooth.name)
+    mesh = obj.data
+    mesh.update()
+    grain = []
+    for v in mesh.vertices:
+        x,y,z = v.co
+        p = V((x+.17*sin(z*1.1+y), y+.22*sin(z*.86+x), z*.22))
+        fold = noise(p*1.7)
+        ridge = abs(noise(p*3.6))
+        grain.append((v.normal.copy()*(.105*fold + .058*ridge), fold, ridge, noise(p*9)))
+    col = mesh.color_attributes.get('Color') or mesh.color_attributes.new(name='Color', type='FLOAT_COLOR', domain='POINT')
+    for v,(offset,fold,ridge,detail) in zip(mesh.vertices,grain):
+        v.co += offset
+        z = v.co.z
+        f = .87 + .3*fold + .44*ridge + .17*detail - .24*max(0,1-z*.55)
+        col.data[v.index].color = tint(0xab6546 if z<7 else 0x965640, f)
+    for poly in mesh.polygons:
+        poly.use_smooth = True
+    mod = obj.modifiers.new("Preserve silhouette", "DECIMATE")
+    mod.ratio = .15
+    bpy.ops.object.modifier_apply(modifier=mod.name)
+    obj.select_set(False)
+
+
 def batch(name):
     mesh = bpy.data.meshes.new(name)
     mesh.from_pydata(verts, [], faces)
@@ -43,9 +77,16 @@ def batch(name):
     bm.free()
     obj = bpy.data.objects.new(name, mesh)
     bpy.context.collection.objects.link(obj)
+    if name == 'SunlitCrown':
+        # Share skylight across nearby leaflets while retaining true twig normals.
+        normals = [v.normal.copy() for v in mesh.vertices]
+        for poly in mesh.polygons:
+            if poly.area > .025 and poly.normal.z > .3:
+                for idx in poly.vertices:
+                    normals[idx] = (normals[idx]*.23 + V((0,0,.77))).normalized()
+        mesh.normals_split_custom_set_from_vertices(normals)
     if name == 'Heartwood':
-        mod = obj.modifiers.new("Soft elbows", "SUBSURF")
-        mod.levels = mod.render_levels = 1
+        fuse_bark(obj)
     mat = bpy.data.materials.new(name)
     mat.use_nodes = True
     graph = mat.node_tree
@@ -55,7 +96,10 @@ def batch(name):
     graph.links.new(vc.outputs[0], shader.inputs['Base Color'])
     shader.inputs['Roughness'].default_value = .94
     shader.inputs['Specular IOR Level'].default_value = .1
-    mesh.materials.append(mat)
+    if name == 'SunlitCrown':
+        graph.links.new(vc.outputs[0],shader.inputs['Emission Color'])
+        shader.inputs['Emission Strength'].default_value = .27
+    obj.data.materials.append(mat)
     verts.clear()
     faces.clear()
     colors.clear()
@@ -87,20 +131,20 @@ def limb(points, n=11, color=0xa86140):
 
 
 # Front view from west. Screen right = south. Tunnel centred 2 m south of pivot.
-limb([(-1,0,-.28,1.88),(-1,0,.6,1.65),(-1.28,0,2,1.73),(-1.21,0,3.4,1.72),
+limb([(-1,0,-.28,1.88),(-1,0,.6,1.65),(-1.28,0,2,1.73),(-1.18,0,3.4,1.73),
       (-.4,0,4.7,1.96),(-.05,0,5.95,2.06),(.48,0,7.35,1.63),(.38,0,8.85,1.07),
       (-.4,.1,10.2,.58),(-.8,0,11,.25)],32)
 limb([(4.42,.4,-.26,1.02),(4.38,.3,.85,.87),(4.46,.24,2.27,.76),(4.15,.21,3.25,.72),
       (2.97,.26,4.19,1.03),(1.62,.19,5.04,1.3),(.22,.15,5.9,1.19)],20)
-for ox, radius, count in [(-1,1.57,13),(4.2,.74,7)]:
+for ox, radius, count in [(-1,1.57,10),(4.2,.74,7)]:
     for i in range(count):
         a = i*tau/count
         if (ox < 0 and cos(a) > .17) or (ox > 0 and cos(a) < -.12):
             continue
-        length = r(1.5,3.4) if ox < 0 else r(1,2)
-        limb([(ox+cos(a)*d, sin(a)*d, h, w*radius)
-              for d,h,w in [(radius+length,-.09,.05),(radius+length*.6,.19,.21),(radius+.12,.47,.39),
-                            (radius*.84,1.5,.29),(radius*.75,r(2.5,4.3),.11)]],10,0xa76240)
+        length = r(1.6,3.5) if ox < 0 else r(1,2)
+        limb([(ox+cos(a+.11*d)*d, sin(a+.11*d)*d, h, w*radius)
+              for d,h,w in [(radius+length,-.09,.05),(radius+length*.6,.14,.17),(radius+.12,.47,.39),
+                            (radius*.96,1.7,.27),(radius*.48,r(2.8,3.1) if ox>0 else r(2.9,4.4),.13)]],10,0xa76240)
 
 # Unequal scaffold heights preserve windows of sky under the canopy.
 arms = [
@@ -117,45 +161,40 @@ crowns = []
 for k, arm in enumerate(arms):
     limb(arm,16)
     x,y,z,w = arm[-1]
-    crowns.append((x,y,z+.45,r(1.5,2.05)))
+    crowns.append((x,y,z+.16,r(1.35,1.73)))
     for j in range(4):
         a = j*1.57+k
         dx,dy = cos(a)*r(.88,1.86),sin(a)*r(.87,1.69)
-        tip = (x+dx,y+dy,z+r(-.44,.73))
+        tip = (x+dx,y+dy,z+r(-.46,.97))
         limb([(*arm[-2][:3],.29),(x+.55*dx,y+.55*dy,z-.6,.18),(*tip,.075)],8)
-        crowns.append((*tip,r(.87,1.31)))
+        crowns.append((*tip,r(1.05,1.48)))
 batch('Heartwood')
-def pad(x,y,z,size,hue):
-    phase = r(0,tau)
-    rim = [r(.79,1.16) for _ in range(12)]
-    for i,(height,scale,value) in enumerate([(-.4,.1,.38),(-.23,.79,.69),(.05,1,1),(.34,.74,1.18),(.48,.17,1.27)]):
-        row = []
-        for j in range(12):
-            a = j*tau/12 + phase + i*.14
-            d = size*scale*rim[j]
-            row.append(V((x+cos(a)*d,y+sin(a)*d*.87,z+size*(height+r(-.07,.07)))))
-        if i:
-            for j in range(12):
-                face([last[j-1],last[j],row[j],row[j-1]],hue,value*r(.88,1.12))
-        else:
-            face(row[::-1],hue,.4)
-        last=row
-    face(row,hue,1.2)
+def spray(p, angle, span, color, light):
+    # One slightly cupped silhouette per leaflet. No solid interior.
+    for i in range(-2,3):
+        a = angle + i*.52 + r(-.11,.11)
+        size = span*(1-.135*abs(i))*r(.8,1.15)
+        d = V((cos(a),sin(a),r(-.38,.68)))*size
+        side = V((-sin(a),cos(a),0))*size*.28
+        mid = p + d*.56 + V((0,0,size*.15))
+        face([p,mid-side,p+d,mid+side],color,light*r(.83,1.16))
 
 
 for x,y,z,size in crowns:
-    shade = 0x386c51 if z<10 else 0x688e43
-    pad(x,y,z,size,shade)
-    for j in range(6):
-        a = j*tau/6+r(-.2,.2)
-        px,py = x+cos(a)*size*.68,y+sin(a)*size*.58
-        hue = (0xb3b643 if z>11 else 0x86a841 if z>10 else 0x578e4b)
-        pad(px,py,z+.19*size,size*r(.36,.63),hue)
-        for b in range(18):
-            p=V((px+r(-.28,.28)*size, py+r(-.26,.26)*size,z+.31*size))
-            d=V((cos(a),sin(a),r(.15,1.0)))*r(.14,.31)*size
-            side=V((-sin(a),cos(a),0))*.052*size
-            face([p,p+d*.56-side,p+d,p+d*.6+side],hue,r(1.1,1.55))
+    origin = V((x,y,z))
+    for j in range(15):
+        a = j*2.4 + .3*x
+        radius = size*(.18+.82*(j/14)**.6)
+        end = origin + V((cos(a)*radius,sin(a)*radius*.83, .47-.45*(radius/size)**2+r(-.2,.22)))
+        joint = origin.lerp(end,.55) + V((0,0,.09))
+        limb([(*origin,.044),(*joint,.031),(*end,.013)],5,0x734933)
+        for f in [.45,.74,1]:
+            p = joint.lerp(end,(f-.45)/.55)
+            p.z += r(-.04,.06)
+            level = p.z + .29*sin(p.x*1.68+p.y) + r(-.24,.24)
+            palette = [0x286b55,0x348554,0x689d43,0x94b339,0xc5b942,0xe7ae39]
+            code = palette[max(0,min(5,int((level-8.05)*1.07)))]
+            spray(p,a+r(-1.4,1.4),size*r(.35,.56),code,1.05)
 batch('SunlitCrown')
 
 for x,y,z in [(-5.3,-.62,7.95),(-4.3,-.77,7.23),(-3.97,-.79,7.23),(5.45,-.12,8.6),(2.35,-2.5,9.12)]:
@@ -172,11 +211,15 @@ wood = BVHTree.FromObject(bpy.data.objects['Heartwood'], deps)
 for i in range(25):
     for j in range(27):
         assert wood.ray_cast(V((.8+i*.1,-6,j*.1)), V((0,1,0)),12)[0] is None, (i,j)
+for obj in bpy.context.scene.objects:
+    print(obj.name,len(obj.data.polygons))
+bpy.context.preferences.filepaths.save_version = 0
+bpy.ops.wm.save_as_mainfile(filepath=str(out/'AncientTree.blend'),compress=True)
 scene=bpy.context.scene
 scene.world=bpy.data.worlds.new('Day')
 scene.world.color=(.88,.91,.94)
 scene.render.engine='CYCLES'
-scene.cycles.samples=3
+scene.cycles.samples=4
 scene.cycles.use_denoising=True
 scene.view_settings.view_transform='Standard'
 scene.render.resolution_x=1280
@@ -199,5 +242,5 @@ for name,loc,width in [('West',(-2,-32,10),19.8),('Play', (21,-21,30),23)]:
     cam.location=loc
     cam.rotation_euler=(V((0,0,6.4))-cam.location).to_track_quat('-Z','Y').to_euler()
     cam.data.ortho_scale=width
-    scene.render.filepath=str(out/(name+'.png'))
+    scene.render.filepath=str(out/(name+'-Leaf.png'))
     bpy.ops.render.render(write_still=True)
