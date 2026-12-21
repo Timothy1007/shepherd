@@ -127,7 +127,7 @@ namespace PetProto
             int tufts = 0;
             for (int tries = 0; tries < 80000 && tufts < 12000; tries++)
             {
-                var p = new Vector3(-HalfW + (float)rng.NextDouble() * (EastEdge + HalfW), 0f, -HalfD + (float)rng.NextDouble() * HalfD * 2f);
+                var p = new Vector3(-WestReach + (float)rng.NextDouble() * (EastReach + WestReach), 0f, -SouthReach + (float)rng.NextDouble() * (HalfD + SouthReach));
                 if (!Inside(p, 0.5f, true) || PetMural.Busy(p)) continue;   // 壁畫谷裡也長草（壁畫前、坑邊除外）
                 float clump = Mathf.PerlinNoise(p.x * 0.11f + 40f, p.z * 0.11f + 40f);
                 if (clump < 0.45f + (float)rng.NextDouble() * 0.12f) continue;

@@ -258,13 +258,15 @@ namespace PetProto
                 if (g.Active || g.Lost || g.Root.position.y < ShelfBallY) continue;
                 var from = g.Root.position;
                 int first = 0;
+                var shift = new Vector2(PetRedEarth.WestShift.x, PetRedEarth.WestShift.z);   // V4.2 灰盒整組往西
+                var here = new Vector2(from.x, from.z) - shift;
                 for (int i = 1; i < GateRoute.Length; i++)
-                    if ((GateRoute[i] - new Vector2(from.x, from.z)).sqrMagnitude < (GateRoute[first] - new Vector2(from.x, from.z)).sqrMagnitude) first = i;
+                    if ((GateRoute[i] - here).sqrMagnitude < (GateRoute[first] - here).sqrMagnitude) first = i;
                 var pts = new System.Collections.Generic.List<Vector3>();
                 var at = from;
                 for (int i = first; i < GateRoute.Length; i++)
                 {
-                    var next = PetRedEarth.OnGround(new Vector3(GateRoute[i].x, 0f, GateRoute[i].y));
+                    var next = PetRedEarth.OnGround(PetRedEarth.Westward(GateRoute[i].x, GateRoute[i].y));
                     int steps = Mathf.Max(1, Mathf.CeilToInt(PetPhys.FlatDist(at, next) / RouteHop));
                     for (int k = 1; k <= steps; k++)
                     {

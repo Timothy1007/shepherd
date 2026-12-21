@@ -11,7 +11,8 @@ namespace PetProto
         /// 岩堆靠著崖腳或樹，離主路、坡道都 2.5 m 以上；Blender（tools/blender/cliff_path）照這份蓋岩堆，手繪層在旁邊長草。
         /// (-20,-8) 和 (-11,-11) 取代原本擋在崖腳的舊石堆。
         /// </summary>
-        public static readonly Vector3[] CliffPathOutcrops =
+        public static Vector3[] CliffPathOutcrops => System.Array.ConvertAll(BaseOutcrops, Westward);   // V4.2 灰盒整組往西
+        private static readonly Vector3[] BaseOutcrops =
         {
             new Vector3(-18.3f, 9.6f, 1.0f), new Vector3(-25.8f, 7.2f, 0.8f),
             new Vector3(-26f, -4f, 1.1f), new Vector3(-18.5f, -0.5f, 0.9f),

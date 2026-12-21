@@ -89,9 +89,10 @@ namespace PetProto.Study
                     var p=t.position;
                     if(t.name.StartsWith("RedSpire"))
                         TrailMesa(p,1.27f,1.11f,Min(6f,b.size.y));
-                    else if(p.z < -21.5f)
+                    else if(PetRedEarth.WestV42 ? p.z < PetRedEarth.SouthLimit(p.x)-1.5f : p.z < -21.5f)
                     {
-                        var foot=P(p.x,-.2f,-23.65f);
+                        // The V4.2 greybox south rim runs diagonally; keep the same 0.45 m set-back from each rock.
+                        var foot=P(p.x,-.2f,PetRedEarth.WestV42 ? p.z-.45f : -23.65f);
                         if(PetRedEarth.RiverDist(foot)>5.4f)
                         {
                             // The legacy course turns west here. The ford now exits farther east.
@@ -107,10 +108,12 @@ namespace PetProto.Study
                         TrailMesa(P(p.x,-.26f,p.z),1.86f,2.16f,p.z < -11 ? 2.86f : 4.24f);
                 }
             }
-            for(int i=-6;i<=5;i++)
+            for(int i=PetRedEarth.WestV42 ? -15 : -6;i<=5;i++)
             {
                 float x=i*4.8f;
                 if(Abs(x-6)<8.5f)continue;
+                // The greybox mural valley cuts through this row; leave its back wall to the terrain.
+                if(PetRedEarth.WestV42 && Vector2.Distance(new Vector2(x,21),new Vector2(PetMural.WallC.x,PetMural.WallC.z))<9)continue;
                 Mesa(P(x,0,21),3.4f,2.7f,R(8,12));
             }
             FlushRock("D • Layered cliffs");
@@ -208,7 +211,7 @@ namespace PetProto.Study
             if(PetGame.VistaPreview) DressSavanna();
             for(int i=0;i<5600;i++)
             {
-                float x=R(-28,24),z=R(-22,18);
+                float x=R(2-PetRedEarth.WestReach,24),z=R(-22,18);
                 V p=AtGround(x,z);
                 if(p.y<-.2f || !ClearSite(p))continue;
                 if(i%4==0) Gravel(p);
@@ -239,7 +242,7 @@ namespace PetProto.Study
             // Sparse sunlit seeds, anchored outside the puzzle routes and the river.
             for(int i=0;i<380;i++)
             {
-                var p=AtGround(R(-26,22),R(-21,17));
+                var p=AtGround(R(4-PetRedEarth.WestReach,22),R(-21,17));
                 if(!ClearSite(p) || PetRedEarth.RiverDist(p)<4 || p.y<-.1f)continue;
                 p+=U*R(.24f,1.2f);
                 float r=R(.012f,.033f);
@@ -258,7 +261,7 @@ namespace PetProto.Study
         void DressSavanna()
         {
             // Cluster grass on the middle terrace and in the southern basin. Keep crests open.
-            for(int tile=-3;tile<3;tile++)
+            for(int tile=PetRedEarth.WestV42 ? -8 : -3;tile<3;tile++)
             {
                 for(int i=0;i<1100;i++)
                 {

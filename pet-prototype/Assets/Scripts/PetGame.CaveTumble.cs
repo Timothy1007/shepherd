@@ -87,7 +87,7 @@ namespace PetProto
         {
             var cam = Rig.Camera;
             if (cam == null) return;
-            var look = TumbleLookAt + Vector3.up * PetRedEarth.MouthFloor;
+            var look = PetRedEarth.Westward(TumbleLookAt) + Vector3.up * PetRedEarth.MouthFloor;
             var pos = look + TumbleCameraOffset;
             cam.transform.SetPositionAndRotation(pos, Quaternion.LookRotation(look - pos));
             cam.fieldOfView = TumbleFov;
@@ -186,7 +186,7 @@ namespace PetProto
         /// <summary>第 ball 顆現在腳底的位置；done＝已經停下來了。</summary>
         private Vector3 TumbleFeet(int ball, out bool done)
         {
-            var rest = PetRedEarth.OnGround(TumbleRest[ball]);
+            var rest = PetRedEarth.OnGround(PetRedEarth.Westward(TumbleRest[ball]));
             var away = PetPhys.Flat(rest - tumbleFrom).normalized;
             var touch = PetRedEarth.OnGround(rest - away * TumbleBounceReach);
             float since = tumbleT - TumbleLaunch(ball);
@@ -237,7 +237,7 @@ namespace PetProto
             if (Trio == null) return;
             for (int i = 0; i < 3; i++)
             {
-                var axis = Vector3.Cross(Vector3.up, PetPhys.Flat(TumbleRest[i] - tumbleFrom).normalized);   // 往飛的方向往前翻
+                var axis = Vector3.Cross(Vector3.up, PetPhys.Flat(PetRedEarth.Westward(TumbleRest[i]) - tumbleFrom).normalized);   // 往飛的方向往前翻
                 float k = (tumbleT - TumbleLaunch(i)) / (TumbleFlight + TumbleBounce);
                 if (k <= 0f || k >= 1f) continue;
                 float eased = 1f - (1f - k) * (1f - k);   // 一飛出去轉最快，落地前慢下來

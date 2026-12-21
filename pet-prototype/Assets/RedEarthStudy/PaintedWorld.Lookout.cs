@@ -12,14 +12,16 @@ namespace PetProto.Study
         readonly System.Collections.Generic.List<(V root,float scale)> bottleTrees=new System.Collections.Generic.List<(V,float)>();
         readonly System.Collections.Generic.List<(V root,V size,int first,int count)> trailMesas=
             new System.Collections.Generic.List<(V,V,int,int)>();
-        static bool OnDescent(V p)=>p.x>=-28 && p.x< -5 && p.z>=-12 && p.z<11;
+        // V4.2 greybox (PetRedEarth.WestV42) moves the whole 01/02 group 40 m west; dressing tied to it follows WestShift.
+        static V WestShift=>PetRedEarth.WestShift;
+        static bool OnDescent(V p){ p-=WestShift; return p.x>=-28 && p.x< -5 && p.z>=-12 && p.z<11; }
 
         // Carry the foreground several metres beyond the southern walking limit.
-        static readonly Rect MeadowBounds=new Rect(-28,-29,39,40);
+        static Rect MeadowBounds=>PetRedEarth.WestV42 ? new Rect(-70,-30,78,52) : new Rect(-28,-29,39,40);
         // Feather the lip of the basin into the west bank, leaving bare clay around the working pigments.
         static float BasinCover(V p,float patch,float grain)
         {
-            if(p.x< -10 || p.z>1)return 0;
+            if(PetRedEarth.WestV42 || p.x< -10 || p.z>1)return 0;
             var river=PetRiver.Lc(p);
             float bank=river.z-PetRiver.Bend(river.x)-PetRiver.Width(river.x);
             if(bank<.26f || PetMural.Busy(p))return 0;
@@ -33,7 +35,7 @@ namespace PetProto.Study
             float islands=SmoothStep(p.z< -20?.42f:.16f,1,InverseLerp(-.87f,.12f,drift));
             return rim*islands*SmoothStep(0,1,InverseLerp(0,1.74f,margin+drift*.43f));
         }
-        static readonly Vector2[] TrailRamps=PetRedEarth.VistaRamps;
+        static Vector2[] TrailRamps=>PetRedEarth.VistaRamps;
         static float ValleyCenter(float z)=>-10.2f+.54f*Sin((z+8)*.73f);
         static float MeadowCover(V p,float up,out float warmth)
         {
@@ -42,10 +44,20 @@ namespace PetProto.Study
             float grain=Noise(p.x*2.6f+86,p.z*2.1f+30)-.5f;
             float patch=Noise(p.x*.43f+18,p.z*.52f+24);
             warmth=Clamp01(.68f*patch+.32f*Noise(p.x*.17f+5,p.z*.14f+6)+grain*.25f);
-            float edge=Min(Min(p.x+28,-4-p.x),Min(p.z+9,11-p.z));
-            // Taper into the valley beside the beacon without covering the mural puzzle.
-            float approach=4.6f-Vector2.Distance(new Vector2(p.x,p.z),new Vector2(-5.7f,-4.3f));
-            float valley=Min(3.65f-Abs(p.x-ValleyCenter(p.z)),Min(p.z+15,-3.4f-p.z));
+            float edge,approach,valley;
+            if(PetRedEarth.WestV42)
+            {
+                // The greybox meadow runs from the shelf foot across the baobab slope and the river bend.
+                edge=Min(Min(p.x+68,6-p.x),Min(p.z-PetRedEarth.SouthLimit(p.x)+3,22-p.z));
+                approach=valley=-1;
+            }
+            else
+            {
+                edge=Min(Min(p.x+28,-4-p.x),Min(p.z+9,11-p.z));
+                // Taper into the valley beside the beacon without covering the mural puzzle.
+                approach=4.6f-Vector2.Distance(new Vector2(p.x,p.z),new Vector2(-5.7f,-4.3f));
+                valley=Min(3.65f-Abs(p.x-ValleyCenter(p.z)),Min(p.z+15,-3.4f-p.z));
+            }
             edge=Min(Max(Max(edge,approach),valley),PetMural.Dist(p)-PetMural.FlatR);
             float fade=SmoothStep(0,1,InverseLerp(.1f,1.85f,edge+grain*.52f+patch*.45f));
             fade=Max(fade,BasinCover(p,patch,grain));
@@ -73,7 +85,7 @@ namespace PetProto.Study
             if(valley>0)
                 wear*=Lerp(1,.19f,SmoothStep(0,1,InverseLerp(1.04f,.19f,Abs(p.x-ValleyCenter(p.z))+grain*.36f))
                     *SmoothStep(0,1,InverseLerp(0,1.85f,valley)));
-            float clearing=Vector2.Distance(new Vector2(p.x,p.z),new Vector2(-22.2f,6.15f));
+            float clearing=Vector2.Distance(new Vector2(p.x,p.z),new Vector2(-22.2f+WestShift.x,6.15f));
             float camp=SmoothStep(0,1,InverseLerp(.96f,1.78f,clearing+grain*.45f));
             float slope=p.z< -17 && p.x> -9 ? InverseLerp(.46f,.8f,up) : InverseLerp(.57f,.89f,up);
             return fade*camp*wear*SmoothStep(0,1,slope);
@@ -87,7 +99,7 @@ namespace PetProto.Study
 
         void DressLookout()
         {
-            var camp=AtGround(-23.52f,9.76f);
+            var camp=AtGround(-23.52f+WestShift.x,9.76f);
             int start=verts.Count;
             Jar(0,0,.78f);Jar(-.44f,-.12f,.53f);
             Place(start,camp,Quaternion.identity);
@@ -142,7 +154,7 @@ namespace PetProto.Study
         // Rock map over 01/02: lowest and highest rock vertex per cell, so the ground can tell a ledge toe
         // (rock rising above it) from a ledge cap lying flush beside the shelf top.
         const float ContactCell=.3f, ContactReach=1.3f, ShoulderReach=2f;
-        static readonly Rect ContactArea=new Rect(-31,-14,27,28);
+        static Rect ContactArea=>new Rect(-31+WestShift.x,-14,27,28);
 
         void DressRampPaths(float[,] low,float[,] high)
         {
@@ -304,8 +316,8 @@ namespace PetProto.Study
                     MarkWind(first,root,scale*height,false);
                 }
             }
-            Stamp("Escarpment",V.zero,1,0,false);
-            Stamp("Talus",V.zero,1,0,false);
+            Stamp("Escarpment",WestShift,1,0,false);
+            Stamp("Talus",WestShift,1,0,false);
             // Only replace the visible triangles. The MeshCollider keeps the original shared mesh.
             var wall=transform.Find("D • Layered cliffs");
             if(wall && pieces.ContainsKey("Butte") && trailMesas.Count>0)
@@ -364,41 +376,42 @@ namespace PetProto.Study
                     Stamp(plant,p,plant=="Core0"?s*1.5f:s,Range(-35,38),plant!="Flakes");
                 }
             }
+            float shelfX=WestShift.x;   // 01/02 shelf dressing follows the V4.2 greybox shift
             // Sunlit shoulders alternate with sheltered recesses. Keep the viewpoint and campfire clear.
-            Pocket(-25.35f,8.6f,1.16f,true);
-            Pocket(-24.56f,9.37f,.73f,false,true);
-            Pocket(-19.6f,9.58f,1.12f,true);
-            Pocket(-17.45f,8.55f,.77f);
-            Pocket(-16.84f,4.46f,.92f);
-            Pocket(-19.32f,4.19f,.54f);
-            Pocket(-25.66f,5.13f,.82f);
-            Pocket(-27.62f,6.68f,1.1f,true,true);
-            Pocket(-27.89f,8.11f,.8f);
-            Pocket(-27.91f,-4.93f,1.23f,true);
-            Pocket(-25.22f,-2.05f,.78f);
-            Pocket(-18.98f,-2.76f,.81f,false,true);
-            Pocket(-16.47f,-2.02f,.88f);
-            Pocket(-11.03f,1.3f,1.12f,false,true);
-            Pocket(-10.53f,.51f,.62f);
-            Pocket(-8.84f,3.97f,.74f);
-            Pocket(-6.55f,-1.22f,.95f,false,true);
-            Pocket(-26.04f,-3.2f,1.16f,true);
-            Pocket(-25.66f,-4.39f,.87f,false,true);
-            Pocket(-22.85f,-6.98f,.71f);
-            Pocket(-18.11f,-6.68f,.9f,true);
-            Pocket(-14.22f,-6.44f,.76f);
-            Pocket(-19.88f,1.59f,1.09f);
-            Pocket(-17.59f,1.87f,1.14f,true,true);
-            Pocket(-14.46f,4.04f,.83f);
-            Pocket(-11.1f,6.6f,1.07f);
-            Pocket(-9.16f,4.83f,.84f,true);
-            Pocket(-10.77f,-5.47f,1.14f,true,true);
-            Pocket(-9.27f,-6.61f,.8f);
-            Pocket(-7.87f,-2.41f,.78f);
-            Pocket(-5.65f,-5.31f,.92f,true);
-            Pocket(-17.7f,-9.5f,1.18f,true);
-            Pocket(-15.4f,-9.25f,.92f);
-            Pocket(-22.65f,-10.17f,.95f,false,true);
+            Pocket(shelfX-25.35f,8.6f,1.16f,true);
+            Pocket(shelfX-24.56f,9.37f,.73f,false,true);
+            Pocket(shelfX-19.6f,9.58f,1.12f,true);
+            Pocket(shelfX-17.45f,8.55f,.77f);
+            Pocket(shelfX-16.84f,4.46f,.92f);
+            Pocket(shelfX-19.32f,4.19f,.54f);
+            Pocket(shelfX-25.66f,5.13f,.82f);
+            Pocket(shelfX-27.62f,6.68f,1.1f,true,true);
+            Pocket(shelfX-27.89f,8.11f,.8f);
+            Pocket(shelfX-27.91f,-4.93f,1.23f,true);
+            Pocket(shelfX-25.22f,-2.05f,.78f);
+            Pocket(shelfX-18.98f,-2.76f,.81f,false,true);
+            Pocket(shelfX-16.47f,-2.02f,.88f);
+            Pocket(shelfX-11.03f,1.3f,1.12f,false,true);
+            Pocket(shelfX-10.53f,.51f,.62f);
+            Pocket(shelfX-8.84f,3.97f,.74f);
+            Pocket(shelfX-6.55f,-1.22f,.95f,false,true);
+            Pocket(shelfX-26.04f,-3.2f,1.16f,true);
+            Pocket(shelfX-25.66f,-4.39f,.87f,false,true);
+            Pocket(shelfX-22.85f,-6.98f,.71f);
+            Pocket(shelfX-18.11f,-6.68f,.9f,true);
+            Pocket(shelfX-14.22f,-6.44f,.76f);
+            Pocket(shelfX-19.88f,1.59f,1.09f);
+            Pocket(shelfX-17.59f,1.87f,1.14f,true,true);
+            Pocket(shelfX-14.46f,4.04f,.83f);
+            Pocket(shelfX-11.1f,6.6f,1.07f);
+            Pocket(shelfX-9.16f,4.83f,.84f,true);
+            Pocket(shelfX-10.77f,-5.47f,1.14f,true,true);
+            Pocket(shelfX-9.27f,-6.61f,.8f);
+            Pocket(shelfX-7.87f,-2.41f,.78f);
+            Pocket(shelfX-5.65f,-5.31f,.92f,true);
+            Pocket(shelfX-17.7f,-9.5f,1.18f,true);
+            Pocket(shelfX-15.4f,-9.25f,.92f);
+            Pocket(shelfX-22.65f,-10.17f,.95f,false,true);
 
             var ramps=PetRedEarth.VistaRamps;
             for(int i=0;i<ramps.Length;i+=2)
@@ -430,17 +443,17 @@ namespace PetProto.Study
                     Stamp(i==2?"Brush1":hue==0?"Brush0":"Brush1",p,size*(i==0?1:Range(.48f,.78f)),Range(0,360),true);
                 }
             }
-            Grove(-25.25f,8.38f,1.12f,0);
-            Grove(-19.24f,9.36f,.99f,1);
-            Grove(-17.24f,4.52f,.83f,0);
-            Grove(-25.72f,-4.65f,1.21f,0);
-            Grove(-20.37f,.66f,1.05f,1);
-            Grove(-16.81f,1.43f,1.15f,0);
-            Grove(-14.44f,-6.73f,.81f,1);
-            Grove(-9.2f,5.02f,1.08f,0);
-            Grove(-11.42f,-5.81f,.84f,1);
-            Grove(-5.68f,-4.62f,.91f,0);
-            Grove(-4.31f,-9.52f,.78f,1);
+            Grove(shelfX-25.25f,8.38f,1.12f,0);
+            Grove(shelfX-19.24f,9.36f,.99f,1);
+            Grove(shelfX-17.24f,4.52f,.83f,0);
+            Grove(shelfX-25.72f,-4.65f,1.21f,0);
+            Grove(shelfX-20.37f,.66f,1.05f,1);
+            Grove(shelfX-16.81f,1.43f,1.15f,0);
+            Grove(shelfX-14.44f,-6.73f,.81f,1);
+            Grove(shelfX-9.2f,5.02f,1.08f,0);
+            Grove(shelfX-11.42f,-5.81f,.84f,1);
+            Grove(shelfX-5.68f,-4.62f,.91f,0);
+            Grove(shelfX-4.31f,-9.52f,.78f,1);
             Grove(-4.17f,-15.8f,.71f,0);
             Grove(-2.82f,-18.84f,.73f,1);
             Grove(3.18f,-19.1f,.69f,0);
@@ -508,7 +521,7 @@ namespace PetProto.Study
             for(float x=MeadowBounds.xMin;x<MeadowBounds.xMax;x+=spacing)
                 for(float z=MeadowBounds.yMin;z<MeadowBounds.yMax;z+=spacing)
                 {
-                    if((x< -10.3f && z< -15.3f) || (x> -1 && z>1))continue;
+                    if((!PetRedEarth.WestV42 && x< -10.3f && z< -15.3f) || (x> -1 && z>1))continue;
                     float sx=x+Range(0,spacing),sz=z+Range(0,spacing);
                     if(MeadowCover(P(sx,0,sz),1,out _) < .16f)continue;
                     V root=AtGround(sx,sz);
@@ -538,7 +551,7 @@ namespace PetProto.Study
             if(skin)DressSunfall(skin);
             var cliff=Instantiate(source,parent);
             cliff.name="CliffPath";
-            cliff.transform.SetPositionAndRotation(V.zero,Quaternion.identity);
+            cliff.transform.SetPositionAndRotation(WestShift,Quaternion.identity);
             foreach(var part in cliff.GetComponentsInChildren<MeshFilter>())
             {
                 // FBX stores sRGB bytes, while the painterly terrain takes linear vertex colours.

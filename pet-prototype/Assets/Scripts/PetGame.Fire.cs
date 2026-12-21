@@ -25,15 +25,18 @@ namespace PetProto
             var map = transform.Find("Map");
             if (map == null) return;
             Vector3 G(float x, float z) => PetRedEarth.OnGround(new Vector3(x, 0f, z));
+            Vector3 West(float x, float z) => PetRedEarth.OnGround(PetRedEarth.Westward(x, z));   // 洞口那組：V4.2 灰盒整組往西
             // 使用者 2026-12-13：點火的東西要多樣、不要太密（一段路 2～3 個，種類不一樣），每一次點火都是一個選擇
-            fires.Add(PetFire.Campfire(map, VistaPreview ? G(-22.2f, 6.15f) : G(-19.5f, 7.0f)));                    // 0 洞口外：守群者留下的火堆（第一次學吸火）
-            fires.Add(PetFire.Torch(map, VistaPreview ? G(-19.3f,-4.3f) : G(-16.2f, 1.0f), false, true));        // 1 火把：第一次學點火（照路）
-            fires.Add(PetFire.Beacon(map, G(BeaconX, BeaconZ), false));            // 2 半路的烽火石堆：路標，點亮以後可以回來吸火
-            fires.Add(PetFire.Torch(map, G(-2.31f, -9.08f), false, true));               // 3 歌者左側火把
+            fires.Add(PetFire.Campfire(map, VistaPreview ? West(-22.2f, 6.15f) : G(-19.5f, 7.0f)));                    // 0 洞口外：守群者留下的火堆（第一次學吸火）
+            fires.Add(PetFire.Torch(map, VistaPreview ? West(-19.3f,-4.3f) : G(-16.2f, 1.0f), false, true));        // 1 火把：第一次學點火（照路）
+            fires.Add(PetFire.Beacon(map, PetRedEarth.WestV42 ? G(PetRedEarth.V42Beacon.x, PetRedEarth.V42Beacon.y) : G(BeaconX, BeaconZ), false));            // 2 半路的烽火石堆：路標，點亮以後可以回來吸火
+            fires.Add(PetFire.Torch(map, PetRedEarth.WestV42 ? PetRedEarth.OnGround(PetRedEarth.V42SingerTorch) : G(-2.31f, -9.08f), false, true));               // 3 歌者左側火把
             fires.Add(PetFire.Campfire(map, PetRedEarth.OnGround(PetMural.Hearth)));             // 4 壁畫谷三色坑之間
-            fires.Add(PetFire.Torch(map, G(15.8f, 6.2f), false, true));          // 5 聚落門口的火把
-            fires.Add(PetFire.Campfire(map, G(17.8f, 7.4f)));                     // 6 聚落裡的爐火（可以再吸）
-            var lamp = PetRedEarth.OnGround(PetRedEarth.VillageC + new Vector3(0.6f, 0f, -4.6f));
+            var village = PetRedEarth.VillageC - new Vector3(18.4f, 0f, 9.5f);   // 灰盒村口往東南搬，火跟著走
+            fires.Add(PetFire.Torch(map, G(15.8f + village.x, 6.2f + village.z), false, true));          // 5 聚落門口的火把
+            fires.Add(PetFire.Campfire(map, G(17.8f + village.x, 7.4f + village.z)));                     // 6 聚落裡的爐火（可以再吸）
+            // V4.2 灰盒：大燈留在最高層的高台主村（構圖：聚落沿台地向上，大燈在最高層）
+            var lamp = PetRedEarth.OnGround(PetRedEarth.WestV42 ? PetRedEarth.V42MainVillage + new Vector3(0f, 0f, -1.5f) : PetRedEarth.VillageC + new Vector3(0.6f, 0f, -4.6f));
             fires.Add(PetFire.GreatLamp(map, lamp, lamp.y + 4.7f, 3));             // 大燈
             if (Trio != null) Trio.InitFire(PetTrio.FireMax, true);   // 隧道裡跟原本一樣亮（使用者 2026-12-12：洞裡不要暗）；出洞後才熄
         }

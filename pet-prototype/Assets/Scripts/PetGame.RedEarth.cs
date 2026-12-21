@@ -30,7 +30,7 @@ namespace PetProto
         float vistaTime;
         Vector3 vistaStart;
         const float VistaDuration = 8.4f;
-        static readonly Vector3 Lookout = new Vector3(-17.55f,0,6.25f);
+        static Vector3 Lookout => PetRedEarth.Westward(new Vector3(-17.55f,0,6.25f));   // V4.2 灰盒整組往西
         public void SkipVista()
         {
             if (!VistaPlaying) return;
@@ -57,7 +57,7 @@ namespace PetProto
         // Use world directions during the shot. The gameplay rig keeps following underneath.
         Vector3 VistaWalk()
         {
-            var delta=(Player.transform.position.z>8.65f ? new Vector3(-22,0,8.45f) : Lookout)-Player.transform.position;
+            var delta=(Player.transform.position.z>8.65f ? PetRedEarth.Westward(new Vector3(-22,0,8.45f)) : Lookout)-Player.transform.position;
             delta.y=0;
             return Vector3.ClampMagnitude(delta*2.8f,1);
         }

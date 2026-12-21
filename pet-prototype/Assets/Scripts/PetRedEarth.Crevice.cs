@@ -10,11 +10,11 @@ namespace PetProto
     {
         /// <summary>高台南面崖腳的窄縫，玩家站在這裡按 E（中層平台上，約 4.8 m 高）。
         /// x 比 -19 更西會被西緣的岩壁擋住鏡頭；崖面是往外凸的岩壁模型，縫實際的位置執行時再貼上去（PetGame.FitCrackToCliff）。</summary>
-        public static readonly Vector3 CreviceCrack = new Vector3(-17.5f, 0f, 1.5f);
+        public static Vector3 CreviceCrack => Westward(-17.5f, 1.5f);   // 洞口那組在 V4.2 灰盒整組往西（PetRedEarth.WestV42.cs）
         /// <summary>石門前的平原（使用者 2026-12-18 選的 -16,-8；中層南面的岩層往外伸，門口站在岩層外面）。</summary>
-        public static readonly Vector3 CreviceGate = new Vector3(-16f, 0f, -9.7f);
+        public static Vector3 CreviceGate => Westward(-16f, -9.7f);
         /// <summary>石門的板子：貼著中層南面崖腳的岩層。</summary>
-        public static readonly Vector3 CreviceGateSlab = new Vector3(-16f, 0f, -8.75f);
+        public static Vector3 CreviceGateSlab => Westward(-16f, -8.75f);
 
         /// <summary>
         /// 洞穴蓋在中層平台正下方 60 m：斜俯視鏡頭在玩家上方約 20 m，往下看，地面在鏡頭背後看不到，

@@ -97,7 +97,8 @@ namespace PetProto
                     float scale=radii[ring]*(1+.11f*Mathf.Sin(angle*3+top.x)+.07f*Mathf.Cos(angle*5+top.z));
                     float depth=depths[ring]*height;
                     if(ring>0) depth*=1+.22f*Mathf.Sin(j*2.1f+top.z);
-                    points.Add(top+new Vector3(length*Mathf.Cos(angle)*scale,-depth,width*Mathf.Sin(angle)*scale));
+                    // 頂點相對 top，物件放在 top：世界位置跟以前一樣，但 V4.2 彎河道可以照物件中心整塊搬過去。
+                    points.Add(new Vector3(length*Mathf.Cos(angle)*scale,-depth,width*Mathf.Sin(angle)*scale));
                     float shade=.95f+.05f*Mathf.Sin(j+top.z);
                     var tint=strata[ring]*shade;
                     tint.a=1;
@@ -109,6 +110,7 @@ namespace PetProto
             }
             for(int i=1;i<sides-1;i++) indices.AddRange(new[]{0,i+1,i});
             var ledge=PetGlade.MeshObject(riverRoot,"河砂岩",points,colours,indices,riverMaterial);
+            ledge.transform.localPosition=top;
             if(solid) ledge.AddComponent<MeshCollider>().sharedMesh=ledge.GetComponent<MeshFilter>().sharedMesh;
         }
 
@@ -227,6 +229,25 @@ namespace PetProto
             for(int i=-1;i<=1;i+=2)
                 Block("\u91d1\u908a",new Vector3(0,-.08f,i*1.18f),new Vector3(1.26f,.24f,.13f),Rope,sail);
             sail.gameObject.SetActive(false);
+            if(PetRedEarth.WestV42) BendRiverParts();
+        }
+
+        /// <summary>
+        /// V4.2 灰盒的河是彎的：上面的東西都是照直線河道的座標擺在 riverRoot 底下，
+        /// 這裡把每一個子物件照它的中心搬到彎河道上、跟著那裡的河道方向轉。渡口那段是直的，搬了也一樣。
+        /// </summary>
+        void BendRiverParts()
+        {
+            var parts=new List<Transform>();
+            foreach(Transform part in riverRoot) parts.Add(part);
+            foreach(var part in parts) PlaceOnRiver(part,part.localPosition,part.localRotation);
+        }
+
+        /// <summary>把 riverRoot 底下的東西放到河道座標 local（正式版就是 localPosition）。</summary>
+        void PlaceOnRiver(Transform part,Vector3 local,Quaternion turn)
+        {
+            if(!PetRedEarth.WestV42) { part.localPosition=local; part.localRotation=turn; return; }
+            part.SetPositionAndRotation(W(local),Quaternion.Euler(0,YawAt(local.x),0)*turn);
         }
     }
 }

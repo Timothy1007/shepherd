@@ -52,10 +52,13 @@ namespace PetProto.Study
         {
             SaltBasin();
             // Recessive stepped silhouettes beyond the playable rim. No gameplay colliders.
-            for(int i=0;i<11;i++)
+            // The V4.2 greybox moves the west rim 40 m out and slants the south rim; the silhouettes follow both.
+            float west=PetRedEarth.WestShift.x;
+            for(int i=PetRedEarth.WestV42 ? -6 : 0;i<11;i++)
             {
                 float x=-35+i*6.4f;
-                var south=AtGround(x,-29-R(0,3));
+                float rim=PetRedEarth.WestV42 ? PetRedEarth.SouthLimit(x)-8.5f : -29;
+                var south=AtGround(x,rim-R(0,3));
                 if(PetRedEarth.RiverDist(south)>6)
                 {
                     var channel=PetRiver.Lc(south);
@@ -68,8 +71,9 @@ namespace PetProto.Study
                     }
                     Mesa(south-U*.8f,R(3,5),3,R(2,5));
                 }
-                var west=AtGround(-36-R(0,2),-28+i*5.3f);
-                Mesa(west-U*1.2f,4,R(3,5),R(3,7));
+                if(i<0)continue;
+                var westSite=AtGround(west-36-R(0,2),-28+i*5.3f);
+                Mesa(westSite-U*1.2f,4,R(3,5),R(3,7));
             }
             // Lowland shelves and isolated flat-topped hills on the way to the salt lake.
             for(int i=0;i<16;i++)

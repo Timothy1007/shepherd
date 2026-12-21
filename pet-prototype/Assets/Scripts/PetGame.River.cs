@@ -11,6 +11,7 @@ namespace PetProto
         const float RaftSpeed=2.25f, SteeringSpeed=3.5f, GlideSeconds=3.4f;
         readonly List<PetFireSpot> riverFires=new List<PetFireSpot>();
         int woodCount, safeStone;
+        Vector3 raftLocal;   // 木筏在河道座標的位置（V4.2 彎河道不能直接用 localPosition）
         const float BoardingSeconds=2.2f; // Let the player see the raft before turning upstream.
         float riverClearT=-1, rideTime, cameraBlend, glideDrift, bankYaw, bankPitch;
         bool fordSeen, shoreSeen, climbSeen;
@@ -69,7 +70,7 @@ namespace PetProto
             float weight=Mathf.SmoothStep(0,1,cameraBlend);
             Rig.RiverView=weight;
             Rig.RiverClimb=Mathf.MoveTowards(Rig.RiverClimb,onRoute ? Mathf.InverseLerp(23,Dock,local.x) : 0,dt);
-            Rig.Yaw=Mathf.LerpAngle(bankYaw,Yaw+90,weight);
+            Rig.Yaw=Mathf.LerpAngle(bankYaw,YawAt(local.x)+90,weight);
             Rig.RiverReturn=Mathf.MoveTowards(Rig.RiverReturn,journey==Journey.Downstream ? 1 : 0,dt*.84f);
             float pitch=Mathf.Lerp(Mathf.Lerp(32,33,Rig.RiverClimb),62,Rig.RiverReturn);
             Rig.Pitch=Mathf.Lerp(bankPitch,pitch,weight);
@@ -191,7 +192,7 @@ namespace PetProto
             journey=returning ? Journey.Downstream : Journey.Upstream;
             rideTime=0;
             tether.gameObject.SetActive(false);
-            raft.localPosition=returning ? Mooring : new Vector3(Launch,Water,-2.5f);
+            raftLocal=returning ? Mooring : new Vector3(Launch,Water,-2.5f);
             Banner("A ／ D 左右划，擦到岩石時木筏會減速繞開。",4);
         }
 
@@ -204,9 +205,8 @@ namespace PetProto
                 glideDrift=Mathf.Clamp(glideDrift+steering*dt*2,-1.8f,1.8f);
                 var pos=Vector3.Lerp(Stones[HighTorch],Stones[Pier],fraction);
                 pos+=new Vector3(0,2.3f,glideDrift)*Mathf.Sin(fraction*Mathf.PI);
-                sail.localPosition=pos+Vector3.up*(Trio.Height+.42f);
-                sail.localRotation=Quaternion.Euler(steering*12,0,0);
-                Player.Teleport(W(pos)+Vector3.up*.08f,Yaw-90);
+                PlaceOnRiver(sail,pos+Vector3.up*(Trio.Height+.42f),Quaternion.Euler(steering*12,0,0));
+                Player.Teleport(W(pos)+Vector3.up*.08f,YawAt(pos.x)-90);
                 if(fraction>=1)
                 {
                     sail.gameObject.SetActive(false);
@@ -220,7 +220,7 @@ namespace PetProto
             bool returning=journey==Journey.Downstream;
             float sign=returning ? -1 : 1;
             float goal=returning ? Launch : Dock;
-            var point=raft.localPosition;
+            var point=raftLocal;
             float distance=Mathf.Abs(goal-point.x);
             float speed=RaftSpeed*Mathf.Clamp(rideTime*1.5f,.2f,1)*Mathf.Clamp(distance/3,.24f,1);
             point.x=Mathf.MoveTowards(point.x,goal,dt*speed);
@@ -242,12 +242,12 @@ namespace PetProto
                 point.x-=sign*dt*speed*.55f;
             }
             point.y=Water+.045f*Mathf.Sin(Clock*4);
-            raft.localPosition=point;
-            raft.localRotation=Quaternion.Euler(0,steering*sign*9,0);
-            Player.Teleport(W(point)+Vector3.up*.27f,Yaw+sign*90);
+            raftLocal=point;
+            PlaceOnRiver(raft,point,Quaternion.Euler(0,steering*sign*9,0));
+            Player.Teleport(W(point)+Vector3.up*.27f,YawAt(point.x)+sign*90);
             if(point.x!=goal) return;
 
-            raft.localRotation=Quaternion.identity;
+            PlaceOnRiver(raft,point,Quaternion.identity);
             tether.gameObject.SetActive(!returning);
             journey=returning ? Journey.Home : Journey.Climb;
             safeStone=Pier;

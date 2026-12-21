@@ -17,6 +17,7 @@ namespace PetProto
         {
             if (Trio == null || mural == null) return;
             mural.Step(dt);
+            StepWestV42Canyon();
             foreach (var g in Trio.Groups)
             {
                 if (g.Lost || g.Root == null || g.M.Count == 0) continue;

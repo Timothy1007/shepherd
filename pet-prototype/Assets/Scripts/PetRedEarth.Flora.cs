@@ -13,18 +13,37 @@ namespace PetProto
             if (PetCozy.Load("RedCliff0") == null) return;
             var rr = new System.Random(5);
             // 壁畫谷西邊的山脊：岩壁沿著山脊線一段接一段
-            for (int s = 0; s + 1 < MuralRidgeLine.Length; s++)
+            for (int s = 0; !WestV42 && s + 1 < MuralRidgeLine.Length; s++)   // V4.2 灰盒拆掉了這道山脊
                 CliffRow(root, MuralRidgeLine[s], MuralRidgeLine[s + 1], 3.6f, new Vector3(1.15f, 1.0f, 1.2f), 3.4f, rr, s == 0, z => MuralRidgeTop(z) / 9f);
-            // 南邊的崖（乾河道出口留開）
-            CliffRow(root, new Vector2(-27f, -23.2f), new Vector2(6.5f, -23.2f), 6.2f, new Vector3(1.25f, 0.36f, 1.0f), 2.2f, rr, true);
-            CliffRow(root, new Vector2(15.5f, -23.2f), new Vector2(23.5f, -23.2f), 6.2f, new Vector3(1.25f, 0.36f, 1.0f), 2.2f, rr, true);
+            // 南邊的崖（乾河道出口留開）。V4.2 灰盒的南界是斜的：沿崖腳往南 2.7 m 一段一段擺（跟原版崖腳 −20.5、岩壁 −23.2 一樣的距離）。
+            if (WestV42)
+            {
+                var edge = V42SouthEdge;
+                for (int i = 0; i + 1 < edge.Length; i++)
+                {
+                    var a = new Vector2(Mathf.Max(edge[i].x, -WestReach + 1f), 0f); a.y = SouthLimit(a.x) - 2.7f;
+                    var b = new Vector2(Mathf.Min(edge[i + 1].x, 23.5f), 0f); b.y = SouthLimit(b.x) - 2.7f;
+                    if (b.x - a.x < 1f) continue;
+                    if (a.x < 6.5f && b.x > 15.5f) { CliffRow(root, a, new Vector2(6.5f, SouthLimit(6.5f) - 2.7f), 6.2f, new Vector3(1.25f, 0.36f, 1.0f), 2.2f, rr, true); a = new Vector2(15.5f, SouthLimit(15.5f) - 2.7f); }
+                    CliffRow(root, a, b, 6.2f, new Vector3(1.25f, 0.36f, 1.0f), 2.2f, rr, true);
+                }
+            }
+            else
+            {
+                CliffRow(root, new Vector2(-27f, -23.2f), new Vector2(6.5f, -23.2f), 6.2f, new Vector3(1.25f, 0.36f, 1.0f), 2.2f, rr, true);
+                CliffRow(root, new Vector2(15.5f, -23.2f), new Vector2(23.5f, -23.2f), 6.2f, new Vector3(1.25f, 0.36f, 1.0f), 2.2f, rr, true);
+            }
             // 西邊的崖（北邊接大山）
-            CliffRow(root, new Vector2(-28.8f, -21f), new Vector2(-28.8f, 5f), 6.2f, new Vector3(1.25f, 0.78f, 1.0f), 2.6f, rr, true);
-            // 平原上的岩柱（地標，不多）
-            foreach (var (x, z, s, yaw) in new[] { (-15.5f, -19.5f, 1.0f, 20f), (PetGame.VistaPreview ? -24.9f : -23f, -12.5f, 0.8f, 70f) })
+            var westRow = new Vector2(-28.8f + WestShift.x, 0f);
+            CliffRow(root, new Vector2(westRow.x, WestV42 ? SouthLimit(westRow.x) - 2f : -21f), new Vector2(westRow.x, 5f), 6.2f, new Vector3(1.25f, 0.78f, 1.0f), 2.6f, rr, true);
+            // 平原上的岩柱（地標，不多）。灰盒：西邊那根跟高台一起搬；東邊那根原本在草地中間、鏡頭最近時會擋住角色，搬到南崖上。
+            var spires = WestV42
+                ? new[] { (-38f, -22f, 1.0f, 20f), (-24.9f - V42WestShift, -12.5f, 0.8f, 70f) }
+                : new[] { (-15.5f, -19.5f, 1.0f, 20f), (PetGame.VistaPreview ? -24.9f : -23f, -12.5f, 0.8f, 70f) };
+            foreach (var (x, z, s, yaw) in spires)
             {
                 var p = OnGround(new Vector3(x, 0f, z), -0.3f);
-                var t = PetCozy.Spawn(x < -20f ? "RedSpire1" : "RedSpire0", root, p, s, yaw);
+                var t = PetCozy.Spawn(x < -20f + (WestV42 ? -20f : 0f) ? "RedSpire1" : "RedSpire0", root, p, s, yaw);
                 if (!PetGame.PaintedPreview) PetArt.SolidCylinder(root, "SpireCol", p, 1.1f * s, 5f * s);
             }
         }

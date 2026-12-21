@@ -203,7 +203,7 @@ namespace PetProto.Study
             int start=verts.Count;
             Ridge(0,0,rx,rz,height);
             Place(start,foot,Quaternion.identity);
-            if(large || foot.x>29 || foot.x< -31 || foot.z< -26)return;
+            if(large || foot.x>29 || foot.x< -1-PetRedEarth.WestReach || foot.z< -26)return;
             footprints.Add(new Bounds(foot+U*(height*.5f),P(rx*2.12f,height+1,rz*2.12f)));
             rockFeet.Add((foot,rx,rz));
         }

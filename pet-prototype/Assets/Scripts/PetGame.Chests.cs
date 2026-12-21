@@ -23,6 +23,18 @@ namespace PetProto
             (PetChest.Kind.Ember, new Vector2(-11.5f, -15.0f)),    // 南邊平原的猴麵包樹旁
             (PetChest.Kind.Acacia, new Vector2(18.4f, 3.0f)),       // 04 長影村南口（西口是路和河岸，東邊在樹冠底下）
         };
+        /// <summary>V4.2 灰盒（PetRedEarth.WestV42）：01/02 那三個跟著整組往西 40 m；另外三個放在新的草坡、壁畫谷口、河灣。</summary>
+        private static readonly (PetChest.Kind kind, Vector2 near)[] V42ChestSpots =
+        {
+            (PetChest.Kind.Acacia, new Vector2(-60.4f, 9.6f)),
+            (PetChest.Kind.Acacia, new Vector2(-57.0f, -4.0f)),
+            (PetChest.Kind.Ember, new Vector2(-61.0f, -10.6f)),
+            (PetChest.Kind.Acacia, new Vector2(-41.5f, 7.5f)),     // 麵包樹西邊的樹蔭底下（繞樹那條支線上）
+            (PetChest.Kind.Ember, new Vector2(2.9f, 23.5f)),       // 壁畫谷頂的望台：解完壁畫爬上斜坡的獎勵
+            (PetChest.Kind.Acacia, new Vector2(-8f, -20f)),        // 河灣草地南邊
+            (PetChest.Kind.Acacia, new Vector2(21.5f, -2.5f)),     // 村口南邊、造筏灘東邊
+            (PetChest.Kind.Ember, new Vector2(38.5f, 17.5f)),      // 東岸中台（牧場），兩段坡道中間
+        };
 
         private void SetupChests()
         {
@@ -32,7 +44,7 @@ namespace PetProto
             var root = new GameObject("Chests").transform;
             root.SetParent(map, false);
             var rng = new System.Random(1218);
-            foreach (var (kind, near) in ChestSpots)
+            foreach (var (kind, near) in PetRedEarth.WestV42 ? V42ChestSpots : ChestSpots)
             {
                 var spot = FindChestSpot(near);
                 if (!spot.HasValue) continue;

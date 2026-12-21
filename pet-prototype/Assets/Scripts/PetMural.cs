@@ -12,10 +12,10 @@ namespace PetProto
     public sealed class PetMural
     {
         // 西南面朝向高原鏡頭。玩法、渲染與碰撞共用這組座標。
-        public static readonly Vector2 ZoneC = new Vector2(1.2f, -13.6f);
+        public static Vector2 ZoneC => PetRedEarth.WestV42 ? PetRedEarth.V42ZoneC : new Vector2(1.2f, -13.6f);   // V4.2 灰盒搬到長崖上的壁畫谷底
         public const float FlatR = 6.5f, ClearR = 7.5f;
         /// <summary>壁畫中心（靠著谷北岩台）。壁畫在自己的座標裡是「畫面朝 -Z」，轉 WallYaw 以後朝西南。</summary>
-        public static readonly Vector3 WallC = new Vector3(3.4f, 0f, -11.4f);
+        public static Vector3 WallC => PetRedEarth.WestV42 ? PetRedEarth.V42WallC : new Vector3(3.4f, 0f, -11.4f);
         public const float WallYaw = 45f;
         public const float WallW = 7.2f, WallH = 2.6f, WallD = 1.2f;
         public const float FaceL = -WallD * 0.5f;
@@ -37,7 +37,14 @@ namespace PetProto
         };
         public struct Pit { public Vector3 P; public float R; public PetTrio.Pigment Paint; }
         /// <summary>顏料坑散在谷裡不同的地方，各有各的來源：紅＝山脊腳下挖開的紅土、黃＝南邊的黃花叢、藍＝東南角的藍礦石。</summary>
-        public static readonly Pit[] Pits =
+        public static Pit[] Pits => PetRedEarth.WestV42 ? V42Pits : BasePits;
+        private static readonly Pit[] V42Pits =
+        {
+            new Pit { P = PetRedEarth.V42PitRed, R = 0.8f, Paint = PetTrio.Pigment.Red },
+            new Pit { P = PetRedEarth.V42PitYellow, R = 0.8f, Paint = PetTrio.Pigment.Yellow },
+            new Pit { P = PetRedEarth.V42PitBlue, R = 0.8f, Paint = PetTrio.Pigment.Blue },
+        };
+        private static readonly Pit[] BasePits =
         {
             new Pit { P = new Vector3(-1.75f, 0f, -11.85f), R = 0.8f, Paint = PetTrio.Pigment.Red },
             new Pit { P = new Vector3(-1.15f, 0f, -16.8f), R = 0.8f, Paint = PetTrio.Pigment.Yellow },
@@ -47,9 +54,9 @@ namespace PetProto
         public static Vector3 SingerPos => ToWorld(new Vector3(-4.1f, Floor, -1.12f));
         public static Vector3 SingerFeet => ToWorld(new Vector3(-2.28f, PetGame.PaintedPreview ? 3.32f : Floor + WallH + .28f, -.32f));
         /// <summary>洗掉顏色的小水窪：河岸旁的泉水。</summary>
-        public static readonly Vector3 PuddleC = new Vector3(4.61f, 0f, -15.67f);
+        public static Vector3 PuddleC => PetRedEarth.WestV42 ? PetRedEarth.V42Puddle : new Vector3(4.61f, 0f, -15.67f);
         public const float PuddleR = .76f;
-        public static readonly Vector3 Hearth = new Vector3(-.14f, 0, -14.63f);
+        public static Vector3 Hearth => PetRedEarth.WestV42 ? PetRedEarth.V42Hearth : new Vector3(-.14f, 0, -14.63f);
 
         public static float Dist(Vector3 p) => Vector2.Distance(new Vector2(p.x, p.z), ZoneC);
         static Vector3 SlotLocal(int i) => new Vector3(Slots[i].X, Floor + Slots[i].Y, FaceL - (PetGame.PaintedPreview ? .14f : .03f));

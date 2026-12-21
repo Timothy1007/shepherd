@@ -43,8 +43,8 @@ namespace PetProto
                 float t = Mathf.Clamp01(1f - gap / Mathf.Max(.1f, reach));
                 return .36f * reach * t * t;
             }
-            float x = Push(target.x + PetRedEarth.HalfW) - .58f * Push(PetRiver.EastRim(target.z) - target.x);
-            float z = Push(target.z + PetRedEarth.HalfD - 2f) - Push(PetRedEarth.HalfD + (Mathf.Abs(PetRiver.Lc(target).z)<8f ? PetRiver.Extension : 0f) - 3f - target.z);
+            float x = Push(target.x + PetRedEarth.WestReach) - .58f * Push(PetRiver.EastRim(target.z) - target.x);
+            float z = Push(target.z + PetRedEarth.SouthReachAt(target.x) - 2f) - Push((PetRedEarth.WestV42 ? PetRedEarth.V42NorthReach : PetRedEarth.HalfD + (Mathf.Abs(PetRiver.Lc(target).z)<8f ? PetRiver.Extension : 0f)) - 3f - target.z);
             return target + Vector3.ClampMagnitude(new Vector3(x, 0, z), Mathf.Min(w * .46f, h * .55f));
         }
         private bool snapped;

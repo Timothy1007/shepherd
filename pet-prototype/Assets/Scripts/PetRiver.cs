@@ -15,10 +15,11 @@ namespace PetProto
         static readonly Quaternion Rot = Quaternion.LookRotation(Vector3.Cross((B - A).normalized, Vector3.up), Vector3.up);
         public static float Yaw => Rot.eulerAngles.y;
         /// <summary>溝的座標 → 世界座標。</summary>
-        public static Vector3 W(Vector3 local) => Origin + Rot * local;
+        // V4.2 灰盒的河是彎的（PetRiver.WestV42.cs）；正式版照舊是直線。
+        public static Vector3 W(Vector3 local) => PetRedEarth.WestV42 ? V42W(local) : Origin + Rot * local;
         public static Vector3 W(float x, float y, float z) => W(new Vector3(x, y, z));
         /// <summary>世界座標 → 溝的座標。</summary>
-        public static Vector3 Lc(Vector3 world) => Quaternion.Inverse(Rot) * (world - Origin);
+        public static Vector3 Lc(Vector3 world) => PetRedEarth.WestV42 ? V42Lc(world) : Quaternion.Inverse(Rot) * (world - Origin);
 
         // ── 溝的形狀（溝的座標）──
         // Local x runs upstream, negative z points to the village bank. Values are in metres.
@@ -32,6 +33,7 @@ namespace PetProto
         // and taper back to the old edge before the village and the south rim.
         public static float EastRim(float z)
         {
+            if (PetRedEarth.WestV42) return V42EastRim;
             const float extra = 3.5f;
             float weight = Mathf.InverseLerp(-19, -11, z) * Mathf.InverseLerp(3, -4, z);
             return PetRedEarth.EastEdge + extra * Mathf.SmoothStep(0, 1, weight);
