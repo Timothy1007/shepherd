@@ -194,31 +194,37 @@ def plume(a,b,c,d,width,axis,palette,phase,weight,primary=False):
     a,b,c,d=map(Vector,(a,b,c,d))
     axis=Vector(axis).normalized()
     last=None
-    steps=28 if primary else 9
+    steps=58 if primary else 13
+    cuts={}
+    for sign in (-1,1):
+        for offset in ([.34,.51,.63,.74,.85] if primary else [.67]):
+            cuts[sign,round(steps*(offset+rng.uniform(-.042,.042)))]=rng.uniform(.22,.52)
+    # Sweep the barbs toward the tip. Cuts in the margin follow this
+    # sweep, leaving a continuous central shaft and two unequal vanes.
     for j in range(steps+1):
         t=j/steps
-        s=1-t
-        center=a*s**3+3*b*t*s*s+3*c*t*t*s+d*t**3
-        tangent=((b-a)*s*s+2*(c-b)*s*t+(d-c)*t*t).normalized()
-        n=tangent.cross(axis).normalized()
-        side=n.cross(tangent)
-        roll=(.5 if primary else .22)*sin(4.6*t+phase)
-        side=side*cos(roll)+n*sin(roll)
-        n=tangent.cross(side)
-        r=width*(.035+sin(pi*t)**(.72 if primary else .52)*(1.24-.55*t))
         row=[]
-        for l in range(12):
-            angle=l*pi/6
-            across=cos(angle)
-            notch=1
-            if primary:
-                for cut in (.57,.82):
-                    gap=max(0,1-abs(t-cut-.085*(1-abs(across)))*27)
-                    notch-=.28*gap*abs(across)**3
-            p=center+side*(r*across*notch)+n*(r*(.23*sin(angle)+.11*across*across))
-            k=point(p,palette[0],(weight*t*t,phase+2.5*t))
-            blend=min(1,t*1.36)
-            light=.86+.13*across+.13*abs(sin(angle))+.14*(l in (3,9))
+        for l in range(16 if primary else 8):
+            angle=l*pi/(8 if primary else 4)
+            x=cos(angle)
+            notch=cuts.get((1 if x>0 else -1,j),0)
+            x*=1-notch*abs(x)**3
+            v=t+(.125 if primary else .18)*abs(x)*sin(pi*t)
+            s=1-v
+            center=a*s**3+3*b*v*s*s+3*c*v*v*s+d*v**3
+            tangent=((b-a)*s*s+2*(c-b)*s*v+(d-c)*v*v).normalized()
+            n=tangent.cross(axis).normalized()
+            side=n.cross(tangent)
+            roll=(.37 if primary else .22)*sin(4.6*v+phase)
+            side=side*cos(roll)+n*sin(roll)
+            n=tangent.cross(side)
+            r=width*(.009+sin(pi*v)**.72*(1.1-.18*v))
+            arch=.16*x*x+.083*sin(angle)
+            p=center+side*(r*x*(1-.14*x))+n*(r*arch)
+            k=point(p,palette[0],(weight*v*v,phase+2.5*v))
+            weave[k]=(-6-t,x)
+            blend=min(1,.12+t*.94)
+            light=1.04+.13*x-.105*abs(x)+.027*sin(j*2.45+phase)+.095*t
             for channel in range(3):
                 u=2*channel
                 low,high=[int(tone[u:u+2],16) for tone in palette]
@@ -269,33 +275,45 @@ pieces['Coverts']=range(start,len(V))
 start=len(V)
 def collar(a,r,h):
     return (.19+r*.94*cos(a),r*.88*sin(a),2.419+h+.048*cos(a+.35)+.018*sin(3*a)+.023*sin(a))
+def fleece(a,b,loft=0):
+    return Vector(collar(a,.302+(.134+loft)*cos(b),(.21+loft)*sin(b)))
+def sunlit(p,b,light):
+    k=point(p,'ffffff')
+    weave[k]=(-9,sin(b))
+    mix=.5+.5*sin(b)
+    C[k]=[min(1,light*c) for c in (.98+.06*mix,.55+.37*mix,.24+.48*mix)]+[1]
+    return k
 last=None
 for i in range(49):
     a=i*pi/24
-    row=[]
-    for j in range(16):
-        b=j*pi/8
-        row.append(point(collar(a,.309+.114*cos(b),.186*sin(b)),('eba33d' if j<8 else 'b45b21')))
-    if last: join(last,row)
+    row=[sunlit(fleece(a,j*pi/10),j*pi/10,.91) for j in range(20)]
+    if last: join(row,last)
     last=row
-# Overlap uneven soft curls around the rim, with the long fibres swept
-# rearward. Keep the throat open and use a warmer shadow underneath.
-for band,count in enumerate((15,18,14)):
-    for i in range(count):
-        a=(i+rng.uniform(-.27,.27))*2*pi/count
-        z=[.117,.009,-.105][band]+rng.uniform(-.03,.03)
-        r=[.323,.377,.334][band]+rng.uniform(-.016,.018)
-        tint=rng.choice([('ed9b3b','ffeda4'),('ec9735','fff3c2'),('d97528','ffd772')]) if band==0 else (
-            ('de8322','ffca53') if band==1 else ('ae4d25','f9a738'))
-        center=Vector(collar(a,r,z))
-        rad=rng.uniform(.080,.119)
-        oval(center,rad*1.15,rad*.96,rad*.92,tint[1])
-        tip=center+Vector((-rad*1.94,rad*sin(a)*.84,rad*rng.uniform(-.85,.52)))
-        plume(center+Vector((.04,0,-.026)),center+Vector((0,0,.074)),
-              tip+Vector((.06,.01,.055)),tip,rad*.77,(0,.9,.4),tint,a,0)
-        tuft=center+Vector((0,-rad*.57,rad*.54))
-        plume(tuft+Vector((.07,.018,0)),tuft+Vector((0,-.025,.09)),
-              tuft+Vector((-.096,-.04,.055)),tuft+Vector((-.158,-.04,.002)),rad*.61,(0,.66,.76),tint,a,0)
+# Fine bent locks lie along the ring, with smaller flyaways along its silhouette.
+for i in range(620):
+    a=rng.uniform(-pi,pi)
+    b=rng.uniform(-1.54,2.26)
+    fine=i%3==0
+    length=rng.uniform(.062,.137)
+    width=rng.uniform(.012,.024) if fine else rng.uniform(.028,.054)
+    lift=rng.uniform(.038,.074) if fine else rng.uniform(.022,.062)
+    tone=rng.uniform(.94,1.09)
+    drift=rng.uniform(-.38,.35)
+    last=None
+    for j,factor in enumerate((.56,1,.62,.018)):
+        t=j/3
+        row=[]
+        for side in (-1,0,1):
+            angle=a+sin(a)*t*length*1.6
+            h=b+side*width*factor/.19+drift*t+.25*sin(pi*t)
+            loft=-.012+lift*t+.026*sin(pi*t)+.008*(1-abs(side))
+            p=fleece(angle,h,loft)+Vector((-length*t*t*.64,0,.018*t))
+            row.append(sunlit(p,h,tone*(.88+.21*t+.055*(1-abs(side)))))
+        if last:
+            for l in (0,1):
+                face=(last[l],row[l],row[l+1],last[l+1])
+                F.append(face if sin(a)>0 else face[::-1])
+        last=row
 pieces['Ruff']=range(start,len(V))
 mask_start=len(V)
 lathe((.045,-.485,1.41),[(z,x,y,'ffffff') for z,x,y in [

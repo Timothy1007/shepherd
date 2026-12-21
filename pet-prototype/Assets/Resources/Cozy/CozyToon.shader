@@ -129,7 +129,20 @@ Shader "PetProto/CozyToon"
                     float diamond = abs(frac(motif) - .5) + abs(u - .5);
                     float stripe = 1 - smoothstep(.068, .068 + aa, abs(diamond - .35));
                     float stitch = abs(abs(u - .5) - .413);
-                    if (t > 0)
+                    // Feather UVs follow each swept barb, including splits along the vane.
+                    float along = -6 - t;
+                    float across = abs(i.loom.y);
+                    float barb = along * 33 + .28 * sin(along * 41) + .6 * across * across + .4 * sin(13 * along + i.loom.y * 3);
+                    float visibility = saturate(1 - 1.8 * fwidth(barb));
+                    float shaftWidth = clamp(fwidth(i.loom.y), .015, .5);
+                    if (t <= -5.99 && t > -8)
+                    {
+                        float shaft = 1 - smoothstep(.018, .018 + shaftWidth, across);
+                        float brush = sin(barb * 6.283) * visibility;
+                        albedo *= 1 + .11 * brush + .066 * sin(barb * 1.73) + .13 * i.loom.y;
+                        albedo = lerp(albedo, half3(1,.82,.54), shaft * .36 * (1 - along) * saturate(.14 / shaftWidth));
+                    }
+                    else if (t > 0)
                     {
                         albedo *= 1 + dot(grain * fade, float2(.085,.13)) +
                             .052 * sin(u*42 + 2*sin(t*16)) + .04*cos(t*59 + u*26);
@@ -144,6 +157,10 @@ Shader "PetProto/CozyToon"
                     }
                 #endif
                 float3 n = normalize(i.normalWS);
+                #if defined(SINGER_WEAVE)
+                    // Soft wrap on the down, with the underside still in shade.
+                    if (t < -8) n = normalize(n * .43 + float3(0, .68 + .28 * i.loom.y, 0));
+                #endif
                 float3 v = normalize(GetWorldSpaceViewDir(i.positionWS));
 
                 float4 sc = TransformWorldToShadowCoord(i.positionWS);

@@ -56,6 +56,8 @@ namespace PetProto
                 var bounds = mesh.bounds;
                 bounds.Expand(.94f);
                 mesh.bounds = bounds;
+                // Fine locks should read as a single soft volume, without stippled self-shadows.
+                if (part.ruff) renderer.shadowCastingMode = ShadowCastingMode.Off;
                 if (part.mask || part.ruff) continue;
                 if (piece.StartsWith("Streamer_"))
                 {
@@ -126,7 +128,10 @@ namespace PetProto
             readonly float layer, length, step, drag, bearing, stiffness, phase;
 
             float previous = -1;
-            Vector3 previousTip, bellAxis = new Vector3(.5f,-.8660254f,0);
+            Vector3 previousTip, tipSpeed;
+            float angle, angularSpeed;
+            const float PendulumLength = .143f; // Pivot to glass centre in local units.
+            const float GlassLoad = .73f; // Weight equivalent in metres of ribbon.
 
             public Scarf(Part p, string name)
             {
@@ -174,21 +179,20 @@ namespace PetProto
                 previous = t;
                 path[0] = origin+sway;
                 float breeze = 1+.11f*Mathf.Sin(t*.76f);
-                for (int j=0;j<Links;j++)
+                // Integrate tension from the weighted end. The last few links droop
+                // even in an updraft, and a longer strip catches more wind.
+                var tension = new Vector3(.21f*breeze,-GlassLoad,0);
+                for (int j=Links-1;j>=0;j--)
                 {
                     float s = (j+.5f)*step;
-                    float gust = (t-s/WaveSpeed)*3.05f + phase;
-                    float pulse = Mathf.Sin(gust)+.24f*Mathf.Sin(gust*.57f+phase);
-                    // A short outward pull at the binding clears the shoulders.
-                    // The wind takes over progressively as the cloth leaves the body.
+                    float gust = (t-s/WaveSpeed)*2.58f;
+                    float pulse = .62f*Mathf.Sin(gust)+.38f*Mathf.Sin(gust*1.21f+phase);
                     float spread = Mathf.Exp(-s*2.3f);
-                    float outward = spread*drag;
-                    float wind = drag*breeze*(1-spread*.8f);
-                    float lift = (length < ShortRibbonLimit ? .15f : .34f)*drag*pulse;
-                    lift += (length < ShortRibbonLimit ? 2.66f : 1.63f) - 1.55f*Mathf.Pow(s/length,5);
-                    var force = Gravity*new Vector3(wind+outward*Mathf.Cos(bearing),lift-1,
-                        outward*Mathf.Sin(bearing)+.043f*Mathf.Cos(gust*.75f));
-                    var target = force.normalized;
+                    float wind = drag*.49f*breeze;
+                    float lift = length < ShortRibbonLimit ? 4.02f : 2.16f+.12f*bearing;
+                    tension += step*new Vector3(wind,lift-1+.69f*pulse,0);
+                    var target = (tension.normalized + new Vector3(0,.21f*Mathf.Sin(gust+phase)*spread+
+                        .28f*Mathf.Sin(gust+phase)*(1-s/length),spread*Mathf.Sin(bearing))).normalized;
                     if (settle)
                     {
                         direction[j] = target;
@@ -200,6 +204,10 @@ namespace PetProto
                         velocity[j] *= Mathf.Exp(-1.35f*stiffness*dt);
                         direction[j] = (direction[j]+velocity[j]*dt).normalized;
                     }
+                }
+                for (int j=0;j<Links;j++)
+                {
+                    float s = (j+.5f)*step;
                     // Project the link into its layer without changing its length.
                     float spreadRate = 2.15f;
                     float targetDepth = layer*(1-Mathf.Exp(-spreadRate*(s+step*.5f)));
@@ -215,7 +223,7 @@ namespace PetProto
                     var tangent = (path[Mathf.Min(Links,j+1)]-path[Mathf.Max(0,j-1)]).normalized;
                     float distance = j*step;
                     float flutter = Mathf.Sin(2.2f*t-3*distance+phase);
-                    float roll = .72f*flutter;
+                    float roll = .92f*flutter;
                     // A free corner can turn edge-on; avoid rolling the entire seam at the knot.
                     var side = Vector3.Cross(Vector3.forward,tangent).normalized;
                     var up = Vector3.forward;
@@ -224,14 +232,28 @@ namespace PetProto
                     normal[j] = up*Mathf.Cos(roll)-side*Mathf.Sin(roll);
                     lightingNormal[j] = normal[j]-tangent*Vector3.Dot(tangent,normal[j]);
                 }
-                var rotation = Quaternion.identity;
+                // Damped pendulum in the plane of the prevailing wind, driven
+                // by acceleration at the moving knot. Reset after a pause.
+                if (settle)
                 {
-                    var speed = settle || dt <= 0 ? Vector3.zero : (path[Links]-previousTip)/dt;
-                    previousTip = path[Links];
-                    var pull = (new Vector3(5.8f*breeze,-Gravity,0)-speed*3).normalized;
-                    bellAxis = settle ? pull : Vector3.Slerp(bellAxis,pull,1-Mathf.Exp(-7*dt));
-                    rotation = Quaternion.FromToRotation(new Vector3(.5f,-.8660254f,0),bellAxis);
+                    tipSpeed = Vector3.zero;
+                    angle = Mathf.Atan2(2.4f*breeze,Gravity);
+                    angularSpeed = 0;
                 }
+                else if (dt > 0)
+                {
+                    var speed = Vector3.Lerp(tipSpeed,(path[Links]-previousTip)/dt,1-Mathf.Exp(-12*dt));
+                    var acceleration = Vector3.ClampMagnitude((speed-tipSpeed)/dt,6);
+                    tipSpeed = speed;
+                    float load = 2.4f*breeze-acceleration.x-1.5f*speed.x;
+                    float torque = load*Mathf.Cos(angle)-(Gravity+acceleration.y)*Mathf.Sin(angle);
+                    angularSpeed += dt*(torque/PendulumLength-3.8f*angularSpeed);
+                    angle += dt*angularSpeed;
+                }
+                previousTip = path[Links];
+                var rotation = Quaternion.AngleAxis(angle*Mathf.Rad2Deg-30,Vector3.forward);
+                var paperPivot = new Vector3(.12f,-.2078461f,0);
+                var paperTurn = Quaternion.AngleAxis(27+13*Mathf.Sin(t*3.3f+phase)-angle*18,Vector3.forward);
                 for (int i=0;i<p.pose.Length;i++)
                 {
                     var uv = p.wind[i];
@@ -242,10 +264,11 @@ namespace PetProto
                         if (p.loom[i].x == -4)
                         {
                             float free = p.loom[i].y;
+                            local = paperPivot+paperTurn*(local-paperPivot);
                             local.z += .046f*free*free*Mathf.Sin(4.4f*t+phase-free);
                         }
                         p.pose[i] = path[Links]+rotation*local;
-                        p.rotated[i] = rotation*p.normals[i];
+                        p.rotated[i] = rotation*(p.loom[i].x == -4 ? paperTurn*p.normals[i] : p.normals[i]);
                         continue;
                     }
                     p.pose[i] = path[j]+width[j]*uv.y+normal[j]*depth[i];
