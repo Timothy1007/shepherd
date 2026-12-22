@@ -4,12 +4,17 @@ using UnityEngine;
 
 namespace PetProto.Tests
 {
+    [TestFixture("WindSinger", 12), TestFixture("Sunruff", 8)]
     public sealed class WindSingerTests
     {
+        readonly string asset;
+        readonly int expected;
+        public WindSingerTests(string asset, int expected) { this.asset = asset; this.expected = expected; }
+
         [Test]
         public void FiveFreeChimesRetainDifferentPaperColours()
         {
-            var singer = Resources.Load<GameObject>("Cozy/WindSinger");
+            var singer = Resources.Load<GameObject>("Cozy/" + asset);
             var colours = new HashSet<Color32>();
             for (int number=1;number<=5;number++)
             {
@@ -28,7 +33,7 @@ namespace PetProto.Tests
         [Test]
         public void SingerKeepsSeparateFlightFeathersAndGlassChimes()
         {
-            var singer = Resources.Load<GameObject>("Cozy/WindSinger");
+            var singer = Resources.Load<GameObject>("Cozy/" + asset);
             Assert.IsNotNull(singer);
             var meshes = new HashSet<Mesh>();
             var names = new HashSet<string>();
@@ -55,7 +60,7 @@ namespace PetProto.Tests
                 Assert.IsTrue(System.Array.Exists(tags, v => v.x == -4 && v.y == 1), "Paper tag: " + filter.name);
             }
             Assert.AreEqual(5, chimes);
-            Assert.AreEqual(12, feathers);
+            Assert.AreEqual(expected, feathers);
             Assert.IsFalse(names.Contains("Coverts"));
             foreach (string part in new[] { "Ruff", "Porcelain", "Feet", "Down" })
                 Assert.IsTrue(names.Contains(part), part);

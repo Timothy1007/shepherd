@@ -178,7 +178,8 @@ namespace PetProto
             for (int i = 0; i < v.Count; i++) v[i] = ToWorld(v[i]);   // 轉到岩台、畫面朝西南
             PetArt.Solid(root, "MuralWall", ToWorld(wc + Vector3.up * WallH * 0.5f), new Vector3(WallW, WallH, WallD), WallYaw);
 
-            var singer = PetCozy.Spawn("WindSinger", root, SingerFeet, 1f, WallYaw + 180f);
+            var singer = PetCozy.Spawn(PetRedEarth.WestV44 ? "Sunruff" : "WindSinger", root, SingerFeet, 1f,
+                WallYaw + (PetRedEarth.WestV44 ? 207f : 180f));
             if (singer != null) singer.gameObject.AddComponent<WindSinger>();
             // ── 顏料坑：不規則的一小灘濕顏料，外面一圈被踩濕的深色泥，旁邊是顏料的來源 ──
             foreach (var pit in Pits)

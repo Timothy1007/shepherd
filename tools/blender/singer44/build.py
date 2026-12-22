@@ -1,0 +1,238 @@
+"""Run with Blender --background --factory-startup --python build.py."""
+import bpy
+from math import sin, cos, pi
+from mathutils import Vector, Matrix
+from pathlib import Path
+base=Path(__file__).resolve().parent
+dest=base.parents[2]/'pet-prototype/Assets/Resources/Cozy'
+bpy.ops.wm.read_factory_settings(use_empty=True)
+V,F,C,W=[],[],[],[]
+ink='261e36'; navy='343763'; sea='309993'; gold='ffb844'; rust='b64b25'; milk='fff0c7'
+def point(p,c,w=(0,0)):
+    V.append(tuple(p))
+    C.append([int(c[i:i+2],16)/255 for i in (0,2,4)]+[1])
+    W.append(w)
+    return len(V)-1
+def join(a,b):
+    for j in range(len(a)):
+        F.append((a[j-1],a[j],b[j],b[j-1]))
+def lathe(p,rings,n=12,w=(0,0)):
+    last=None
+    for z,x,y,c in rings:
+        row=[point(Vector(p)+Vector((x*cos(i*2*pi/n),y*sin(i*2*pi/n),z)),c,w) for i in range(n)]
+        if last: join(last,row)
+        else: F.append(row[::-1])
+        last=row
+    F.append(row)
+def oval(p,x,y,h,c,w=(0,0)):
+    lathe(p,[(h*sin(i*pi/8),x*max(.08,cos(i*pi/8)),y*max(.08,cos(i*pi/8)),c) for i in range(-4,5)],12,w)
+def rod(a,b,r,s,c,w=(0,0)):
+    d=(Vector(b)-Vector(a)).normalized()
+    u=d.orthogonal().normalized()
+    v=d.cross(u)
+    def ring(p,t):
+        return [point(Vector(p)+t*(u*cos(i*pi/4)+v*sin(i*pi/4)),c,w) for i in range(8)]
+    join(ring(a,r),ring(b,s))
+def bell(p,pigment):
+    x,y,z=p
+    w=(0,0)
+    first=len(V)
+    rod(p,(x,y,z-.052),.008,.006,'703428',w)
+    oval((x,y,z-.049),.019,.019,.02,gold,w)
+    # A single twisted glass ribbon inside the clear, open dome.
+    last=None
+    for i in range(21):
+        t=i/20
+        a=t*3*pi
+        r=.047*sin(pi*t)
+        row=[]
+        for j in range(6):
+            b=j*pi/3
+            row.append(point((x+(r+.019*cos(b))*cos(a),y+(r+.019*cos(b))*sin(a),
+                              z-.068-.117*t+.021*sin(b)),('ffb025' if j<3 else 'e03318'),w))
+        if last: join(last,row)
+        last=row
+    rod((x,y,z-.14),(x,y,z-.246),.005,.004,'733e31',w)
+    oval((x,y,z-.213),.012,.012,.014,gold,w)
+    last=None
+    for i in range(9):
+        t=i/8
+        row=[]
+        for side in (-1,1):
+            v=point((x+.034*side-.043*t*t,y+side*.013*cos(3*t),z-.24-.146*t),
+                    'f5d18b' if i==1 else pigment,w)
+            weave[v]=(-4,t)
+            row.append(v)
+        if last:
+            f=(last[0],last[1],row[1],row[0])
+            F.extend([f,f[::-1]])
+        last=row
+    shell=len(V)
+    last=None
+    for i in range(13):
+        a=-.96+2.51*i/12
+        r=.088*cos(a)
+        row=[point((x+r*cos(j*pi/10),y+r*sin(j*pi/10),z-.133+.084*sin(a)),milk,w) for j in range(20)]
+        if last: join(last,row)
+        last=row
+    for i in range(shell,len(V)): weave[i]=(-3,0)
+    for i in range(first,first+8): weave[i]=(-5,0)
+for k in (-1,1):
+    foot=(k*.185,k*.065,.058)
+    knee=(k*.15,.056,.49)
+    # Tendons fan out at the ankle. The haunch disappears inside the undercoat.
+    last=None
+    for x,y,z,r,c in [
+        (.185,k*.065,.05,.04,'483037'),(.185,k*.065,.086,.026,'382535'),
+        (.176,.03,.26,.021,'322639'),(.151,.056,.43,.03,'352537'),
+        (.15,.056,.49,.046,'4c3038'),(.15,.045,.535,.035,'362436'),
+        (.17,.02,.62,.055,'362d43'),(.19,-.01,.72,.09,'31304a'),
+        (.19,-.015,.84,.122,'323b60'),(.16,0,.99,.147,'36476a'),
+        (.13,0,1.12,.116,'323d65')]:
+        row=[point((k*x+r*cos(i*pi/6),y+r*1.12*sin(i*pi/6),z),c) for i in range(12)]
+        if last: join(last,row)
+        last=row
+    oval((k*.15,.012,.49),.015,.009,.021,'b17238')
+    for j in (-1,0,1):
+        toe=(foot[0]+j*.128+k*.04,foot[1]-.21+.06*abs(j),.033)
+        joint=Vector(foot).lerp(Vector(toe),.48)
+        joint.z=.049
+        rod(foot,joint,.026,.016,'422b33')
+        rod(joint,toe,.016,.004,'2f2230')
+    rod(foot,(foot[0],foot[1]+.115,.031),.021,.006,ink)
+    oval(foot,.046,.049,.036,'412b34')
+torso_start=len(V)
+from random import Random
+rng=Random(52)
+# Rounded blue down with overlapping locks following the belly.
+def locks(z,rx,ry,count,length,width,colour,shift,ruff=False):
+    for j in range(count):
+        a=2*pi*(j+shift)/count
+        root=z+rng.uniform(-.04,.04)
+        lean=rng.uniform(-.52,.52)
+        last=None
+        for k in range(7):
+            t=k/6
+            w=width*(.025+sin(pi*(.08+.92*t))**.74)
+            row=[]
+            for u in range(8):
+                b=u*pi/4
+                v=w*cos(b)+lean*width*t*t
+                r=.48*w*sin(b)+.075*sin(pi*t)+(.082 if ruff else .025)*t
+                p=((rx+r)*cos(a)-v*sin(a),(ry+r)*sin(a)+v*cos(a),root-length*t)
+                row.append(point(p,colour,(.04*t,a)))
+            if last: join(row,last)
+            last=row
+lathe((0,0,0),[(.55,.16,.15,'203b8d'),(.64,.45,.37,'224597'),(.84,.62,.515,'2457bb'),
+    (1.22,.695,.57,'2668d0'),(1.64,.64,.54,'286bd7'),(1.97,.51,.43,'204d9f'),(2.13,.28,.25,navy)],32)
+for i,(z,r,c) in enumerate([(.98,.52,'2658b9'),(1.22,.605,'2764c8'),(1.51,.63,'306fda'),
+                             (1.79,.60,'3372da'),(2.01,.517,'2863c7')]):
+    locks(z,r,r*.82,16,.43,.161,c,.44*i)
+weave={i:(-9,0) for i in range(torso_start,len(V))}
+pieces={'Feet':range(torso_start),'Down':range(torso_start,len(V))}
+start=len(V)
+lathe((0,0,2.08),[(-.18,.42,.37,'db8423'),(-.07,.57,.48,'ffb431'),
+                     (.12,.56,.45,'ffce47'),(.21,.38,.32,'ffe178'),(.23,.12,.12,'ffdb65')],32)
+locks(2.185,.49,.395,13,.327,.165,'ffc23e',0,True)
+locks(2.306,.394,.33,11,.273,.18,'ffda5e',.46,True)
+for i in range(start,len(V)): weave[i]=(-9,1)
+pieces['Ruff']=range(start,len(V))
+# Contour feathers keep a convex vane and a softer, paler leading edge.
+# Only the tips bend freely. Long primary feathers have a second shallow
+# split just inside the edge so the silhouette reads against sandstone.
+def plume(a,b,c,d,width,palette,phase):
+    a,b,c,d=map(Vector,(a,b,c,d))
+    last=None
+    steps=58
+    cuts={}
+    for sign in (-1,1):
+        for offset in [.55,.79]:
+            cuts[sign,round(steps*(offset+rng.uniform(-.042,.042)))]=rng.uniform(.22,.52)
+    # Sweep the barbs toward the tip. Cuts in the margin follow this
+    # sweep, leaving a continuous central shaft and two unequal vanes.
+    for j in range(steps+1):
+        t=j/steps
+        row=[]
+        for l in range(16):
+            angle=l*pi/8
+            x=cos(angle)
+            notch=cuts.get((1 if x>0 else -1,j),0)
+            x*=1-notch*abs(x)**3
+            v=t+.125*abs(x)*sin(pi*t)
+            s=1-v
+            center=a*s**3+3*b*v*s*s+3*c*v*v*s+d*v**3
+            tangent=(b-a)*s*s+2*(c-b)*s*v+(d-c)*v*v
+            tangent.y=0
+            tangent.normalize()
+            n=Vector((0,1,0))
+            side=n.cross(tangent)
+            r=width*(.009+sin(pi*v)**.72*(1.1-.18*v))
+            arch=.048*x*x+.066*sin(angle)
+            p=center+side*(r*x*(1-.14*x))+n*(r*arch)
+            k=point(p,palette[0],(v,phase))
+            weave[k]=(-6-t,x)
+            blend=min(1,.12+t*.94)
+            light=1.04+.13*x-.105*abs(x)+.027*sin(j*2.45+phase)+.095*t
+            for channel in range(3):
+                u=2*channel
+                low,high=[int(tone[u:u+2],16) for tone in palette]
+                C[k][channel]=min(1,light*(low+(high-low)*blend)/255)
+            row.append(k)
+        if last: join(last,row)
+        else: F.append(row[::-1])
+        last=row
+    F.append(last)
+
+# The outer pair hangs behind the gold and jade inner vanes.
+palettes=[('192e79','284cc3'),('db7715','ffd243'),('005d68','00b485'),('162a70','2452bb')]
+serial=0
+for k in (-1,1):
+    for j,(y,x,end,width) in enumerate([(.19,1.12,.64,.232),(-.07,1.02,.81,.175),
+                                        (-.27,.82,.43,.208),(-.397,.695,1.05,.122)]):
+        start=len(V)
+        plume((k*.36,y*.63,2.064),(k*(.87-j*.064),y,1.87),
+              (k*(x+.016),y*1.38,1.23),(k*(x+.052*k),y*1.45,end+.056*k),
+              width,palettes[j],j*.88+k*.46)
+        serial+=1
+        pieces[f'Flight_{serial}']=range(start,len(V))
+mask_start=len(V)
+lathe((.045,-.485,1.41),[(z,x,y,'ffffff') for z,x,y in [
+    (-.167,.014,.012),(-.14,.067,.025),(-.069,.109,.047),(.036,.128,.053),
+    (.104,.114,.042),(.147,.071,.028),(.157,.02,.013)]],24)
+for k in (-1,1):
+    oval((.045+k*.053,-.534,1.419),.015,.012,.033,'141628')
+pivot=Vector((.045,-.485,1.41))
+for i in range(mask_start,len(V)):
+    V[i]=Matrix.Rotation(-.32,3,'X')@((Vector(V[i])-pivot)*1.08)+Vector((0,-.677,1.055))
+    weave[i]=(-1,0)
+pieces["Porcelain"]=range(mask_start,len(V))
+# Detached chimes, previewed in orbit. Unity tracks the upper eyelet of each dome.
+for h,color in enumerate(('325194','f59928',milk,sea,'d45420')):
+    start=len(V)
+    a=h*2*pi/5
+    bell((.29-1.53*cos(a),-.19-1.27*sin(a),1.36),color)
+    pieces[f'Chime_{h+1}']=range(start,len(V))
+faces={key:[] for key in pieces}
+owner={i:key for key,group in pieces.items() for i in group}
+assert len(owner)==len(V)
+for f in F:
+    key=owner[f[0]]
+    assert all(owner[v]==key for v in f)
+    faces[key].append([v-pieces[key].start for v in f])
+for name,indices in pieces.items():
+    mesh=bpy.data.meshes.new(name)
+    mesh.from_pydata([V[i] for i in indices],[],faces[name])
+    mesh.update()
+    for face in mesh.polygons: face.use_smooth=True
+    attr=mesh.color_attributes.new(name='Col',type='BYTE_COLOR',domain='POINT')
+    for el,i in zip(attr.data,indices): el.color_srgb=C[i]
+    uv=mesh.uv_layers.new(name='Wind')
+    for loop in mesh.loops: uv.data[loop.index].uv=W[indices[loop.vertex_index]]
+    loom=mesh.uv_layers.new(name='Weave')
+    for loop in mesh.loops: loom.data[loop.index].uv=weave.get(indices[loop.vertex_index],(0,0))
+    mesh.uv_layers.active_index=0
+    ob=bpy.data.objects.new(name,mesh)
+    bpy.context.collection.objects.link(ob)
+    ob.select_set(True)
+    bpy.context.view_layer.objects.active=ob
+bpy.ops.export_scene.fbx(filepath=str(dest/'Sunruff.fbx'),use_selection=True,apply_scale_options='FBX_SCALE_ALL',bake_space_transform=True,use_triangles=True,colors_type='SRGB',bake_anim=False,axis_forward='-Z',axis_up='Y')

@@ -28,6 +28,7 @@ namespace PetProto
 
         void Awake()
         {
+            compactMantle = transform.Find("Flight_9") == null && PetRedEarth.WestV44;
             var filters = GetComponentsInChildren<MeshFilter>();
             var shader = Resources.Load<Shader>("Cozy/SingerGlass");
             if (shader) glass = new Material(shader);
@@ -180,7 +181,8 @@ namespace PetProto
         static readonly Vector3 OrbitCenter = new Vector3(-.29f,1.36f,.19f);
         static readonly Vector3 PaperHinge = Vector3.down*.24f;
 
-        static void Orbit(Part part, float t, Vector3 sway)
+        bool compactMantle;
+        void Orbit(Part part, float t, Vector3 sway)
         {
             float phase = part.chimeIndex*(2*Mathf.PI/5);
             float a = phase+t*(2*Mathf.PI/OrbitPeriod)+.09f*Mathf.Sin(t*1.27f+phase);
@@ -189,7 +191,9 @@ namespace PetProto
             float radius = 1+.018f*Mathf.Sin(t*1.33f+phase);
             var pivot = OrbitCenter+sway+new Vector3(LongRadius*radius*x,bob,ShortRadius*radius*z);
             // Pass beneath the trailing vanes at the back of the orbit.
-            pivot.y -= TailClearanceDrop*Mathf.SmoothStep(0,1,Mathf.InverseLerp(.22f,.82f,pivot.x));
+            if (compactMantle)
+                pivot = sway + new Vector3(1.54f*radius*x, 1.36f + bob + .17f*Mathf.Sin(phase*2+t*.65f), 1.16f*radius*z);
+            else pivot.y -= TailClearanceDrop*Mathf.SmoothStep(0,1,Mathf.InverseLerp(.22f,.82f,pivot.x));
             // Glass stays nearly upright. Lighter paper trails the tangent and catches the breeze.
             var tilt = Quaternion.Euler(-4*x,0,5*z+3*Mathf.Sin(t*2+phase));
             var flutter = Quaternion.Euler(-18*x,0,15+24*z+10*Mathf.Sin(t*4+phase));
