@@ -8,6 +8,7 @@
 - **主要專案：`pet-prototype/`**（Unity 2022.3.18f1、URP 14）。三顆陶土球＋噬光獸（毛球）的玩法原型。
 - 入口：`pet-prototype/Assets/Scenes/PetPrototype.unity`。導覽：[pet-prototype/README.md](pet-prototype/README.md)。
 - 設計文件：
+  - [Claude 下一輪工坊鏡頭與教學演出交接單](docs/design/WORKSHOP_CAMERA_STUDY.md)。GPT 負責 ClayGait.cs 和 PetTrio.cs 的外觀動作。
   - [西部 V4.3 灰盒施工單與兩張圖](docs/design/WEST_V43_HANDOFF.md)（西部下一輪先讀。Claude 做獨立副本，GPT 同步做獨立模型，保留正式版與 V4.2）。2026-12-22 Claude 灰盒完成、等試玩，結果和位移清單在文件最後；副本：`Assets/Scenes/WestV43Greybox.unity`。
   - [西部 V4.2 六層圖與 Claude 灰盒交接](docs/design/WEST_V42_HANDOFF.md)（2026-12-21 Claude 第三輪灰盒：壁畫深谷＋望台、河往東彎、東岸三層聚落，等試玩；副本裡動到 GPT 河段檔案的地方都用旗標包住，合併前要 GPT 看過；正式版不動）。副本：`Assets/Scenes/WestV42Greybox.unity`。
   - [給 Claude 的西部鏡頭試玩副本交接單](docs/design/WEST_CAMERA_PLAYTEST_CLAUDE.md)（2026-12-20 結案：維持原版鏡頭，見下方「鏡頭」）。

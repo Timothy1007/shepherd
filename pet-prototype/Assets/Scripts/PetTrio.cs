@@ -38,6 +38,7 @@ namespace PetProto
             public Vector3 SteerWp; public float SteerT;
             public Pose Pose;
             public Vector3 Vel;
+            internal float Motion, IdleSeconds;
             public float WalkPhase, Stuck, HopT = 9f;
             public bool Active;
         }
@@ -786,7 +787,15 @@ namespace PetProto
             var vel = active ? new Vector3(Player.Velocity.x, 0f, Player.Velocity.z) : g.Vel;
             float run = Mathf.Clamp01(vel.magnitude / (PetPlayer.WalkSpeed * Mathf.Max(0.1f, Player.SpeedScale)));
             var localVel = Quaternion.Inverse(body.rotation) * vel;
-            g.WalkPhase += dt * (6f + 8f * run);
+            if (g.M.Count == 0) return;
+            int baseBall = g.M[0];
+            bool performing = g.Lost || g.Pose != Pose.Normal || Busy || (active &&
+                (Player.Interacting || Player.Dodging || InhaleLean > .001f || Mathf.Abs(Shove) > .001f ||
+                 PuffT > 0 || stompT > 0 || hurtT > 0));
+            g.IdleSeconds = performing || run > .05f ? 0 : g.IdleSeconds + dt;
+            g.Motion = Mathf.MoveTowards(g.Motion, performing ? 0 : run, dt * 8);
+            if (g.Motion > 0) g.WalkPhase += dt * ClayGait.Rate(baseBall, g.M.Count, run);
+            else g.WalkPhase = 0;
             g.HopT += dt;
             float land = g.HopT < 0.25f ? Mathf.Sin(g.HopT / 0.25f * Mathf.PI) : 0f;
 
@@ -799,24 +808,25 @@ namespace PetProto
                 var lagWant = Vector3.ClampMagnitude(-localVel * (0.012f + 0.016f * k), 0.04f + 0.03f * k);
                 b.Lag = Vector3.SmoothDamp(b.Lag, lagWant, ref b.LagVel, 0.08f + 0.05f * k);
 
-                float ph = g.WalkPhase - k * 0.55f;
-                float hop = Mathf.Abs(Mathf.Sin(ph)) * 0.04f * run;
-                float step = (1f - Mathf.Abs(Mathf.Sin(ph))) * run;
-                float sway = Mathf.Sin(ph) * 0.02f * run * (k + 1) * 0.6f;
-                float breathe = Mathf.Sin(t * 2.1f + b.Phase) * 0.015f * (1f - run);
-                float squash = Mathf.Max(step * 0.08f, land * 0.18f);
+                var gait = ClayGait.Evaluate(baseBall, b.Index, k, g.WalkPhase, g.Motion, g.IdleSeconds);
+                float squash = Mathf.Max(gait.Press, land * .18f);
+                float breathe = gait.Breath;
+                var sq = new Vector3(1 + squash * .6f - breathe, 1 - squash + breathe * 1.5f, 1 + squash * .6f - breathe);
+                // Carry changes in the supporting ball height up through the stack.
+                float stretch = b.H * (sq.y - 1);
+                var pos = new Vector3(gait.Side + b.Lag.x, restY + below + gait.Lift + stretch, b.Lag.z);
+                below += gait.Lift + 2 * stretch;
+                float tiltX = gait.Pitch - b.Lag.z * 120, tiltZ = gait.Roll + b.Lag.x * 120;
 
-                var pos = new Vector3(sway + b.Lag.x, restY + hop + below + breathe * 0.5f, b.Lag.z);
-                below += hop;
-                var sq = new Vector3(1f + squash * 0.6f - breathe, 1f - squash + breathe * 1.5f, 1f + squash * 0.6f - breathe);
-                float tiltX = 6f * run + b.Lag.z * -120f, tiltZ = -sway * 200f + b.Lag.x * 120f;
-
-                float stride = (k == 0 ? 0.045f : 0.015f) * run;
                 for (int f = 0; f < 2; f++)
                 {
-                    float fp = g.WalkPhase + (f == 0 ? 0f : Mathf.PI) - k * 0.55f;
-                    b.Feet[f].localPosition = b.FootRest[f] + new Vector3(0f, Mathf.Max(0f, Mathf.Sin(fp)) * (k == 0 ? 0.03f : 0.012f) * run, Mathf.Cos(fp) * stride);
-                    b.Feet[f].localRotation = Quaternion.Euler(-Mathf.Cos(fp) * 20f * run, 0f, 0f);
+                    bool pair = baseBall == 2;
+                    float fp = g.WalkPhase + (pair || f == 0 ? 0 : Mathf.PI);
+                    float swing = pair ? Mathf.Sin(fp * 2) : Mathf.Cos(fp);
+                    float lift = pair ? gait.Lift * .23f : Mathf.Max(0, Mathf.Sin(fp)) * .032f * g.Motion;
+                    float stride = (pair ? .022f : .045f) * swing * g.Motion;
+                    b.Feet[f].localPosition = b.FootRest[f] + (k == 0 ? new Vector3(0, lift, stride) : Vector3.zero);
+                    b.Feet[f].localRotation = Quaternion.Euler(k == 0 ? -swing * 20 * g.Motion : 0, 0, 0);
                 }
 
                 var want = body.rotation;
@@ -903,12 +913,6 @@ namespace PetProto
                         pos.y += Mathf.Sin(dk * Mathf.PI) * (0.12f + 0.06f * k);
                         tiltX += (k == 0 ? 360f : 180f) * dk;
                     }
-                }
-                else if (!g.Lost)
-                {
-                    // 沒事做：偶爾原地跳一下想引起你注意。
-                    float bounce = Mathf.Repeat(t * 0.31f + b.Phase * 0.37f, 1f);
-                    if (bounce < 0.06f && k == g.M.Count - 1) pos.y += Mathf.Sin(bounce / 0.06f * Mathf.PI) * 0.05f;
                 }
                 if (g.Pose == Pose.Shelf)
                 {
