@@ -1597,6 +1597,7 @@ namespace PetProto
                 else Shadow(new Rect(ps.x - 150f, ps.y - 12f, 300f, 24f), Prompt, Color.white, sWorld);
             }
             DrawWorkshopGuide(W, H);
+            DrawThirdPersonNote(W);
             if (Fade > 0.001f)
             {
                 GUI.color = new Color(0f, 0f, 0f, Fade);

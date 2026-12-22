@@ -19,7 +19,7 @@ namespace PetProto
         public bool Crawling => crawlK > 0.5f;
         private float TunnelYaw => Quaternion.LookRotation(Vector3.Cross(tunnelForward,Vector3.up)).eulerAngles.y;
         /// <summary>方向鍵對應的世界方向（通道內向右）。</summary>
-        public Quaternion MoveRotation => Quaternion.Euler(0f, tunPath != null && tunW > 0.5f ? TunnelYaw : Rig.Yaw, 0f);
+        public Quaternion MoveRotation => Quaternion.Euler(0f, tunPath != null && tunW > 0.5f ? TunnelYaw : ViewYaw, 0f);
 
         private Vector2 enteringKeys;
         private Vector3 TunnelInput(Vector2 input)
@@ -164,12 +164,15 @@ namespace PetProto
             var target=PathAt(s,out _) + tunnelForward*.18f;
             target.y=floorY+.76f;
             var start=cam.transform;
-            var focus=Vector3.Lerp(start.position+start.forward*Rig.Distance,target,e);
+            var focus=Vector3.Lerp(start.position+start.forward*ViewRange,target,e);
             var rot=Quaternion.Slerp(start.rotation,Quaternion.Euler(SidePitch,TunnelYaw,0),e);
-            float range=SideRange*Mathf.Pow(Rig.Distance/SideRange,1f-e);
+            float range=SideRange*Mathf.Pow(ViewRange/SideRange,1f-e);
             cam.transform.SetPositionAndRotation(focus-rot*Vector3.forward*range,rot);
             cam.fieldOfView=Mathf.Lerp(tunCamFov,SideFov,e);
             cam.nearClipPlane=Mathf.Lerp(tunCamNear,SideNear,e);
+            // From the third-person trial the camera swings through the east wall; cut it early like the side view does.
+            if(third!=null)
+                cam.nearClipPlane=Mathf.Lerp(tunCamNear,range-(SideRange-SideNear),Mathf.InverseLerp(.08f,.4f,e));
         }
         private bool tunCamDirty; private float tunCamFov = 28f, tunCamNear = 1f;
         /// <summary>鏡頭原本的視角（換場景、換鏡頭設定後重新記下來）。</summary>

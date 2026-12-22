@@ -8,6 +8,7 @@
 - **主要專案：`pet-prototype/`**（Unity 2022.3.18f1、URP 14）。三顆陶土球＋噬光獸（毛球）的玩法原型。
 - **唯一入口：`pet-prototype/Assets/Scenes/PetPrototype.unity`**，從工坊開始（2026-12-22 整合，舊的試玩副本場景都刪了）。用 1.7 倍鏡頭和最新西部（V4.2＋V4.3＋V4.4，`PetRedEarth.UseLatestWest`）。導覽：[pet-prototype/README.md](pet-prototype/README.md)。
 - 設計文件：
+  - [工坊第三人稱試玩](docs/design/WORKSHOP_THIRD_PERSON_TRIAL.md)（2026-12-22，測試中）：Editor 裡按 F9 開關，**預設關閉**，正式鏡頭不變。文件裡有給 GPT 的補景清單。
   - [工坊鏡頭與教學演出](docs/design/WORKSHOP_CAMERA_STUDY.md)。GPT 負責 ClayGait.cs 和 PetTrio.cs 的外觀動作。2026-12-22 使用者選 C（1.7 倍），已套進正式版，A/B/C 切換拿掉。
   - [西部 V4.3 施工單與兩張圖](docs/design/WEST_V43_HANDOFF.md)。2026-12-22 已併入正式場景；廣場的轉鏡頭取消，谷口東岩壓低。
   - [西部 V4.2 六層圖與交接](docs/design/WEST_V42_HANDOFF.md)。2026-12-22 已併入正式場景。GPT 河段檔案裡的改動仍用旗標包住，GPT 有空請看過。
@@ -66,7 +67,8 @@
   `PetChest.cs`、`PetGame.Chests.cs`、`tools/blender/chests/`（寶箱：使用者 2026-12-18 指定 Claude 做模型），
   `PetRedEarth.WestV42.cs`、`PetRiver.WestV42.cs`（灰盒的彎河道）、`PetGame.WestV42.cs`、`Tests/EditMode/WestV42Tests.cs`（西部 V4.2），
   `PetRedEarth.WestV43.cs`、`Tests/EditMode/WestV43Tests.cs`（西部 V4.3），
-  `PetGame.WorkshopHints.cs`、`Tests/EditMode/WorkshopHintTests.cs`（工坊一次性提示）、`Tests/EditMode/FormalMapTests.cs`（正式場景組合）
+  `PetGame.WorkshopHints.cs`、`Tests/EditMode/WorkshopHintTests.cs`（工坊一次性提示）、`Tests/EditMode/FormalMapTests.cs`（正式場景組合），
+  `PetThirdPersonCamera.cs`、`PetGame.ThirdPerson.cs`、`Tests/EditMode/ThirdPersonTests.cs`（工坊第三人稱試玩）
 - **01/02 美術底稿（Claude 做的，美術已交給 GPT）**：
   - `PaintedWorld.Lookout.cs` 的這幾個方法：`DressCliffPath`、`DressRampPaths`、`DressMeadows`、`DressRims`。
   - `tools/blender/cliff_path/`：`build.py` 產生 `Resources/Cozy/CliffPath.fbx`，讀同一個資料夾的 `anchors.json`。

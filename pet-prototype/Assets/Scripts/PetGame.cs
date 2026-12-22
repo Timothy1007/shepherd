@@ -330,6 +330,7 @@ namespace PetProto
                 }
                 if (best != null) { input.HasAim = true; input.Aim = best.transform.position; }
             }
+            ReadThirdPerson(ref input);
             Step(Mathf.Min(Time.deltaTime, 0.05f), input);
         }
 
@@ -344,6 +345,7 @@ namespace PetProto
                 input=default;
             }
             if (RollingOut || Tumbling) input = default;   // 鑽出山洞的過場：整段不能操控
+            SteerThirdPerson(dt, ref input);
             Rig.ApplyInput(input.Look, input.Zoom);
             bool control = !Player.Dead && !Won;
             var keys = TunnelInput(input.Move);   // 洞內沿通道前進
@@ -432,7 +434,7 @@ namespace PetProto
             lockRing.gameObject.SetActive(Locked != null);
             if (Locked != null) lockRing.position = Locked.transform.position + Vector3.up * 0.04f;
             if (Player.Dead && !Lost) { Lost = true; Banner(IsWorld && Materials > 0 ? "你倒下了，" + Materials + " 個材料全部掉了　按 R 重來" : "你倒下了　按 R 重來", 999f); }
-            Rig.Follow(dt);
+            if (!FollowThirdPerson(dt)) Rig.Follow(dt);
             // 虛化遮罩全部拿掉（使用者 2026-12-11：不要讓物件消失，樹也一樣）。
             PetMap.SeeThrough(null, Vector3.zero);
             if (!IsRuins) Trio?.Step(dt);

@@ -40,6 +40,7 @@
 | 滾輪 | 鏡頭拉遠拉近 |
 | R | 重來 |
 | F5 | 測試用：工坊裡按＝直接跳到赤土高原 |
+| F9 | 測試用（只在 Editor）：工坊裡切換第三人稱背後跟隨鏡頭，Esc 放開滑鼠。[說明](../docs/design/WORKSHOP_THIRD_PERSON_TRIAL.md) |
 | F6／F7／F8 | 全遊戲描邊切換，以下用陶匠工坊示範　[原版](../docs/images/pet-prototype/workshop-ink-0.png)／[淡描邊（預設）](../docs/images/pet-prototype/workshop-ink-1.png)／[較深描邊](../docs/images/pet-prototype/workshop-ink-2.png) |
 
 ## 遊戲流程（目前做到哪裡）
