@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace PetProto
@@ -42,6 +42,12 @@ namespace PetProto
 
         private PetRuins.Refs ruin;
         private PetTrio.Group midLost, bigLost;
+        // 保留首次求救和受驚反應，拉開同一段探索中的重複提醒。
+        private const float WhimperRepeatSeconds = 18f, ScaredRepeatSeconds = 12f;
+        private const float WorkshopKeyFadeSeconds = .28f;
+        private float workshopKeyTime;
+        private string lastWorkshopPrompt;
+
         private float darkTarget, whimperT = 14f, fireLevel, fireTarget, clearT, hatchT, pumpT, pumpCd, bundleT;
         private float hopT = 1f, blockedT, transitT = -1f;
         private Vector3 hopFrom, hopTo, lastPos, mofuSpot, lastMoveWorld;
@@ -194,6 +200,9 @@ namespace PetProto
             Trio?.Step(dt);
             pushedThisFrame = false;
             var pp = Player.transform.position;
+            var previousPrompt = lastWorkshopPrompt;
+            lastWorkshopPrompt = null;
+            var previousAnchor = promptAt;
             Prompt = null; promptAt = null;
 
             if (Stage == RuinStage.Leaving) return;
@@ -229,7 +238,7 @@ namespace PetProto
                 whimperT -= dt;
                 if (whimperT <= 0f)
                 {
-                    whimperT = 6.5f;
+                    whimperT = WhimperRepeatSeconds;
                     var at = InCellar ? mofuSpot + Vector3.up * 0.7f : PetRuins.TrapPos + Vector3.up * 0.5f;
                     Noise(MofuWhimper, at);   // 看不到是誰，只聽到聲音：發抖的顏文字
                     if (!heardWhimper && !InCellar) { heardWhimper = true; Banner("……地板下面，好像有什麼聲音？", 5f); }
@@ -350,6 +359,12 @@ namespace PetProto
             if (PetRuins.NearExit(pp) && !canLeave) promptAt = pp + Vector3.up * (Trio.Height + 0.35f);
             if (PetRuins.NearExit(pp) && !canLeave)
                 Prompt = !FireAbsorbed ? "外面太暗了。身體裡沒有火，走不出去" : !MofuFreed ? "……好像有什麼聲音。先別走" : !Fed ? "牠還餓著，等等牠" : "大家還沒到齊（Q 呼喚）";
+            // 只改顯示，不延遲按鍵。手持物跟著玩家移動時不重播淡入。
+            bool continuing = previousPrompt == Prompt && previousAnchor.HasValue && promptAt.HasValue
+                && (previousAnchor.Value - promptAt.Value).sqrMagnitude < 1f;
+            lastWorkshopPrompt = Prompt;
+            workshopKeyTime = continuing ? Mathf.Min(WorkshopKeyFadeSeconds, workshopKeyTime + dt) : 0f;
+
             // 使用者 2026-12-17：一進洞就不能操控，直接播鑽出山洞的過場（滾到管道中間、全黑時換到高原）
             if (canLeave && InTunnel && pp.x >= PetRuins.ExitPos.x + RollTriggerDepth) StartRollOut();
 
@@ -1236,7 +1251,7 @@ namespace PetProto
             if (mofuScared)
             {
                 scaredPopT -= dt;
-                if (scaredPopT <= 0f) { scaredPopT = 5f; Popup(MofuScared, Pet.transform.position + Vector3.up * 0.7f, new Color(1f, 0.92f, 0.8f), 0.8f); }
+                if (scaredPopT <= 0f) { scaredPopT = ScaredRepeatSeconds; Popup(MofuScared, Pet.transform.position + Vector3.up * 0.7f, new Color(1f, 0.92f, 0.8f), 0.8f); }
             }
             // 腳下的高度：地板、箱子、矮牆頂、磚台（翻牆時一跳一跳地上下）
             float gy = 0f;
@@ -1554,21 +1569,24 @@ namespace PetProto
                 float x = ps.x - s / 2f, y = ps.y - s / 2f;
                 if (key)
                 {
-                    GUI.color = new Color(0.95f, 0.93f, 0.88f, 0.95f);
-                    GUI.DrawTexture(new Rect(x, y, s, s), Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0f, GUI.color, 0f, 3f);
-                    GUI.color = new Color(0.15f, 0.12f, 0.1f, 1f);
+                    float alpha = Mathf.SmoothStep(0f, 1f, workshopKeyTime / WorkshopKeyFadeSeconds);
+                    y += 4f * (1f - alpha);
+                    var originalColour = GUI.color;
+                    GUI.color = new Color(.95f, .93f, .88f, .95f * alpha);
+                    GUI.DrawTexture(new Rect(x, y, s, s), Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0f, Color.white, 0f, 3f);
+                    GUI.color = new Color(0.15f, 0.12f, 0.1f, alpha);
                     int oc = sCenter.fontSize; sCenter.fontSize = 11;
                     GUI.Label(new Rect(x, y, s, s), "E", sCenter);
                     sCenter.fontSize = oc;
                     if (Prompt.Contains("按住"))
                     {
                         float prog = !EmberTaken ? emberP : absorbP;
-                        GUI.color = new Color(0f, 0f, 0f, 0.45f);
+                        GUI.color = new Color(0f, 0f, 0f, 0.45f * alpha);
                         GUI.DrawTexture(new Rect(x - 2f, y + s + 3f, s + 4f, 3f), Texture2D.whiteTexture);
-                        GUI.color = new Color(1f, 0.72f, 0.35f, 1f);
+                        GUI.color = new Color(1f, 0.72f, 0.35f, alpha);
                         GUI.DrawTexture(new Rect(x - 2f, y + s + 3f, (s + 4f) * Mathf.Clamp01(prog), 3f), Texture2D.whiteTexture);
                     }
-                    GUI.color = Color.white;
+                    GUI.color = originalColour;
                 }
                 else Shadow(new Rect(ps.x - 150f, ps.y - 12f, 300f, 24f), Prompt, Color.white, sWorld);
             }            var goal = Objective();

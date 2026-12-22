@@ -132,3 +132,7 @@
 從 `pet-prototype/Assets/Scenes/PetPrototype.unity` 進入完整版。現行三球由 [PetTrio.cs](../../pet-prototype/Assets/Scripts/PetTrio.cs) 掛上獨立的 `ClayLarge`、`ClayMedium`、`ClaySmall` FBX，缺少模型時才用 `PetClay`。只替換 `CozyHero.fbx` 不會更新工坊三球。毛球優先使用 [CozyLightPup.fbx](../../pet-prototype/Assets/Resources/Cozy/CozyLightPup.fbx)，場景節點仍叫 CozyMofu，跟隨與早期戰鬥行為見 [PetCompanion.cs](../../pet-prototype/Assets/Scripts/PetCompanion.cs)，地窖、餵食與體型變化見 [PetGame.Ruins.cs](../../pet-prototype/Assets/Scripts/PetGame.Ruins.cs)。既有點火表演見 [PetGame.Fire.cs](../../pet-prototype/Assets/Scripts/PetGame.Fire.cs)。
 
 早期脈絡見[寵物協同戰鬥原型 §5](../prototype/PET_COMPANION_PROTOTYPE_V0_1.md)與[溫馨提燈世界 §5](COZY_LANTERN_WORLD_DIRECTION_V0_1.md)。
+
+### 工坊提示節奏
+
+工坊 E 提示與長按條在 0.28 秒內淡入並上移 4 像素，按鍵判定立即生效。毛球首次求救時間維持 14 秒，之後每 18 秒提醒一次。地下室跟隨時首次受驚立即反應，持續害怕時每 12 秒才重複顏文字。
