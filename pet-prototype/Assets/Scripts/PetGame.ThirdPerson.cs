@@ -15,6 +15,7 @@ namespace PetProto
         private const float TunnelTurnFar = 18f;
         private const float ThirdPersonSight = 6.5f;         // 點火前的可見範圍：平視時只看得到 2.4 m 會像站在虛空裡
         private PetThirdPersonCamera third;
+        private WorkshopScreens screens;
         private float farWas;
         private Color skyWas;
         private bool thirdLooking, thirdInCellar, cursorWasVisible;
@@ -24,9 +25,23 @@ namespace PetProto
         public bool ThirdPerson => third != null;
         internal PetThirdPersonCamera ThirdPersonView => third;
         /// <summary>方向鍵的「上」對應的水平朝向。</summary>
-        private float ViewYaw => third != null ? third.MoveYaw : Rig.Yaw;
+        private float ViewYaw => third != null ? third.Yaw : Rig.Yaw;
         /// <summary>鏡頭到它看著的點有多遠（隧道側視從這裡接過去）。</summary>
-        private float ViewRange => third != null ? Mathf.Max(0.3f, third.Arm) : Rig.Distance;
+        private float ViewRange => third != null ? third.Arm : Rig.Distance;
+        /// <summary>鏡頭的遠近只看人在哪個場所。</summary>
+        private float PlaceArm()
+        {
+            var at = Player.transform.position;
+            if (InCellar) return at.x > PetRuins.GapPos.x - 0.1f ? PetThirdPersonCamera.NookArm : PetThirdPersonCamera.CellarArm;
+            return InKilnRoom(at) ? PetThirdPersonCamera.KilnArm : PetThirdPersonCamera.HallArm;
+        }
+
+        private void PlaceThirdPerson(float dt, bool atOnce)
+        {
+            var at = Player.transform.position;
+            third.Place(Rig.Camera, at, PlaceArm(), dt);
+            if (tunW <= 0f) screens.Refresh(Rig.Camera.transform.position, at + Vector3.up * (Trio.Height * 0.5f), dt, atOnce);
+        }
 
         internal bool SetThirdPerson(bool on)
         {
@@ -46,10 +61,12 @@ namespace PetProto
                 skyWas = Rig.Camera.backgroundColor;
                 Rig.Camera.backgroundColor = PetRuins.ThirdPersonSky(InCellar);
                 PetRuins.ShowThirdPersonDress(true);
-                third.Place(Rig.Camera, Player.transform, Trio.Height, 0f);
+                screens ??= new WorkshopScreens(ruin.Root);
+                PlaceThirdPerson(0f, true);
                 return true;
             }
             third = null;
+            screens?.ShowAll();
             PetRuins.ShowThirdPersonDress(false);
             if (Rig.Camera != null) Rig.Camera.backgroundColor = skyWas;
             thirdLooking = false;
@@ -93,7 +110,6 @@ namespace PetProto
             if (RollingOut && tunW >= 1f) { SetThirdPerson(false); return; }
             bool cutscene = tunW > 0f || RollingOut;
             if (!cutscene) third.Look(input.Look, input.Zoom * ZoomShare);
-            third.Steer(input.Move, dt, !cutscene && !RuinsLock && HeldBox == null);
             input.Zoom = 0f;
             input.Look = Vector2.zero;
         }
@@ -102,13 +118,14 @@ namespace PetProto
         private bool FollowThirdPerson(float dt)
         {
             if (third == null) return false;
-            if (thirdInCellar != InCellar)   // 上下地窖（畫面全黑時）：回到球的背後
+            bool movedRoom = thirdInCellar != InCellar;
+            if (movedRoom)   // 上下地窖（畫面全黑時）：回到球的背後
             {
                 thirdInCellar = InCellar;
                 Rig.Camera.backgroundColor = PetRuins.ThirdPersonSky(InCellar);
                 third.Begin(Player.transform.eulerAngles.y);
             }
-            third.Place(Rig.Camera, Player.transform, Trio.Height, dt);
+            PlaceThirdPerson(dt, movedRoom);
             Rig.Camera.farClipPlane = tunW > 0f ? TunnelTurnFar : InCellar ? ThirdPersonFar : Mathf.Min(ThirdPersonFar, CellarEdge - Rig.Camera.transform.position.x);
             Rig.Camera.backgroundColor = Color.Lerp(PetRuins.ThirdPersonSky(InCellar), Color.black, tunW);   // 山洞的側視是全黑背景：慢慢接過去
             return true;

@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace PetProto.Tests
 {
-    /// <summary>工坊第三人稱試玩：預設關閉、操作方向、鏡頭不追轉、不穿牆、關掉後完全還原。</summary>
+    /// <summary>工坊第三人稱試玩：預設關閉、操作方向、鏡頭距離固定、不自己轉、擋住的牆會收起來、關掉後完全還原。</summary>
     public sealed class ThirdPersonTests
     {
         private const float Frame = 1f / 30f;
@@ -76,19 +76,14 @@ namespace PetProto.Tests
         }
 
         [Test]
-        public void DiagonalWalkEasesTheViewBehind_WithoutBendingThePath()
+        public void OnlyTheMouseTurnsTheView()
         {
             StandAt(new Vector3(-3.0f, .05f, .8f), 90f);
-            float yaw = View.Yaw, fastest = 0f, last = yaw;
-            var keys = new PetInput { Move = new Vector2(1f, 1f) };
-            float Heading() => game.MoveRotation.eulerAngles.y;
-            Run(.15f, keys);
-            Assert.AreEqual(0f, Mathf.DeltaAngle(yaw, View.Yaw), .01f, "短按不轉");
-            float heading = Heading();
-            Run(4f, keys, () => { fastest = Mathf.Max(fastest, Mathf.Abs(Mathf.DeltaAngle(last, View.Yaw)) / Frame); last = View.Yaw; });
-            Assert.AreEqual(0f, Mathf.DeltaAngle(heading, Heading()), .01f, "鏡頭轉的時候行進方向不變");
-            Assert.AreEqual(45f, Mathf.DeltaAngle(yaw, View.Yaw), 2f);
-            Assert.LessOrEqual(fastest, 61f);
+            Run(4f, new PetInput { Move = new Vector2(1f, 1f) });
+            Assert.AreEqual(0f, Mathf.DeltaAngle(90f, View.Yaw), .01f, "斜走不能帶著鏡頭轉");
+            Assert.AreEqual(PetThirdPersonCamera.StartPitch, View.Pitch, .01f);
+            Run(Frame, new PetInput { Look = new Vector2(5f, 0f) });
+            Assert.AreEqual(5f, Mathf.DeltaAngle(90f, View.Yaw), .01f);
         }
 
         [Test]
@@ -103,44 +98,42 @@ namespace PetProto.Tests
         }
 
         [Test]
-        public void ArmStaysInsideTheRoom_AllTheWayRound()
+        public void DistanceIsTheSame_InCornersAndAllTheWayRound()
         {
-            foreach (var spot in new[] { PetRuins.StartPos, Open, new Vector3(-6.0f, .05f, -3.6f), new Vector3(4.0f, .05f, -.3f), new Vector3(3.4f, .05f, -1.75f), new Vector3(-1.3f, .05f, 1f) })
+            foreach (var spot in new[] { Open, new Vector3(-6.0f, .05f, -3.6f), new Vector3(4.0f, .05f, -.3f), new Vector3(3.4f, .05f, -1.75f), new Vector3(-1.3f, .05f, 1f) })
             {
                 Switch(false);
                 StandAt(spot, 0f);
-                for (float pitch = -30f; pitch <= 30f; pitch += 30f)
+                Run(2.4f, new PetInput { Look = new Vector2(5f, 0f) }, () =>
                 {
-                    Run(Frame, new PetInput { Look = new Vector2(0f, pitch) });
-                    Run(2.4f, new PetInput { Look = new Vector2(5f, 0f) }, () =>
-                    {
-                        var eye = game.Rig.Camera.transform.position;
-                        Assert.Less(eye.y, 2.7f, $"{spot} 穿出屋頂");
-                        Assert.Greater(eye.y, 0f, $"{spot} 鑽進地板");
-                        foreach (var hit in Physics.OverlapSphere(eye, .04f, ~(1 << PetTrio.SelfLayer), QueryTriggerInteraction.Ignore))
-                            Assert.IsTrue(hit.transform.IsChildOf(game.Player.transform) || hit.name == "WallCol" || hit.name == "PillarCol" || hit.name.StartsWith("Kiln") || hit.name.StartsWith("BaseEdge"),
-                                $"{spot} 鏡頭在 {hit.name} 裡");
-                    });
-                }
+                    Assert.AreEqual(PetThirdPersonCamera.HallArm, View.Arm, .02f, $"{spot} 的牆或家具改到鏡頭距離");
+                    Assert.Greater(game.Rig.Camera.transform.position.y, .3f, $"{spot} 鑽進地板");
+                });
             }
         }
 
         [Test]
-        public void BackedIntoACorner_TheViewRisesInsteadOfEnteringTheBall()
+        public void WhateverStandsInFrontOfTheBall_IsPutAway_AndComesBack()
         {
-            foreach (var spot in new[] { PetRuins.StartPos, new Vector3(-6.0f, .05f, -3.6f), new Vector3(4.0f, .05f, -.3f) })
-                for (float yaw = 0f; yaw < 360f; yaw += 45f)
-                {
-                    Switch(false);
-                    StandAt(spot, yaw);
-                    Run(1.5f, PetInput.None);
-                    var ball = game.Player.transform.position + Vector3.up * .14f;
-                    Assert.Greater(Vector3.Distance(game.Rig.Camera.transform.position, ball), .35f, $"{spot} 朝 {yaw}");
-                }
+            var walls = new[] { "RuinWalls", "WallsUpper" };
+            int Hidden(string[] names)
+            {
+                int count = 0;
+                foreach (var part in game.GetComponentsInChildren<MeshRenderer>())
+                    if (part.name.EndsWith("Part") && System.Array.IndexOf(names, part.transform.parent.name) >= 0
+                        && (!part.enabled || part.shadowCastingMode == UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly)) count++;
+                return count;
+            }
+            StandAt(new Vector3(-1.5f, .05f, -4.4f), 0f);   // 背靠南牆：鏡頭在牆外
+            Run(1f, PetInput.None);
+            Assert.Greater(Hidden(walls), 0, "擋在中間的牆要收起來");
+            game.Player.Teleport(new Vector3(-1.5f, .05f, -.6f), 0f);
+            Run(1f, PetInput.None);
+            Assert.AreEqual(0, Hidden(walls), "走開要放回去");
         }
 
         [Test]
-        public void WalkingRoundTheRoom_NeverJerksTheCamera()
+        public void WalkingRoundTheRoom_NeverChangesDistanceOrTilt()
         {
             foreach (bool stacked in new[] { false, true })
             {
@@ -153,7 +146,7 @@ namespace PetProto.Tests
                 Switch(false);
                 StandAt(new Vector3(2f, .05f, -.3f), 270f);
                 Run(1.5f, PetInput.None);
-                float arm = View.Arm, pitch = game.Rig.Camera.transform.eulerAngles.x;
+                float arm = View.Arm, pitch = View.Pitch;
                 foreach (var goal in new[] { new Vector3(-.9f, 0f, .2f), new Vector3(-3.2f, 0f, -1.9f), new Vector3(-1.5f, 0f, -3.4f), new Vector3(2f, 0f, -3.6f), new Vector3(3.2f, 0f, -.2f), new Vector3(.6f, 0f, .4f) })
                     for (int i = 0; i < 200 && PetPhys.FlatDist(goal, game.Player.transform.position) > .3f; i++)
                     {
@@ -161,21 +154,27 @@ namespace PetProto.Tests
                         float off = Mathf.DeltaAngle(View.Yaw, Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg);
                         float key = Mathf.Round(off / 45f) * 45f * Mathf.Deg2Rad;
                         Run(Frame, new PetInput { Move = new Vector2(Mathf.Sin(key), Mathf.Cos(key)), Look = new Vector2(Mathf.Clamp(off, -3f, 3f), 0f) });
-                        float tilt = game.Rig.Camera.transform.eulerAngles.x;
-                        Assert.Less(Mathf.Abs(View.Arm - arm) / Frame, 6f, $"往 {goal} 時鏡頭突然伸縮，三球 {stacked}，在 {game.Player.transform.position}");
-                        Assert.Less(Mathf.Abs(Mathf.DeltaAngle(tilt, pitch)) / Frame, 45f, $"往 {goal} 時鏡頭突然俯仰，三球 {stacked}");
-                        arm = View.Arm; pitch = tilt;
+                        Assert.AreEqual(arm, View.Arm, .001f, $"往 {goal} 時鏡頭伸縮，三球 {stacked}，在 {game.Player.transform.position}");
+                        Assert.AreEqual(pitch, View.Pitch, .001f, $"往 {goal} 時鏡頭自己俯仰，三球 {stacked}");
                     }
             }
         }
 
         [Test]
-        public void ThroughTheCellarHole_TheWallNeverStandsBetweenViewAndBall()
+        public void EachPlaceHasItsOwnDistance()
         {
-            typeof(PetGame).GetMethod("EnterCellar", Hidden).Invoke(game, null);
-            StandAt(PetRuins.GapPos + new Vector3(.55f, .05f, -.05f), 90f);
+            Assert.IsTrue(Switch(true));
             Run(2f, PetInput.None);
-            Assert.Greater(game.Rig.Camera.transform.position.x, PetRuins.GapPos.x + .16f, "鏡頭要跟到牆的這一側");
+            Assert.AreEqual(PetThirdPersonCamera.KilnArm, View.Arm, .05f, "醒來在窯裡");
+            game.Player.Teleport(Open, 90f);
+            Run(4f, PetInput.None);
+            Assert.AreEqual(PetThirdPersonCamera.HallArm, View.Arm, .05f);
+            typeof(PetGame).GetMethod("EnterCellar", Hidden).Invoke(game, null);
+            Run(4f, PetInput.None);
+            Assert.AreEqual(PetThirdPersonCamera.CellarArm, View.Arm, .05f);
+            game.Player.Teleport(PetRuins.GapPos + new Vector3(.55f, .05f, -.05f), 90f);
+            Run(4f, PetInput.None);
+            Assert.AreEqual(PetThirdPersonCamera.NookArm, View.Arm, .05f);
         }
 
         [Test]
