@@ -52,7 +52,7 @@ namespace PetProto
         private float hopT = 1f, blockedT, transitT = -1f;
         private Vector3 hopFrom, hopTo, lastPos, mofuSpot, lastMoveWorld;
         private System.Action transitDo;
-        private bool heardWhimper, firstSplitShown, pushedThisFrame;
+        private bool heardWhimper, pushedThisFrame;
         private int breadBall = -1;
         private Color moonCol, ambSky, ambEq, ambGround; private float moonInt;
         private static readonly int DarkId = Shader.PropertyToID("_PetDark");
@@ -216,8 +216,7 @@ namespace PetProto
             bool free = control && !RuinsLock;
             if (free && input.Split)
             {
-                if (Trio.SplitNext(out var why)) { if (!firstSplitShown) { firstSplitShown = true; Banner("再按 F 可拆開剩下的一疊。按 1、2、3 換球，Q 呼喚。", 7f); } }
-                else if (why != null) Banner(why, 4f);
+                if (!Trio.SplitNext(out var why) && why != null) Banner(why, 4f);
             }
             if (free && input.Switch) Trio.SwitchNext();
             if (free && input.SelectBall > 0) Trio.Select(input.SelectBall - 1);
@@ -297,7 +296,7 @@ namespace PetProto
             {
                 Act(PetRuins.LadderPos, 0.2f, "E 爬上去", () =>
                 {
-                    if (!Trio.AllTogether) { Banner("還有人沒跟上……（Q 呼喚）", 5f); return; }
+                    if (!Trio.AllTogether) { Banner("還有人沒跟上……", 5f); return; }
                     Transit(ExitCellar);
                 }, -1f);   // 毛球就躺在梯子旁邊，爬梯子優先
                 if (!MofuOut)
@@ -358,7 +357,7 @@ namespace PetProto
             ruin.ExitBlock.SetActive(!canLeave);
             if (PetRuins.NearExit(pp) && !canLeave) promptAt = pp + Vector3.up * (Trio.Height + 0.35f);
             if (PetRuins.NearExit(pp) && !canLeave)
-                Prompt = !FireAbsorbed ? "外面太暗了。身體裡沒有火，走不出去" : !MofuFreed ? "……好像有什麼聲音。先別走" : !Fed ? "牠還餓著，等等牠" : "大家還沒到齊（Q 呼喚）";
+                Prompt = !FireAbsorbed ? "外面太暗了。身體裡沒有火，走不出去" : !MofuFreed ? "……好像有什麼聲音。先別走" : !Fed ? "牠還餓著，等等牠" : "大家還沒到齊";
             // 只改顯示，不延遲按鍵。手持物跟著玩家移動時不重播淡入。
             bool continuing = previousPrompt == Prompt && previousAnchor.HasValue && promptAt.HasValue
                 && (previousAnchor.Value - promptAt.Value).sqrMagnitude < 1f;
@@ -369,6 +368,7 @@ namespace PetProto
             if (canLeave && InTunnel && pp.x >= PetRuins.ExitPos.x + RollTriggerDepth) StartRollOut();
 
             StepHints();
+            StepWorkshopGuide(dt, input, free);
 
             // 毛球體型：吃了麵包慢慢長大。
             if (mofuT != null)
@@ -974,7 +974,7 @@ namespace PetProto
         private void GoDown()
         {
             if (!FireAbsorbed) { Banner("太黑了，什麼都看不見……身體裡要先有火才行。", 6f); return; }
-            if (!Trio.AllTogether) { Banner("大家要一起下去才行。（Q 呼喚）", 5f); return; }
+            if (!Trio.AllTogether) { Banner("大家要一起下去才行。", 5f); return; }
             Transit(EnterCellar);
         }
 
@@ -1453,18 +1453,18 @@ namespace PetProto
             bool inKiln = pp.x > 0.5f && pp.x < 2.3f && pp.z > 1.8f && pp.z < 3.2f;
             if (!EmberTaken) return "好冷……灰燼深處好像還有一點紅光";
             if (inKiln && !MidFound) return "窯口被堵住了。找找別的出口";
-            if (!MidFound) return CrateReady ? "叫架子上那顆下來" : "其他兩個呢？……架子上好像有誰。把木箱推過去墊腳";
+            if (!MidFound) return CrateReady ? "牠探出頭了……" : "架子上……好像有誰在動。";
             if (!BigFound) return "窯口的磚堆底下好像有誰在動。兩個一起推推看";
             if (!WoodIn) return "窯裡只剩餘燼了。把柴綑推進窯口";
-            if (!Roaring) return Trio.AllTogether ? "火太小了。疊在一起去踩窯邊的風箱" : "火太小了。先疊在一起，再去踩風箱（Q 呼喚）";
+            if (!Roaring) return Trio.AllTogether ? "火太小了。疊在一起去踩窯邊的風箱" : "火太小了。先疊在一起，再去踩風箱";
             if (!FireAbsorbed) return "火燒旺了。三個一起到窯口，把火吸進身體";
             if (!MofuFreed && InCellar && MofuOut) return "帶牠到梯子下的月光裡。牠只敢走在光裡，走太快會跟丟";
-            if (!MofuFreed) return InCellar ? "陶缸後面有東西在發抖。只有最小的鑽得進去（F 拆開）" : "地板下面有聲音。打開活板門下去看看";
-            if (InCellar && !Trio.AllTogether) return "把大家叫回來（Q 呼喚），再爬上去";
+            if (!MofuFreed) return InCellar ? "陶缸後面有東西在發抖。縫隙這麼窄，得再小一點……" : "地板下面有聲音。打開活板門下去看看";
+            if (InCellar && !Trio.AllTogether) return "把大家叫回來，再爬上去";
             if (InCellar) return "爬上去吧";
             if (!HasBread && !Fed) return "牠餓壞了。桌上好像有吃的";
             if (!Fed) return "把麵包拿給牠";
-            return Trio.AllTogether ? "從東牆的缺口出去" : "先把大家叫回來（Q 呼喚）";
+            return Trio.AllTogether ? "從東牆的缺口出去" : "先把大家叫回來";
         }
 
         private GUIStyle sSubtitle, sSubtitleL;
@@ -1589,14 +1589,8 @@ namespace PetProto
                     GUI.color = originalColour;
                 }
                 else Shadow(new Rect(ps.x - 150f, ps.y - 12f, 300f, 24f), Prompt, Color.white, sWorld);
-            }            var goal = Objective();
-            if (goal != null)
-            {
-                Panel(new Rect(12f, 12f, 520f, 30f));
-                Shadow(new Rect(22f, 16f, 510f, 22f), "目標　" + goal, new Color(1f, 0.92f, 0.7f), sText);
             }
-            Panel(new Rect(12f, H - 42f, 720f, 30f));
-            Shadow(new Rect(22f, H - 38f, 720f, 22f), "WASD 走路　E 互動（吸火要按住）　F 拆開　1/2/3 或 Tab 切換　Q 呼喚　R 重來", Color.white, sText);
+            DrawWorkshopGuide(W, H);
             if (Fade > 0.001f)
             {
                 GUI.color = new Color(0f, 0f, 0f, Fade);
