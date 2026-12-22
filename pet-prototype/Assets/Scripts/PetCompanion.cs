@@ -295,6 +295,7 @@ namespace PetProto
             offsetReady = true;
             slot = p.position + flightOffset;
             slot.y += HoverHeight + Mathf.Sin(time * 2.6f) * .07f + Mathf.Sin(time * 1.13f) * .035f;
+            if (Game != null && Game.Trio != null) slot.y += .32f * Game.Trio.PlayLift;
             Slot = slot;
 
             // 真的跟丟：太遠，或一直沒有更接近。

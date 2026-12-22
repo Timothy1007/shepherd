@@ -780,6 +780,11 @@ namespace PetProto
             }
         }
 
+        readonly ClayRest rest = new ClayRest();
+        internal bool CanRest;
+        internal Transform Playmate;
+        internal float PlayLift => rest.PlayLift;
+
         void Animate(Group g, float dt)
         {
             var body = g.Root;
@@ -793,6 +798,7 @@ namespace PetProto
                 (Player.Interacting || Player.Dodging || InhaleLean > .001f || Mathf.Abs(Shove) > .001f ||
                  PuffT > 0 || stompT > 0 || hurtT > 0));
             g.IdleSeconds = performing || run > .05f ? 0 : g.IdleSeconds + dt;
+            if (active) rest.Step(dt, AllTogether && !Busy, CanRest && g.IdleSeconds > 0, body, Playmate, balls[1].T, balls[2].T);
             g.Motion = Mathf.MoveTowards(g.Motion, performing ? 0 : run, dt * 8);
             if (g.Motion > 0) g.WalkPhase += dt * ClayGait.Rate(baseBall, g.M.Count, run);
             else g.WalkPhase = 0;
@@ -825,8 +831,10 @@ namespace PetProto
                     float swing = pair ? Mathf.Sin(fp * 2) : Mathf.Cos(fp);
                     float lift = pair ? gait.Lift * .23f : Mathf.Max(0, Mathf.Sin(fp)) * .032f * g.Motion;
                     float stride = (pair ? .022f : .045f) * swing * g.Motion;
-                    b.Feet[f].localPosition = b.FootRest[f] + (k == 0 ? new Vector3(0, lift, stride) : Vector3.zero);
-                    b.Feet[f].localRotation = Quaternion.Euler(k == 0 ? -swing * 20 * g.Motion : 0, 0, 0);
+                    float kick = Mathf.Clamp01(gait.Lift / .12f);
+                    b.Feet[f].localPosition = b.FootRest[f] + (k == 0 ? new Vector3(0, lift, stride)
+                        : new Vector3(0, .012f, swing * .034f) * kick);
+                    b.Feet[f].localRotation = Quaternion.Euler(-swing * (k == 0 ? 20 * g.Motion : 32 * kick), 0, 0);
                 }
 
                 var want = body.rotation;
@@ -929,9 +937,11 @@ namespace PetProto
                     tiltX += 12f;
                 }
 
+                float yaw = b.LookYaw;
+                if (active) rest.Pose(k, FootDrop + b.H, ref pos, ref tiltX, ref tiltZ, ref yaw);
                 b.T.localPosition = pos;
                 b.T.localScale = sq;
-                b.T.localRotation = Quaternion.Inverse(body.rotation) * b.WorldYaw * Quaternion.Euler(tiltX, b.LookYaw, tiltZ);
+                b.T.localRotation = Quaternion.Inverse(body.rotation) * b.WorldYaw * Quaternion.Euler(tiltX, yaw, tiltZ);
             }
         }
 

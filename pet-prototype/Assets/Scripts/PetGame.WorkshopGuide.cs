@@ -23,6 +23,12 @@ namespace PetProto
                 if (EmberTaken && !MidFound && !CrateReady && held == null && Player.transform.position.z < 1.8f)
                     stuckAtShelf += dt;
             }
+            if (BannerText != null)
+            {
+                guideOpacity = 0;
+                workshopLine = null;
+                return;
+            }
             string next = visible ? WorkshopInstruction() : null;
             if (guideOpacity <= 0) workshopLine = next;
             bool showing = next != null && next == workshopLine;
@@ -59,14 +65,18 @@ namespace PetProto
         private void DrawWorkshopGuide(float width, float height)
         {
             if (Trio == null || Stage == RuinStage.Leaving || InTunnel || RollingOut) return;
-            string goal = Objective();
-            if (goal != null && (movementPractice >= .32f || EmberTaken))
-                Shadow(new Rect(22, 16, width-44, 44), goal, new Color(1f,.93f,.77f), sText);
-            if (guideOpacity <= 0 || workshopLine == null) return;
-            if (guideStyle == null) guideStyle = new GUIStyle(sCenter) { fontSize = 18 };
+            if (BannerText != null) return;
+            if (guideOpacity <= 0 || workshopLine == null)
+            {
+                string goal = Objective();
+                if (goal != null && (movementPractice >= .32f || EmberTaken))
+                    Shadow(new Rect(22, 16, width-44, 44), goal, Color.white, sText);
+                return;
+            }
+            if (guideStyle == null) guideStyle = new GUIStyle(sCenter) { fontSize = 17, fontStyle = FontStyle.Normal };
             float alpha = Mathf.SmoothStep(0, 1, guideOpacity);
-            var rect = new Rect(0, height*.87f + 5*(1-alpha), width, 36);
-            Shadow(rect, workshopLine, new Color(1f,.96f,.84f,alpha), guideStyle);
+            var rect = new Rect(0, height * SubtitleTop, width, 52);
+            Shadow(rect, workshopLine, new Color(1,1,1,alpha), guideStyle);
         }
     }
 }

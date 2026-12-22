@@ -1542,6 +1542,7 @@ namespace PetProto
             Shadow(new Rect(sp.x - 60f, sp.y - 12f, 120f, 24f), p.Text, new Color(1f, 0.95f, 0.85f, 0.7f * a * fadeIn), sWorld);
             sWorld.fontSize = old; sWorld.fontStyle = oldStyle;
         }
+        private const float SubtitleTop = .72f;
         private void DrawRuinsHud(Camera cam, float W, float H)
         {
             // 表情泡泡（使用者 2026-12-11：飄字效果不好 → 改成一般遊戲的做法）：
@@ -1556,7 +1557,7 @@ namespace PetProto
                 // 打字時字不要跟著置中亂跳：用整句的寬度定好起點，靠左一個字一個字長出來
                 if (sSubtitleL == null) sSubtitleL = new GUIStyle(sSubtitle) { alignment = TextAnchor.MiddleLeft, wordWrap = false };
                 float fw = Mathf.Min(760f, sSubtitleL.CalcSize(new GUIContent(BannerText)).x);
-                var r = new Rect(W / 2f - fw / 2f, H * 0.72f, 760f, 52f);
+                var r = new Rect(W / 2f - fw / 2f, H * SubtitleTop, 760f, 52f);
                 Shadow(r, BannerTyped, new Color(1f, 1f, 1f, a), sSubtitleL);
             }
             // 互動提示（使用者 2026-12-11）：交互物旁邊一個小標籤「[E] 抓住木箱」，不用底下的大框。

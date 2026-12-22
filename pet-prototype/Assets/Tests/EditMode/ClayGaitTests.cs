@@ -22,11 +22,61 @@ namespace PetProto.Tests
                 for (int layer = 1; layer < count; layer++)
                 {
                     var pose = ClayGait.Evaluate(bottom, bottom + layer, layer, phase, 1, 0);
-                    Assert.That(pose.Lift, Is.InRange(0f, .017f));
-                    Assert.Less(Mathf.Abs(pose.Side - basePose.Side), .035f);
+                    Assert.That(pose.Lift, Is.InRange(0f, .156f));
+                    Assert.Less(Mathf.Abs(pose.Side - basePose.Side), .05f);
                 }
             }
             Assert.That(highest, Is.EqualTo(bottom == 2 ? .128f : bottom == 1 ? .036f : .049f).Within(.001f));
+        }
+
+        [Test]
+        public void TopKeepsRisingWhileMiddleFalls()
+        {
+            float Lift(int layer, float phase) => ClayGait.Evaluate(0, layer, layer, phase, 1, 0).Lift;
+            Assert.Greater(Lift(1, 2.7f), .06f);
+            Assert.Less(Lift(1, 3.2f), Lift(1, 2.7f));
+            Assert.Greater(Lift(2, 3.2f), .15f);
+            Assert.Greater(Lift(2, 3.2f), Lift(2, 2.7f));
+        }
+
+        [Test]
+        public void RestNeedsGroundAndReturnsOnInput()
+        {
+            var root = new GameObject("Rest").transform;
+            var floor = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            try
+            {
+                root.position = Vector3.up * 100;
+                var middle = new GameObject("Middle").transform;
+                var small = new GameObject("Small").transform;
+                middle.SetParent(root, false);
+                small.SetParent(root, false);
+                var rest = new ClayRest();
+                void Tick(bool quiet)
+                {
+                    rest.Step(.02f, true, quiet, root, null, middle, small);
+                    var pos = Vector3.up * .87f;
+                    float pitch = 0, roll = 0, yaw = 0;
+                    rest.Pose(2, .17f, ref pos, ref pitch, ref roll, ref yaw);
+                    small.localPosition = pos;
+                }
+                for (int i = 0; i < 350; i++) Tick(true);
+                Assert.AreEqual(0, small.localPosition.x);
+                floor.transform.position = root.position - Vector3.up * .5f;
+                floor.transform.localScale = new Vector3(4, 1, 4);
+                Physics.SyncTransforms();
+                for (int i = 0; i < 300; i++) Tick(true);
+                Assert.Greater(small.localPosition.x, .5f);
+                Tick(false);
+                Assert.Greater(small.localPosition.x, .4f);
+                for (int i = 0; i < 20; i++) Tick(false);
+                Assert.AreEqual(Vector3.up * .87f, small.localPosition);
+            }
+            finally
+            {
+                Object.DestroyImmediate(root.gameObject);
+                Object.DestroyImmediate(floor);
+            }
         }
 
         [Test]

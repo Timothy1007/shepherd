@@ -396,6 +396,12 @@ namespace PetProto
                 if (input.Call && PetFree) CallPet();
             }
             else Prompt = null;
+            if (Trio != null)
+            {
+                Trio.CanRest = control && !RiverBusy && !RollingOut && !InTunnel && !RuinsLock && held == null
+                    && Fade < .01f && input.Move.sqrMagnitude < .001f;
+                Trio.Playmate = PetFree && Pet != null ? Pet.transform : null;
+            }
             if (IsRuins) StepRuins(dt, input, control);
             if (IsRedEarth) { StepRedEarth(dt, input, control); if (redEarthGone) return; }
             if (IsGreybox) StepGreybox(dt, input, control);
