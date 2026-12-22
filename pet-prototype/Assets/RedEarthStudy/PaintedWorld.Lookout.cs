@@ -66,10 +66,11 @@ namespace PetProto.Study
             var site=new Vector2(p.x,p.z);
             float distance=PetRedEarth.TrailDist(p);
             // Match the curved walkable strip, including its steep but continuous side banks.
-            for(int i=0;i<TrailRamps.Length;i+=2)
+            var ramps=TrailRamps;   // the property builds a new array on every read
+            for(int i=0;i<ramps.Length;i+=2)
             {
-                var a=TrailRamps[i];
-                var ab=TrailRamps[i+1]-a;
+                var a=ramps[i];
+                var ab=ramps[i+1]-a;
                 float t=Vector2.Dot(site-a,ab)/ab.sqrMagnitude;
                 if(t<=0 || t>=1)continue;
                 var side=new Vector2(-ab.y,ab.x).normalized;
@@ -102,6 +103,37 @@ namespace PetProto.Study
         {
             C green=C.Lerp(Paint(0x34754a),Paint(0x69a84a),Clamp01(warmth*1.63f));
             return C.Lerp(green,Paint(0xacba4b),InverseLerp(.61f,.99f,warmth));
+        }
+
+        static (V root,float cover,float warmth)[] preparedMeadow;
+        /// Runs on a worker thread while the trio rolls through the tunnel, right after the ground is ready.
+        public static void PrepareMeadow()=>preparedMeadow=SurveyMeadow();
+
+        // About 100k candidate clumps. Draw the jitter first, then weigh every spot on all cores. Doing this on the
+        // main thread with exact terrain heights held the workshop-to-plateau black screen for ten seconds.
+        static (V root,float cover,float warmth)[] SurveyMeadow()
+        {
+            const float spacing=.205f;
+            var jitter=new System.Random(4311);
+            float Shift()=>spacing*(float)jitter.NextDouble();
+            var spots=new System.Collections.Generic.List<(V root,float cover,float warmth)>();
+            var area=MeadowBounds;
+            for(float x=area.xMin;x<area.xMax;x+=spacing)
+                for(float z=area.yMin;z<area.yMax;z+=spacing)
+                    if((PetRedEarth.WestV42 || x>=-10.3f || z>=-15.3f) && (x<=-1 || z<=1))
+                        spots.Add((P(x+Shift(),0,z+Shift()),0,0));
+            var clumps=spots.ToArray();
+            System.Threading.Tasks.Parallel.For(0,clumps.Length,i=>
+            {
+                var spot=clumps[i].root;
+                if(MeadowCover(spot,1,out _) < .16f)return;
+                V root=P(spot.x,PetRedEarth.ShownHeight(spot.x,spot.z),spot.z);
+                float dx=PetRedEarth.ShownHeight(root.x+.12f,root.z)-root.y;
+                float dz=PetRedEarth.ShownHeight(root.x,root.z+.12f)-root.y;
+                float up=.12f/Sqrt(.12f*.12f+dx*dx+dz*dz);
+                clumps[i]=(root,MeadowCover(root,up,out float warmth),warmth);
+            });
+            return clumps;
         }
 
         void DressLookout()
@@ -351,10 +383,6 @@ namespace PetProto.Study
                 trailMesas.Clear();
             }
             Flush("Sunfall • Wind-cut sandstone");
-            // Use the existing clay silhouette when a foreground trunk or rock covers the valley path.
-            trailOccluders=new Material(mat);
-            worldMaterials.Add(trailOccluders);
-            transform.GetChild(transform.childCount-1).GetComponent<MeshRenderer>().sharedMaterial=trailOccluders;
 
             foreach(var tree in bottleTrees)
             {
@@ -373,10 +401,7 @@ namespace PetProto.Study
             }
             trailTrees.Clear();
             if(verts.Count>0)
-            {
                 Flush("Sunfall • Umbrella thorns");
-                transform.GetChild(transform.childCount-1).GetComponent<MeshRenderer>().sharedMaterial=trailOccluders;
-            }
 
             void Pocket(float x,float z,float size,bool spike=false,bool flowers=false)
             {
@@ -478,7 +503,6 @@ namespace PetProto.Study
             Grove(5.95f,-15.82f,.51f,1);
             Flush("Sunfall • Honey brush");
 
-            const float spacing=.205f;
             string[] turfNames={"Turf0","Turf1","Turf2"};
             // Sample the rendered triangles, not the collision mesh or the ground beneath a raised shelf.
             void PlantShelf(Transform shelf,bool backing=false)
@@ -520,7 +544,7 @@ namespace PetProto.Study
                     {
                         float u=Range(0,1),v=Range(0,1);
                         var p=a+(u+v>1 ? ab*(1-u)+ac*(1-v) : ab*u+ac*v);
-                        if(p.y<PetRedEarth.Height(p.x,p.z) || (backing && p.y<3.21f))continue;
+                        if(p.y<PetRedEarth.ShownHeight(p.x,p.z) || (backing && p.y<3.21f))continue;
                         float cover=PocketCover(p);
                         if(Range(0,1)>cover)continue;
                         float scale=Range(.48f,1.04f)*(.63f+.37f*cover);
@@ -535,20 +559,28 @@ namespace PetProto.Study
             foreach(var part in transform.root.GetComponentsInChildren<MeshFilter>())
                 if(part.name=="DownstreamWest")PlantShelf(part.transform);
             Flush("Sunfall • Shelf grasses");
-            for(float x=MeadowBounds.xMin;x<MeadowBounds.xMax;x+=spacing)
-                for(float z=MeadowBounds.yMin;z<MeadowBounds.yMax;z+=spacing)
+            // Tens of thousands of clumps: write the turf straight into the batch instead of the general Stamp.
+            void PlantTurf(string name,V root,float scale,float angle)
+            {
+                if(!pieces.TryGetValue(name,out var part))return;
+                int first=verts.Count;
+                float c=Cos(angle*Deg2Rad)*scale,s=Sin(angle*Deg2Rad)*scale;
+                foreach(var q in part.points)
                 {
-                    if((!PetRedEarth.WestV42 && x< -10.3f && z< -15.3f) || (x> -1 && z>1))continue;
-                    float sx=x+Range(0,spacing),sz=z+Range(0,spacing);
-                    if(MeadowCover(P(sx,0,sz),1,out _) < .16f)continue;
-                    V root=AtGround(sx,sz);
-                    float dx=PetRedEarth.Height(root.x+.12f,root.z)-root.y;
-                    float dz=PetRedEarth.Height(root.x,root.z+.12f)-root.y;
-                    float up=.12f/Sqrt(.12f*.12f+dx*dx+dz*dz);
-                    float cover=MeadowCover(root,up,out float warmth);
+                    verts.Add(new V(root.x+q.x*c+q.z*s,root.y+q.y*scale,root.z+q.z*c-q.x*s));
+                    normals.Add(U);
+                }
+                colors.AddRange(part.paint);
+                foreach(int index in part.indices)tris.Add(first+index);
+                MarkWind(first,root,scale*.205f,false);
+            }
+            var clumps=preparedMeadow??SurveyMeadow();
+            preparedMeadow=null;
+            foreach(var (root,cover,warmth) in clumps)
+                {
                     if(cover<.16f || Range(0,1)>cover)continue;
                     float shade=warmth+Range(-.18f,.18f);
-                    Stamp(turfNames[shade>.69f?1:shade<.38f?2:0],root,Range(.75f,1.2f)*Sqrt(cover),Range(-52,52),true);
+                    PlantTurf(turfNames[shade>.69f?1:shade<.38f?2:0],root,Range(.75f,1.2f)*Sqrt(cover),Range(-52,52));
                     if(cover>.76f && Noise(root.x*.7f+25,root.z*.73f+11)>.69f && Range(0,1)<.093f)
                         Stamp("MilkFlowers",root,Range(.77f,1.04f),Range(0,360),true);
                 }

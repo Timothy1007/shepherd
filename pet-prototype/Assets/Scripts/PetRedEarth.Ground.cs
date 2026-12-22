@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace PetProto
@@ -9,7 +9,7 @@ namespace PetProto
         // ───────── 地面 ─────────
         private static GroundData BuildGround(Transform root)
         {
-            var data = TakeGround();
+            var data = shownGround = TakeGround();
             var mesh = new Mesh { name = "RedEarthGround", indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
             mesh.vertices = data.Verts; mesh.triangles = data.Tris;
             mesh.RecalculateNormals();

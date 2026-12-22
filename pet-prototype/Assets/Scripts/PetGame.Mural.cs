@@ -7,7 +7,7 @@ namespace PetProto
     {
         private PetMural mural;
         private bool toldDye, toldWash, toldMural, toldBridge, toldSplit;
-        private float muralCamW; private bool muralWant;
+        private bool inMuralValley;
         private static Texture2D dotTex;
 
         private void SetupMural() => mural = PetMural.Attach(transform.Find("Map"));
@@ -103,28 +103,15 @@ namespace PetProto
         }
 
         /// <summary>
-        /// 站到壁畫前面：鏡頭「不轉角度」，只慢慢往前推近一點（使用者 2026-12-12：大幅度、常常切換的視角會暈）。
-        /// 進來和離開的範圍不一樣（離開要走遠一點），在牆前面走來走去不會一直推來推去。
+        /// 主角在不在壁畫谷裡（谷裡先不跳渡口的提示）。進來和離開的範圍不一樣，在邊上來回走不會一直切換。
+        /// 使用者 2026-12-22：鏡頭已經放大，谷裡維持同一個鏡頭，不再推近、也不轉角度，免得畫面亂跳。
         /// </summary>
-        private void StepMuralCam(float dt)
+        private void StepMuralArea()
         {
-            StepWestV43Camera(dt);   // V4.3 灰盒：廣場裡緩轉 30°（PetGame.WestV43.cs）
-            var cam = Rig != null ? Rig.Camera : null;
-            if (cam == null || mural == null || Player == null) return;
-            var pp = Player.transform.position;
-            // Keep the same framing throughout the valley, including all paint and rinse pools.
-            float distance = PetMural.Dist(pp);
-            if (distance <= PetMural.FlatR) muralWant = true;
-            else if (distance >= PetMural.ClearR) muralWant = false;
-            muralCamW = Mathf.MoveTowards(muralCamW, muralWant ? 1f : 0f, dt * 0.7f);
-            float e = Mathf.SmoothStep(0f, 1f, muralCamW);
-            if (e <= 0.001f) return;
-            // Follow the smoothed rig focus. Never pull the player back towards the wall.
-            float close = Mathf.Min(Rig.Distance, 21f);
-            var offset = cam.transform.forward * ((Rig.Distance - close) * e);
-            // Near the south rim, undo the wide shot's map-edge bias in close-up.
-            offset -= Rig.HighlandOffset;
-            cam.transform.position += offset * e;
+            if (mural == null || Player == null) return;
+            float distance = PetMural.Dist(Player.transform.position);
+            if (distance <= PetMural.FlatR) inMuralValley = true;
+            else if (distance >= PetMural.ClearR) inMuralValley = false;
         }
 
         /// <summary>歌者：跟壁畫有關的歌，一次唱一段（碎片化的提示）。</summary>

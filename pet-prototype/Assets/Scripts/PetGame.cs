@@ -275,8 +275,6 @@ namespace PetProto
             // 開發用（使用者 2026-12-12）：工坊裡按 F5 直接走出去到赤土高原，不用玩完序章
             // 2026-12-17：直接接高原那頭的過場（三顆從洞口摔出來），測過場不用每次滾一遍
             if (IsRuins && Input.GetKeyDown(KeyCode.F5)) { Stage = RuinStage.Leaving; GoOutside(); return; }
-            // 赤土高原再按 F5：整區測距灰盒（使用者 2026-12-12）
-            if (IsRedEarth && Input.GetKeyDown(KeyCode.F5)) { GoGreybox(); return; }
             if (Input.GetKeyDown(KeyCode.R))
             {
                 if (IsRuins) CreateRuins(true); else if (IsGreybox) CreateGreybox(true); else if (IsRedEarth) CreateRedEarth(true); else if (IsGlade) CreateGlade(true); else if (IsWorld) CreateWorld(true); else Create(true, AutoWaves);
@@ -338,7 +336,6 @@ namespace PetProto
         /// <summary>一幀的遊戲邏輯（測試直接呼叫）。</summary>
         public void Step(float dt, PetInput input)
         {
-            WorkshopCameraStudy.Active?.BeginStep(this);   // 只有鏡頭試玩副本有；正式版是 null
             Clock += dt;
             if(VistaPlaying)
             {
@@ -402,7 +399,7 @@ namespace PetProto
                     && Fade < .01f && input.Move.sqrMagnitude < .001f;
                 Trio.Playmate = PetFree && Pet != null ? Pet.transform : null;
             }
-            if (IsRuins) StepRuins(dt, input, control);
+            if (IsRuins) { StepRuins(dt, input, control); StepWorkshopHints(dt); }
             if (IsRedEarth) { StepRedEarth(dt, input, control); if (redEarthGone) return; }
             if (IsGreybox) StepGreybox(dt, input, control);
             // 揮擊的白色弧光。
@@ -443,7 +440,7 @@ namespace PetProto
             if(VistaPlaying) { VistaCamera(); return; }
             StepTunnel(dt);
             if (IsRuins && Stage == RuinStage.Leaving && Application.isPlaying) { GoOutside(); return; }
-            if (IsRedEarth) StepMuralCam(dt);   // 整個谷地共用近景
+            if (IsRedEarth) StepMuralArea();
         }
 
         // ───────── 互動（E）─────────

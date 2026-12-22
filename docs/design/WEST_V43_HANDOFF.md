@@ -51,7 +51,9 @@
 - 確認三球不拆也能穿根洞，未解可走主路，解後能從望台返回渡口。從造筏上船到繞彎靠岸走一次。正式版和 V4.2 不受影響。跑 EditMode 後單獨提交。
 - 基準版隔離測試 57/57 通過，但日誌已有 PetInk 的 MissingReferenceException，另追，不混進本輪地圖修改。
 
-## Claude 灰盒結果（2026-12-22，等使用者試玩）
+## Claude 灰盒結果（2026-12-22）
+
+> **2026-12-22 已併入正式場景 `PetPrototype.unity`，獨立場景和元件已刪。** 廣場轉鏡頭取消、谷口東岩從 10 m 壓到 4.5 m，原因見 [WORKSHOP_CAMERA_STUDY.md](WORKSHOP_CAMERA_STUDY.md)。以下是當時的紀錄。
 
 **入口**：`Assets/Scenes/WestV43Greybox.unity`（從 V4.2 副本複製，元件 `WestV43Greybox` 開 `PetRedEarth.WestV43`，同時開 `WestV42`；離開場景兩個都關）。正式版、V4.2 副本、存檔、河道腳本都沒動，EditMode 62/62 通過。
 

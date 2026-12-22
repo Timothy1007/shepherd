@@ -3,14 +3,20 @@ using UnityEngine;
 namespace PetProto
 {
     /// <summary>
-    /// 西部 V4.2 灰盒（docs/design/WEST_V42_HANDOFF.md）：只在 WestV42Greybox 場景打開，正式場景完全不受影響。
+    /// 西部 V4.2（docs/design/WEST_V42_HANDOFF.md）：2026-12-22 起正式場景使用（連同 V4.3、V4.4，見 UseLatestWest）。
     /// 第二輪（使用者 2026-12-21：第一輪只是左右對調，要真的擴大重建）：照六層構圖的比例，
     /// 河、渡口、造筏灘、村子剛好落在現在的位置，所以把工坊洞口、兩段坡道、守火窟整組往西搬 40 m，
     /// 中間空出來的地方重做成「麵包樹草坡 → 面向鏡頭的長崖和壁畫谷 → 沿崖腳到渡口」，南邊是一整片河灣草地。
     /// </summary>
     public static partial class PetRedEarth
     {
-        /// <summary>由 WestV42Greybox 場景元件開關；離開場景一定要關回來（地形快取和測試都看它）。</summary>
+        /// <summary>
+        /// 正式場景用的西部：V4.2 的佈局、V4.3 的折谷和 V4.4 的地貌疊在一起。由場景元件 PaintedWorld 開關。
+        /// 預設關著，是為了讓測試能一層一層比對；離開場景要關回來（地形快取看這三個旗標）。
+        /// </summary>
+        public static void UseLatestWest(bool on) { WestV42 = on; WestV43 = on; WestV44 = on; }
+
+        /// <summary>V4.2 佈局。正式場景請用 UseLatestWest，不要單獨打開。</summary>
         public static bool WestV42 { get; set; }
 
         // ───────── 往西搬的那一組（01 洞口、02 斷崖小徑、守火窟、出洞過場）─────────
@@ -320,15 +326,22 @@ namespace PetProto
             if (side < -1f && !WestV43) return 0f;
             // 只在河的西岸：長崖東端接到渡口北邊的河岸，折線往東延伸過河的那一側是村子
             float westBank = Smooth(0f, 2f, PetRiver.Lc(new Vector3(x, 0f, z)).z);
+            // 這個函式蓋一次高原會被問幾十萬次，沒有岩的地方要提早離開，不然換場的黑畫面會長到十幾秒。
+            if (westBank <= 0f) return 0f;
+            float mass = 0f;
+            if (WestV43)
+            {
+                mass = Mathf.Max(Smooth(0f, 0.5f, side), V43Rim(x, z));
+                if (mass <= 0f) return 0f;
+            }
             // 斜坡頂以後（along > CanyonRampTo）坡面已經跟崖頂一樣高，不用再挖開台地，望台才是整片的崖頂
             float ramp = V42RampStrip(x, z, out float along);
             float open = Mathf.Max(V42CanyonFloor(x, z), ramp * (1f - Smooth(CanyonRampTo - 1f, CanyonRampTo, along)));
             if (!WestV43) return V42TerraceTop(x, z) * CanyonMouthLowering(x, z) * Smooth(0f, 2f, side) * (1f - open) * westBank;
             // V4.3：折谷有一段繞到長崖外面，谷四周另外圍一圈岩（V43Rim）；崖面一律 0.5 m 內立起來。
             // 先挖完谷再壓鏡頭那側，壓低的地方才是直上直下的矮牆，不會變成走得上去的緩坡。
-            float mass = Mathf.Max(Smooth(0f, 0.5f, side), V43Rim(x, z));
             float full = V42TerraceTop(x, z) * mass * (1f - open) * westBank;
-            return Mathf.Min(full, V43CameraSideCap(x, z));
+            return full <= CameraSideParapet ? full : Mathf.Min(full, V43CameraSideCap(x, z));   // 壓低也不會低於矮牆，比矮牆低的不用算
         }
 
         /// <summary>

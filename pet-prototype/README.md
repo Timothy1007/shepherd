@@ -1,6 +1,6 @@
 # 寵物原型（pet-prototype）導覽
 
-> 給第一次看這個專案的人（或 AI）。最後更新：2026-12-17，分支 `design/cozy-lantern-world`。
+> 給第一次看這個專案的人（或 AI）。最後更新：2026-12-22，分支 `design/cozy-lantern-world`。
 > repo 裡還有另一個 Unity 專案 `unity/`（《牧羊人》Case01、戰鬥、異常街道），**跟這個原型無關**，目前暫停。
 
 ## 這是什麼
@@ -17,19 +17,15 @@
 
 1. 安裝 **Unity 2022.3.18f1**（URP 14）。
 2. 用 Unity Hub 開啟 `pet-prototype/` 資料夾。
-3. 開 `Assets/Scenes/PetPrototype.unity`，按 Play。從工坊開始，走出東側隧道後會載入與 PlateauVista 共用的手繪赤土高原。
+3. 開 `Assets/Scenes/PetPrototype.unity`，按 Play。**這是唯一的遊戲入口**：從工坊開始，走出東側隧道後進到最新的赤土高原。
 
-### 手繪大世界 D 版（獨立遊玩預覽）
+想跳過工坊，直接看高原：在工坊裡按 F5。離開洞穴後會自動走到崖邊，按 Space 可略過全景。
 
-在 Unity 停止播放後，選 **PetProto → 手繪大世界 D 版 → 從壁畫谷開始遊玩**。也可以開 `Assets/RedEarthStudy/PaintedWorld.unity` 按 Play。普通入口仍為 `Assets/Scenes/PetPrototype.unity`。
-
-快速試玩洞穴後半段可開 `Assets/RedEarthStudy/PlateauVista.unity`。按 D 往右走出洞口，離開洞穴後會自動走到崖邊，按 Space 可略過全景。鏡頭回到斜俯視後按 F1 前往壁畫谷。依序經過紅、黃、藍顏料坑、清洗池和牆面，應維持近景，走出谷地才拉遠。若要看工坊進洞與排隊鑽行，請從普通入口完成序章後走東牆缺口。工坊內按 F5 會跳過前半段。
-
-以赤土高原的角色、地形和互動為基礎，沿用獨立試景的砂岩、樹冠、花草、壁畫與筆觸。兩個入口共用高原美術，失色河的水位與復色由遊戲進度控制。測試工坊、隧道和出洞的完整銜接時，請使用普通入口。
+三顆球集合時可按 F1 到壁畫谷、F2 到失色河跳石渡口、F3 到聚落、F4 到洞口。
 
 [失色河灰盒試玩路線與操作](../docs/design/PLATEAU_AND_WORKSHOP_PLAYTEST.md)。
 
-三顆球集合時可按 F1 回壁畫谷、F2 到失色河跳石渡口、F3 到聚落、F4 到洞口。F5 進入整區規模測試，套用手繪地表與部分景物，保留部分灰盒設施。要回可玩高原，停止後重新播放這個場景。
+`Assets/RedEarthStudy/RedEarthStudy.unity` 和 `Assets/SewingStudy/SewingStudio.unity` 是單看模型的美術試景，不是遊戲入口。
 
 ### 操作
 
@@ -43,7 +39,7 @@
 | Q | 把散開的球全部叫回來 |
 | 滾輪 | 鏡頭拉遠拉近 |
 | R | 重來 |
-| F5 | 測試用：工坊裡按＝直接跳到赤土高原；赤土高原裡按＝切到整區灰盒 |
+| F5 | 測試用：工坊裡按＝直接跳到赤土高原 |
 | F6／F7／F8 | 全遊戲描邊切換，以下用陶匠工坊示範　[原版](../docs/images/pet-prototype/workshop-ink-0.png)／[淡描邊（預設）](../docs/images/pet-prototype/workshop-ink-1.png)／[較深描邊](../docs/images/pet-prototype/workshop-ink-2.png) |
 
 ## 遊戲流程（目前做到哪裡）

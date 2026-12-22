@@ -4,14 +4,14 @@ using UnityEngine;
 namespace PetProto
 {
     /// <summary>
-    /// 西部 V4.3 灰盒（docs/design/WEST_V43_HANDOFF.md，GPT 2026-12-21 施工單）：只在 WestV43Greybox 場景打開。
+    /// 西部 V4.3 灰盒（docs/design/WEST_V43_HANDOFF.md，GPT 2026-12-21 施工單）。2026-12-22 起正式場景使用。
     /// 疊在 V4.2 上面：WestV43 打開時 WestV42 也開著，路線、河道、聚落都沿用 V4.2，這裡只覆寫施工單列的幾件事：
     /// 折谷（先藏後露）、壁畫整組轉 −30°、解謎後的捷徑、暮星花窪、遠古樹（預留樹屋）、風蝕岩、谷口雙岩與殘畫。
     /// 灰盒物件都叫 West43_編號_名稱：根節點放碰撞，外觀放可換的 Visual 子物件（GPT 之後換模型）。
     /// </summary>
     public static partial class PetRedEarth
     {
-        /// <summary>由 WestV43Greybox 場景元件開關（同時打開 WestV42）；離開場景一定要關回來。</summary>
+        /// <summary>V4.3 折谷，疊在 V4.2 上。正式場景請用 UseLatestWest。</summary>
         public static bool WestV43 { get; set; }
 
         // ───────── 07 壁畫廣場：整組繞廣場中心轉 −30° ─────────
@@ -127,7 +127,8 @@ namespace PetProto
         // 05 谷口雙岩（灰盒物件）：西邊 7 m、東邊 10 m，站在谷口兩側，從引火台那邊看是夾著谷口的一對岩柱。
         // 施工單試排在 (−28, 5)、(−19, 9)，但那兩點都在折谷某一段的西南邊：角色走在谷裡時岩柱正好擋在鏡頭和角色中間（擋 6～7 m）。
         // 使用者 2026-12-11 不要物件淡出消失，所以用擺放避開：逐點算過谷底每個位置往鏡頭的視線，這兩個位置都還有 0.5 m 以上的空隙。
-        public static readonly Vector4[] V43MouthRocks = { new Vector4(-36f, 2f, 2f, 7f), new Vector4(-19.5f, 3.6f, 2f, 10f) };
+        // 東岩原本 10 m；2026-12-22 壁畫谷改成不轉鏡頭以後，它會遮住廣場西南邊兩成的地面，壓到 4.5 m。
+        public static readonly Vector4[] V43MouthRocks = { new Vector4(-36f, 2f, 2f, 7f), new Vector4(-19.5f, 3.6f, 2f, 4.5f) };
         /// <summary>從引火台旁邊 (−33, −3.5) 看谷口的位置（殘畫要朝向這裡）。</summary>
         public static readonly Vector2 V43MouthViewpoint = new Vector2(-33f, -3.5f);
 

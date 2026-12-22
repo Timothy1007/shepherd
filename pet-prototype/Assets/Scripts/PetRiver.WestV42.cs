@@ -107,10 +107,27 @@ namespace PetProto
             return new Vector3(point.x + side.x, Origin.y + local.y, point.y + side.y);
         }
 
+        // 算一次地形高度會問同一點的河道座標四、五次，每次要掃過整條彎道；每條執行緒記住上一次的答案。
+        // 換場的黑畫面就是在等這個（蓋高原要查幾十萬次）。中線是固定的，記住不會過期。
+        [System.ThreadStatic] private static bool lastKnown;
+        [System.ThreadStatic] private static float lastX, lastZ, lastAlong, lastAcross;
+
         private static Vector3 V42Lc(Vector3 world)
         {
+            if (!lastKnown || lastX != world.x || lastZ != world.z)
+            {
+                var found = V42Nearest(Flat(world));
+                lastAlong = found.x; lastAcross = found.y;
+                lastX = world.x; lastZ = world.z;
+                lastKnown = true;
+            }
+            return new Vector3(lastAlong, world.y - Origin.y, lastAcross);
+        }
+
+        /// <summary>離中線最近的位置：x＝弧長，y＝離中線的距離（西岸是正的）。</summary>
+        private static Vector2 V42Nearest(Vector2 q)
+        {
             V42Prepare();
-            var q = Flat(world);
             // 直線那段（往下游無限延伸）
             var dir = StraightDir;
             float bestS = Mathf.Min(Vector2.Dot(q - Flat(A), dir), V42StraightEnd);
@@ -127,7 +144,7 @@ namespace PetProto
                 bestS = V42StraightEnd + (i + t) * V42Spacing;
             }
             V42Frame(bestS, out var point, out var forward);
-            return new Vector3(bestS, world.y - Origin.y, Vector2.Dot(q - point, Left(forward)));
+            return new Vector2(bestS, Vector2.Dot(q - point, Left(forward)));
         }
 
         /// <summary>河道座標 along 那裡「面向西岸」的 yaw（直線河道時就是 Yaw）。木筏、鏡頭、滑翔用。</summary>

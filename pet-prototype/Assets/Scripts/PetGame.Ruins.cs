@@ -112,9 +112,9 @@ namespace PetProto
             var cam0 = Rig.Camera;
             Rig.UseDioramaView();
             // 偽立體（使用者 2026-12-10）：很窄的鏡頭從很遠看＝幾乎沒有透視，像在看一個模型；畫面固定框住整塊小景，縮放範圍很小。
-            if (cam0 != null) cam0.fieldOfView = 15f;
+            if (cam0 != null) cam0.fieldOfView = WorkshopFov;
             Rig.Distance = 36f; Rig.MinDistance = 30f; Rig.MaxDistance = 40f;
-            Rig.Anchor = HallAnchor; Rig.AnchorPull = 0.3f;
+            Rig.Anchor = HallAnchor; Rig.AnchorPull = WorkshopAnchorPull;
             var cam = Rig.Camera;
             cam.backgroundColor = Color.black;
             RenderSettings.fog = false;
@@ -153,12 +153,17 @@ namespace PetProto
             float ductDrop = (PetRuins.TunnelX1 - PetRuins.DuctX0) * PetRuins.DuctSlope;
             SetupTunnel(new[] { new Vector3(x0, 0f, zc), new Vector3(PetRuins.DuctX0, 0f, zc), new Vector3(PetRuins.TunnelX1, -ductDrop, zc) },
                 PetRuins.ExitPos.x - 0.2f - x0, PetRuins.DuctX0 - x0, PetRuins.TunnelX1 - x0, float.MaxValue, PetRuins.CutX - x0);
-            TunnelCamBase(15f, 1f);
+            TunnelCamBase(WorkshopFov, 1f);
             Fade = 1f;
             Banner("……好暗。這裡是……哪裡？", 7f);
             ApplyDark();
         }
 
+        // 使用者 2026-12-22 試玩後選定：比原本（15°、高原 22°）放大 1.7 倍，三顆球約佔畫面高 14%。只收窄視角，朝向、距離、滾輪範圍不變。
+        // 換算：2·atan(tan(原視角/2)/1.7)
+        public const float WorkshopFov = 8.86f, HighlandFov = 13.05f;
+        /// <summary>原本只跟主角三成，放大後走到牆邊會出畫面；1−0.7/1.7，讓主角在畫面上的位置跟放大前一樣。</summary>
+        public const float WorkshopAnchorPull = 0.588f;
         private static readonly Vector3 HallAnchor = new Vector3(0.2f, 0.6f, 0.1f);
 
         private void ApplyDark()
@@ -1423,10 +1428,10 @@ namespace PetProto
             var cam = Rig.Camera;
             if (cam != null)
             {
-                cam.fieldOfView = 15f; cam.nearClipPlane = 1f; cam.farClipPlane = 250f;
+                cam.fieldOfView = WorkshopFov; cam.nearClipPlane = 1f; cam.farClipPlane = 250f;
                 cam.clearFlags = CameraClearFlags.SolidColor; cam.backgroundColor = Color.black;
             }
-            TunnelCamBase(15f, 1f);
+            TunnelCamBase(WorkshopFov, 1f);
             tunW = 0f; crawlK = 0f; mofuTunK = 0f;
             rollOutT = -1f;   // 再走進洞裡會再播一次鑽出去的過場
             RenderSettings.fog = false;

@@ -1,7 +1,6 @@
 # 西部 V4.4 地貌試玩
 
-開啟 `pet-prototype/Assets/Scenes/WestV44Nature.unity` 按 Play。與 WestV43Greybox 對照，沿用 V4.3 場景開關並勾選 naturalRelief。
-正式版、V4.2 和 V4.3 都不開啟。鏡頭、地標平面位置、解謎順序與捷徑開關沿用 V4.3。
+**2026-12-22 已併入正式場景 `PetPrototype.unity`**（`PetRedEarth.UseLatestWest`），獨立場景已刪。地標平面位置、解謎順序與捷徑開關沿用 V4.3；鏡頭改用正式版的 1.7 倍，壁畫谷不轉角度。
 
 ## 分工和驗收
 

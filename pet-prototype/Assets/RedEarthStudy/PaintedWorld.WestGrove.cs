@@ -110,6 +110,26 @@ namespace PetProto.Study
             foreach(int idx in mark.indices)tris.Add(start+idx);
         }
 
+        // A rotated, unevenly scaled parent cannot keep a child's world shape through SetParent(worldPositionStays):
+        // the faded steps ended up 8 m from their collider. Store the vertices in the parent's own space instead.
+        static void AttachWithoutSkew(Transform piece,Transform parent)
+        {
+            var mesh=piece.GetComponent<MeshFilter>().sharedMesh;
+            var toParent=parent.worldToLocalMatrix*piece.localToWorldMatrix;
+            var normalToParent=toParent.inverse.transpose;
+            var points=mesh.vertices;
+            var facing=mesh.normals;
+            for(int i=0;i<points.Length;i++)
+            {
+                points[i]=toParent.MultiplyPoint3x4(points[i]);
+                facing[i]=normalToParent.MultiplyVector(facing[i]).normalized;
+            }
+            mesh.vertices=points;
+            mesh.normals=facing;
+            mesh.RecalculateBounds();
+            piece.SetParent(parent,false);
+        }
+
         void DressWestLandmarks(Transform map)
         {
             int herd=0,houses=0;
@@ -156,7 +176,7 @@ namespace PetProto.Study
                 // The game toggles the original gate and rock parents when the mural is restored.
                 foreach(var old in visual.GetComponentsInChildren<MeshRenderer>(true))old.enabled=false;
                 Flush("West • "+t.name);
-                transform.GetChild(transform.childCount-1).SetParent(visual,true);
+                AttachWithoutSkew(transform.GetChild(transform.childCount-1),visual);
             }
 
             foreach(Transform t in map)

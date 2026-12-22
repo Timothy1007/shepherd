@@ -77,9 +77,9 @@ namespace PetProto
                     float a = i * Mathf.PI * 2f / steps;
                     var p = new Vector3(near.x + Mathf.Cos(a) * ring * 0.5f, 0f, near.y + Mathf.Sin(a) * ring * 0.5f);
                     float trail = PetRedEarth.TrailDist(p);
-                    if (trail < 1.2f || GroundTilt(p) > 0.35f) continue;
+                    if (trail < 1.2f) continue;
                     var g = PetRedEarth.OnGround(p);
-                    if (Mathf.Abs(g.y - level) > 0.6f) continue;
+                    if (Mathf.Abs(g.y - level) > 0.6f || GroundTilt(p) > 0.35f) continue;   // 先看高度：只查一點，看斜度要查五點
                     if (Physics.CheckBox(g + Vector3.up * 0.4f, new Vector3(0.5f, 0.3f, 0.45f))) continue;
                     return g;
                 }

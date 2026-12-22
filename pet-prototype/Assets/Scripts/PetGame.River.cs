@@ -91,12 +91,12 @@ namespace PetProto
             RiverCamera(dt,local);
             if(RiverTravelling) { Prompt=null; promptAt=null; return true; }
             if(InFlight) return false;
-            if(!muralWant && !fordSeen && Mathf.Abs(local.x-Ford)<4 && local.z>2 && local.z<8)
+            if(!inMuralValley && !fordSeen && Mathf.Abs(local.x-Ford)<4 && local.z>2 && local.z<8)
             {
                 fordSeen=true;
                 Banner("按住 E，用 WASD 選方向。進度條滿了再放開 E，提早放開可取消。",5);
             }
-            if(!muralWant && !shoreSeen && Mathf.Abs(local.x)<6 && local.z>3 && local.z<9)
+            if(!inMuralValley && !shoreSeen && Mathf.Abs(local.x)<6 && local.z>3 && local.z<9)
             {
                 shoreSeen=true;
                 Banner("下游河面比較窄，找一塊露出水面的岩石落腳。",5);

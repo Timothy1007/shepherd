@@ -6,11 +6,11 @@
 ## 1. 現在在做什麼
 
 - **主要專案：`pet-prototype/`**（Unity 2022.3.18f1、URP 14）。三顆陶土球＋噬光獸（毛球）的玩法原型。
-- 入口：`pet-prototype/Assets/Scenes/PetPrototype.unity`。導覽：[pet-prototype/README.md](pet-prototype/README.md)。
+- **唯一入口：`pet-prototype/Assets/Scenes/PetPrototype.unity`**，從工坊開始（2026-12-22 整合，舊的試玩副本場景都刪了）。用 1.7 倍鏡頭和最新西部（V4.2＋V4.3＋V4.4，`PetRedEarth.UseLatestWest`）。導覽：[pet-prototype/README.md](pet-prototype/README.md)。
 - 設計文件：
-  - [Claude 下一輪工坊鏡頭與教學演出交接單](docs/design/WORKSHOP_CAMERA_STUDY.md)。GPT 負責 ClayGait.cs 和 PetTrio.cs 的外觀動作。2026-12-22 Claude 副本完成，使用者試玩後暫選 C（1.7 倍），正式版還沒套用；結果和待確認在文件附錄；副本：`Assets/Scenes/WorkshopCameraStudy.unity`。
-  - [西部 V4.3 灰盒施工單與兩張圖](docs/design/WEST_V43_HANDOFF.md)（西部下一輪先讀。Claude 做獨立副本，GPT 同步做獨立模型，保留正式版與 V4.2）。2026-12-22 Claude 灰盒完成、等試玩，結果和位移清單在文件最後；副本：`Assets/Scenes/WestV43Greybox.unity`。
-  - [西部 V4.2 六層圖與 Claude 灰盒交接](docs/design/WEST_V42_HANDOFF.md)（2026-12-21 Claude 第三輪灰盒：壁畫深谷＋望台、河往東彎、東岸三層聚落，等試玩；副本裡動到 GPT 河段檔案的地方都用旗標包住，合併前要 GPT 看過；正式版不動）。副本：`Assets/Scenes/WestV42Greybox.unity`。
+  - [工坊鏡頭與教學演出](docs/design/WORKSHOP_CAMERA_STUDY.md)。GPT 負責 ClayGait.cs 和 PetTrio.cs 的外觀動作。2026-12-22 使用者選 C（1.7 倍），已套進正式版，A/B/C 切換拿掉。
+  - [西部 V4.3 施工單與兩張圖](docs/design/WEST_V43_HANDOFF.md)。2026-12-22 已併入正式場景；廣場的轉鏡頭取消，谷口東岩壓低。
+  - [西部 V4.2 六層圖與交接](docs/design/WEST_V42_HANDOFF.md)。2026-12-22 已併入正式場景。GPT 河段檔案裡的改動仍用旗標包住，GPT 有空請看過。
   - [給 Claude 的西部鏡頭試玩副本交接單](docs/design/WEST_CAMERA_PLAYTEST_CLAUDE.md)（2026-12-20 結案：維持原版鏡頭，見下方「鏡頭」）。
   - [docs/design/REGION_01_RED_EARTH_PLATEAU_V0_1.md](docs/design/REGION_01_RED_EARTH_PLATEAU_V0_1.md)：赤土高原、傳火、BOSS 戰。
   - [docs/design/CLAY_TRIO_AND_MOFU_V0_1.md](docs/design/CLAY_TRIO_AND_MOFU_V0_1.md)：三球、噬光獸、養成。
@@ -64,9 +64,9 @@
   `PetRedEarth.Mouth.cs`、`PetRedEarth.Village.cs`、`PetRedEarth.MuralValley.cs`、`PaintedWorld.Lookout.cs`，
   `PetRedEarth.Crevice.cs`、`PetGame.Crevice.cs`、`PetGame.CellarPuzzle.cs`、`PetFuse.cs`、`tools/blender/fire_cellar/`（02 斷崖小徑的小副本：守火窟，模型也由使用者 2026-12-18 指定 Claude 做），
   `PetChest.cs`、`PetGame.Chests.cs`、`tools/blender/chests/`（寶箱：使用者 2026-12-18 指定 Claude 做模型），
-  `PetRedEarth.WestV42.cs`、`PetRiver.WestV42.cs`（灰盒的彎河道）、`PetGame.WestV42.cs`、`WestV42Greybox.cs`、`Scenes/WestV42Greybox.unity`、`Tests/EditMode/WestV42Tests.cs`（西部 V4.2 灰盒），
-  `PetRedEarth.WestV43.cs`、`PetGame.WestV43.cs`、`WestV43Greybox.cs`、`Scenes/WestV43Greybox.unity`、`Tests/EditMode/WestV43Tests.cs`（西部 V4.3 灰盒），
-  `WorkshopCameraStudy.cs`、`PetGame.WorkshopStudy.cs`、`Scenes/WorkshopCameraStudy.unity`、`Tests/EditMode/WorkshopCameraStudyTests.cs`（工坊鏡頭試玩副本）
+  `PetRedEarth.WestV42.cs`、`PetRiver.WestV42.cs`（灰盒的彎河道）、`PetGame.WestV42.cs`、`Tests/EditMode/WestV42Tests.cs`（西部 V4.2），
+  `PetRedEarth.WestV43.cs`、`Tests/EditMode/WestV43Tests.cs`（西部 V4.3），
+  `PetGame.WorkshopHints.cs`、`Tests/EditMode/WorkshopHintTests.cs`（工坊一次性提示）、`Tests/EditMode/FormalMapTests.cs`（正式場景組合）
 - **01/02 美術底稿（Claude 做的，美術已交給 GPT）**：
   - `PaintedWorld.Lookout.cs` 的這幾個方法：`DressCliffPath`、`DressRampPaths`、`DressMeadows`、`DressRims`。
   - `tools/blender/cliff_path/`：`build.py` 產生 `Resources/Cozy/CliffPath.fbx`，讀同一個資料夾的 `anchors.json`。
@@ -83,7 +83,7 @@
 | 原檔 | 拆成 |
 |---|---|
 | `PetRedEarth.cs` | 本檔留地形高度、常數、`Build`；`.Ground.cs`（地面、遠景、草）；`.Flora.cs`（岩壁模型擺放、樹、石頭、小工具）；`.Mouth.cs`（洞口）；`.Village.cs`（聚落）；`.MuralValley.cs`（壁畫谷的小東西） |
-| `PaintedWorld.cs` | 本檔留 `Dress`、`BuildWorld`、地面重新上色、共用工具；`.Highland.cs`（通用的草、石、樹）；`.Horizon.cs`（鹽湖盆地、遠方崖壁）；`.Lookout.cs`（觀景台、洞口）；`.River.cs`（渡口輪廓、`DressStream`、`RiverBanks`）；`.Region.cs`（整區測距圖） |
+| `PaintedWorld.cs` | 本檔留 `Dress`、`BuildWorld`、地面重新上色、共用工具；`.Highland.cs`（通用的草、石、樹）；`.Horizon.cs`（鹽湖盆地、遠方崖壁）；`.Lookout.cs`（觀景台、洞口）；`.River.cs`（`DressStream`、`RiverBanks`）；`.Region.cs`（整區測距圖） |
 
 GPT pull 之後再繼續，之後各改各的 partial 檔。共用檔裡的一大段如果明顯屬於某一區，拆到那一區的檔案再改。
 
@@ -94,8 +94,9 @@ GPT pull 之後再繼續，之後各改各的 partial 檔。共用檔裡的一�
 - **不放民間宗教的東西**（神桌、香爐、財神、石堆祭壇），暗房間裡不放嚇人的人偶。
 - **失序＝灰色、沒有顏色**；異域＝一整塊區域的失序。
 - **鏡頭**：不要大幅度、頻繁切換（會暈）。固定斜俯視鏡頭從西南看，高的東西會擋住它東北邊。
-  - 2026-12-20 試玩定案：一般探索**維持現在的原版鏡頭**。只有特別想讓玩家看的地方或特殊場景，才另外控制鏡頭（像出洞過場、壁畫谷推近、河上）。
+  - 2026-12-22 使用者定案：工坊和高原都用放大 1.7 倍的鏡頭（`PetGame.WorkshopFov`／`HighlandFov`），朝向、距離、滾輪範圍不變。壁畫谷**不再推近、也不轉角度**。只有隧道、出洞過場、河上才另外控制鏡頭。
   - **設計地圖和障礙時要先想鏡頭**：高的岩壁、樹冠、房子放在路的東北邊會擋住角色和下一個目標。路線的下一個目標盡量落在畫面看得到的方向，或用遠處的火光、高地標提示。
+  - **主角被擋住時不畫輪廓**（使用者 2026-12-22：全部拿掉，包括渡口和谷口的舊輪廓）。遮擋要怎麼處理，之後再跟使用者討論，先不要自己加。
 - **世界要多樣**：不是所有東西都是陶土。
 - **毛球不吐火**（攻擊是光球或魔法），**也不幫玩家解謎**。
 - **蓄力跳只顯示 E 下方的進度條**。大致朝向選定落點，距離決定蓄力時間，滿格後放開跳到定點。不要加星星、拋物線或虛線圓。

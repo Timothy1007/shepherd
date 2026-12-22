@@ -17,8 +17,6 @@ Shader "PetProto/Study/PlateauGouache" {
  #include "Assets/Resources/Cozy/PetVoid.hlsl"
  float _Style, _Landscape, _WaterOnly, _Highland;
  float4 _SingerContact;
- float _FordOutline;
- float4 _FordBalls[3];
  struct V { float4 p:SV_POSITION; float3 w:TEXCOORD0; float3 n:TEXCOORD1; float4 c:COLOR; half bed:TEXCOORD2; };
  V vert(float4 p:POSITION,float3 n:NORMAL,float4 c:COLOR,float4 tag:TEXCOORD3){
  V o; o.bed=PetRiverPigment(tag);o.w=D2Position(TransformObjectToWorld(p.xyz),tag);o.p=TransformWorldToHClip(o.w);o.n=TransformObjectToWorldNormal(n);o.c=c;return o;}
@@ -98,21 +96,6 @@ Shader "PetProto/Study/PlateauGouache" {
  }
  c=lerp(c,float3(.86,.54,.38),haze);
  if(_Landscape>.5 && i.bed>0) c=PetVoidDesat(c,i.bed);
- // Project the three clay silhouettes only onto stone between them and the camera.
- if(_FordOutline>.5){
-    float3 eye=GetCameraPositionWS();
-    float3 ray=normalize(w-eye);
-    float edge=10;
-    [unroll] for(int j=0;j<3;j++){
-        float3 center=_FordBalls[j].xyz-eye;
-        float radius=_FordBalls[j].w;
-        if(radius>0 && dot(center-(w-eye),ray)>radius)
-            edge=min(edge,length(cross(center,ray))-radius);
-    }
-    float pixel=max(.001,2*length(w-eye)/(_ScreenParams.y*abs(UNITY_MATRIX_P._m11)));
-    half3 ink=lerp(half3(.27,.075,.03),half3(1,.82,.42),smoothstep(-pixel,0,edge));
-    c=lerp(c,ink,.85*(1-smoothstep(pixel,2*pixel,edge)));
- }
  return half4(c,1);
  }
  ENDHLSL

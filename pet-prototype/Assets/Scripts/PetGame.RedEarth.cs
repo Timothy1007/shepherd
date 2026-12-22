@@ -47,7 +47,7 @@ namespace PetProto
         {
             VistaPlaying=false;
             vistaFromTumble=false;
-            Rig.Camera.fieldOfView=22;
+            Rig.Camera.fieldOfView=HighlandFov;
             Rig.Camera.nearClipPlane=1;
             Fade=0;
             revealShown=true;
@@ -96,7 +96,7 @@ namespace PetProto
             cam.nearClipPlane=fromNear>0f
                 ? Mathf.Lerp(Mathf.Lerp(fromNear,.16f,clear),1,back)
                 : Mathf.Lerp(Mathf.Lerp(lip,.16f,Ease(1.68f,2.95f)),1,back);
-            cam.fieldOfView=Mathf.Lerp(fov,22,back);
+            cam.fieldOfView=Mathf.Lerp(fov,HighlandFov,back);
             if(vistaTime>=VistaDuration) FinishVista();
         }
 
@@ -116,8 +116,8 @@ namespace PetProto
         {
             Rig.UseDioramaView();
             var cam = Rig.Camera;
-            if (cam != null) { cam.fieldOfView = 22f; cam.farClipPlane = 400f; cam.backgroundColor = new Color(0.93f, 0.78f, 0.62f); cam.clearFlags = CameraClearFlags.SolidColor; }
-            TunnelCamBase(22f, 1f);
+            if (cam != null) { cam.fieldOfView = HighlandFov; cam.farClipPlane = 400f; cam.backgroundColor = new Color(0.93f, 0.78f, 0.62f); cam.clearFlags = CameraClearFlags.SolidColor; }
+            TunnelCamBase(HighlandFov, 1f);
             Rig.Distance = 36f; Rig.MinDistance = 24f; Rig.MaxDistance = 50f;
             Rig.Anchor = null;
             // 傍晚的太陽從西邊斜斜照過來：紅土更紅、影子往東拉長
@@ -181,7 +181,6 @@ namespace PetProto
             if (crossing) { Trio?.Step(0f); TumbleCamera(); StepNight(0f, 0f); }
             StepTunnel(0f);
             Fade = 1f;
-            if (revealShown) { muralCamW=1f; StepMuralCam(0f); }
             if (!revealShown && !crossing) Banner("按 D 沿著洞穴往右走。", 3f);
         }
 

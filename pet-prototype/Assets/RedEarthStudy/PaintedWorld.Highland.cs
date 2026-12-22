@@ -181,9 +181,6 @@ namespace PetProto.Study
             Ridge(2.38f,1.62f,1.37f,1.32f,3.41f);
             Place(first,PetMural.WallC,PetMural.WallRot);
             FlushRock("D • Mural backing");
-            fordWall=new Material(mat);
-            worldMaterials.Add(fordWall);
-            transform.GetChild(transform.childCount-1).GetComponent<MeshRenderer>().sharedMaterial=fordWall;
             first=verts.Count;
             for(int i=0;i<4;i++)
                 Form(P(0,i*.72f,.18f),3.63f,.72f,.84f,Paint(0xb85a39),.29f,0,18,.035f);
@@ -193,7 +190,6 @@ namespace PetProto.Study
                 Form(P(-.35f-j*.27f,-.079f,-1.84f-j*.61f),.41f,.24f,.13f,Paint(0xe9a26a),.71f,.24f,9);
             Place(first,PetMural.WallC,PetMural.WallRot);
             Flush("D • Painted sandstone");
-            transform.GetChild(transform.childCount-1).GetComponent<MeshRenderer>().sharedMaterial=fordWall;
             Painting();
             for(int i=0;i<3;i++)
             {
@@ -277,10 +273,10 @@ namespace PetProto.Study
                 for(int i=0;i<1100;i++)
                 {
                     var p=AtGround(tile*9+R(0,9),R(-20,10));
-                    if(p.y>7 || p.y<-.12f || PetRedEarth.RiverDist(p)<2.9f ||
-                        PetMural.Dist(p)<5 || V.Distance(p,PetRedEarth.VillageC)<6.6f)continue;
+                    if(p.y>7 || p.y<-.12f)continue;
                     float patch=Noise(p.x*.15f+43,p.z*.26f+10)+.33f*Noise(p.x*.61f,p.z*.74f);
-                    if(patch<.66f || !ClearSite(p))continue;
+                    if(patch<.66f || PetRedEarth.RiverDist(p)<2.9f || PetMural.Dist(p)<5 ||
+                        V.Distance(p,PetRedEarth.VillageC)<6.6f || !ClearSite(p))continue;
                     for(int k=0;k<4;k++)
                     {
                         var q=AtGround(p.x+R(-.34f,.34f),p.z+R(-.29f,.29f));

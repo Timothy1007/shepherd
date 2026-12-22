@@ -84,6 +84,7 @@
 
 ![灰盒俯視](../images/pet-prototype/west-v42-greybox-top.jpg)
 
+- **2026-12-22 已併入正式場景 `PetPrototype.unity`，獨立場景和元件已刪。** 以下是當時的紀錄。
 - **副本入口**：`pet-prototype/Assets/Scenes/WestV42Greybox.unity`，從工坊隧道出口開始，用原版鏡頭。
   - 場景元件 `WestV42Greybox` 打開 `PetRedEarth.WestV42`，離開場景時關回去。正式場景完全不受影響（測試 `OfficialMapKeepsTheOriginalLayout`）。
   - 新地形在 `PetRedEarth.WestV42.cs`。壁畫、火、寶箱、傳火、守火窟、出洞過場都沿用原本的系統，只換位置。

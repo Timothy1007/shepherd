@@ -53,13 +53,28 @@ namespace PetProto
         }
 
         private static Task<GroundData> preparing;
+        private static GroundData shownGround;
+
+        /// <summary>
+        /// 畫面上那層地面的高度（從已經算好的網格內插）。擺花草、石頭用這個：貼著看得到的地面，也比 Height 快上百倍。
+        /// 碰撞、路線和玩法判斷還是用 Height。
+        /// </summary>
+        public static float ShownHeight(float x, float z) => shownGround != null ? shownGround.HeightAt(x, z) : Height(x, z);
+
+        /// <summary>背景算好地面以後接著做的事（手繪高原先挑好草地的位置）。在背景執行緒上呼叫，不能碰場景物件。</summary>
+        public static event System.Action GroundPrepared;
 
         /// <summary>在背景先算好地面和草（已經在算就不重複）。</summary>
         public static void PrepareInBackground()
         {
             if (preparing != null) return;
             bool painted = PetGame.PaintedPreview, vista = PetGame.VistaPreview;
-            preparing = Task.Run(() => ComputeGround(painted, vista));
+            preparing = Task.Run(() =>
+            {
+                var ground = shownGround = ComputeGround(painted, vista);
+                GroundPrepared?.Invoke();
+                return ground;
+            });
         }
 
         private static GroundData TakeGround()

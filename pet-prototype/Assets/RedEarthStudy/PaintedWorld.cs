@@ -14,12 +14,15 @@ namespace PetProto.Study
         void OnEnable()
         {
             PetGame.VistaPreview=cliffOpening;
+            if(cliffOpening)PetRedEarth.UseLatestWest(true);
             PetGame.LandscapeReady+=Dress;
+            if(cliffOpening)PetRedEarth.GroundPrepared+=PlateauStudy.PrepareMeadow;
         }
         void OnDisable()
         {
             PetGame.LandscapeReady-=Dress;
-            if(cliffOpening)PetGame.VistaPreview=false;
+            PetRedEarth.GroundPrepared-=PlateauStudy.PrepareMeadow;
+            if(cliffOpening){ PetGame.VistaPreview=false; PetRedEarth.UseLatestWest(false); }
         }
         void Start()
         {
@@ -44,7 +47,7 @@ namespace PetProto.Study
     {
         bool world, large;
         PetGame owner;
-        V AtGround(float x,float z) => P(x,large?PetGreybox.Height(x,z):PetRedEarth.Height(x,z),z);
+        V AtGround(float x,float z) => P(x,large?PetGreybox.Height(x,z):PetRedEarth.ShownHeight(x,z),z);
 
         void LateUpdate()
         {
@@ -54,7 +57,7 @@ namespace PetProto.Study
             if(PetRedEarth.WestV43 && owner.VistaPlaying)range+=19f;
             mat.SetFloat("_Landscape",range);
             if(large)return;
-            UpdateFordOutline();
+            if(owner.Player)duskStars.Sway(owner.Player.transform.position,Time.time,Time.deltaTime);
             Shader.SetGlobalVector("_D2Walker",owner.Player.transform.position);
             Shader.SetGlobalFloat("_D2Clock",Time.time);
             if(owner.VistaPlaying || owner.RiverBusy)return;
@@ -71,8 +74,8 @@ namespace PetProto.Study
                 owner.Banner("先讓三顆球集合，等動作結束再換景。",2);
                 return;
             }
-            V pos=stop==1?P(-3,0,-2):stop==2?P(17,0,8):
-                  stop==3?PetRedEarth.MouthC-Z*3.8f+X*2.75f:P(1.2f,0,-13.6f);
+            V pos=stop==1?P(-3,0,-2):stop==2?PetRedEarth.VillageC+P(-1.4f,0,-1.5f):
+                  stop==3?PetRedEarth.MouthC-Z*3.8f+X*2.75f:P(PetMural.ZoneC.x,0,PetMural.ZoneC.y);
             pos=PetRedEarth.OnGround(pos,.05f);
             owner.Player.Teleport(pos,45);
             owner.Pet.PopTo(pos+P(-.7f,.45f,.4f));
@@ -252,11 +255,13 @@ namespace PetProto.Study
 
         bool ClearSite(V p)
         {
+            // Cheapest test first: the slope comes straight from the ground grid, the others walk whole paths.
+            if(Abs(AtGround(p.x+.16f,p.z).y-p.y)>=.105f || Abs(AtGround(p.x-.16f,p.z).y-p.y)>=.105f ||
+               Abs(AtGround(p.x,p.z+.16f).y-p.y)>=.105f || Abs(AtGround(p.x,p.z-.16f).y-p.y)>=.105f)return false;
             if(PetMural.Busy(p) || PetRiver.InTrench(p,.6f) || PetRedEarth.TrailDist(p)<.87f)return false;
             var probe=p+U*.14f;
             foreach(var b in footprints) if(b.Contains(probe))return false;
-            return Abs(AtGround(p.x+.16f,p.z).y-p.y)<.105f && Abs(AtGround(p.x-.16f,p.z).y-p.y)<.105f &&
-                   Abs(AtGround(p.x,p.z+.16f).y-p.y)<.105f && Abs(AtGround(p.x,p.z-.16f).y-p.y)<.105f;
+            return true;
         }
     }
 }
