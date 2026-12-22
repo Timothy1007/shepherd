@@ -5,6 +5,7 @@ Shader "PetProto/CozyToon"
     Properties
     {
         _Tint ("Tint", Color) = (1,1,1,1)
+        [HideInInspector] _Workshop ("Workshop finish", Float) = 0
         [HideInInspector] _Color ("Color (舊程式讀寫用，不影響畫面)", Color) = (1,1,1,1)
         _ShadowColor ("Shadow Color", Color) = (0.62, 0.6, 0.78, 1)
         _ShadeEdge ("Shade Edge", Range(-1,1)) = 0.05
@@ -29,6 +30,7 @@ Shader "PetProto/CozyToon"
         #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
         CBUFFER_START(UnityPerMaterial)
             half4 _Tint;
+            half _Workshop;
             half4 _Color;
             half4 _ShadowColor;
             half _ShadeEdge;
@@ -108,6 +110,43 @@ Shader "PetProto/CozyToon"
                     o.loom = v.loom;
                 #endif
                 return o;
+            }
+
+            float ClayWash(float2 p)
+            {
+                float2 b = floor(p), f = frac(p);
+                f = f*f*(3-2*f);
+                float4 h = frac(float4(0, .11369, .13787, .25156) + dot(b,float2(.11369,.13787)));
+                h = frac(h * (h + 19.19) * (h + 2.17));
+                return lerp(lerp(h.x,h.y,f.x),lerp(h.z,h.w,f.x),f.y);
+            }
+
+            // 工坊局部反射光。沿用原本的火光、陰影、失色和黑暗範圍。
+            half3 WorkshopPaint(float3 p, float3 n, half3 baseColor, half3 litColor)
+            {
+                float2 uv = abs(n.y) > .65 ? p.xz : float2(abs(n.x)>.65 ? p.z : p.x,p.y);
+                float cloud = ClayWash(uv*2.5);
+                float strokes = ClayWash(uv*float2(9,42)+cloud*1.9);
+                float grain = (cloud-.5)*.27 + (strokes-.5)*.14;
+                if (_Workshop > 2.5)
+                {
+                    float2 tile = uv * float2(1.23,2.55) + (strokes-.5)*.018 + cloud*.036;
+                    tile.x += floor(tile.y)*.49;
+                    float2 gap = abs(frac(tile)-.5);
+                    float seam = smoothstep(.468,.499,max(gap.x,gap.y));
+                    float wash = ClayWash(floor(tile)*4);
+                    grain += wash*.29 - .145 - seam*.32;
+                    baseColor *= half3(1.35,.95,.75);
+                }
+                float2 shaft = p.xz + float2(.16,.44)*(2.9-p.y);
+                float2 a = shaft - float2(2.88,-.03), b = shaft - float2(-.55,3.9);
+                float moon = exp2(-min(dot(a,a),dot(b,b))*1.24);
+                float3 d = p - float3(1.4,.42,1.87);
+                float ember = exp2(-dot(d,d)*.84) * (.96+.04*sin(_Time.y*3));
+                half3 bounce = half3(.12,.15,.33) * (.66+.34*saturate(.5+n.y));
+                if (_Workshop > 2.5) bounce *= half3(.87,.86,.79);
+                bounce += half3(.5,.64,.92)*moon + half3(.82,.29,.065)*ember;
+                return (litColor + baseColor*bounce)*(1+grain);
             }
 
             half4 frag(Varyings i) : SV_Target
@@ -228,6 +267,8 @@ Shader "PetProto/CozyToon"
                 half edge = vr * (1 - vr) * 4;
                 col += half3(0.55, 0.6, 0.85) * edge * 0.12;
 
+                UNITY_BRANCH if (_Workshop > 0 && i.positionWS.x < 6)
+                    col = WorkshopPaint(i.positionWS,n,albedo,col);
                 // alpha 0 = 自己發光
                 half emit = 1 - i.color.a;
                 col = lerp(col, albedo * _EmitBoost, emit);

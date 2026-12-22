@@ -34,6 +34,7 @@ namespace PetProto
         private readonly List<Piece> pieces = new List<Piece>();
         private readonly List<Renderer> tunnel = new List<Renderer>();
         private bool tunnelHidden;
+        private readonly Piece kilnBack;
 
         public WorkshopScreens(Transform root)
         {
@@ -44,8 +45,10 @@ namespace PetProto
             };
             var kiln = new List<Piece>
             {
-                Wall(0.1f, 3.4f, 3.7f, 4.6f, 3.4f, 1.19f), Wall(0.1f, 0.52f, 1.45f, 4.6f, 1.35f), Wall(2.98f, 3.4f, 1.45f, 4.6f, 1.35f), Wall(0.5f, 3f, 1.4f, 1.85f, 0.75f),
+                Wall(0.1f, 3.4f, 3.7f, 4.6f, 3.4f, 1.19f), Wall(0.1f, 0.52f, 1.45f, 4.6f, 1.35f),
+                Wall(2.98f, 3.4f, 1.45f, 4.6f, 1.35f), Wall(0.5f, 3f, 1.39f, 1.85f, 1.22f),
             };
+            kilnBack = kiln[0];
             float cx = PetRuins.CellarO.x;
             var cellar = new List<Piece>
             {
@@ -67,6 +70,11 @@ namespace PetProto
                 {
                     case "RuinWalls": case "WallsUpper": Split(filter, walls, 0f); break;
                     case "Kiln": Split(filter, kiln, 0f); break;
+                    case "KilnMantle":
+                        var mantle = new Piece { Box = renderer.bounds };
+                        Add(mantle, renderer);
+                        pieces.Add(mantle);
+                        break;
                     case "CellarWalls": Split(filter, cellar, 0.1f); break;
                     case "CellarShell": Split(filter, Before(ceiling, cellar), 0.1f); break;
                     case "CellarPartition": Split(filter, new List<Piece> { partition }, 0f); break;
@@ -95,6 +103,9 @@ namespace PetProto
                 bool blocks;
                 if (piece.Overhead) blocks = lens.y > piece.Box.min.y - LensRoom && Holds(piece.Box, new Vector3(lens.x, piece.Box.center.y, lens.z), 1f);
                 else blocks = Holds(piece.Box, lens, LensRoom) || (!Holds(piece.Box, ball, 0f) && piece.Box.IntersectRay(ray, out float at) && at < distance);
+                // 視線中心從煙囪下方穿過時，靠鏡的磚仍可能蓋住上半幅。
+                if (piece == kilnBack && lens.z > piece.Box.min.z && ball.z < piece.Box.min.z &&
+                    lens.x > piece.Box.min.x && lens.x < piece.Box.max.x) blocks = true;
                 if (blocks == piece.Hidden) { piece.Change = 0f; continue; }
                 piece.Change += dt;
                 float wait = !blocks ? ShowDelay : piece.Furniture ? FurnitureDelay : 0f;

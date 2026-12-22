@@ -14,7 +14,7 @@ namespace PetProto
         public const float StartPitch = 18f, MinPitch = 4f, MaxPitch = 60f;
         public const float MinZoom = 0.7f, MaxZoom = 1.3f;
         // 各場所的距離（m）。窯裡和地窖牆洞後面只有小球會進去，拉近才看得清楚
-        public const float HallArm = 3.0f, KilnArm = 2.4f, CellarArm = 2.7f, NookArm = 2.1f;
+        public const float HallArm = 3.1f, KilnArm = 2.55f, CellarArm = 2.7f, NookArm = 2.1f;
         private const float FootDrop = 0.2f;            // 腳底在畫面中心下方多少畫高（0.5 + 0.2 = 70%）
         private const float ArmSmooth = 0.7f;           // 換場所時慢慢拉遠拉近
         private const float SideSharpness = 25f, UpSmooth = 0.28f, StepIgnore = 0.05f;

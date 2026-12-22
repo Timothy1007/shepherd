@@ -36,6 +36,22 @@ namespace PetProto.Tests
         }
 
         [Test]
+        public void WorkshopModelsKeepVertexPaintAndFitTheExistingCrate()
+        {
+            var kit = Resources.Load<GameObject>("Cozy/Workshop");
+            foreach (var name in new[] { "GlazeShelf", "DryRack", "CarryBox", "FireArch", "Vault", "SunCloth", "Turntable", "WaterJar" })
+            {
+                var part = kit.transform.Find(name);
+                Assert.NotNull(part, name);
+                var mesh = part.GetComponent<MeshFilter>().sharedMesh;
+                Assert.IsTrue(mesh.isReadable, name);
+                Assert.AreEqual(mesh.vertexCount, mesh.colors.Length, name);
+            }
+            var crate = PetRuins.Built.Crate.T.GetComponent<MeshRenderer>();
+            Assert.Less((crate.localBounds.size - Vector3.one * PetRuins.CrateSize).magnitude, .001f);
+        }
+
+        [Test]
         public void OffByDefault_AndSwitchingOffRestoresTheOriginalCamera()
         {
             Assert.IsFalse(game.ThirdPerson);

@@ -99,19 +99,7 @@ namespace PetProto
 
             // 南牆的大櫃子：三層，擺滿罐子
             var cupboard = new Vector3(-2.7f, 0f, Z0 + WallT / 2f + 0.26f);
-            foreach (float x in new[] { -1.05f, 0f, 1.05f }) PetGlade.AddBox(v, c, tr, cupboard + new Vector3(x, 0.95f, 0f), new Vector3(0.07f, 1.9f, 0.46f), Quaternion.identity, dark);
-            PetGlade.AddBox(v, c, tr, cupboard + new Vector3(0f, 0.95f, -0.21f), new Vector3(2.1f, 1.9f, 0.03f), Quaternion.identity, dark * 0.8f);
-            for (int s = 0; s < 4; s++)
-            {
-                float y = 0.1f + s * 0.58f;
-                PetGlade.AddBox(v, c, tr, cupboard + new Vector3(0f, y, 0f), new Vector3(2.2f, 0.05f, 0.5f), Quaternion.identity, wood);
-                for (int k = 0; k < 7; k++)
-                {
-                    if (rng.NextDouble() < 0.15) continue;
-                    float r = Rn(0.09f, 0.135f);
-                    AddPot(v, c, tr, cupboard + new Vector3(-0.9f + k * 0.3f, y + 0.025f, Rn(-0.04f, 0.06f)), r, Rn(0.18f, s == 3 ? 0.42f : 0.38f), (k % 3 == 0 ? pale : clay) * Rn(0.85f, 1.05f), rng.Next(3));
-                }
-            }
+            Artwork("GlazeShelf", cupboard + Vector3.up * .95f, new Vector3(2.2f,1.9f,.46f),180,v,c,tr);
             PetArt.Solid(root, "CupboardCol", cupboard + Vector3.up * 0.95f, new Vector3(2.2f, 1.9f, 0.5f));
 
             // 運土的手推車：停在活板門西邊，車上是還沒卸的陶土塊

@@ -181,6 +181,9 @@ namespace PetProto
             BuildGrass(root, rng);
             BuildRoomToGrow(root, mat);
             BuildThirdPersonDress(R, wallMat, mat);
+            DressWorkshopInterior(R.ThirdDress, mat);
+            mat.SetFloat("_Workshop", 1);
+            wallMat.SetFloat("_Workshop", 2);
 
             // 用不到的機關藏起來。
             L.World = new PetWorldLayout { Plate = new Vector3(0f, -40f, 300f), Gate = new Vector3(20f, -40f, 300f), Exit = new Vector3(0f, -40f, 999f), Crates = new (Vector3, bool)[0], Hidden = true };
@@ -214,7 +217,7 @@ namespace PetProto
             mesh.RecalculateNormals();
             var normals = mesh.normals;
             var cols = new Color[verts.Length];
-            var flag1 = new Color(0.56f, 0.53f, 0.48f); var flag2 = new Color(0.64f, 0.61f, 0.55f); var grout = new Color(0.34f, 0.32f, 0.29f);
+            var flag1 = new Color(0.56f, 0.53f, 0.48f); var flag2 = new Color(0.64f, 0.61f, 0.55f);
             var moss = new Color(0.36f, 0.44f, 0.27f); var dirt = new Color(0.42f, 0.35f, 0.28f);
             var rock1 = new Color(0.26f, 0.23f, 0.21f); var rock2 = new Color(0.36f, 0.32f, 0.28f);
             for (int k = 0; k < verts.Length; k++)
@@ -224,7 +227,8 @@ namespace PetProto
                 float gx = p.x / 0.75f + (Mathf.Floor(p.z / 0.55f) % 2f) * 0.5f, gz = p.z / 0.55f;
                 bool seam = Mathf.Abs(gx - Mathf.Round(gx)) < 0.06f || Mathf.Abs(gz - Mathf.Round(gz)) < 0.08f;
                 float tile = Mathf.PerlinNoise(Mathf.Floor(gx) * 3.1f, Mathf.Floor(gz) * 2.7f);
-                var c = seam ? grout : Color.Lerp(flag1, flag2, tile);
+                // 細縫交給材質描繪，避免低視角時粗網格插值出現大片黑帶。
+                var c = Color.Lerp(flag1, flag2, tile);
                 // 牆根：青苔、泥土；破掉的石板
                 float wallDist = -RectIn(p.x, p.z, X0 + 0.25f, X1 - 0.25f, Z0 + 0.25f, Z1 - 0.25f);
                 float nearWall = Mathf.Clamp01(1f - (-wallDist) / 0.9f);
@@ -245,6 +249,7 @@ namespace PetProto
             go.transform.SetParent(root, false);
             go.AddComponent<MeshFilter>().sharedMesh = mesh;
             var m = PetCozy.NewMaterial("RuinGround");
+            if (m != null) m.SetFloat("_Workshop", 3);
             if (m != null) { m.SetFloat("_RimStrength", 0f); m.SetFloat("_ShadeEdge", -0.35f); }
             go.AddComponent<MeshRenderer>().sharedMaterial = m != null ? m : PetRoom.Mat("Ground", flag1);
             var col = new GameObject("Ground");
@@ -520,6 +525,7 @@ namespace PetProto
                 float z = kz0 + 0.2f + (float)rng.NextDouble() * 0.8f;
                 PetGlade.AddBox(v, c, tr, new Vector3(west ? kx0 + 0.15f : kx1 - 0.15f, 1.26f, z), new Vector3(0.24f, 0.11f, 0.12f), Quaternion.Euler(((float)rng.NextDouble() - 0.5f) * 30f, (float)rng.NextDouble() * 90f, 0f), Color.Lerp(b1, b2, (float)rng.NextDouble()));
             }
+            Artwork("FireArch", new Vector3(1.4f,.407f,1.49f), new Vector3(.94f,.814f,.16f),0,v,c,tr);
             var kiln = PetGlade.MeshObject(root, "Kiln", v, c, tr, wallMat);
             PetMap.Occluders.AddRange(kiln.GetComponentsInChildren<Renderer>());
 
@@ -628,7 +634,7 @@ namespace PetProto
             var el = new GameObject("EmberLight").AddComponent<Light>();
             el.transform.SetParent(R.Ember, false);
             el.transform.localPosition = new Vector3(0f, 0.25f, -0.1f);
-            el.type = LightType.Point; el.color = new Color(1f, 0.45f, 0.2f); el.range = 1.6f; el.intensity = 0.5f; el.shadows = LightShadows.None;
+            el.type = LightType.Point; el.color = new Color(1f, 0.45f, 0.2f); el.range = 2.15f; el.intensity = 0.5f; el.shadows = LightShadows.None;
             el.cullingMask = ~(1 << PetTrio.SelfLayer);   // 使用者 2026-12-11：餘燼不要把陶土球照成一顆橘球（看起來像已經有火）
             PetTrio.NoSelfLights.Add(el); PetTrio.PushNoSelf();
             R.EmberLight = el;
@@ -721,27 +727,14 @@ namespace PetProto
             var v = new List<Vector3>(); var c = new List<Color>(); var tr = new List<int>();
             var wood1 = new Color(0.5f, 0.36f, 0.25f); var wood2 = new Color(0.62f, 0.46f, 0.32f); var dark = new Color(0.36f, 0.26f, 0.19f);
             var cloth1 = new Color(0.62f, 0.42f, 0.3f); var cloth2 = new Color(0.78f, 0.7f, 0.56f); var rugRed = new Color(0.6f, 0.3f, 0.22f); var rugGold = new Color(0.78f, 0.6f, 0.32f);
-            var clay = new Color(0.66f, 0.42f, 0.3f); var greenware = new Color(0.78f, 0.7f, 0.6f); var plaster = new Color(0.74f, 0.72f, 0.67f);
+            var clay = new Color(0.66f, 0.42f, 0.3f); var greenware = new Color(0.78f, 0.7f, 0.6f);
 
             // ── 平台：放成品的地方（使用者 2026-12-11：工坊不要床）。靠北牆一座成品架，前面幾個塞稻草的包裝木箱 ──
             // 使用者 2026-12-23：房間放大後家具顯得小、空 → 跟玩法無關的家具一起放大（木箱、晾坯架、風箱、活板門要配球的高度，不動）
             int from = 0, kids = root.childCount;
             var shelf = new Vector3(-5.0f, PlatH, 4.3f);
-            var pot1 = new Color(0.72f, 0.5f, 0.36f); var pot2 = new Color(0.62f, 0.6f, 0.56f); var straw = new Color(0.78f, 0.68f, 0.42f);
-            foreach (float dx in new[] { -0.85f, 0f, 0.85f })
-                PetGlade.AddBox(v, c, tr, shelf + new Vector3(dx, 0.75f, 0f), new Vector3(0.06f, 1.5f, 0.4f), Quaternion.identity, dark);
-            for (int s = 0; s < 3; s++)
-            {
-                float y = 0.12f + s * 0.5f;
-                PetGlade.AddBox(v, c, tr, shelf + new Vector3(0f, y, 0f), new Vector3(1.8f, 0.04f, 0.42f), Quaternion.identity, wood2);
-                for (int k = 0; k < 5; k++)   // 燒好的碗、罐子、瓶子（顏色都褪成灰灰的）
-                {
-                    float x = -0.7f + k * 0.35f + (s % 2) * 0.08f, hgt = 0.12f + ((k + s) % 3) * 0.06f;
-                    var col = ((k + s) % 2 == 0 ? pot1 : pot2) * (0.9f + 0.05f * (k % 3));
-                    AddPot(v, c, tr, shelf + new Vector3(x, y + 0.02f, 0f), 0.08f, hgt, col, k + s);
-                    if ((k + s) % 3 == 0) AddCyl(v, c, tr, shelf + new Vector3(x, y + 0.02f + hgt, 0f), 0.05f, 0.05f, col * 0.9f, 10, 0.035f);
-                }
-            }
+            var pot1 = new Color(0.72f, 0.5f, 0.36f); var straw = new Color(0.78f, 0.68f, 0.42f);
+            Artwork("GlazeShelf", shelf + Vector3.up * .75f, new Vector3(1.8f,1.5f,.42f), 0, v,c,tr);
             PetArt.Solid(root, "GoodsShelfCol", shelf + Vector3.up * 0.75f, new Vector3(1.85f, 1.5f, 0.45f));
             Grow(root, v, 0, kids, shelf, 1.2f); from = v.Count; kids = root.childCount;
             foreach (var (o, yaw) in new[] { (new Vector3(-5.7f, PlatH, 3.3f), 8f), (new Vector3(-3.7f, PlatH, 3.2f), -12f) })
@@ -787,9 +780,7 @@ namespace PetProto
             Grow(root, v, from, kids, table, DecorScale); from = v.Count; kids = root.childCount;
             // ── 轆轤（拉坯的轉盤）：上面一團乾裂的陶土；旁邊矮凳 ──
             var wheel = WheelPos;
-            PetGlade.AddBox(v, c, tr, wheel + new Vector3(0f, 0.17f, 0f), new Vector3(0.5f, 0.34f, 0.5f), Quaternion.Euler(0f, 45f, 0f), wood1);
-            for (int k = 0; k < 4; k++)
-                PetGlade.AddBox(v, c, tr, wheel + new Vector3(0f, 0.42f, 0f), new Vector3(0.62f, 0.05f, 0.26f), Quaternion.Euler(0f, k * 45f, 0f), plaster * 0.9f);
+            Artwork("Turntable", wheel + Vector3.up * .2225f, new Vector3(.62f,.445f,.62f),0,v,c,tr);
             // 拉到一半的陶土（使用者 2026-12-11：方塊看起來像書 → 改成圓圓一團、往一邊歪、口沒拉開，乾裂了）
             PetClay.Blob(root, "WheelClay", wheel + new Vector3(0f, 0.53f, 0f), new Vector3(0.24f, 0.2f, 0.24f), clay * 0.95f, mat, Quaternion.Euler(6f, 0f, -8f));
             PetClay.Blob(root, "WheelClayTop", wheel + new Vector3(0.02f, 0.63f, 0f), new Vector3(0.15f, 0.08f, 0.15f), clay * 0.9f, mat, Quaternion.Euler(-6f, 0f, 10f));
@@ -849,19 +840,7 @@ namespace PetProto
             Grow(root, v, from, kids, pile, 1.5f);
             // ── 晾坯架（東牆邊，很高）：兩層木板，排著還沒燒過的陶坯；中間那顆卡在最上層 ──
             float rx = MidShelf.x, rz0 = -2.65f, rz1 = -0.85f;
-            foreach (float z in new[] { rz0, (rz0 + rz1) / 2f, rz1 })
-                foreach (float dx in new[] { -0.2f, 0.2f })
-                    PetGlade.AddBox(v, c, tr, new Vector3(rx + dx, 0.6f, z), new Vector3(0.06f, 1.2f, 0.06f), Quaternion.identity, dark);
-            foreach (float y in new[] { 0.36f, MidShelf.y - 0.02f, 1.14f })
-                PetGlade.AddBox(v, c, tr, new Vector3(rx, y, (rz0 + rz1) / 2f), new Vector3(0.46f, 0.04f, rz1 - rz0 + 0.08f), Quaternion.identity, wood2);
-            for (int k = 0; k < 7; k++)
-            {
-                float z = rz0 + 0.15f + k * 0.24f;
-                if (Mathf.Abs(z - MidShelf.z) < 0.22f) continue;   // 最上層空出中球的位置
-                float s = 0.12f + (k % 3) * 0.025f;
-                AddPot(v, c, tr, new Vector3(rx, MidShelf.y, z), s * 0.52f, s, greenware * (0.95f + (k % 2) * 0.05f), k);
-                AddPot(v, c, tr, new Vector3(rx + 0.02f, 0.38f, z + 0.05f), s * 0.48f, s * 0.95f, greenware * 0.92f, k + 1);
-            }
+            Artwork("DryRack", new Vector3(rx,.6f,MidShelf.z), new Vector3(1.88f,1.2f,.46f),90,v,c,tr);
             for (int k = 0; k < 4; k++)   // 最上面一層：圓圓的陶坯（形狀跟主角很像）
                 PetClay.Blob(root, "RackBall", new Vector3(rx, 1.225f, rz0 + 0.3f + k * 0.4f), new Vector3(0.15f, 0.14f, 0.15f), greenware, mat);
             PetArt.Solid(root, "RackCol", new Vector3(rx, 0.6f, (rz0 + rz1) / 2f), new Vector3(0.46f, 1.2f, rz1 - rz0 + 0.1f));
@@ -873,9 +852,7 @@ namespace PetProto
                     PetGlade.AddBox(v, c, tr, new Vector3(3.62f + k * 0.13f + r * 0.065f, 0.07f + r * 0.12f, 4.3f), new Vector3(0.12f, 0.12f, 0.45f), Quaternion.Euler(0f, 0f, k * 25f), (k + r) % 2 == 0 ? wood1 : wood2);
             PetArt.Solid(root, "WoodpileCol", new Vector3(3.9f, 0.3f, 4.3f), new Vector3(0.75f, 0.6f, 0.5f));
             var vat = new Vector3(3.9f, 0f, 3.2f);
-            PetGlade.AddBox(v, c, tr, vat + Vector3.up * 0.33f, new Vector3(0.62f, 0.66f, 0.62f), Quaternion.Euler(0f, 20f, 0f), new Color(0.5f, 0.38f, 0.3f));
-            PetGlade.AddBox(v, c, tr, vat + Vector3.up * 0.33f, new Vector3(0.66f, 0.56f, 0.5f), Quaternion.Euler(0f, 65f, 0f), new Color(0.48f, 0.36f, 0.28f));
-            PetGlade.AddBox(v, c, tr, vat + Vector3.up * 0.67f, new Vector3(0.5f, 0.04f, 0.5f), Quaternion.Euler(0f, 20f, 0f), new Color(0.32f, 0.42f, 0.5f));   // 水面
+            Artwork("WaterJar", vat + Vector3.up * .34f, new Vector3(.62f,.68f,.62f),0,v,c,tr);
             PetArt.SolidCylinder(root, "VatCol", vat, 0.36f, 0.75f);
             Grow(root, v, from, kids, new Vector3(4.15f, 0f, 3.9f), DecorScale);
             var coatP = new Vector3(3.8f, 0f, Z1 - WallT / 2f - 0.08f);   // 窯擴大了，外套挪到柴堆上方
@@ -935,10 +912,7 @@ namespace PetProto
             // ── 推得動的：空木箱、一綑柴 ──
             var cv = new List<Vector3>(); var cc = new List<Color>(); var ct = new List<int>();
             float cs = CrateSize;
-            PetGlade.AddBox(cv, cc, ct, Vector3.zero, Vector3.one * cs, Quaternion.identity, new Color(0.6f, 0.45f, 0.31f));
-            foreach (float y in new[] { -0.3f, 0.3f })
-                PetGlade.AddBox(cv, cc, ct, new Vector3(0f, y * cs, 0f), new Vector3(cs * 1.03f, cs * 0.14f, cs * 1.03f), Quaternion.identity, new Color(0.42f, 0.31f, 0.22f));
-            PetGlade.AddBox(cv, cc, ct, Vector3.zero, new Vector3(cs * 1.02f, cs * 0.1f, cs * 0.1f), Quaternion.Euler(0f, 0f, 45f), new Color(0.42f, 0.31f, 0.22f));
+            Artwork("CarryBox", Vector3.zero, Vector3.one * cs, 0, cv, cc, ct);
             R.Crate = MakePushable(root, "Crate", CrateStart, Vector3.one * cs, cv, cc, ct, mat);
             R.Pushables.Add(R.Crate);
             var bv = new List<Vector3>(); var bc = new List<Color>(); var bt = new List<int>();
@@ -1487,14 +1461,14 @@ namespace PetProto
                 bool onPlat = p.x < PlatX1 + 0.1f && p.z > PlatZ0 - 0.1f;
                 bool inKiln = p.x > KX0 - 0.1f && p.x < KX1 + 0.1f && p.z > KZ0 - 0.4f;
                 if (onPlat || inKiln || PetPhys.FlatDist(p, PedalPos) < 0.5f || PetPhys.FlatDist(p, TrapPos) < 0.55f) continue;
-                if (!(outsideWall || wallFoot || underHole) && rng.NextDouble() > 0.03) continue;
+                if (!(outsideWall || wallFoot || underHole)) continue;
                 p.y = Height(p.x, p.z);
                 tufts++;
                 int blades = 5 + rng.Next(5);
                 for (int b = 0; b < blades; b++)
                 {
                     float a = (float)rng.NextDouble() * Mathf.PI * 2f;
-                    var side = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * 0.017f;
+                    var side = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * 0.009f;
                     var off = new Vector3((float)rng.NextDouble() - 0.5f, 0f, (float)rng.NextDouble() - 0.5f) * 0.3f;
                     float hgt = 0.06f + (float)rng.NextDouble() * 0.11f;   // 使用者的第三人稱：低處看不能擋住單球（直徑 0.28）
                     var bend = new Vector3(side.z, 0f, -side.x) * (1.2f + 2.4f * (float)rng.NextDouble());

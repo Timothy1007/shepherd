@@ -45,6 +45,8 @@ namespace PetProto
         }
         void Queue(ScriptableRenderContext ctx, Camera cam)
         {
+            // EditMode 重建房間時可能在同一輪繪製中收到前一台相機的回呼。
+            if (!this) { RenderPipelineManager.beginCameraRendering -= Queue; return; }
             if (!isActiveAndEnabled || !game || Mode == Style.Original ||
                 game.Rig.Camera != cam) return;
             material.SetFloat("_InkStrength", Mode == Style.Soft ? .48f : .78f);
