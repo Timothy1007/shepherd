@@ -338,6 +338,7 @@ namespace PetProto
         /// <summary>一幀的遊戲邏輯（測試直接呼叫）。</summary>
         public void Step(float dt, PetInput input)
         {
+            WorkshopCameraStudy.Active?.BeginStep(this);   // 只有鏡頭試玩副本有；正式版是 null
             Clock += dt;
             if(VistaPlaying)
             {
