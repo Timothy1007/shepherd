@@ -186,6 +186,34 @@ namespace PetProto.Tests
         }
 
         [Test]
+        public void MountainShoulderAndRunningLine()
+        {
+            if (!relief) return;
+            WithV43(() =>
+            {
+                var path = PetRedEarth.V42Path;
+                var axis = path[5] - path[4];
+                var side = new Vector2(-axis.y, axis.x).normalized;
+                for (int i = 1; i < 40; i++)
+                {
+                    float t = i / 40f;
+                    var center = path[4] + axis*t + side*PetRedEarth.RampWobble(path[4], t);
+                    for (float d = 1; d <= 4; d += .2f)
+                    {
+                        var edge = center - side*d;
+                        Assert.GreaterOrEqual(PetRedEarth.Height(edge.x,edge.y), PetRedEarth.Height(center.x,center.y)-.1f);
+                    }
+                }
+                for (int segment = 8; segment < 15; segment++)
+                    for (int j = 0; j <= 20; j++)
+                    {
+                        var p = Vector2.Lerp(path[segment],path[segment+1],j/20f);
+                        Assert.Less(Mathf.Abs(PetRedEarth.Height(p.x,p.y)), .22f);
+                    }
+            });
+        }
+
+        [Test]
         public void MeadowKeepsTheMainRouteAndSinksTheFlowerHollow()
         {
             var hollow = PetRedEarth.V43FlowerHollow;

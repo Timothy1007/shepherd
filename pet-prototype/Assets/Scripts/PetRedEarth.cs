@@ -182,9 +182,18 @@ namespace PetProto
             var ab = b - a;
             var across = new Vector2(-ab.y, ab.x).normalized;
             float d = Mathf.Abs(Vector2.Dot(p - a, across) - RampWobble(a, t)), half = RampHalfWidth(a, t);
-            if (d > half + 0.8f) return h;
+            // The first ramp runs beside the western rim. Fill the slot all the way to
+            // the rising rock face, including the part hidden by the foreground ledge.
+            bool mountain = WestV44 && a == V42Trail[4] && Vector2.Dot(p - a, across) < RampWobble(a, t);
+            if (d > half + (mountain ? 5f : .8f)) return h;
             float ha = BaseHeight(a.x, a.y), hb = BaseHeight(b.x, b.y);
             float on = Mathf.Lerp(ha, hb, Mathf.SmoothStep(0f, 1f, t));
+            if (mountain && d > half)
+            {
+                float shoulder = d - half;
+                float bank = on + .32f * Smooth(.4f, 2.4f, shoulder) * Mathf.Sin(Mathf.PI * t);
+                h = Mathf.Max(h, Mathf.Lerp(bank, h, Smooth(3.5f, 5f, shoulder)));
+            }
             float k = 1f - Smooth(half, half + 0.8f, d);
             return Mathf.Lerp(h, on, k);
         }

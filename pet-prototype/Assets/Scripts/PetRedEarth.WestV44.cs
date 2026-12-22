@@ -45,6 +45,15 @@ namespace PetProto
                 float bed = 1-Smooth(.22f,width,Mathf.Abs(x-WashAxis44(z)));
                 rise -= .37f * bed * Smooth(-5,-1,z) * (1-Smooth(6,10,z));
             }
+            // Keep the running line calm. Preserve the hollow, roots and side trails.
+            if (z > -9 && z < 1)
+            {
+                float distance = float.MaxValue;
+                for (int i = 8; i < 16; i++)
+                    distance = Mathf.Min(distance, SegDist(new Vector2(x,z), V42Trail[i], V42Trail[i+1], out _));
+                float shoulder = Smooth(1.25f, 4.8f, distance);
+                rise *= Mathf.Lerp(.09f, 1, Mathf.Max(shoulder, Smooth(-1, 1, z)));
+            }
             return h + rise;
         }
     }
