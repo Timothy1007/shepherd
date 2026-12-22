@@ -7,13 +7,16 @@ namespace PetProto
     public sealed partial class PetGame
     {
         private const KeyCode ThirdPersonKey = KeyCode.F9;   // F1–F8 已經有別的用途
-        private const float LookDegrees = 1.8f;              // Mouse X/Y 一單位轉幾度
+        private const float LookDegrees = 1.2f;              // Mouse X/Y 一單位轉幾度（原本 1.8，使用者覺得晃，調慢）
         private const float LookMax = 25f;                   // 一幀最多轉這麼多：剛鎖住游標時會有一下很大的位移
         private const float ZoomShare = 0.05f;
-        private const float ThirdPersonFar = 28f;            // 地窖放在 40 m 外：平視時不要看到另一個房間
+        private const float ThirdPersonFar = 28f, CellarEdge = 34f;   // 地窖放在 40 m 外：平視時不要看到另一個房間
 
+        private const float TunnelTurnFar = 18f;
+        private const float ThirdPersonSight = 6.5f;         // 點火前的可見範圍：平視時只看得到 2.4 m 會像站在虛空裡
         private PetThirdPersonCamera third;
         private float farWas;
+        private Color skyWas;
         private bool thirdLooking, thirdInCellar, cursorWasVisible;
         private CursorLockMode cursorWas;
         private GUIStyle sThird;
@@ -40,10 +43,15 @@ namespace PetProto
                 ThirdPersonCursor(true);
                 farWas = Rig.Camera.farClipPlane;
                 Rig.Camera.farClipPlane = ThirdPersonFar;
+                skyWas = Rig.Camera.backgroundColor;
+                Rig.Camera.backgroundColor = PetRuins.ThirdPersonSky(InCellar);
+                PetRuins.ShowThirdPersonDress(true);
                 third.Place(Rig.Camera, Player.transform, Trio.Height, 0f);
                 return true;
             }
             third = null;
+            PetRuins.ShowThirdPersonDress(false);
+            if (Rig.Camera != null) Rig.Camera.backgroundColor = skyWas;
             thirdLooking = false;
             if (Application.isPlaying) { Cursor.lockState = cursorWas; Cursor.visible = cursorWasVisible; }
             TunnelCamBase(WorkshopFov, 1f);
@@ -97,9 +105,12 @@ namespace PetProto
             if (thirdInCellar != InCellar)   // 上下地窖（畫面全黑時）：回到球的背後
             {
                 thirdInCellar = InCellar;
+                Rig.Camera.backgroundColor = PetRuins.ThirdPersonSky(InCellar);
                 third.Begin(Player.transform.eulerAngles.y);
             }
             third.Place(Rig.Camera, Player.transform, Trio.Height, dt);
+            Rig.Camera.farClipPlane = tunW > 0f ? TunnelTurnFar : InCellar ? ThirdPersonFar : Mathf.Min(ThirdPersonFar, CellarEdge - Rig.Camera.transform.position.x);
+            Rig.Camera.backgroundColor = Color.Lerp(PetRuins.ThirdPersonSky(InCellar), Color.black, tunW);   // 山洞的側視是全黑背景：慢慢接過去
             return true;
         }
 

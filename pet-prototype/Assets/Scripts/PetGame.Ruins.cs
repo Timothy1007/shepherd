@@ -164,7 +164,7 @@ namespace PetProto
         public const float WorkshopFov = 8.86f, HighlandFov = 13.05f;
         /// <summary>原本只跟主角三成，放大後走到牆邊會出畫面；1−0.7/1.7，讓主角在畫面上的位置跟放大前一樣。</summary>
         public const float WorkshopAnchorPull = 0.588f;
-        private static readonly Vector3 HallAnchor = new Vector3(0.2f, 0.6f, 0.1f);
+        private static readonly Vector3 HallAnchor = new Vector3(-0.8f, 0.6f, -0.1f);
 
         private void ApplyDark()
         {
@@ -177,7 +177,7 @@ namespace PetProto
                 foreach (var nm in InCellar ? new[] { "CellarBlocksS", "CellarBlocksN", "GapGate" } : new[] { "KilnWestA", "KilnWestB", "FlueGate" }) { var go = GameObject.Find(nm); if (go != null) Trio.SqueezeCols.Add(go.GetComponent<Collider>()); } }   // 使用者 2026-12-11：工坊裡不要打光（窯火已經照亮了），只有地下室靠身上的火照路
             if (lit) { Shader.SetGlobalVector(DarkId, Vector4.zero); return; }
             var c = WoodIn ? PetRuins.FirePos : Player.transform.position;
-            Shader.SetGlobalVector(DarkId, new Vector4(c.x, c.y, c.z, DarkRadius));
+            Shader.SetGlobalVector(DarkId, new Vector4(c.x, c.y, c.z, third != null ? Mathf.Max(DarkRadius, ThirdPersonSight) : DarkRadius));
         }
 
         private void OnDestroy()
@@ -1455,7 +1455,7 @@ namespace PetProto
         {
             if (Trio == null || Stage == RuinStage.Leaving) return null;
             var pp = Player.transform.position;
-            bool inKiln = pp.x > 0.5f && pp.x < 2.3f && pp.z > 1.8f && pp.z < 3.2f;
+            bool inKiln = InKilnRoom(pp) && !InCellar;
             if (!EmberTaken) return "好冷……灰燼深處好像還有一點紅光";
             if (inKiln && !MidFound) return "窯口被堵住了。找找別的出口";
             if (!MidFound) return CrateReady ? "牠探出頭了……" : "架子上……好像有誰在動。";

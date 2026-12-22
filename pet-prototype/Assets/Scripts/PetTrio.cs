@@ -60,6 +60,7 @@ namespace PetProto
             // 沒火的時候：本體微微發光（邊緣一圈淡淡的白霧），不照亮周圍。
             public Transform Halo;
             public Mesh HaloMesh;
+            public Renderer HaloRenderer;
             public Color RimBase;
             // 跳到別的位置（世界座標的路徑，最後一點跟著目標的位置走）
             public readonly List<Vector3> Path = new List<Vector3>();
@@ -948,6 +949,8 @@ namespace PetProto
         Camera cam;
         readonly Color[] haloCols = new Color[4];
         static Material haloMat;
+        static MaterialPropertyBlock haloFloor;
+        static readonly int FloorYId = Shader.PropertyToID("_FloorY");
 
         /// <summary>球後面一片朝向鏡頭的柔光圓片：被球本體擋住中間，只露出邊緣一圈白霧。</summary>
         void MakeHalo(Ball b)
@@ -965,7 +968,7 @@ namespace PetProto
             go.AddComponent<MeshFilter>().sharedMesh = m;
             var mr = go.AddComponent<MeshRenderer>(); mr.sharedMaterial = haloMat;
             mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; mr.receiveShadows = false;
-            b.Halo = go.transform; b.HaloMesh = m;
+            b.Halo = go.transform; b.HaloMesh = m; b.HaloRenderer = mr;
         }
         /// <summary>不照在陶土球身上的燈（球自己的光、工坊的餘燼）。Forward+ 不吃 Light.cullingMask，所以把位置交給 shader 比對。</summary>
         public static readonly List<Light> NoSelfLights = new List<Light>();
@@ -1033,6 +1036,10 @@ namespace PetProto
                         b.Halo.localScale = Vector3.one * (1f + 0.4f * hot + 0.1f * h);
                         var cols = haloCols; for (int k = 0; k < 4; k++) cols[k] = hc;
                         b.HaloMesh.colors = cols;
+                        // 光暈碰到地板的地方漸淡，不要被切成一條直線
+                        haloFloor ??= new MaterialPropertyBlock();
+                        haloFloor.SetFloat(FloorYId, b.G.Root.position.y);
+                        b.HaloRenderer.SetPropertyBlock(haloFloor);
                     }
                 }
             }
