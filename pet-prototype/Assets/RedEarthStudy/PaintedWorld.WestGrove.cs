@@ -29,6 +29,8 @@ namespace PetProto.Study
 
         static float WestWashEdge(V p)
         {
+            if(PetRedEarth.WestV44)
+                return Max(Abs(p.x-PetRedEarth.WashAxis44(p.z))-.55f-.32f*Sin(p.z),Max(-3-p.z,p.z-8));
             if(p.x< -29 || p.x> -18 || p.z< -4 || p.z>7)return 10;
             float x=Lerp(-25,-24.5f,InverseLerp(-1,1.5f,p.z))+3.5f*InverseLerp(1.5f,5.5f,p.z);
             return Max(Abs(p.x-x)-.72f,Max(-3-p.z,p.z-5.5f));
@@ -163,7 +165,17 @@ namespace PetProto.Study
                 var p=t.position;
                 WestTree(p.x>10?"Thorn":"Flat",p-U*.06f,t.localScale.x,p.z*23);
             }
-            for(int i=0;i<56;i++)
+            if(PetRedEarth.WestV44)
+            {
+                // Gravel bars collect on alternating bends with bare sand between them.
+                for(int i=0;i<34;i++)
+                {
+                    float z=(i%3==0?-.25f:i%3==1?3.4f:6.6f)+Sin(i*4.72f)*1.05f;
+                    float x=PetRedEarth.WashAxis44(z)+(i%3==1?-.81f:.73f)+.42f*Cos(i*2.3f);
+                    Gravel(AtGround(x,z));
+                }
+            }
+            else for(int i=0;i<56;i++)
             {
                 float z=-3.2f+i*.157f;
                 float x=Lerp(-25,-24.5f,InverseLerp(-1,1.5f,z))+3.5f*InverseLerp(1.5f,5.5f,z);

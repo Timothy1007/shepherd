@@ -83,6 +83,12 @@ namespace PetProto.Study
             float drift=Noise(p.x*.59f+42,p.z*.45f+55)-.5f;
             float trail=distance+grain*.53f+.72f*(patch-.5f)+drift*1.13f;
             float wear=SmoothStep(0,1,InverseLerp(.23f,1.21f,trail));
+            if(PetRedEarth.WestV44 && p.x<5)
+            {
+                float grass=Noise(p.x*.21f+28,p.z*.18f+37);
+                float fringe=SmoothStep(0,1,InverseLerp(-.28f,2.26f,trail+.88f*(grass-.45f)));
+                wear=Lerp(wear,Lerp(.08f+.24f*grass,1,fringe),SmoothStep(0,1,InverseLerp(5,0,p.x)));
+            }
             if(valley>0)
                 wear*=Lerp(1,.19f,SmoothStep(0,1,InverseLerp(1.04f,.19f,Abs(p.x-ValleyCenter(p.z))+grain*.36f))
                     *SmoothStep(0,1,InverseLerp(0,1.85f,valley)));
@@ -220,7 +226,14 @@ namespace PetProto.Study
                         {
                             var tint=MeadowColour(sunny);
                             tint.a=paint[i].a;
-                            paint[i]=C.Lerp(paint[i],tint,cover);
+                            var soilTint=paint[i];
+                            if(PetRedEarth.WestV44 && p.x<0 && cover<1)
+                            {
+                                var ochre=Paint(0xb8914b);
+                                ochre.a=soilTint.a;
+                                soilTint=C.Lerp(soilTint,ochre,.58f*(1-cover));
+                            }
+                            paint[i]=C.Lerp(soilTint,tint,cover);
                         }
                         return;
                     }

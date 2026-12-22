@@ -18,7 +18,7 @@ namespace PetProto
 
         private sealed class GroundData
         {
-            public bool Painted, Vista, West;   // West: V4.2 灰盒的地形（PetRedEarth.WestV42）
+            public bool Painted, Vista, West, Folded, Relief;   // West: V4.2 灰盒的地形（PetRedEarth.WestV42）
             public float X0, Z0, Step;
             public int Nx, Nz;
             public Vector3[] Verts;
@@ -71,7 +71,8 @@ namespace PetProto
                 try
                 {
                     var d = task.Result;   // 還沒算完就等它（滾下山洞有 3 秒多，通常早就好了）
-                    if (d.Painted == PetGame.PaintedPreview && d.Vista == PetGame.VistaPreview && d.West == WestV42) return d;
+                    if (d.Painted == PetGame.PaintedPreview && d.Vista == PetGame.VistaPreview && d.West == WestV42 &&
+                        d.Folded == WestV43 && d.Relief == WestV44) return d;
                 }
                 catch (System.Exception e) { Debug.LogWarning("高原地面預先計算失敗，改成當場算：" + e.Message); }
             }
@@ -80,7 +81,7 @@ namespace PetProto
 
         private static GroundData ComputeGround(bool painted, bool vista)
         {
-            var d = new GroundData { Painted = painted, Vista = vista, West = WestV42 };
+            var d = new GroundData { Painted = painted, Vista = vista, West = WestV42, Folded = WestV43, Relief = WestV44 };
             float x0 = -WestReach - 22f, x1 = EastReach + 6f, z0 = -SouthReach - (painted ? 18f : 4f),
                 z1 = HalfD + 48f, step = painted ? .25f : 1f / 3f;
             int nx = Mathf.RoundToInt((x1 - x0) / step), nz = Mathf.RoundToInt((z1 - z0) / step);

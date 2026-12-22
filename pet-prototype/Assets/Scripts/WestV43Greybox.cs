@@ -9,9 +9,10 @@ namespace PetProto
     public sealed class WestV43Greybox : MonoBehaviour
     {
         // OnEnable 比場景裡其他元件的 Start 早，PaintedWorld 和 PetGame 蓋地形時就已經是 V4.3 的地形
-        private void OnEnable() { PetRedEarth.WestV42 = true; PetRedEarth.WestV43 = true; }
+        [SerializeField] private bool naturalRelief;
+        private void OnEnable() { PetRedEarth.WestV44 = naturalRelief; PetRedEarth.WestV42 = true; PetRedEarth.WestV43 = true; }
         // 切場景、重開、停止播放都會走到這裡，回到正式版（地形快取和測試都看這兩個旗標）
-        private void OnDisable() { PetRedEarth.WestV43 = false; PetRedEarth.WestV42 = false; }
+        private void OnDisable() { PetRedEarth.WestV44 = false; PetRedEarth.WestV43 = false; PetRedEarth.WestV42 = false; }
 
         private void Start()
         {

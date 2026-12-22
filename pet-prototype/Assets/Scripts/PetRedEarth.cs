@@ -162,6 +162,7 @@ namespace PetProto
             if (!WestV42) return h;
             h = V42TerraceToTheRiver(x, z, h);
             // V4.3：暮星花窪和谷口乾河床最後才挖（主路整平、河岸補崖都會把低於 0 的地方墊回 0）
+            if (WestV44) return Relief44(x, z, V43Reshape(x, z, h));
             return WestV43 ? V43Reshape(x, z, h) - V42DryWash(x, z) : h;
         }
         public static float Height(Vector3 p) => Height(p.x, p.z);

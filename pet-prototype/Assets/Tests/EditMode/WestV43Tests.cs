@@ -1,10 +1,11 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using NUnit.Framework;
 using UnityEngine;
 
 namespace PetProto.Tests
 {
     /// <summary>西部 V4.3 灰盒（PetRedEarth.WestV43，疊在 V4.2 上）：只看地形高度和擺放資料，不蓋場景。</summary>
+    [TestFixture(false), TestFixture(true)]
     public sealed class WestV43Tests
     {
         // 跟 WestV42Tests 一樣：每 0.5 m 最多往上 0.6 m（PetPlayer slopeLimit 50°）；往下不限（可以跳下去）。
@@ -13,14 +14,18 @@ namespace PetProto.Tests
         // 鏡頭：西南 15 m、高 13 m 左右，視線每往西南 1 m 升約 0.82 m；角色胸口約離地 1 m。
         private const float SightRise = 0.82f, Chest = 1f;
 
-        private static void WithV43(System.Action body)
+        private readonly bool relief;
+        public WestV43Tests(bool relief) { this.relief = relief; }
+
+        private void WithV43(System.Action body)
         {
             bool vista = PetGame.VistaPreview;
             PetGame.VistaPreview = true;
             PetRedEarth.WestV42 = true;
             PetRedEarth.WestV43 = true;
+            PetRedEarth.WestV44 = relief;
             try { body(); }
-            finally { PetRedEarth.WestV43 = false; PetRedEarth.WestV42 = false; PetGame.VistaPreview = vista; }
+            finally { PetRedEarth.WestV44 = false; PetRedEarth.WestV43 = false; PetRedEarth.WestV42 = false; PetGame.VistaPreview = vista; }
         }
 
         private static Vector2Int CellOf(float x, float z) => new Vector2Int(Mathf.RoundToInt(x / Cell), Mathf.RoundToInt(z / Cell));
@@ -192,7 +197,7 @@ namespace PetProto.Tests
             finally { PetRedEarth.WestV42 = false; PetGame.VistaPreview = vista; }
             WithV43(() =>
             {
-                Assert.AreEqual(before - 0.35f, PetRedEarth.Height(hollow.x, hollow.y), 0.03f, "暮星花窪沒有下沉 0.35 m");
+                Assert.AreEqual(before - (relief ? .65f : .35f), PetRedEarth.Height(hollow.x, hollow.y), 0.03f, "暮星花窪深度異常");
                 var walk = WalkFrom(RampBottom, InShortcutRock);
                 var trail = PetRedEarth.V42Path;
                 for (int i = 8; i < trail.Length && trail[i].x < 7f; i++)
