@@ -1,0 +1,28 @@
+using System.Linq;
+using NUnit.Framework;
+using UnityEngine;
+
+namespace PetProto.Tests
+{
+    public sealed class PinkWorkshopTests
+    {
+        [Test]
+        public void WorkshopRigKeepsIndependentSleevesAndPaint()
+        {
+            var prefab = Resources.Load<GameObject>("Cozy/PinkWorkshop");
+            Assert.IsNotNull(prefab);
+            var shader = Resources.Load<Shader>("Cozy/PinkPlush");
+            Assert.IsNotNull(shader);
+            Assert.IsFalse(UnityEditor.ShaderUtil.ShaderHasError(shader));
+            var skins = prefab.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+            foreach (string side in new[] { "L", "R" })
+            {
+                var sleeve = skins.Single(skin => skin.name == "Sleeve." + side);
+                for (int joint = 0; joint < 3; joint++)
+                    Assert.IsTrue(sleeve.bones.Any(bone => bone && bone.name == joint + side));
+            }
+            foreach (var skin in skins)
+                Assert.IsTrue(skin.sharedMesh.HasVertexAttribute(UnityEngine.Rendering.VertexAttribute.Color), skin.name);
+        }
+    }
+}

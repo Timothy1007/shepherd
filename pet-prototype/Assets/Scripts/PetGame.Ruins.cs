@@ -140,6 +140,7 @@ namespace PetProto
             // 另外兩顆散落在工坊裡：中間那顆卡在晾坯架最上層、最大那顆半埋在窯口的碎磚裡。
             if (Trio != null)
             {
+                if (Application.isPlaying) PinkWorkshop.Attach(this);
                 Trio.Gates.Add(ruin.FlueGate);
                 Trio.Gates.Add(ruin.GapGate);
                 midLost = Trio.Strand(1, PetRuins.MidShelf, 270f, PetTrio.Pose.Shelf);
