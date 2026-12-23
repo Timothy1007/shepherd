@@ -18,6 +18,7 @@ namespace PetProto.EditorTools
                 ci.materialImportMode = ModelImporterMaterialImportMode.None;
                 // 幼獸尾巴和粉寶的袖子由程式驅動，需保留蒙皮權重與骨架。
                 ci.animationType = assetPath.EndsWith("/CozyLightPup.fbx") || assetPath.EndsWith("/PinkWorkshop.fbx")
+                    || assetPath.EndsWith("/PinkCushion.fbx")
                     ? ModelImporterAnimationType.Generic : ModelImporterAnimationType.None;
                 ci.importAnimation = false;
                 ci.importNormals = ModelImporterNormals.Import;

@@ -1,4 +1,4 @@
-"""Blender 5.2: blender -b --factory-startup -P build.py -- input.glb [output.fbx]"""
+"""Blender 5.2: blender -b --factory-startup -P build.py -- input.glb|--handmade [output.fbx]"""
 from pathlib import Path
 import sys
 import math
@@ -9,70 +9,11 @@ from mathutils import Vector, Quaternion
 from math import sin, cos, pi, atan2, hypot
 
 args = sys.argv[sys.argv.index('--') + 1:]
-source = Path(args[0]).resolve()
-target = Path(args[1]).resolve() if len(args) > 1 else Path(__file__).resolve().parents[3] / 'pet-prototype/Assets/Resources/Cozy/PinkWorkshop.fbx'
-
+handmade = args[0] == '--handmade'
+filename = 'PinkCushion.fbx' if handmade else 'PinkWorkshop.fbx'
+target = Path(args[1]).resolve() if len(args)>1 else Path(__file__).resolve().parents[3] / 'pet-prototype/Assets/Resources/Cozy' / filename
 b.ops.wm.read_factory_settings(use_empty=True)
-b.ops.import_scene.gltf(filepath=str(source))
 s = b.context.scene
-o = next((x for x in s.objects if x.type == 'MESH'))
-m = o.data
-xyz = np.empty(len(m.vertices) * 3, 'f')
-m.vertices.foreach_get('co', xyz)
-xyz = xyz.reshape(-1, 3)
-xyz[:, 2] -= xyz[:, 2].min()
-src = o
-o = src.copy()
-o.data = m.copy()
-s.collection.objects.link(o)
-b.ops.object.select_all(action='DESELECT')
-o.select_set(True)
-b.context.view_layer.objects.active = o
-
-# 原檔高一公尺，兩手和腹部連成一片。先收回突出部分再以體素重建表面。
-x, y, z = xyz.T
-r = np.sqrt((x / 0.35) ** 2 + ((y - 0.025) / 0.24) ** 2)
-w = np.clip((0.416 - z) / 0.16, 0, 1) * np.clip((0.04 - y) / 0.08, 0, 1)
-q = 1 - w * np.maximum(0, 1 - 1 / np.maximum(r, 0.01))
-x *= q
-y[:] = (y - 0.025) * q + 0.025
-o.data.vertices.foreach_set('co', xyz.ravel())
-o.data.update()
-o.data.remesh_voxel_size = 0.008
-b.ops.object.voxel_remesh()
-mod = o.modifiers.new('Soft', 'SMOOTH')
-mod.factor = 0.65
-mod.iterations = 7
-b.ops.object.modifier_apply(modifier=mod.name)
-
-# 從原圖反查臉部遮罩，保留不對稱的頭型和眼睛位置。
-mat = m.materials[0]
-node = next((n for n in mat.node_tree.nodes if n.type == 'BSDF_PRINCIPLED'))
-im = node.inputs['Base Color'].links[0].from_node.image
-W, H = im.size
-px = np.empty(W * H * 4, 'f')
-im.pixels.foreach_get(px)
-px = px.reshape(H, W, 4)
-uv = m.uv_layers.active.data
-col = []
-for v in o.data.vertices:
-    a = v.co
-    if a.z < 0.47 or a.y > -0.12:
-        col.append(0)
-        continue
-    ok, pt, no, i = src.closest_point_on_mesh(a)
-    u, t = uv[m.polygons[i].loop_start].uv
-    R, G, B, _ = px[int(t * H) % H, int(u * W) % W]
-    col.append(1 if G > R * 0.69 and R > 0.45 else 2 if R < 0.42 else 0)
-o.data.materials.clear()
-g = o.vertex_groups.new(name='Face')
-g.add([i for i, v in enumerate(col) if v], 1, 'REPLACE')
-b.data.objects.remove(src, do_unlink=True)
-o.name = 'Pillow'
-
-s = b.context.scene
-o = b.data.objects['Pillow']
-
 def mat(name, color):
     m = b.data.materials.new(name)
     m.use_nodes = True
@@ -85,78 +26,198 @@ def mat(name, color):
 rose = mat('Rose', (0.88, 0.265, 0.425))
 cream = mat('Ivory', (1, 0.85, 0.655))
 ink = mat('Ink', (0.045, 0.032, 0.106))
-o.data.materials.append(rose)
-o.data.materials.append(cream)
-vs = o.data.vertices
-for f in o.data.polygons:
-    f.use_smooth = True
-    if f.center.z < 0.853 and sum((bool(vs[i].groups) for i in f.vertices)) >= 2:
-        f.material_index = 1
-o.vertex_groups.clear()
-
 def apply(obj, mod):
     b.context.view_layer.objects.active = obj
     b.ops.object.modifier_apply(modifier=mod.name)
-for v in vs:
-    x, y, z = v.co
-    if z < 0.465:
-        t = min(1, max(0, (0.465 - z) / 0.138))
-        t = t * t * (3 - 2 * t)
-        w = 0.255 + 0.063 * min(1, max(0, (0.46 - z) / 0.29))
-        q = math.hypot(x / w, (y - 0.015) / 0.23)
-        k = 1 - t + t * min(1, math.sqrt(max(0.001, 1 - (max(0, 0.085 - z) / 0.086) ** 2))) / max(q, 0.01)
-        v.co = (x * k, 0.015 + (y - 0.015) * k, z)
-for _ in range(2):
-    mod = o.modifiers.new('Smooth', 'SMOOTH')
-    mod.iterations = 6
-    mod.factor = 0.72
+
+def loft(name, rows, profile, count=48):
+    verts, faces = [], []
+    for j, row in enumerate(rows):
+        for k in range(count):
+            verts.append(profile(row, 2*pi*k/count))
+            if j:
+                a = (j-1)*count+k
+                c = (j-1)*count+(k+1)%count
+                faces.append((a,c,c+count,a+count))
+    faces.extend([tuple(reversed(range(count))),tuple(range(len(verts)-count,len(verts)))])
+    mesh = b.data.meshes.new(name)
+    mesh.from_pydata(verts, [], faces)
+    mesh.update()
+    obj = b.data.objects.new(name, mesh)
+    s.collection.objects.link(obj)
+    for f in mesh.polygons:
+        f.use_smooth = True
+    mod = obj.modifiers.new('Padding','SUBSURF')
+    mod.levels = 1
+    apply(obj, mod)
+    return obj
+
+
+def cushion(row, t):
+    z, w, depth, ear = row
+    u = cos(t)
+    x = w*u
+    # 兩個耳角從枕頭邊緣捏出，保留中間凹陷和一高一低的輪廓。
+    tip = ear*abs(u)**6
+    crease = .015*cos(6*t)*max(0,1-z/.17)
+    return (x + .036*tip*u-.024*z, (depth+crease)*sin(t),
+            z + tip*(.135-.039*u) - .032*z*u + .022*max(0,1-z/.13)*sin(t)**12)
+
+
+def mask_surface(row, t):
+    radius, front = row
+    u, v = cos(t), sin(t)
+    x = .212*radius*u*(1+.14*v)
+    return (x-.018, -front+.042*radius**2, .65+.206*radius*v-.11*x)
+
+
+def sleeve(row, t):
+    z, x, y, r = row
+    fold = 1 + .105*cos(5*t+.4)*max(0,1-z/.23)
+    return (d*x+r*cos(t)*fold, -y+.89*r*sin(t)*fold, z+.012*(1+cos(4*t))*max(0,1-z/.13))
+
+
+if handmade:
+    o = loft('Pillow', [
+        (.008,.17,.14,0),(.012,.31,.21,0),(.055,.351,.241,0),(.16,.35,.252,0),
+        (.32,.30,.233,0),(.46,.299,.222,0),(.63,.339,.239,0),(.78,.333,.207,.24),
+        (.826,.318,.147,.80),(.847,.289,.094,.89),(.859,.263,.062,.31),(.884,.182,.045,0),
+        (.889,.065,.015,0)], cushion,64)
+    # 面具從後到前沿 -Y 擠出，頂點迴圈位於 XZ 平面。
+    face = loft('IvoryMask',[(.70,.108),(.95,.157),(1,.254),(.99,.275),(.91,.282),(.55,.289),(.1,.294)],mask_surface)
+    o.data.materials.append(rose)
+    face.data.materials.append(cream)
+else:
+    source = Path(args[0]).resolve()
+    b.ops.import_scene.gltf(filepath=str(source))
+    s = b.context.scene
+    o = next((x for x in s.objects if x.type == 'MESH'))
+    m = o.data
+    xyz = np.empty(len(m.vertices) * 3, 'f')
+    m.vertices.foreach_get('co', xyz)
+    xyz = xyz.reshape(-1, 3)
+    xyz[:, 2] -= xyz[:, 2].min()
+    src = o
+    o = src.copy()
+    o.data = m.copy()
+    s.collection.objects.link(o)
+    b.ops.object.select_all(action='DESELECT')
+    o.select_set(True)
+    b.context.view_layer.objects.active = o
+
+    # 原檔高一公尺，兩手和腹部連成一片。先收回突出部分再以體素重建表面。
+    x, y, z = xyz.T
+    r = np.sqrt((x / 0.35) ** 2 + ((y - 0.025) / 0.24) ** 2)
+    w = np.clip((0.416 - z) / 0.16, 0, 1) * np.clip((0.04 - y) / 0.08, 0, 1)
+    q = 1 - w * np.maximum(0, 1 - 1 / np.maximum(r, 0.01))
+    x *= q
+    y[:] = (y - 0.025) * q + 0.025
+    o.data.vertices.foreach_set('co', xyz.ravel())
+    o.data.update()
+    o.data.remesh_voxel_size = 0.008
+    b.ops.object.voxel_remesh()
+    mod = o.modifiers.new('Soft', 'SMOOTH')
+    mod.factor = 0.65
+    mod.iterations = 7
+    b.ops.object.modifier_apply(modifier=mod.name)
+
+    # 從原圖反查臉部遮罩，保留不對稱的頭型和眼睛位置。
+    mat = m.materials[0]
+    node = next((n for n in mat.node_tree.nodes if n.type == 'BSDF_PRINCIPLED'))
+    im = node.inputs['Base Color'].links[0].from_node.image
+    W, H = im.size
+    px = np.empty(W * H * 4, 'f')
+    im.pixels.foreach_get(px)
+    px = px.reshape(H, W, 4)
+    uv = m.uv_layers.active.data
+    col = []
+    for v in o.data.vertices:
+        a = v.co
+        if a.z < 0.47 or a.y > -0.12:
+            col.append(0)
+            continue
+        ok, pt, no, i = src.closest_point_on_mesh(a)
+        u, t = uv[m.polygons[i].loop_start].uv
+        R, G, B, _ = px[int(t * H) % H, int(u * W) % W]
+        col.append(1 if G > R * 0.69 and R > 0.45 else 2 if R < 0.42 else 0)
+    o.data.materials.clear()
+    g = o.vertex_groups.new(name='Face')
+    g.add([i for i, v in enumerate(col) if v], 1, 'REPLACE')
+    b.data.objects.remove(src, do_unlink=True)
+    o.name = 'Pillow'
+
+    s = b.context.scene
+    o = b.data.objects['Pillow']
+
+    o.data.materials.append(rose)
+    o.data.materials.append(cream)
+    vs = o.data.vertices
+    for f in o.data.polygons:
+        f.use_smooth = True
+        if f.center.z < 0.853 and sum((bool(vs[i].groups) for i in f.vertices)) >= 2:
+            f.material_index = 1
+    o.vertex_groups.clear()
+
+    for v in vs:
+        x, y, z = v.co
+        if z < 0.465:
+            t = min(1, max(0, (0.465 - z) / 0.138))
+            t = t * t * (3 - 2 * t)
+            w = 0.255 + 0.063 * min(1, max(0, (0.46 - z) / 0.29))
+            q = math.hypot(x / w, (y - 0.015) / 0.23)
+            k = 1 - t + t * min(1, math.sqrt(max(0.001, 1 - (max(0, 0.085 - z) / 0.086) ** 2))) / max(q, 0.01)
+            v.co = (x * k, 0.015 + (y - 0.015) * k, z)
+    for _ in range(2):
+        mod = o.modifiers.new('Smooth', 'SMOOTH')
+        mod.iterations = 6
+        mod.factor = 0.72
+        apply(o, mod)
+    mod = o.modifiers.new('Reduce', 'DECIMATE')
+    mod.ratio = 0.19
     apply(o, mod)
-mod = o.modifiers.new('Reduce', 'DECIMATE')
-mod.ratio = 0.19
-apply(o, mod)
 
-bm = bmesh.new()
-bm.from_mesh(o.data)
-edges = [e for e in bm.edges if len(set((f.material_index for f in e.link_faces))) > 1]
-border = set((v for e in edges for v in e.verts))
-for _ in range(7):
-    new = {}
-    for v in border:
-        ns = [e.other_vert(v).co for e in v.link_edges if e.other_vert(v) in border]
-        if ns:
-            new[v] = v.co.lerp(sum(ns, Vector()) / len(ns), 0.54)
-    for v, p in new.items():
-        v.co = p
+    bm = bmesh.new()
+    bm.from_mesh(o.data)
+    edges = [e for e in bm.edges if len(set((f.material_index for f in e.link_faces))) > 1]
+    border = set((v for e in edges for v in e.verts))
+    for _ in range(7):
+        new = {}
+        for v in border:
+            ns = [e.other_vert(v).co for e in v.link_edges if e.other_vert(v) in border]
+            if ns:
+                new[v] = v.co.lerp(sum(ns, Vector()) / len(ns), 0.54)
+        for v, p in new.items():
+            v.co = p
 
-# 抬手後會露出原本的凹洞，底部以封閉的橢圓環重建。
-cut = bmesh.ops.bisect_plane(bm, geom=list(bm.verts) + list(bm.edges) + list(bm.faces), plane_co=(0, 0, 0.134), plane_no=(0, 0, 1), clear_inner=True)
-rim = [e for e in bm.edges if e.is_boundary]
-loop = [rim[0].verts[0]]
-while True:
-    nxt = [e.other_vert(loop[-1]) for e in loop[-1].link_edges if e.is_boundary and e.other_vert(loop[-1]) not in loop]
-    if not nxt:
-        break
-    loop.append(nxt[0])
-N = len(loop)
-ang = lambda v: math.atan2((v.co.y - 0.015) / 0.23, v.co.x / 0.318)
-if sum((v.co.x * w.co.y - v.co.y * w.co.x for v, w in zip(loop, loop[1:] + loop[:1]))) < 0:
-    loop.reverse()
-first = ang(loop[0])
-for z, r in [(0.105, 1), (0.072, 0.984), (0.04, 0.931), (0.019, 0.83), (0.012, 0.57), (0.011, 0.31)]:
-    new = []
-    for i, v in enumerate(loop):
-        t = first + 2 * pi * i / N
-        if z > 0.05:
-            t += 0.6 * math.remainder(ang(v) - t, 2 * pi)
-        new.append(bm.verts.new((0.318 * r * cos(t), 0.015 + 0.23 * r * sin(t), z)))
-    for i in range(N):
-        bm.faces.new((loop[i - 1], new[i - 1], new[i], loop[i])).smooth = True
-    loop = new
-bm.faces.new(loop[::-1]).smooth = True
-bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
-bm.to_mesh(o.data)
-bm.free()
-o.data.update()
+    # 抬手後會露出原本的凹洞，底部以封閉的橢圓環重建。
+    cut = bmesh.ops.bisect_plane(bm, geom=list(bm.verts) + list(bm.edges) + list(bm.faces), plane_co=(0, 0, 0.134), plane_no=(0, 0, 1), clear_inner=True)
+    rim = [e for e in bm.edges if e.is_boundary]
+    loop = [rim[0].verts[0]]
+    while True:
+        nxt = [e.other_vert(loop[-1]) for e in loop[-1].link_edges if e.is_boundary and e.other_vert(loop[-1]) not in loop]
+        if not nxt:
+            break
+        loop.append(nxt[0])
+    N = len(loop)
+    ang = lambda v: math.atan2((v.co.y - 0.015) / 0.23, v.co.x / 0.318)
+    if sum((v.co.x * w.co.y - v.co.y * w.co.x for v, w in zip(loop, loop[1:] + loop[:1]))) < 0:
+        loop.reverse()
+    first = ang(loop[0])
+    for z, r in [(0.105, 1), (0.072, 0.984), (0.04, 0.931), (0.019, 0.83), (0.012, 0.57), (0.011, 0.31)]:
+        new = []
+        for i, v in enumerate(loop):
+            t = first + 2 * pi * i / N
+            if z > 0.05:
+                t += 0.6 * math.remainder(ang(v) - t, 2 * pi)
+            new.append(bm.verts.new((0.318 * r * cos(t), 0.015 + 0.23 * r * sin(t), z)))
+        for i in range(N):
+            bm.faces.new((loop[i - 1], new[i - 1], new[i], loop[i])).smooth = True
+        loop = new
+    bm.faces.new(loop[::-1]).smooth = True
+    bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
+    bm.to_mesh(o.data)
+    bm.free()
+    o.data.update()
 ad = b.data.armatures.new('Pink')
 rig = b.data.objects.new('Controls', ad)
 s.collection.objects.link(rig)
@@ -195,33 +256,15 @@ def body(x, y, z):
     e = clamp((abs(x) - 0.17) / 0.105) * clamp((z - 0.72) / 0.13)
     return {'Body': 1 - h, 'Head': h - e, 'Ear.' + ('L' if x > 0 else 'R'): e}
 bind(o, body)
+if handmade:
+    bind(face, lambda *a: {"Head": 1})
 for side, d in [('L', 1), ('R', -1)]:
     # 每圈依序記錄離地高度、左右偏移、向前偏移及半徑。
-    rings = [(0.002, 0.33, 0.15, 0.015), (0.011, 0.33, 0.15, 0.06), (0.043, 0.33, 0.15, 0.099), (0.105, 0.326, 0.15, 0.113), (0.16, 0.315, 0.15, 0.11), (0.23, 0.289, 0.141, 0.094), (0.32, 0.25, 0.127, 0.073), (0.386, 0.223, 0.104, 0.064), (0.437, 0.215, 0.086, 0.042), (0.45, 0.215, 0.08, 0.01)]
-    V = []
-    F = []
-    N = 24
-    for z, x, y, r in rings:
-        for i in range(N):
-            t = i * 2 * pi / N
-            V.append((d * x + r * cos(t), -y + r * sin(t), z))
-    for j in range(len(rings) - 1):
-        for i in range(N):
-            a = j * N + i
-            c = j * N + (i + 1) % N
-            F.append((a, c, c + N, a + N))
-    F.extend([tuple(reversed(range(N))), tuple(range(len(V) - N, len(V)))])
-    me = b.data.meshes.new('Sleeve' + side)
-    me.from_pydata(V, [], F)
-    me.update()
-    arm = b.data.objects.new('Sleeve.' + side, me)
-    s.collection.objects.link(arm)
-    me.materials.append(rose)
-    for f in me.polygons:
-        f.use_smooth = True
-    mod = arm.modifiers.new('Plush', 'SUBSURF')
-    mod.levels = 1
-    apply(arm, mod)
+    rings = [(.002,.353,.135,.064),(.006,.355,.14,.125),(.038,.35,.137,.133),
+             (.113,.323,.134,.108),(.242,.295,.125,.083),(.357,.265,.11,.069),
+             (.418,.237,.094,.056),(.452,.223,.08,.016)]
+    arm = loft('Sleeve.'+side,rings,sleeve,32)
+    arm.data.materials.append(rose)
 
     def hand(x, y, z):
         u = clamp((0.32 - z) / 0.125)
@@ -230,14 +273,21 @@ for side, d in [('L', 1), ('R', -1)]:
     bind(arm, hand)
     x = 0.043 if d > 0 else -0.068
     z = 0.656 if d > 0 else 0.664
-    hit, p, _, _ = o.ray_cast((x, -1, z), (0, 1, 0))
+    hit, p, _, _ = (face if handmade else o).ray_cast((x, -1, z), (0, 1, 0))
     b.ops.mesh.primitive_uv_sphere_add(segments=24, ring_count=16, location=p)
     eye = b.context.object
     eye.name = 'Eye.' + side
-    eye.scale = (0.029, 0.008, 0.059)
+    eye.scale = (0.029, 0.012, 0.059)
     eye.rotation_euler.y = 0.16
     eye.data.materials.append(ink)
     b.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    # 讓眼睛貼著面具的曲面，從側面看也不會浮起。
+    for vertex in eye.data.vertices:
+        u, depth, height = vertex.co
+        found, point, _, _ = (face if handmade else o).ray_cast((u, -1, height), (0, 1, 0))
+        if found:
+            vertex.co.y = point.y + (depth-p.y)*.39 - .0007
+    eye.data.update()
     for f in eye.data.polygons:
         f.use_smooth = True
     bind(eye, lambda *a: {'Head': 1})
@@ -264,7 +314,7 @@ for ob in list(s.objects):
             color = '302044'
         elif ob.name.startswith('Sleeve'):
             color = 'E6739D' if z < 0.075 else 'F88EAE'
-        elif f.material_index:
+        elif f.material_index or ob.name == 'IvoryMask':
             color = 'FFF1CC'
         for i in f.loop_indices:
             col.data[i].color = tint(color)
@@ -288,13 +338,8 @@ def dot(name, x, y, z, w, h, col, bone, angle=0):
     ob.parent = rig
     ob.vertex_groups.new(name=bone).add(list(range(len(me.vertices))), 1, 'REPLACE')
     ob.modifiers.new('Skin', 'ARMATURE').object = rig
-body = b.data.objects['Pillow']
+body = face if handmade else b.data.objects['Pillow']
 for index, x in enumerate([-0.068, 0.043]):
-    eye = b.data.objects['Eye.' + ('R' if index == 0 else 'L')]
-    z = 0.68 if index == 0 else 0.672
-    hit, p, _, _ = eye.ray_cast((x - 0.006, -1, z), (0, 1, 0))
-    if hit:
-        dot('Glint', *p, 0.009, 0.012, 'FFF9DB', 'Head')
     x = -0.129 if index == 0 else 0.105
     hit, p, _, _ = body.ray_cast((x, -1, 0.61), (0, 1, 0))
     if hit:
@@ -317,5 +362,7 @@ for ob in s.objects:
     for loop in me.loops:
         x, y, z = me.vertices[loop.vertex_index].co
         planar.data[loop.index].uv = (x, z)
-        depth.data[loop.index].uv = (y, 0)
+        depth.data[loop.index].uv = (y, 1 if ob.name.startswith('Eye') else 0)
+if handmade and target.parent != Path(__file__).resolve().parents[3] / 'pet-prototype/Assets/Resources/Cozy':
+    b.ops.wm.save_as_mainfile(filepath=str(target.with_suffix('.blend')))
 b.ops.export_scene.fbx(filepath=str(target), object_types={'MESH', 'ARMATURE'}, add_leaf_bones=False, bake_anim=False, colors_type='SRGB')
