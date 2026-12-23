@@ -1,7 +1,7 @@
 import bpy
 from random import Random
 from math import exp, sin, cos, pi
-from mathutils import Vector
+from mathutils import Vector, Matrix
 from pathlib import Path
 
 root = Path(__file__).resolve().parents[3]
@@ -158,23 +158,27 @@ for s in [-1,1]:
     for i,(z,x,tip) in enumerate([(1.677,.682,1.736),(1.531,.79,1.598),(1.452,.744,1.39),(1.394,.605,1.35)]):
         tuft((s*.305,-.03,z+.04),(s*.595,-.108,z-.064),(s*x,-.106,tip),.103,.119,cream)
     # Eyes follow the face curvature, including highlights at profile views.
-    a = s*.432
-    applique(a,.087,.316,.386,.006,'482546')
-    applique(a,.07,.292,.367,.011,'fff1ae')
+    a = s*.453
+    # A lifted lower lid follows the smile. Keep the inner corners relaxed.
+    def lid(x,y):
+        return x, y+.24*min(y,0)**2-.065*s*x
+    applique(a,.065,.323,.382,.006,'482546',lid)
+    applique(a,.046,.307,.364,.011,'ffe9a3',lid)
     def gradient(u,v):
         t = u*sin(v*2*pi)
         return bytes(round(low+(high-low)*(t+1)/2) for low,high in zip((39,233,219),(15,36,140))).hex()
-    iris = a-s*.045
-    applique(iris,.105,.214,.324,.017,gradient)
-    applique(iris,.151,.1,.175,.023,'122559')
-    applique(iris-.067,.327,.053,.067,.03,'ffffff')
+    iris = a-s*.018+.056
+    applique(iris,.101,.208,.298,.017,gradient)
+    applique(iris+.014,.128,.131,.181,.023,'142858')
+    applique(iris-.053,.278,.057,.071,.03,'ffffff')
+    applique(iris+.102,.035,.021,.026,.031,'b1fbff')
     for j in range(2):
-        applique(s*(.606+j*.145),-.354+j*.021,.049,.032,.019,'fa8c76')
-    line([face(s*i*.012,-.18-.044*sin(pi*i/10),.028) for i in range(11)],.007,thread)
-applique(0,-.124,.056,.043,.025,thread,lambda x,y:(x*(.8+.46*y),y))
-applique(0,-.301,.139,.119,.012,'662740',lambda x,y:(x*(.88+.39*y),y))
-applique(0,-.36,.081,.054,.016,coral)
-applique(0,-.24,.046,.036,.02,'fffdf0')
+        applique(s*(.606+j*.145),-.288+j*.021,.055,.038,.019,'fa8c76')
+    line([face(s*i*.016,-.197-.05*sin(pi*i/10)+s*.014*i/10,.028) for i in range(11)],.007,thread)
+applique(0,-.135,.056,.043,.025,thread,lambda x,y:(x*(.8+.46*y),y))
+applique(0,-.33,.175,.153,.012,'662740',lambda x,y:(x*(.84+.46*y),y+.07*x))
+applique(0,-.411,.094,.061,.016,coral)
+applique(0,-.255,.049,.039,.02,'fffdf0')
 for s in [-1,1]:
     tuft((0,0,2.049),(s*.191,-.044,2.144),(s*.198,-.048,2.247),.063,.069,cream)
 tuft((0,0,2.103),(.031,-.004,2.219),(.128,-.024,2.27),.06,.071,cream)
@@ -292,6 +296,13 @@ for child,parent in [('CheekNap','Head'),('CuffNap1','Arm1'),('CuffNap-1','Arm-1
     obj = bpy.data.objects[child]
     obj.parent = bpy.data.objects[parent]
     obj.matrix_parent_inverse = obj.parent.matrix_world.inverted()
+
+# Tilt the complete head around the neck, keeping the ear roots attached.
+pivot = Matrix.Translation((0,0,1.33))
+pose = pivot @ Matrix.Rotation(-.086,4,'Y') @ Matrix.Rotation(.068,4,'Z') @ pivot.inverted()
+for part in ['Head','Ear1','Ear-1']:
+    obj = bpy.data.objects[part]
+    obj.matrix_world = pose @ obj.matrix_world
 
 out = root/'pet-prototype/Assets/Resources/Cozy/PatchworkBunny.fbx'
 bpy.ops.export_scene.fbx(filepath=str(out),colors_type='SRGB',bake_anim=False,apply_scale_options='FBX_SCALE_UNITS')
