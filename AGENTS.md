@@ -79,6 +79,7 @@
     地形改了要重跑它，再重跑 build.py。這個匯出工具歸 Claude。
   - `PetRedEarth.CliffPathOutcrops`（在 `PetRedEarth.Mouth.cs`）：岩堆的位置清單。
   - 這幾份 GPT 可以直接改。
+- **Claude（舊玩偶王國灰盒，2026-12-24 第一階段可試走）**：`Scenes/ToyFactoryGreybox.unity`、`Scripts/ToyFactory/`、`Tests/EditMode/ToyFactoryTests.cs`
 - 新區域開工時，開新的 partial 檔（例如 `PetRedEarth.Savanna.cs`、`PaintedWorld.Savanna.cs`），寫進上面的清單。
 
 ### 2.3 拆檔案（2026-12-17 已完成）

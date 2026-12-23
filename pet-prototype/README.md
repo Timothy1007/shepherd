@@ -19,6 +19,8 @@
 2. 用 Unity Hub 開啟 `pet-prototype/` 資料夾。
 3. 開 `Assets/Scenes/PetPrototype.unity`，按 Play。**這是唯一的遊戲入口**：從工坊開始，走出東側隧道後進到最新的赤土高原。
 
+新版《被遺棄的國度》的灰盒是另一個獨立場景：`Assets/Scenes/ToyFactoryGreybox.unity`，[試走說明](../docs/design/TOY_FACTORY_GREYBOX.md)。
+
 想跳過工坊，直接看高原：在工坊裡按 F5。離開洞穴後會自動走到崖邊，按 Space 可略過全景。
 
 三顆球集合時可按 F1 到壁畫谷、F2 到失色河跳石渡口、F3 到聚落、F4 到洞口。
