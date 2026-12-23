@@ -8,6 +8,7 @@
 - **主要專案：`pet-prototype/`**（Unity 2022.3.18f1、URP 14）。三顆陶土球＋噬光獸（毛球）的玩法原型。
 - **唯一入口：`pet-prototype/Assets/Scenes/PetPrototype.unity`**，從工坊開始（2026-12-22 整合，舊的試玩副本場景都刪了）。用 1.7 倍鏡頭和最新西部（V4.2＋V4.3＋V4.4，`PetRedEarth.UseLatestWest`）。導覽：[pet-prototype/README.md](pet-prototype/README.md)。
 - 設計文件：
+  - [被遺棄的國度｜世界觀與遊戲設計討論稿](docs/design/ABANDONED_KINGDOM_V0_1.md)（含拼布兔原畫）。新方向先討論，尚未套用到 Unity 原型。
   - [工坊第三人稱試玩](docs/design/WORKSHOP_THIRD_PERSON_TRIAL.md)（2026-12-22，測試中）：Editor 裡按 F9 開關，**預設關閉**，正式鏡頭不變。第三版（2026-12-23）鏡頭距離固定、只看場所遠近，擋住的牆收起來；工坊放大成 11×10 m（正式版也一起放大），工坊補景由使用者指定 Claude 做。
   - [工坊鏡頭與教學演出](docs/design/WORKSHOP_CAMERA_STUDY.md)。GPT 負責 ClayGait.cs 和 PetTrio.cs 的外觀動作。2026-12-22 使用者選 C（1.7 倍），已套進正式版，A/B/C 切換拿掉。
   - [西部 V4.3 施工單與兩張圖](docs/design/WEST_V43_HANDOFF.md)。2026-12-22 已併入正式場景；廣場的轉鏡頭取消，谷口東岩壓低。
