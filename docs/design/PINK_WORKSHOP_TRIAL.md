@@ -1,5 +1,15 @@
 # 粉寶工坊外觀試玩
 
+## 玩偶王國灰盒
+
+開啟 `Assets/Scenes/ToyFactoryGreybox.unity` 按 Play。粉寶會自動換成 PinkGhost。
+從側面觀察起步、急停和跳躍。枕頭身體先移動，寬袖口稍後跟上，落地時身體短暫壓扁。
+袖子依角色腳底高度模擬拖地，沒有逐點偵測台階。靈手定位點保留給互動系統，模型本身沒有另做藍手。
+
+用 Blender 執行 `tools/blender/pink_workshop/build.py` 並傳入 `--ghost` 生成新版。
+
+## 原型工坊 A/B
+
 開啟 `pet-prototype/Assets/Scenes/PetPrototype.unity` 後按 Play。沿用原本操作，Editor 的 F9 可檢視背後視角。
 
 在工坊執行中選「PetProto → 工坊切換粉寶造型」。預設 A 為 Tripo 原模改造版（PinkWorkshop），B 是 Blender 直接建模的枕頭版（PinkCushion）。再選一次切回 A。只換外觀，退出 Play 後不會記住選擇。

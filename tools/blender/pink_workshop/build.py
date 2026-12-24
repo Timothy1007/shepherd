@@ -1,4 +1,4 @@
-"""Blender 5.2: blender -b --factory-startup -P build.py -- input.glb|--handmade [output.fbx]"""
+"""Blender 5.2: blender -b --factory-startup -P build.py -- input.glb|--handmade|--ghost [output.fbx]"""
 from pathlib import Path
 import sys
 import math
@@ -9,8 +9,9 @@ from mathutils import Vector, Quaternion
 from math import sin, cos, pi, atan2, hypot
 
 args = sys.argv[sys.argv.index('--') + 1:]
-handmade = args[0] == '--handmade'
-filename = 'PinkCushion.fbx' if handmade else 'PinkWorkshop.fbx'
+ghost = args[0] == '--ghost'
+handmade = ghost or args[0] == '--handmade'
+filename = 'PinkGhost.fbx' if ghost else 'PinkCushion.fbx' if handmade else 'PinkWorkshop.fbx'
 target = Path(args[1]).resolve() if len(args)>1 else Path(__file__).resolve().parents[3] / 'pet-prototype/Assets/Resources/Cozy' / filename
 b.ops.wm.read_factory_settings(use_empty=True)
 s = b.context.scene
@@ -59,6 +60,12 @@ def cushion(row, t):
     x = w*u
     # 兩個耳角從枕頭邊緣捏出，保留中間凹陷和一高一低的輪廓。
     tip = ear*abs(u)**6
+    if ghost:
+        # 兩側底角受填充物擠壓，前後中央略微提起。
+        low = max(0, 1-z/.24)
+        puff = .013*cos(6*t+.3)*low + .009*sin(3*t)*z
+        return (x + tip*.042*u-.026*z, (depth+puff)*sin(t),
+                z+tip*(.15-.034*u)-.039*z*u+low*(.033*sin(t)**10+.013*(1+cos(6*t))))
     crease = .015*cos(6*t)*max(0,1-z/.17)
     return (x + .036*tip*u-.024*z, (depth+crease)*sin(t),
             z + tip*(.135-.039*u) - .032*z*u + .022*max(0,1-z/.13)*sin(t)**12)
@@ -68,17 +75,31 @@ def mask_surface(row, t):
     radius, front = row
     u, v = cos(t), sin(t)
     x = .212*radius*u*(1+.14*v)
+    if ghost:
+        return (x-.018, -front-.039+.048*radius**2, .65+.194*radius*v-.11*x)
     return (x-.018, -front+.042*radius**2, .65+.206*radius*v-.11*x)
 
 
 def sleeve(row, t):
     z, x, y, r = row
+    if ghost:
+        # 大袖口朝地攤開。下方寬且扁，褶線從肩頭向袖口斜著展開。
+        flared = max(0, 1-z/.48)
+        ripple = cos(5*t+d*z*4+.65)
+        fold = 1+flared*(.13*ripple+.047*cos(3*t-.4))
+        return (d*x+r*cos(t)*fold, -y+r*(1.09+.21*flared)*sin(t)*fold,
+                z+.014*flared*(1+ripple)+.008*flared*cos(3*t))
     fold = 1 + .105*cos(5*t+.4)*max(0,1-z/.23)
     return (d*x+r*cos(t)*fold, -y+.89*r*sin(t)*fold, z+.012*(1+cos(4*t))*max(0,1-z/.13))
 
 
 if handmade:
     o = loft('Pillow', [
+        (.009,.16,.145,0),(.012,.276,.226,0),(.039,.342,.283,0),(.125,.365,.3,0),
+        (.235,.36,.302,0),(.34,.325,.279,0),(.465,.311,.265,0),(.6,.366,.273,0),
+        (.71,.378,.257,.025),(.8,.36,.215,.38),(.83,.335,.152,.82),
+        (.845,.312,.105,.98),(.85,.289,.07,.83),(.857,.247,.063,.28),
+        (.872,.18,.049,0),(.878,.089,.025,0)] if ghost else [
         (.008,.17,.14,0),(.012,.31,.21,0),(.055,.351,.241,0),(.16,.35,.252,0),
         (.32,.30,.233,0),(.46,.299,.222,0),(.63,.339,.239,0),(.78,.333,.207,.24),
         (.826,.318,.147,.80),(.847,.289,.094,.89),(.859,.263,.062,.31),(.884,.182,.045,0),
@@ -263,7 +284,12 @@ for side, d in [('L', 1), ('R', -1)]:
     rings = [(.002,.353,.135,.064),(.006,.355,.14,.125),(.038,.35,.137,.133),
              (.113,.323,.134,.108),(.242,.295,.125,.083),(.357,.265,.11,.069),
              (.418,.237,.094,.056),(.452,.223,.08,.016)]
-    arm = loft('Sleeve.'+side,rings,sleeve,32)
+    if ghost:
+        rings = [(.009,.398,-.025,.085),(.009,.411,-.029,.158),(.019,.418,-.027,.195),
+                 (.049,.41,-.014,.192),(.086,.394,.016,.173),(.153,.375,.05,.156),
+                 (.25,.339,.077,.135),(.358,.304,.092,.111),(.44,.274,.099,.096),
+                 (.507,.243,.086,.061),(.526,.225,.076,.022)]
+    arm = loft('Sleeve.'+side,rings,sleeve,48 if ghost else 32)
     arm.data.materials.append(rose)
 
     def hand(x, y, z):
@@ -313,7 +339,7 @@ for ob in list(s.objects):
         if ob.name.startswith('Eye'):
             color = '302044'
         elif ob.name.startswith('Sleeve'):
-            color = 'E6739D' if z < 0.075 else 'F88EAE'
+            color = 'F884AA' if ghost else ('E6739D' if z < 0.075 else 'F88EAE')
         elif f.material_index or ob.name == 'IvoryMask':
             color = 'FFF1CC'
         for i in f.loop_indices:
@@ -362,7 +388,24 @@ for ob in s.objects:
     for loop in me.loops:
         x, y, z = me.vertices[loop.vertex_index].co
         planar.data[loop.index].uv = (x, z)
-        depth.data[loop.index].uv = (y, 1 if ob.name.startswith('Eye') else 0)
+        kind = 1 if ob.name.startswith('Eye') else 0
+        if ghost and ob.name.startswith('Sleeve'):
+            kind = 2
+        depth.data[loop.index].uv = (y, kind)
 if handmade and target.parent != Path(__file__).resolve().parents[3] / 'pet-prototype/Assets/Resources/Cozy':
+    if ghost:
+        # 在 Blender 的材質預覽也顯示模型本身的頂點上色。
+        nodes = rose.node_tree.nodes
+        paint = nodes.new('ShaderNodeVertexColor')
+        paint.layer_name = 'Paint'
+        rose.node_tree.links.new(paint.outputs[0], next(n for n in nodes if n.type=='BSDF_PRINCIPLED').inputs['Base Color'])
+        for area in b.context.screen.areas:
+            if area.type == 'VIEW_3D':
+                view = area.spaces.active
+                view.shading.color_type = 'VERTEX'
+                view.overlay.show_overlays = False
+                view.region_3d.view_location = (0,0,.5)
+                view.region_3d.view_rotation = Quaternion((1,0,0),1.37)
+                view.region_3d.view_distance = 2
     b.ops.wm.save_as_mainfile(filepath=str(target.with_suffix('.blend')))
 b.ops.export_scene.fbx(filepath=str(target), object_types={'MESH', 'ARMATURE'}, add_leaf_bones=False, bake_anim=False, colors_type='SRGB')

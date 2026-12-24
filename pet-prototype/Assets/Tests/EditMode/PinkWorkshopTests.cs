@@ -8,6 +8,7 @@ namespace PetProto.Tests
     {
         [TestCase("PinkWorkshop")]
         [TestCase("PinkCushion")]
+        [TestCase("PinkGhost")]
         public void WorkshopRigKeepsIndependentSleevesAndPaint(string model)
         {
             var prefab = Resources.Load<GameObject>("Cozy/" + model);
