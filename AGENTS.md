@@ -5,7 +5,7 @@
 
 ## 1. 現在在做什麼
 
-- 玩偶王國先改[第三人稱鏡頭與鍵盤操作](docs/design/TOY_CAMERA_INPUT.md)。Claude 負責灰盒操作與測試，GPT 負責 PinkGhost 和靈手外觀。第一趟機關等試玩後再討論。
+- 玩偶王國先改[第三人稱鏡頭與鍵盤操作](docs/design/TOY_CAMERA_INPUT.md)。Claude 的灰盒操作與測試 2026-12-25 已完成，等使用者試玩。GPT 負責 PinkGhost 和靈手外觀。第一趟機關等試玩後再討論。
 
 - **2026-12-24 新版分工優先**。先讀[整體企劃](docs/design/KINGDOM_GAME_PLAN.md)與[玩偶王國關卡設計](docs/design/TOY_KINGDOM_LEVEL_PLAN.md)。Claude 沿用[第一圈灰盒](docs/design/TOY_FACTORY_GREYBOX.md)，先做帶燈回家。GPT 負責粉寶模型、材質與動畫。下面的唯一入口及三球規則只適用既有原型。
 
@@ -81,7 +81,7 @@
     地形改了要重跑它，再重跑 build.py。這個匯出工具歸 Claude。
   - `PetRedEarth.CliffPathOutcrops`（在 `PetRedEarth.Mouth.cs`）：岩堆的位置清單。
   - 這幾份 GPT 可以直接改。
-- **Claude（玩偶王國灰盒，2026-12-24 雙靈手可試玩）**：`Scenes/ToyFactoryGreybox.unity`、`Scripts/ToyFactory/`、`Tests/EditMode/ToyFactoryTests.cs`
+- **Claude（玩偶王國灰盒，2026-12-24 雙靈手可試玩）**：`Scenes/ToyFactoryGreybox.unity`、`Scripts/ToyFactory/`、`Tests/EditMode/ToyFactoryTests.cs`、`Tests/EditMode/ToyFactoryKeyboardTests.cs`
 - 新區域開工時，開新的 partial 檔（例如 `PetRedEarth.Savanna.cs`、`PaintedWorld.Savanna.cs`），寫進上面的清單。
 
 ### 2.3 拆檔案（2026-12-17 已完成）

@@ -79,8 +79,20 @@ namespace PetProto.Tests
             Wait(70);
         }
 
+        // 要走的方向換算成按鍵。跟鏡會記住按下時的「前方」，方向沒大改之前都照它算
+        private Vector2 Keys(Vector3 away, Vector2 last)
+        {
+            var push = Vector3.ClampMagnitude(away * 4f, 1f);
+            var local = Quaternion.Euler(0f, -game.Follow.MoveYaw, 0f) * push;
+            var keys = new Vector2(local.x, local.z);
+            if (last != Vector2.zero && Vector2.Angle(last, keys) < 14f) return keys;
+            local = Quaternion.Euler(0f, -game.View.Yaw, 0f) * push;
+            return new Vector2(local.x, local.z);
+        }
+
         private void Walk(IEnumerable<Stop> stops, float patience = 14f)
         {
+            var locked = Vector2.zero;   // 跟鏡現在記著的按鍵
             foreach (var stop in stops)
             {
                 bool jump = stop.Jump;
@@ -90,8 +102,9 @@ namespace PetProto.Tests
                     var away = stop.At - game.Player.transform.position;
                     away.y = 0f;
                     if (away.magnitude < 0.25f && game.Player.Grounded) break;
-                    var local = Quaternion.Euler(0f, -game.View.Yaw, 0f) * Vector3.ClampMagnitude(away * 4f, 1f);
-                    game.Step(Frame, new FactoryInput { Move = new Vector2(local.x, local.z), Jump = jump });
+                    var keys = Keys(away, locked);
+                    if (locked == Vector2.zero || Vector2.Angle(locked, keys) >= 14f) { game.Step(Frame, default); locked = keys = Keys(away, Vector2.zero); }
+                    game.Step(Frame, new FactoryInput { Move = keys, Jump = jump });
                     jump = false;
                     spent += Frame;
                     Assert.Less(spent, patience, $"卡住了：要去 {stop.At}，停在 {game.Player.transform.position}");

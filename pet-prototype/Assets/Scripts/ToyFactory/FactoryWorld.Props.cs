@@ -17,6 +17,7 @@ namespace PetProto.ToyFactory
         public readonly List<FactoryItem> Items = new List<FactoryItem>();
         public readonly List<FactorySocket> Sockets = new List<FactorySocket>();
         public readonly List<FactoryBoard> Boards = new List<FactoryBoard>();
+        public readonly List<IThrowTarget> ThrowTargets = new List<IThrowTarget>();
         public FactorySocket Latch { get; private set; }
         public FactoryItem Button { get; private set; }
         public bool LidOpen { get; private set; }
@@ -54,6 +55,7 @@ namespace PetProto.ToyFactory
             Latch = new FactorySocket(ButtonId, "扣座", point);
             Latch.OnFilled += OpenLid;
             Sockets.Add(Latch);
+            ThrowTargets.Add(Latch);
             Say(area, "扣座", LatchAt + Vector3.up * 1.15f, 0.3f);
         }
 
@@ -86,7 +88,9 @@ namespace PetProto.ToyFactory
         {
             Blocks.Box(area, "Board post", foot, new Vector3(0.12f, high, 0.12f), BlockTone.Rail);
             var face = Blocks.Slab(area, "Board", foot + Vector3.up * high, new Vector3(0.8f, 0.8f, 0.12f), Quaternion.identity, BlockTone.Enemy);
-            Boards.Add(new FactoryBoard(face.GetComponent<Renderer>(), Blocks.Of(BlockTone.Treasure)));
+            var board = new FactoryBoard(face.GetComponent<Renderer>(), Blocks.Of(BlockTone.Treasure));
+            Boards.Add(board);
+            ThrowTargets.Add(board);
         }
 
         private void Crate(Transform area, string id, string title, Vector3 at, float wide, float yaw)

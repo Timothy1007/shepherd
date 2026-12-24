@@ -11,8 +11,10 @@ namespace PetProto.ToyFactory
     public sealed class FactoryPlayer : MonoBehaviour
     {
         public const float Height = 0.78f, Radius = 0.2f;
-        public const float RunSpeed = 3.6f, JumpHeight = 0.95f, Gravity = 20f;
+        public const float RunSpeed = 3.6f, SprintSpeed = 5.4f, JumpHeight = 0.95f, Gravity = 20f;
         private const float GroundGrip = 14f, AirGrip = 6f;      // 每秒追上目標速度的比例；空中比較難轉向
+        private const float AirBrake = 40f;       // 空中把加速收回一般跑速（m/s²），衝刺跳才不會跳過牽引用的缺口
+        private static readonly float AirTime = 2f * Mathf.Sqrt(2f * JumpHeight / Gravity);   // 平地跳一次在空中的時間
         private const float TurnRate = 720f;
         private const float LateJump = 0.1f, EarlyJump = 0.12f;  // 離開邊緣後、落地前還算數的時間（秒）
         private const float FallLimit = 18f;
@@ -20,12 +22,15 @@ namespace PetProto.ToyFactory
 
         private CharacterController body;
         private Vector3 slide;
+        private float airSpeed = RunSpeed;
         private float fall, sinceGround = Never, sinceJumpKey = Never;
 
         public Transform Visual { get; private set; }
         public Transform HandLeft { get; private set; }
         public Transform HandRight { get; private set; }
         public bool Grounded { get; private set; }
+        /// <summary>這一步實際走的速度（m/s），撞到牆就會變慢。</summary>
+        public Vector3 Velocity { get; private set; }
         public CharacterController Shape => body;
         /// <summary>雙手搬的大件。搬著的時候不能跳，也不能讓箱子穿牆。</summary>
         public FactoryItem Load { get; set; }
@@ -88,28 +93,36 @@ namespace PetProto.ToyFactory
         }
 
         /// <param name="heading">世界座標的移動方向，長度 0–1。</param>
-        /// <param name="pace">速度倍率：搬箱子、瞄準時比較慢。</param>
+        /// <param name="speed">這一步的最高速度（m/s）：加速、搬箱子、瞄準各不相同。</param>
         /// <param name="faceYaw">瞄準時固定面向鏡頭方向；沒有就面向移動方向。</param>
-        public void Step(float dt, Vector3 heading, bool jump, float pace = 1f, float? faceYaw = null)
+        public void Step(float dt, Vector3 heading, bool jump, float speed = RunSpeed, float? faceYaw = null)
         {
             jump &= Load == null;
             sinceJumpKey = jump ? 0f : sinceJumpKey + dt;
             sinceGround = Grounded ? 0f : sinceGround + dt;
-            slide = Vector3.Lerp(slide, heading * RunSpeed * pace, 1f - Mathf.Exp(-(Grounded ? GroundGrip : AirGrip) * dt));
-            if (Grounded && fall < 0f) fall = -2f;   // 貼著地面，下坡才不會一直騰空
+            if (Grounded) airSpeed = RunSpeed;
+            else speed = Mathf.Min(speed, airSpeed);
+            slide = Vector3.Lerp(slide, heading * speed, 1f - Mathf.Exp(-(Grounded ? GroundGrip : AirGrip) * dt));
+            float over = Mathf.Max(0f, slide.magnitude - airSpeed);
+            if (!Grounded && over > 0f) slide = Vector3.ClampMagnitude(slide, airSpeed + Mathf.Max(0f, over - AirBrake * dt));
+            if (Grounded && fall < 0f) fall = -2f - over;   // 貼著地面，下坡才不會一直騰空；跑得快要壓得多一點
             if (sinceJumpKey <= EarlyJump && sinceGround <= LateJump)
             {
                 fall = Mathf.Sqrt(2f * Gravity * JumpHeight);
+                // 離開邊緣後才按跳還是算數，但已經滑出去的距離要扣回來，不然會比站在邊緣跳得更遠
+                airSpeed = RunSpeed * (1f - sinceGround / AirTime);
                 sinceJumpKey = sinceGround = Never;
             }
             fall = Mathf.Max(fall - Gravity * dt, -FallLimit);
+            var from = transform.position;
             var hit = body.Move(Clear(slide * dt) + Vector3.up * fall * dt);
+            if (dt > 0f) Velocity = (transform.position - from) / dt;
             Grounded = (hit & CollisionFlags.Below) != 0 && fall <= 0f && !OnSteep();
             if ((hit & CollisionFlags.Above) != 0 && fall > 0f) fall = 0f;
             if (Grounded) GroundLevel = transform.position.y;
             if (faceYaw == null && heading.sqrMagnitude <= 0.01f) return;
             var want = faceYaw != null ? Quaternion.Euler(0f, faceYaw.Value, 0f) : Quaternion.LookRotation(heading);
-            var turned = Quaternion.RotateTowards(transform.rotation, want, TurnRate * pace * dt);
+            var turned = Quaternion.RotateTowards(transform.rotation, want, TurnRate * Mathf.Min(1f, speed / RunSpeed) * dt);
             // 箱子轉過去會撞牆就先不轉；已經卡住的話讓它轉，才出得來
             if (Load == null || !LoadHits(turned) || LoadHits(transform.rotation)) transform.rotation = turned;
         }
@@ -202,7 +215,8 @@ namespace PetProto.ToyFactory
             body.enabled = false;
             transform.SetPositionAndRotation(at, Quaternion.Euler(0f, yaw, 0f));
             body.enabled = true;
-            slide = Vector3.zero;
+            slide = Velocity = Vector3.zero;
+            airSpeed = RunSpeed;
             fall = 0f;
             sinceGround = sinceJumpKey = Never;
             Grounded = false;

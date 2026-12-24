@@ -8,7 +8,8 @@ namespace PetProto.ToyFactory
         public Vector2 Move, Look;
         public float Zoom;
         public bool Jump, Return;
-        public bool Use, Switch, Aim, Throw;   // E、Q、按住右鍵、瞄準時按左鍵
+        public bool Use, Switch, Toss, Sprint, Recentre;   // E、Q、F、按住 Shift、C
+        public bool Aim, Throw;   // 選用的滑鼠精瞄：按住右鍵、再按左鍵
     }
 
     /// <summary>復位用的區域，照實際站的地方記，不管走的順序。</summary>
@@ -37,6 +38,7 @@ namespace PetProto.ToyFactory
         public FactoryHands Hands { get; private set; }
         public FactorySightline Sightline { get; private set; }
         public PetThirdPersonCamera View { get; private set; }
+        public FactoryFollow Follow { get; } = new FactoryFollow();
         public Camera Eye { get; private set; }
         public FactoryLeg Leg { get; private set; }
         public FactoryPlace Place { get; private set; }
@@ -95,6 +97,7 @@ namespace PetProto.ToyFactory
         private void FaceCamera(float yaw)
         {
             View.Begin(yaw);
+            Follow.Reset(yaw);
             View.Look(new Vector2(0f, PetThirdPersonCamera.StartPitch - StartPitch), 0f);
         }
 
@@ -113,6 +116,9 @@ namespace PetProto.ToyFactory
                 Return = Input.GetKeyDown(KeyCode.R),
                 Use = Input.GetKeyDown(KeyCode.E),
                 Switch = Input.GetKeyDown(KeyCode.Q),
+                Toss = Input.GetKeyDown(KeyCode.F),
+                Recentre = Input.GetKeyDown(KeyCode.C),
+                Sprint = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift),
                 Aim = looking && Input.GetMouseButton(1),
                 Throw = looking && Input.GetMouseButtonDown(0),
             };
@@ -134,10 +140,14 @@ namespace PetProto.ToyFactory
         {
             if (Leg != FactoryLeg.Done) Clock += dt;
             View.Look(Hands.TakeLook(input.Look, View.Pitch, input.Aim), input.Zoom * ZoomShare);
-            var heading = Quaternion.Euler(0f, View.Yaw, 0f) * new Vector3(input.Move.x, 0f, input.Move.y);
+            Follow.ReadKeys(input.Move, input.Look, View.Yaw, Hands.Aiming, dt);
+            var heading = Quaternion.Euler(0f, Follow.MoveYaw, 0f) * new Vector3(input.Move.x, 0f, input.Move.y);
             heading = Vector3.ClampMagnitude(heading, 1f);
-            float pace = Hands.Load != null ? FactoryHands.LargePace : Hands.Aiming ? FactoryHands.AimPace : 1f;
-            Player.Step(dt, heading, input.Jump, pace, Hands.Aiming ? View.Yaw : (float?)null);
+            float speed = Hands.Load != null ? FactoryHands.LoadSpeed : Hands.Aiming ? FactoryHands.AimSpeed
+                : input.Sprint ? FactoryPlayer.SprintSpeed : FactoryPlayer.RunSpeed;
+            Player.Step(dt, heading, input.Jump, speed, Hands.Aiming ? View.Yaw : Hands.Facing);
+            if (input.Recentre) Follow.Recentre(Player.transform.eulerAngles.y);
+            View.Look(Follow.Turn(Player.Velocity, View.Yaw, View.Pitch, StartPitch, Hands.Aiming, dt), 0f);
             if (input.Return || Player.transform.position.y < FactoryWorld.FallLevelAt(Player.transform.position)) GoBack();
             Hands.Step(dt, input, View.Yaw, heading);
             Simulate(dt);
@@ -147,6 +157,7 @@ namespace PetProto.ToyFactory
             CarryPrizes(dt);
             Aim(dt);
             Hands.Aim(Eye, View.Arm, input.Throw);
+            Hands.Toss(Eye, input.Switch, input.Toss && !Hands.Aiming);
             ShowMarks(dt);
         }
 
@@ -176,12 +187,16 @@ namespace PetProto.ToyFactory
 
         private void ShowMarks(float dt)
         {
-            targetMark.gameObject.SetActive(Hands.Target != null);
-            if (Hands.Target != null)
+            // 同一個黃色方塊：空手時指會抓的東西，拿著小東西時指 F 會丟的地方
+            bool tossing = Hands.TossTarget != null;
+            targetMark.gameObject.SetActive(tossing || Hands.Target != null);
+            targetMark.localScale = Vector3.one * (tossing ? 2f : 1f);   // 丟的目標比較遠，標記放大
+            targetMark.Rotate(0f, 120f * dt, 0f);
+            if (tossing) targetMark.position = Hands.TossTarget.AimAt + Vector3.up * 0.65f;
+            else if (Hands.Target != null)
             {
                 var box = Hands.Target.Shape.bounds;
                 targetMark.position = new Vector3(box.center.x, box.max.y + 0.22f, box.center.z);
-                targetMark.Rotate(0f, 120f * dt, 0f);
             }
             landingMark.gameObject.SetActive(Hands.Aiming);
             if (Hands.Aiming) landingMark.SetPositionAndRotation(Hands.Landing, Quaternion.FromToRotation(Vector3.up, Hands.LandingFace));

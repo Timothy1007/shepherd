@@ -29,7 +29,7 @@ namespace PetProto.ToyFactory
     public sealed partial class FactoryHands
     {
         public const float GrabReach = 1.5f;
-        public const float LargePace = 0.65f;             // 搬大箱子的走路速度（企劃先試 65%）
+        public const float LoadSpeed = 2f, AimSpeed = 1.8f;   // 搬大箱子、精瞄時的走路速度（m/s），比加速優先
         private const float SwitchBonus = 0.35f;          // 現在的目標加分，走動時才不會一直跳來跳去
         private const float AngleWeight = 0.009f;         // 每偏 1 度等於遠 0.9 公分
         private const float LoadGap = 0.12f;              // 箱子和身體中間的空隙
@@ -76,6 +76,7 @@ namespace PetProto.ToyFactory
         public void Step(float dt, FactoryInput input, float viewYaw, Vector3 heading)
         {
             noteLeft -= dt;
+            faceLeft -= dt;
             if (noteLeft <= 0f) Note = "";
             FindTarget(viewYaw, input.Switch);
             if (input.Use) Use();

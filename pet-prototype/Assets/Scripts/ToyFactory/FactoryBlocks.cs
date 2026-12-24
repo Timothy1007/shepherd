@@ -90,7 +90,8 @@ namespace PetProto.ToyFactory
         /// <summary>兩點之間的走道；兩點都是走道表面的高度。</summary>
         public GameObject Walkway(Transform parent, string name, Vector3 from, Vector3 to, float width, BlockTone tone, bool rails = false)
         {
-            const float thick = 0.25f, railHeight = 0.32f, railWide = 0.14f;   // 欄杆高過自動踏階，走路不會滑下去，但跳得過
+            // 0.32 m 時在斜坡上斜斜地走會慢慢爬過去掉下來；0.5 m 走不上去，但跳得過
+            const float thick = 0.25f, railHeight = 0.5f, railWide = 0.14f;
             var along = to - from;
             var turn = Quaternion.LookRotation(along);
             var middle = (from + to) * 0.5f - turn * Vector3.up * thick * 0.5f;

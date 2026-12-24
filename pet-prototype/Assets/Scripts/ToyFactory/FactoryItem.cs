@@ -81,12 +81,22 @@ namespace PetProto.ToyFactory
         }
     }
 
+    /// <summary>F 會自動瞄準的東西。之後的敵人和開關也實作這個，加進 FactoryWorld.ThrowTargets 就好。</summary>
+    public interface IThrowTarget
+    {
+        string Title { get; }
+        Vector3 AimAt { get; }
+        /// <summary>還需要被丟嗎？丟這個東西有用嗎？</summary>
+        bool Wants(FactoryItem item);
+    }
+
     /// <summary>零件的缺口。拿著對的東西走近按 E 會裝上，丟得夠準也會自己卡進去。</summary>
-    public sealed class FactorySocket
+    public sealed class FactorySocket : IThrowTarget
     {
         public const float Reach = 1.4f, SnapReach = 0.55f;
 
-        public readonly string Accepts, Title;
+        public readonly string Accepts;
+        public string Title { get; }
         public readonly Transform Point;
         public bool Filled { get; private set; }
         public event Action OnFilled;
@@ -99,6 +109,8 @@ namespace PetProto.ToyFactory
         }
 
         public bool Fits(FactoryItem item) => !Filled && item != null && item.Id == Accepts;
+        public bool Wants(FactoryItem item) => Fits(item);
+        public Vector3 AimAt => Point.position;
 
         public void Fill(FactoryItem item)
         {
@@ -109,13 +121,16 @@ namespace PetProto.ToyFactory
     }
 
     /// <summary>丟得中的圓靶。之後遠處的開關也可以用同一套判定。</summary>
-    public sealed class FactoryBoard
+    public sealed class FactoryBoard : IThrowTarget
     {
         private const float HitMargin = 0.6f, HitSpeed = 1.5f;   // 丟得快的東西一幀會前進約 0.17 m，留一點餘裕
 
         private readonly Renderer look;
         private readonly Material lit;
         public bool Hit { get; private set; }
+        public string Title => "靶子";
+        public Vector3 AimAt => look.bounds.center;
+        public bool Wants(FactoryItem item) => !Hit;
 
         public FactoryBoard(Renderer look, Material lit)
         {
