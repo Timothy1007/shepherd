@@ -96,7 +96,7 @@ def sleeve(row, t):
 if handmade:
     o = loft('Pillow', [
         (.009,.16,.145,0),(.012,.276,.226,0),(.039,.342,.283,0),(.125,.365,.3,0),
-        (.235,.36,.302,0),(.34,.325,.279,0),(.465,.311,.265,0),(.6,.366,.273,0),
+        (.235,.365,.302,0),(.34,.362,.279,0),(.465,.361,.265,0),(.6,.369,.273,0),
         # 額頭保留填充厚度，耳角沿著寬弧回到頭頂。
         (.71,.378,.257,.025),(.79,.371,.225,.39),(.843,.352,.188,.77),
         (.874,.323,.155,.936),(.893,.287,.132,.86),(.908,.252,.111,.55),
@@ -289,16 +289,29 @@ for side, d in [('L', 1), ('R', -1)]:
     if ghost:
         rings = [(.009,.398,-.025,.085),(.009,.411,-.029,.158),(.019,.418,-.027,.195),
                  (.049,.41,-.014,.192),(.086,.394,.016,.173),(.153,.375,.05,.156),
-                 (.25,.339,.077,.135),(.358,.304,.092,.111),(.44,.274,.099,.096),
-                 (.507,.243,.086,.061),(.526,.225,.076,.022)]
+                 (.25,.342,.077,.139),(.358,.317,.074,.123),(.44,.292,.058,.105),
+                 (.507,.267,.045,.086),(.555,.24,.033,.05)]
     arm = loft('Sleeve.'+side,rings,sleeve,48 if ghost else 32)
     arm.data.materials.append(rose)
 
     def hand(x, y, z):
         u = clamp((0.32 - z) / 0.125)
         v = clamp((0.19 - z) / 0.12)
+        if ghost and z > .32:
+            # 肩部跟著身體形變，越靠近袖口越交由袖骨控制。
+            blend = clamp((z-.32)/.15)
+            return {**{k: w*blend for k,w in body(x,y,z).items()}, '0'+side: 1-blend}
         return {'0' + side: 1 - u, '1' + side: u - v, '2' + side: v}
     bind(arm, hand)
+    if ghost:
+        # 保留獨立袖骨與網格，接縫處的光照沿枕頭表面連續過渡。
+        normals = []
+        for vert in arm.data.vertices:
+            hit, point, normal, _ = o.closest_point_on_mesh(vert.co)
+            fade = clamp((vert.co.z-.19)/.18) if hit else 0
+            fade *= clamp(1-(vert.co-point).length/.135)
+            normals.append(vert.normal.lerp(normal, fade*fade*(3-2*fade)).normalized())
+        arm.data.normals_split_custom_set_from_vertices(normals)
     x = 0.043 if d > 0 else -0.068
     z = 0.656 if d > 0 else 0.664
     if ghost:
@@ -343,7 +356,7 @@ for ob in list(s.objects):
         if ob.name.startswith('Eye'):
             color = '302044'
         elif ob.name.startswith('Sleeve'):
-            color = 'F884AA' if ghost else ('E6739D' if z < 0.075 else 'F88EAE')
+            color = 'F58BA6' if ghost else ('E6739D' if z < 0.075 else 'F88EAE')
         elif f.material_index or ob.name == 'IvoryMask':
             color = 'FFF1CC'
         for i in f.loop_indices:

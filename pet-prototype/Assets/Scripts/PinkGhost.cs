@@ -7,7 +7,7 @@ namespace PetProto.ToyFactory
     {
         void Start()
         {
-            if (Player && Player.Visual) PinkGhost.Attach(Player);
+            if (Player && Player.Visual) PinkGhost.Attach(Player, Hands);
         }
     }
 
@@ -20,6 +20,8 @@ namespace PetProto.ToyFactory
         readonly Transform[] bones = new Transform[Joints.Length];
         readonly Quaternion[] rest = new Quaternion[Joints.Length];
         FactoryPlayer player;
+        FactoryHands hands;
+        Transform leftLook, rightLook;
         Material fabric;
         Vector3 previous, trail, trailVelocity;
         float time, phase, speed, yaw, lean, airborne, squash;
@@ -28,7 +30,7 @@ namespace PetProto.ToyFactory
         static readonly int Contact = Shader.PropertyToID("_Contact");
         static readonly int Trail = Shader.PropertyToID("_Trail");
 
-        public static void Attach(FactoryPlayer owner)
+        public static void Attach(FactoryPlayer owner, FactoryHands hands = null)
         {
             var prefab = Resources.Load<GameObject>("Cozy/PinkGhost");
             var shader = Resources.Load<Shader>("Cozy/PinkPlush");
@@ -39,6 +41,12 @@ namespace PetProto.ToyFactory
             if (animator) animator.enabled = false;
             var motion = model.AddComponent<PinkGhost>();
             motion.player = owner;
+            motion.hands = hands;
+            if (hands != null)
+            {
+                motion.leftLook = hands.Left.Anchor.Find("Look");
+                motion.rightLook = hands.Right.Anchor.Find("Look");
+            }
             motion.previous = owner.transform.position;
             motion.yaw = owner.transform.eulerAngles.y;
             motion.fabric = new Material(shader);
@@ -60,6 +68,12 @@ namespace PetProto.ToyFactory
 
         void LateUpdate()
         {
+            // 空手時藏在袖中，只切換灰盒外觀，不動互動定位點。
+            if (hands != null)
+            {
+                ShowHand(leftLook, hands.Left);
+                ShowHand(rightLook, hands.Right);
+            }
             if (!player || !fabric) return;
             float dt = Mathf.Max(Time.deltaTime, .0001f);
             var root = player.transform;
@@ -132,6 +146,12 @@ namespace PetProto.ToyFactory
                 }
                 bones[i].localRotation = swing * rest[i];
             }
+        }
+
+        void ShowHand(Transform look, SpiritHand hand)
+        {
+            bool visible = hands.Load != null || hand.Held != null || hand.Stretch > 0;
+            if (look && look.gameObject.activeSelf != visible) look.gameObject.SetActive(visible);
         }
 
         Quaternion Rotate(int i, Vector3 axis, float degrees) =>

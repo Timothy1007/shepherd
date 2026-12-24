@@ -95,7 +95,6 @@ Shader "PetProto/PinkPlush"
                 {
                     cuff = step(1.5,i.eye) * (1-smoothstep(.077,.085,uv.y));
                     seam = i.eye > 1.5 ? abs(uv.y-.063-.007*cos((uv.x+i.cloth.z)*29)) : 1;
-                    dye *= lerp(1,half3(.88,.77,.88),step(1.5,i.eye)*smoothstep(.22,.46,uv.y));
                 }
                 dye = lerp(dye,half3(.63,.114,.246),fabric*cuff*.44);
                 float thread = (1-smoothstep(.0016,.0016+pixel,seam))*smoothstep(.23,.275,abs(uv.x));
