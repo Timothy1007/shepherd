@@ -5,7 +5,7 @@
 
 ## 1. 現在在做什麼
 
-- **2026-12-24 新版分工優先**。Claude 先依[舊玩偶王國灰盒交接](docs/design/TOY_FACTORY_GREYBOX.md)建立獨立 ToyFactoryGreybox 場景。GPT 負責粉寶模型、材質與動畫。下面的唯一入口及三球規則只適用既有原型。
+- **2026-12-24 新版分工優先**。先讀[整體企劃](docs/design/KINGDOM_GAME_PLAN.md)與[玩偶王國關卡設計](docs/design/TOY_KINGDOM_LEVEL_PLAN.md)。Claude 沿用[第一圈灰盒](docs/design/TOY_FACTORY_GREYBOX.md)，先做帶燈回家。GPT 負責粉寶模型、材質與動畫。下面的唯一入口及三球規則只適用既有原型。
 
 - **主要專案：`pet-prototype/`**（Unity 2022.3.18f1、URP 14）。三顆陶土球＋噬光獸（毛球）的玩法原型。
 - **唯一入口：`pet-prototype/Assets/Scenes/PetPrototype.unity`**，從工坊開始（2026-12-22 整合，舊的試玩副本場景都刪了）。用 1.7 倍鏡頭和最新西部（V4.2＋V4.3＋V4.4，`PetRedEarth.UseLatestWest`）。導覽：[pet-prototype/README.md](pet-prototype/README.md)。
