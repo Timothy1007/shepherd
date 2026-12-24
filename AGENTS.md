@@ -5,6 +5,8 @@
 
 ## 1. 現在在做什麼
 
+- 玩偶王國先改[第三人稱鏡頭與鍵盤操作](docs/design/TOY_CAMERA_INPUT.md)。Claude 負責灰盒操作與測試，GPT 負責 PinkGhost 和靈手外觀。第一趟機關等試玩後再討論。
+
 - **2026-12-24 新版分工優先**。先讀[整體企劃](docs/design/KINGDOM_GAME_PLAN.md)與[玩偶王國關卡設計](docs/design/TOY_KINGDOM_LEVEL_PLAN.md)。Claude 沿用[第一圈灰盒](docs/design/TOY_FACTORY_GREYBOX.md)，先做帶燈回家。GPT 負責粉寶模型、材質與動畫。下面的唯一入口及三球規則只適用既有原型。
 
 - **主要專案：`pet-prototype/`**（Unity 2022.3.18f1、URP 14）。三顆陶土球＋噬光獸（毛球）的玩法原型。
