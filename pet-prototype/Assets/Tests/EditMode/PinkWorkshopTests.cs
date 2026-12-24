@@ -6,6 +6,19 @@ namespace PetProto.Tests
 {
     public sealed class PinkWorkshopTests
     {
+        [Test]
+        public void SpiritPalmHasPaintAndDoesNotInterceptInteractionRays()
+        {
+            var prefab = Resources.Load<GameObject>("Cozy/PinkSpirit");
+            Assert.IsNotNull(prefab);
+            Assert.IsEmpty(prefab.GetComponentsInChildren<Collider>(true));
+            var mesh = prefab.GetComponentInChildren<MeshFilter>().sharedMesh;
+            Assert.IsTrue(mesh.HasVertexAttribute(UnityEngine.Rendering.VertexAttribute.Color));
+            var shader = Resources.Load<Shader>("Cozy/PinkSpirit");
+            Assert.IsNotNull(shader);
+            Assert.IsFalse(UnityEditor.ShaderUtil.ShaderHasError(shader));
+        }
+
         [TestCase("PinkWorkshop")]
         [TestCase("PinkCushion")]
         [TestCase("PinkGhost")]

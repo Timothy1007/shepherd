@@ -21,7 +21,9 @@ namespace PetProto.ToyFactory
         readonly Quaternion[] rest = new Quaternion[Joints.Length];
         FactoryPlayer player;
         FactoryHands hands;
-        Transform leftLook, rightLook;
+        PinkSpirit left, right;
+        Material jelly;
+        float sprint, load, pull;
         Material fabric;
         Vector3 previous, trail, trailVelocity;
         float time, phase, speed, yaw, lean, airborne, squash;
@@ -42,10 +44,13 @@ namespace PetProto.ToyFactory
             var motion = model.AddComponent<PinkGhost>();
             motion.player = owner;
             motion.hands = hands;
-            if (hands != null)
+            var palm = Resources.Load<GameObject>("Cozy/PinkSpirit");
+            var glow = Resources.Load<Shader>("Cozy/PinkSpirit");
+            if (hands != null && palm && glow)
             {
-                motion.leftLook = hands.Left.Anchor.Find("Look");
-                motion.rightLook = hands.Right.Anchor.Find("Look");
+                motion.jelly = new Material(glow);
+                motion.left = new PinkSpirit(hands.Left, owner.transform, palm, motion.jelly);
+                motion.right = new PinkSpirit(hands.Right, owner.transform, palm, motion.jelly);
             }
             motion.previous = owner.transform.position;
             motion.yaw = owner.transform.eulerAngles.y;
@@ -68,12 +73,6 @@ namespace PetProto.ToyFactory
 
         void LateUpdate()
         {
-            // 空手時藏在袖中，只切換灰盒外觀，不動互動定位點。
-            if (hands != null)
-            {
-                ShowHand(leftLook, hands.Left);
-                ShowHand(rightLook, hands.Right);
-            }
             if (!player || !fabric) return;
             float dt = Mathf.Max(Time.deltaTime, .0001f);
             var root = player.transform;
@@ -89,7 +88,16 @@ namespace PetProto.ToyFactory
             time += dt;
             float vertical = delta.y / dt;
             delta.y = 0;
-            float pace = Mathf.Clamp01(delta.magnitude / (dt * FactoryPlayer.RunSpeed));
+            // 由實際位移判斷加速，避免依賴按鍵或改變遊戲速度。
+            float rate = delta.magnitude / dt;
+            float pace = Mathf.Clamp01(rate / FactoryPlayer.RunSpeed);
+            sprint = Mathf.MoveTowards(sprint, Mathf.InverseLerp(3.7f, 5.4f, rate), dt*6);
+            bool heavy = hands != null && hands.Load != null;
+            left?.Pose(dt, heavy);
+            right?.Pose(dt, heavy);
+            load = Mathf.MoveTowards(load, heavy ? 1 : 0, dt*5);
+            float reach = hands == null ? 0 : Mathf.Max(hands.Left.Stretch, hands.Right.Stretch);
+            pull = Mathf.Lerp(pull, reach, 1-Mathf.Exp(-24*dt));
             speed = Mathf.MoveTowards(speed, pace, dt * 6);
             lean = Mathf.Lerp(lean, Mathf.Clamp(turn / dt / 540, -1, 1), 1 - Mathf.Exp(-9 * dt));
             if (player.Grounded)
@@ -108,10 +116,10 @@ namespace PetProto.ToyFactory
             squash *= Mathf.Exp(-12 * dt);
             transform.localScale = new Vector3(1 - stretch*.62f, 1 + stretch, 1 - stretch*.5f) * FactoryPlayer.Height;
             transform.localPosition = new Vector3(-.027f * stride, .044f * hop - FloorOffset, 0);
-            transform.localRotation = Quaternion.Euler(5 * speed + 3 * flight, -5 * lean, 4.3f * stride - 3 * lean);
+            transform.localRotation = Quaternion.Euler(5 * speed + 3 * flight + 8*sprint - 9*load + 9*reach - 10*pull, -5 * lean, 4.3f * stride - 3 * lean);
 
             // 袖口留在世界座標，轉彎時等身體轉過去才跟上。
-            Vector3 target = -delta.normalized * (DragDistance * pace);
+            Vector3 target = -delta.normalized * (DragDistance * pace + .075f*sprint);
             trail = Vector3.SmoothDamp(trail, target, ref trailVelocity, .145f, 2, dt);
             fabric.SetVector(Trail, trail);
             fabric.SetFloat(FloorY, root.position.y - FloorOffset);
@@ -125,11 +133,12 @@ namespace PetProto.ToyFactory
                 Quaternion swing;
                 if (i < 6)
                 {
+                    float tug = hands == null ? 0 : (i < 3 ? hands.Left : hands.Right).Stretch;
                     float side = i < 3 ? 1 : -1;
                     float lag = (i % 3) * .48f;
                     float wave = side * speed * Mathf.Cos(phase - lag);
-                    swing = Rotate(i, root.right, 3 * wave + side * 3 * lean + flight * vertical * .8f)
-                          * Rotate(i, root.forward, side * (2 * hop + flight * 6));
+                    swing = Rotate(i, root.right, -9*tug + 3 * wave + side * 3 * lean + flight * vertical * .8f)
+                          * Rotate(i, root.forward, side * (2 * hop + flight * 6 + 3*load));
                 }
                 else if (i == 6)
                 {
@@ -141,17 +150,11 @@ namespace PetProto.ToyFactory
                 else
                 {
                     float bounce = speed * Mathf.Sin(2 * phase - .65f * (i - 6));
-                    swing = Rotate(i, root.right, 12 * bounce + 4 * Mathf.Sin(time * 3 + i) - 52 * squash)
+                    swing = Rotate(i, root.right, -16*sprint + 12 * bounce + 4 * Mathf.Sin(time * 3 + i) - 52 * squash)
                           * Rotate(i, root.forward, 4 * stride);
                 }
                 bones[i].localRotation = swing * rest[i];
             }
-        }
-
-        void ShowHand(Transform look, SpiritHand hand)
-        {
-            bool visible = hands.Load != null || hand.Held != null || hand.Stretch > 0;
-            if (look && look.gameObject.activeSelf != visible) look.gameObject.SetActive(visible);
         }
 
         Quaternion Rotate(int i, Vector3 axis, float degrees) =>
@@ -159,6 +162,9 @@ namespace PetProto.ToyFactory
 
         void OnDestroy()
         {
+            left?.Release();
+            right?.Release();
+            if (jelly) Destroy(jelly);
             if (fabric) Destroy(fabric);
         }
     }
