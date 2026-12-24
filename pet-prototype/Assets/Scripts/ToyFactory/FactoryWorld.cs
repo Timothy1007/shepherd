@@ -8,12 +8,12 @@ namespace PetProto.ToyFactory
     /// 第一座箱庭的灰盒（docs/design/TOY_FACTORY_GREYBOX.md）。單位公尺，+Z 是從家門口看出去的方向。
     /// 家在南邊，聚落在北邊，東邊低一層是零件堆場；輸送帶從堆場爬高，跨過聚落的主路，寶物在盡頭。
     /// </summary>
-    public sealed class FactoryWorld
+    public sealed partial class FactoryWorld
     {
         // 高度：聚落 0、堆場低 4.5、輸送帶高 5。從家裡走到門口，平視就看得到輸送帶盡頭的寶物。
         public const float YardLevel = -4.5f, LineLevel = 5f;
         public const float CliffX = 22f;          // 聚落和堆場的交界
-        public const float FallLevel = -9f;       // 掉到這麼低＝跑出地圖了
+        private const float FallLevel = -9f, DeepFallLevel = -20f;   // 掉到這麼低＝跑出地圖了；08 工廠深處本來就在 −14
 
         public static readonly Vector3 Start = new Vector3(-2f, 0.12f, 0f);
         public static readonly Vector3 Plaza = new Vector3(2f, 0f, 19f);
@@ -23,6 +23,8 @@ namespace PetProto.ToyFactory
         public static readonly Vector3 GapFrom = new Vector3(12.4f, LineLevel, 17.2f);
         public static readonly Vector3 GapTo = new Vector3(11f, LineLevel, 17.72f);   // 空 1.5 m：平地跳得過（最遠約 2.2 m）
         public static readonly Vector3 TreasureAt = new Vector3(0f, LineLevel, 21.5f);
+        // 燈掛在平台南邊外側：從家門、廣場、輸送帶轉角都看得到，站在平台邊緣拿
+        public static readonly Vector3 LampAt = new Vector3(0f, 5.55f, 18.95f), LampReach = new Vector3(0f, LineLevel, 20.2f);
         public static readonly Vector3 SideTreasureAt = new Vector3(54.2f, -1.2f, 8.8f);
         public static readonly Vector3 HomeSpot = new Vector3(2.6f, 0.12f, -2.6f);
 
@@ -31,6 +33,7 @@ namespace PetProto.ToyFactory
         public readonly List<TextMesh> Labels = new List<TextMesh>();
         public Transform Treasure { get; private set; }
         public Transform SideTreasure { get; private set; }
+        public TextMesh LampLabel { get; private set; }
 
         public FactoryWorld(Transform parent)
         {
@@ -45,6 +48,9 @@ namespace PetProto.ToyFactory
 
         /// <summary>玩具盒裡面。</summary>
         public static bool InHome(Vector3 at) => at.x > -4.5f && at.x < 4.5f && at.z > -5f && at.z < 3f && at.y < 4f;
+
+        /// <summary>各區高低不同，墜落線要分區看。</summary>
+        public static float FallLevelAt(Vector3 at) => at.x > CliffX && at.z < -6f ? DeepFallLevel : FallLevel;
 
         private Transform Group(string name)
         {
@@ -76,19 +82,17 @@ namespace PetProto.ToyFactory
 
         private void BuildHome(Transform area)
         {
-            // 倒在地上的玩具盒：開口朝北，盒蓋像門一樣半開
+            // 倒在地上的玩具盒：開口朝北，盒蓋往外倒下來就是出口
             const float high = 4.4f;
             Floor(Blocks.Box(area, "Box floor", new Vector3(0f, 0f, -1f), new Vector3(9f, 0.12f, 8f), BlockTone.Home));
             Blocks.Box(area, "Box back", new Vector3(0f, 0f, -4.9f), new Vector3(9f, high, 0.2f), BlockTone.Home);
             Blocks.Box(area, "Box left", new Vector3(-4.4f, 0f, -1f), new Vector3(0.2f, high, 8f), BlockTone.Home);
             Blocks.Box(area, "Box right", new Vector3(4.4f, 0f, -1f), new Vector3(0.2f, high, 8f), BlockTone.Home);
             Blocks.Box(area, "Box top", new Vector3(0f, high, -1f), new Vector3(9f, 0.2f, 8f), BlockTone.Home);
-            const float open = 72f, lid = 9f;
-            var swing = Quaternion.Euler(0f, open, 0f);
-            Blocks.Slab(area, "Lid", new Vector3(4.5f, high * 0.5f, 3f) + swing * Vector3.left * lid * 0.5f, new Vector3(lid, high, 0.2f), swing, BlockTone.Home);
+            BuildLid(area);
             Blocks.Box(area, "Bed", new Vector3(-3.2f, 0.12f, -3.4f), new Vector3(1.6f, 0.4f, 2.4f), BlockTone.House);
             Blocks.Drum(area, "Treasure stand", HomeSpot, 0.55f, 0.45f, BlockTone.Path);
-            Say(area, "放寶物的空位", HomeSpot + Vector3.up * 2f, 0.4f);
+            Say(area, "放燈的空位", HomeSpot + Vector3.up * 2f, 0.4f);
         }
 
         private void BuildVillage(Transform area)
@@ -102,14 +106,17 @@ namespace PetProto.ToyFactory
             Blocks.Drum(area, "Spool base", spool, 3.2f, 0.7f, BlockTone.House);
             Blocks.Drum(area, "Spool thread", spool + Vector3.up * 0.7f, 2.4f, 6f, BlockTone.Landmark);
             Blocks.Drum(area, "Spool cap", spool + Vector3.up * 6.7f, 3.2f, 0.7f, BlockTone.House);
-            Say(area, "線軸廣場", new Vector3(6f, 2.6f, 25.6f), 0.8f);
+            Say(area, "線軸廣場", new Vector3(8.5f, 4.2f, 25.6f), 0.8f);
 
             // 積木房子：窗洞和招牌留給美術
-            House(area, new Vector3(-8.5f, 0f, 16f), new Vector3(4.5f, 3f, 4.5f), 1.6f);
-            House(area, new Vector3(-9f, 0f, 25f), new Vector3(5f, 3.6f, 5f), 0f);
+            // 這兩棟是平屋頂，可以上去探索
+            Blocks.Box(area, "Block house", new Vector3(LowRoof.x, 0f, LowRoof.z), new Vector3(4.5f, LowRoof.y, 4.5f), BlockTone.House);
+            Blocks.Box(area, "Block house", new Vector3(HighRoof.x, 0f, HighRoof.z), new Vector3(5f, HighRoof.y, 5f), BlockTone.House);
+            Blocks.Box(area, "Upper block", HighRoof + new Vector3(0f, 0f, 1.3f), new Vector3(3f, 1.8f, 1.9f), BlockTone.Landmark);
             House(area, new Vector3(-2f, 0f, 30f), new Vector3(4f, 2.8f, 4f), 1.8f);
             House(area, new Vector3(13.5f, 0f, 8.5f), new Vector3(5f, 3f, 4.5f), 1.6f);
-            House(area, new Vector3(18f, 0f, 27.5f), new Vector3(4f, 3.4f, 5f), 0f);
+            // 離輸送帶 3 m：頂層跟輸送帶一樣高，再近就能跳過整個堆場（最遠跳約 2.5 m）
+            House(area, new Vector3(15.2f, 0f, 27.5f), new Vector3(4f, 3.4f, 5f), 0f);
             Blocks.Drum(area, "Round house", new Vector3(8.5f, 0f, 11f), 1.8f, 2.6f, BlockTone.House);
 
             // 往堆場的積木拱門
@@ -118,9 +125,7 @@ namespace PetProto.ToyFactory
             Blocks.Box(area, "Gate beam", new Vector3(17.5f, 3f, 20f), new Vector3(1.1f, 0.8f, 6.4f), BlockTone.Landmark);
             Say(area, "→ 零件堆場", new Vector3(16.85f, 3.4f, 20f), 0.55f);
 
-            Blocks.Box(area, "Movable crate", new Vector3(5.5f, 0f, 14.6f), Vector3.one * 0.8f, BlockTone.Movable, 20f);
-            Blocks.Box(area, "Movable crate", new Vector3(-4.6f, 0f, 21f), Vector3.one * 0.8f, BlockTone.Movable, -12f);
-            Say(area, "可搬", new Vector3(5.5f, 1.3f, 14.6f), 0.35f);
+            BuildVillageProps(area);
 
             // 崖邊矮欄：看得到下面的堆場，也可以直接跳下去
             foreach (var part in new[] { new Vector2(8.5f, 19f), new Vector2(30.5f, 17f) })
@@ -167,8 +172,7 @@ namespace PetProto.ToyFactory
             Say(area, "挖掘點", new Vector3(34.5f, YardLevel + 1.2f, 26f), 0.4f);
             Blocks.Drum(area, "Enemy mark", new Vector3(47f, YardLevel, 25.5f), 0.45f, 1.1f, BlockTone.Enemy, false);
             Say(area, "敵人（還不會動）", new Vector3(47f, YardLevel + 1.7f, 25.5f), 0.4f);
-            Blocks.Box(area, "Movable crate", new Vector3(49f, YardLevel, 16.4f), Vector3.one * 0.8f, BlockTone.Movable, 30f);
-            Say(area, "可搬", new Vector3(49f, YardLevel + 1.3f, 16.4f), 0.35f);
+            Crate(area, "W1-05.crate", "箱子", new Vector3(49f, YardLevel, 16.4f), CrateSize, 30f);
             Blocks.Box(area, "Sealed gate", new Vector3(59.8f, YardLevel, 20f), new Vector3(0.6f, 4.6f, 5f), BlockTone.Sealed);
             Say(area, "封閉出口", new Vector3(59.2f, YardLevel + 5.2f, 20f), 0.55f);
         }
@@ -201,8 +205,12 @@ namespace PetProto.ToyFactory
             Blocks.Walkway(area, "Belt west 2", nearRail, GapFrom, wide, BlockTone.Belt);
             Blocks.Walkway(area, "Belt west 3", GapTo, TreasureAt - step * -1.2f, wide, BlockTone.Belt);
             Blocks.Box(area, "Treasure stand", TreasureAt + Vector3.down * 0.25f, new Vector3(4.4f, 0.25f, 4f), BlockTone.Belt);
-            Treasure = Prize(area, "Treasure", TreasureAt, 0.55f);
-            Say(area, "寶物", TreasureAt + Vector3.up * 2.3f, 0.9f);
+            Blocks.Box(area, "Lamp post", new Vector3(0f, LineLevel, 19.8f), new Vector3(0.12f, 1.5f, 0.12f), BlockTone.Rail);
+            Blocks.Slab(area, "Lamp arm", new Vector3(0f, LineLevel + 1.45f, 19.35f), new Vector3(0.1f, 0.1f, 1f), Quaternion.identity, BlockTone.Rail, false);
+            const float lampSize = 0.5f;
+            Treasure = Prize(area, "Night lamp", LampAt - Vector3.up * (lampSize + 0.25f), lampSize);
+            Say(area, "小夜燈", LampAt + Vector3.up * 1.3f, 0.9f);
+            LampLabel = Labels[Labels.Count - 1];
 
             // 斷口下面的布：掉下來就在這裡，兩步可以爬回斷口前面
             var side = Vector3.Cross(Vector3.up, step).normalized;

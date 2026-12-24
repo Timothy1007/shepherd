@@ -8,9 +8,13 @@ namespace PetProto.ToyFactory
         public Vector2 Move, Look;
         public float Zoom;
         public bool Jump, Return;
+        public bool Use, Switch, Aim, Throw;   // E、Q、按住右鍵、瞄準時按左鍵
     }
 
-    /// <summary>這一圈走到哪裡。</summary>
+    /// <summary>復位用的區域，照實際站的地方記，不管走的順序。</summary>
+    public enum FactoryPlace { Home, Village, Yard, Line }
+
+    /// <summary>這一圈走到哪裡。只給提示用，先逛別的地方也不會卡住。</summary>
     public enum FactoryLeg { ToVillage, ToYard, ToLine, ToTreasure, ToHome, Done }
 
     /// <summary>
@@ -23,17 +27,19 @@ namespace PetProto.ToyFactory
         private const float OutdoorArm = 3.9f, HomeArm = 3.1f;
         private const float StartPitch = 9f;            // 比工坊平：一開場就看得到高處的寶物
         private const float LookDegrees = 1.2f, LookMax = 25f, ZoomShare = 0.05f;
-        private const float PickupReach = 1.1f;
+        private const float PickupReach = 1.1f, LampPickup = 1.5f;
         private const float CarriedSize = 0.45f;         // 帶在身邊時縮小放旁邊，不擋鏡頭
         private const float LabelRange = 30f;
         private const float LongestFrame = 0.05f;       // 卡頓時不要一步跨太遠穿過薄板
 
         public FactoryWorld World { get; private set; }
         public FactoryPlayer Player { get; private set; }
+        public FactoryHands Hands { get; private set; }
         public FactorySightline Sightline { get; private set; }
         public PetThirdPersonCamera View { get; private set; }
         public Camera Eye { get; private set; }
         public FactoryLeg Leg { get; private set; }
+        public FactoryPlace Place { get; private set; }
         public bool HasTreasure { get; private set; }
         public bool HasSideTreasure { get; private set; }
         public float Clock { get; private set; }
@@ -42,6 +48,8 @@ namespace PetProto.ToyFactory
         private Vector3 safeSpot;
         private float safeYaw;
         private bool looking;
+        private SimulationMode oldSimulation;
+        private Transform targetMark, landingMark;
 
         private void Awake() => Build();
 
@@ -55,7 +63,13 @@ namespace PetProto.ToyFactory
             RenderSettings.ambientGroundColor = new Color(0.36f, 0.34f, 0.34f);
             World = new FactoryWorld(transform);
             Player = FactoryPlayer.Create(transform, FactoryWorld.Start, World.Blocks);
+            Hands = new FactoryHands(Player, World);
             Sightline = new FactorySightline(World.Blocks.Floors);
+            targetMark = World.Blocks.Slab(transform, "Target mark", Vector3.zero, Vector3.one * 0.12f, Quaternion.identity, BlockTone.Treasure, false).transform;
+            landingMark = World.Blocks.Drum(transform, "Landing mark", Vector3.zero, 0.22f, 0.03f, BlockTone.Treasure, false).transform;
+            // 物理跟著 Step 走：主角、手和丟出去的東西同一拍，測試也能照樣重播
+            oldSimulation = Physics.simulationMode;
+            Physics.simulationMode = SimulationMode.Script;
 
             var sun = new GameObject("Sun").AddComponent<Light>();
             sun.transform.SetParent(transform, false);
@@ -97,6 +111,10 @@ namespace PetProto.ToyFactory
                 Zoom = Input.mouseScrollDelta.y,
                 Jump = Input.GetKeyDown(KeyCode.Space),
                 Return = Input.GetKeyDown(KeyCode.R),
+                Use = Input.GetKeyDown(KeyCode.E),
+                Switch = Input.GetKeyDown(KeyCode.Q),
+                Aim = looking && Input.GetMouseButton(1),
+                Throw = looking && Input.GetMouseButtonDown(0),
             };
             if (looking && (Input.GetKeyDown(KeyCode.Escape) || !Application.isFocused)) HoldCursor(false);
             else if (!looking && Input.GetMouseButtonDown(0)) HoldCursor(true);
@@ -115,19 +133,65 @@ namespace PetProto.ToyFactory
         public void Step(float dt, FactoryInput input)
         {
             if (Leg != FactoryLeg.Done) Clock += dt;
-            View.Look(input.Look, input.Zoom * ZoomShare);
+            View.Look(Hands.TakeLook(input.Look, View.Pitch, input.Aim), input.Zoom * ZoomShare);
             var heading = Quaternion.Euler(0f, View.Yaw, 0f) * new Vector3(input.Move.x, 0f, input.Move.y);
-            Player.Step(dt, Vector3.ClampMagnitude(heading, 1f), input.Jump);
-            if (input.Return || Player.transform.position.y < FactoryWorld.FallLevel) GoBack();
+            heading = Vector3.ClampMagnitude(heading, 1f);
+            float pace = Hands.Load != null ? FactoryHands.LargePace : Hands.Aiming ? FactoryHands.AimPace : 1f;
+            Player.Step(dt, heading, input.Jump, pace, Hands.Aiming ? View.Yaw : (float?)null);
+            if (input.Return || Player.transform.position.y < FactoryWorld.FallLevelAt(Player.transform.position)) GoBack();
+            Hands.Step(dt, input, View.Yaw, heading);
+            Simulate(dt);
+            WatchItems();
+            World.MoveLid(dt);
             Progress();
             CarryPrizes(dt);
             Aim(dt);
+            Hands.Aim(Eye, View.Arm, input.Throw);
+            ShowMarks(dt);
+        }
+
+        private static void Simulate(float dt)
+        {
+            if (dt <= 0f) return;
+            int parts = Mathf.CeilToInt(dt / 0.02f);
+            for (int i = 0; i < parts; i++) Physics.Simulate(dt / parts);
+        }
+
+        private void WatchItems()
+        {
+            foreach (var item in World.Items)
+            {
+                if (item.Held || item.Locked) continue;
+                var at = item.transform.position;
+                if (at.y < FactoryWorld.FallLevelAt(at)) item.GoHome();
+                foreach (var board in World.Boards) board.Check(item);
+                foreach (var socket in World.Sockets)
+                    if (socket.Fits(item) && Vector3.Distance(at, socket.Point.position) < FactorySocket.SnapReach) { socket.Fill(item); break; }
+            }
+            if (World.LidOpen) return;
+            // 木扣丟到盒子外面就撿不到了，送回原位。人如果先出去了，盒蓋自己倒下來，才回得了家
+            if (!World.Button.Held && !FactoryWorld.InHome(World.Button.transform.position)) World.Button.GoHome();
+            if (Player.transform.position.z > 6f) World.OpenLid();
+        }
+
+        private void ShowMarks(float dt)
+        {
+            targetMark.gameObject.SetActive(Hands.Target != null);
+            if (Hands.Target != null)
+            {
+                var box = Hands.Target.Shape.bounds;
+                targetMark.position = new Vector3(box.center.x, box.max.y + 0.22f, box.center.z);
+                targetMark.Rotate(0f, 120f * dt, 0f);
+            }
+            landingMark.gameObject.SetActive(Hands.Aiming);
+            if (Hands.Aiming) landingMark.SetPositionAndRotation(Hands.Landing, Quaternion.FromToRotation(Vector3.up, Hands.LandingFace));
         }
 
         /// <summary>回到上一個記住的位置。</summary>
         private void GoBack()
         {
             Returns++;
+            Hands.ReturnAll();
             Player.Teleport(safeSpot, safeYaw);
             FaceCamera(safeYaw);
         }
@@ -141,11 +205,12 @@ namespace PetProto.ToyFactory
         private void Progress()
         {
             var at = Player.transform.position;
-            if (!HasTreasure && Reached(at, FactoryWorld.TreasureAt, PickupReach))
+            if (!HasTreasure && Reached(at, FactoryWorld.LampReach, LampPickup))
             {
                 HasTreasure = true;
                 World.Treasure.localScale = Vector3.one * CarriedSize;
                 Leg = FactoryLeg.ToHome;   // 不管前面怎麼走，拿到就是要回家
+                Place = FactoryPlace.Line;
                 Keep(FactoryWorld.TreasureAt + Vector3.left * 1.2f, 180f);
             }
             if (!HasSideTreasure && Reached(at, FactoryWorld.SideTreasureAt, PickupReach))
@@ -153,31 +218,36 @@ namespace PetProto.ToyFactory
                 HasSideTreasure = true;
                 World.SideTreasure.localScale = Vector3.one * CarriedSize;
             }
-
-            switch (Leg)
-            {
-                case FactoryLeg.ToVillage when Reached(at, FactoryWorld.Plaza, 5f):
-                    Advance(FactoryWorld.Plaza + Vector3.up * 0.05f, 90f);
-                    break;
-                case FactoryLeg.ToYard when at.x > 36f && at.y < FactoryWorld.YardLevel + 1f:
-                    Advance(new Vector3(38f, FactoryWorld.YardLevel, 20f), 90f);
-                    break;
-                case FactoryLeg.ToLine when Reached(at, FactoryWorld.LineTop, 2.5f):
-                    Advance(new Vector3(22f, FactoryWorld.LineLevel, 36f), 180f);
-                    break;
-                case FactoryLeg.ToHome when FactoryWorld.InHome(at):
-                    Leg = FactoryLeg.Done;
-                    Keep(FactoryWorld.Start, 0f);
-                    break;
-            }
+            if (Player.Grounded) Enter(PlaceAt(at));
         }
 
-        private void Advance(Vector3 safe, float yaw)
+        /// <summary>不在任何一區（坡道、屋頂、半路）就回傳現在的區域，安全點不變。</summary>
+        private FactoryPlace PlaceAt(Vector3 at)
         {
-            Leg++;
-            Keep(safe, yaw);
+            if (FactoryWorld.InHome(at)) return FactoryPlace.Home;
+            if (at.x > FactoryWorld.CliffX && at.y < FactoryWorld.YardLevel + 1f) return FactoryPlace.Yard;
+            if (Reached(at, FactoryWorld.LineTop, 2.5f)) return FactoryPlace.Line;
+            bool village = at.x < FactoryWorld.CliffX && at.z > 12f && at.y > -0.5f && at.y < 1f;
+            // 從輸送帶掉回聚落、燈還沒拿：安全點留在上面，按 R 就能重來，不用再爬一次
+            if (village && (Place != FactoryPlace.Line || HasTreasure)) return FactoryPlace.Village;
+            return Place;
         }
 
+        private void Enter(FactoryPlace next)
+        {
+            if (next == FactoryPlace.Home && HasTreasure) Leg = FactoryLeg.Done;
+            if (next == Place) return;
+            Place = next;
+            switch (next)
+            {
+                case FactoryPlace.Home: Keep(FactoryWorld.Start, 0f); break;
+                case FactoryPlace.Village: Keep(FactoryWorld.Plaza + Vector3.up * 0.05f, 90f); break;
+                case FactoryPlace.Yard: Keep(new Vector3(38f, FactoryWorld.YardLevel, 20f), 90f); break;
+                case FactoryPlace.Line: Keep(new Vector3(22f, FactoryWorld.LineLevel, 36f), 180f); break;
+            }
+            // 區域的順序跟路線一樣；提示只往前，不會因為回頭走又倒退
+            if (!HasTreasure && (int)next > (int)Leg) Leg = (FactoryLeg)(int)next;
+        }
         // 高度也要對：站在寶物正下方的廣場上不能算拿到
         private static bool Reached(Vector3 at, Vector3 goal, float reach)
         {
@@ -213,13 +283,16 @@ namespace PetProto.ToyFactory
             foreach (var words in World.Labels)
             {
                 words.transform.rotation = Eye.transform.rotation;
-                words.gameObject.SetActive((words.transform.position - at).sqrMagnitude < LabelRange * LabelRange);
+                // 字不會被東西擋住：盒蓋關著時只留家裡的字和遠處的燈，不然外面的字會浮在蓋子上
+                bool inside = World.LidOpen || words == World.LampLabel || words.transform.position.z < 5f;
+                words.gameObject.SetActive(inside && (words.transform.position - at).sqrMagnitude < LabelRange * LabelRange);
             }
         }
 
         private void OnDisable()
         {
             if (looking) HoldCursor(false);
+            if (World != null) Physics.simulationMode = oldSimulation;
         }
 
         private void OnDestroy()
