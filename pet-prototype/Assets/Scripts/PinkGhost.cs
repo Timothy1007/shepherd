@@ -119,7 +119,8 @@ namespace PetProto.ToyFactory
                 }
                 else if (i == 6)
                 {
-                    float tilt = 3.8f * Mathf.Sin(time * 1.9f) - 3 * stride;
+                    // 頭部抵消大部分踏步側傾，讓耳尖在跑動時仍接近水平。
+                    float tilt = .55f * Mathf.Sin(time * 1.9f) - 3.8f * stride;
                     swing = Rotate(i, root.right, -6 - 5 * speed + 2 * Mathf.Cos(time * 2.7f))
                           * Rotate(i, root.forward, tilt) * Rotate(i, root.up, 10 * lean);
                 }

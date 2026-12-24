@@ -65,7 +65,7 @@ def cushion(row, t):
         low = max(0, 1-z/.24)
         puff = .013*cos(6*t+.3)*low + .009*sin(3*t)*z
         return (x + tip*.014*u-.026*z, (depth+puff)*sin(t),
-                z+tip*(.121-.019*u)-.039*z*u+low*(.033*sin(t)**10+.013*(1+cos(6*t))))
+                z+tip*(.121-.002*u)-.003*z*u+low*(.033*sin(t)**10+.013*(1+cos(6*t))))
     crease = .015*cos(6*t)*max(0,1-z/.17)
     return (x + .036*tip*u-.024*z, (depth+crease)*sin(t),
             z + tip*(.135-.039*u) - .032*z*u + .022*max(0,1-z/.13)*sin(t)**12)
@@ -76,7 +76,7 @@ def mask_surface(row, t):
     u, v = cos(t), sin(t)
     x = .212*radius*u*(1+.14*v)
     if ghost:
-        return (x-.018, -front-.039+.048*radius**2, .65+.194*radius*v-.11*x)
+        return (x-.018, -front-.039+.048*radius**2, .65+.194*radius*v-.012*x)
     return (x-.018, -front+.042*radius**2, .65+.206*radius*v-.11*x)
 
 
@@ -301,12 +301,14 @@ for side, d in [('L', 1), ('R', -1)]:
     bind(arm, hand)
     x = 0.043 if d > 0 else -0.068
     z = 0.656 if d > 0 else 0.664
+    if ghost:
+        z = .66 - .001*d
     hit, p, _, _ = (face if handmade else o).ray_cast((x, -1, z), (0, 1, 0))
     b.ops.mesh.primitive_uv_sphere_add(segments=24, ring_count=16, location=p)
     eye = b.context.object
     eye.name = 'Eye.' + side
     eye.scale = (0.029, 0.012, 0.059)
-    eye.rotation_euler.y = 0.16
+    eye.rotation_euler.y = .025 if ghost else .16
     eye.data.materials.append(ink)
     b.ops.object.transform_apply(location=True, rotation=True, scale=True)
     # 讓眼睛貼著面具的曲面，從側面看也不會浮起。
