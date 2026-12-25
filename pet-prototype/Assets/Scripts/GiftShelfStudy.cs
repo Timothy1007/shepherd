@@ -65,6 +65,7 @@ namespace PetProto.ToyFactory
             for (int i=0;i<Bays;i++)
             {
                 float x = (i-Bays/2)*BayWidth;
+                Part("Label"+(i+1),new Vector3(x-1.76f,1.6f,RackZ));
                 for (int j=0;j<=Levels;j++)
                 {
                     Vector3 at = new Vector3(x,j*Pitch,RackZ);
@@ -79,7 +80,8 @@ namespace PetProto.ToyFactory
                     }
                     else
                     {
-                        int variant=(i*11+j*7+i*(j%3)*6+j*j*2)%Variants;
+                        // 每層打散，避免相鄰兩層重複同一組禮物。
+                        int variant=(i*11+j*7+i*(j%3)*6+j*j*2+(j/3)*7)%Variants;
                         Part("Set"+variant.ToString("D2"),at);
                     }
                 }

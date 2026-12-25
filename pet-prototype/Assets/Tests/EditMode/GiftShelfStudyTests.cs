@@ -38,6 +38,8 @@ public class GiftShelfStudyTests
         Transform kit = Resources.Load<GameObject>("Cozy/GiftShelf").transform;
         foreach (string part in new[] { "Pier", "Window", "Badge", "Shelf", "Keepsake" })
             Assert.IsNotNull(kit.Find(part), part);
+        for (int bay = 1; bay <= 9; bay++)
+            Assert.IsNotNull(kit.Find($"Label{bay}"));
 
         for (int index = 0; index < 24; index++)
         {

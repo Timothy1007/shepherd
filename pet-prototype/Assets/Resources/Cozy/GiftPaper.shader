@@ -89,7 +89,15 @@ Shader "PetProto/GiftPaper"
                 c *= tint*fill*(1+grain)*daylight;
                 if (kind<8) c *= ao*(1-.66*depth);
                 if (kind==7) c+=.095*pow(border,3);
-                if (kind==8) c*=.86+.19*wash(p.xy*float2(.9,37));
+                float age=wash(q*.81);
+                if (kind==8)
+                {
+                    float chips=smoothstep(.84,1.01,wash(q*float2(13,31))*.72+age*.4);
+                    c=lerp(c,float3(.37,.19,.11),chips*.34*saturate(-n.z+.12));
+                    c*=.86+.19*wash(p.xy*float2(.9,37));
+                }
+                c=lerp(c,float3(.57,.43,.34),(.04+.16*age)*saturate(n.y+.13));
+                c*=.86+.19*age;
                 c+=float3(.011,.012,.033);
                 return half4(c,1);
             }

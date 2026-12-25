@@ -12,6 +12,26 @@
 - Esc 釋放游標，點一下遊戲畫面恢復。按住左 Alt 暫時釋放。V 全景維持固定構圖。
 - 只在這個場景試用 ShelfOrbit，ToyFactoryGreybox 仍使用原本的 FactoryFollow。以下是初版構圖參考。
 
+## 第二版實機
+
+九個架位加了編號牌，承重柱、層高和中央空位仍沿用原尺寸。盒子前後錯開，部分側傾或疊放。
+加入圓筒、六角盒、愛心鐵盒、長扁盒和垂帶。架子表面有褪色、積灰及局部掉漆。
+中央的薄荷色與黃色盒往空位斜，兩個小圓盒滑到前緣。紅帶從架邊垂到下層。
+G 只切換中央盒子，周圍的禮物沒有動態復位。
+
+![第二版全景](../images/pet-prototype/gift-shelf-v2-wide.png)
+![第二版近景](../images/pet-prototype/gift-shelf-v2-close.png)
+![空位特寫，檢查用鏡位](../images/pet-prototype/gift-shelf-v2-gap.png)
+
+## 上架設備提案，尚未定案或實作
+
+包裝線右側可試升降台，貨架上方留給沿架左右移動的吊車，搬運較重的貨物。
+直梯可以用在側邊短距離維修，先保留中間的推車彈射和輸送線落點。粉寶空手到達邊緣可試靈手抓邊翻上，
+搬大箱時先放上平台再同行。試做時先量落點淨空和鏡頭避讓，再決定移除哪幾組禮物。
+本次未加入設備、可爬碰撞、動作或能力。完整上架方案仍看開場企劃。
+
+## 初版比較
+
 ![全景](../images/pet-prototype/gift-shelf-wide.png)
 ![跟隨視角](../images/pet-prototype/gift-shelf-play.png)
 ![走近貨架](../images/pet-prototype/gift-shelf-close.png)
