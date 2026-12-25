@@ -33,13 +33,14 @@ namespace PetProto.ToyFactory
                 paints[i].SetFloat("_Surface", i);
             }
             kit = Resources.Load<GameObject>("Cozy/GiftShelf").transform;
+            Part("Hall", Vector3.zero);
             BuildShelf();
             Panel("Floor", new Vector3(0,-.1f,0), new Vector3(Width,.2f,Depth), 1);
             Wall("Floor",new Vector3(0,-.1f,0),new Vector3(Width,.2f,Depth));
             Wall("Shelf",new Vector3(0,7.5f,WallFront+1),new Vector3(Width,15,2));
-            Wall("Back",new Vector3(0,2,-Depth/2-.5f),new Vector3(Width,6,1));
+            Wall("Back",new Vector3(0,2,-Depth/2+.23f),new Vector3(Width,6,1));
             foreach (int side in new[]{-1,1})
-                Wall("Side",new Vector3(side*(Width/2+.5f),2,0),new Vector3(1,6,Depth));
+                Wall("Side",new Vector3(side*(Width/2-.23f),2,0),new Vector3(1,6,Depth));
             Player = FactoryPlayer.Create(transform,StartAt,blocks);
             Player.HandLeft.gameObject.SetActive(false);
             Player.HandRight.gameObject.SetActive(false);
@@ -190,7 +191,7 @@ namespace PetProto.ToyFactory
             paints[1].SetVector("_PillowFoot",at);
             if(Wide)
             {
-                Eye.transform.SetPositionAndRotation(new Vector3(0,1.22f,-14.97f),Quaternion.Euler(-7,0,0));
+                Eye.transform.SetPositionAndRotation(new Vector3(0,1.22f,-14.35f),Quaternion.Euler(-7,0,0));
                 Eye.fieldOfView=50;
                 return;
             }
@@ -198,8 +199,13 @@ namespace PetProto.ToyFactory
             Vector3 pivot = new Vector3(at.x, height + PivotHeight, at.z);
             Quaternion rotation = Quaternion.Euler(view.Pitch, view.Yaw, 0);
             Vector3 back = rotation * Vector3.back;
-            // 只有地面和貨架會遮住粉寶。靠近時立即避開，離開再緩慢拉遠。
+            // 牆面和立柱也會遮住粉寶。靠近時立即避開，離開再緩慢拉遠。
             float limit = ShelfOrbit.Clearance(pivot, back, WallFront - ShelfClearance, GroundClearance);
+            const float frameDepth = .72f;
+            if (!Mathf.Approximately(back.x, 0))
+                limit = Mathf.Min(limit, (Width / 2 - frameDepth - Mathf.Sign(back.x)*pivot.x) / Mathf.Abs(back.x));
+            if (back.z < 0) limit = Mathf.Min(limit, (Depth / 2 - frameDepth + pivot.z) / -back.z);
+            limit = Mathf.Max(.1f, limit);
             float wanted = Mathf.Min(Arm * view.Zoom, limit);
             distance = Mathf.Min(limit, Mathf.Lerp(distance, wanted, 1 - Mathf.Exp(-dt / PullBackSmooth)));
             Eye.nearClipPlane = PetThirdPersonCamera.Near;

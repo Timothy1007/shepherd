@@ -36,6 +36,10 @@ public class GiftShelfStudyTests
     public void ShelfHasAllModulesAndPaperColours()
     {
         Transform kit = Resources.Load<GameObject>("Cozy/GiftShelf").transform;
+        var hall = kit.Find("Hall").GetComponent<Renderer>().bounds.size;
+        Assert.AreEqual(36.6f, hall.x, .25f);
+        Assert.AreEqual(20.38f, hall.y, .1f);
+        Assert.AreEqual(30.8f, hall.z, .25f);
         foreach (string part in new[] { "Pier", "Window", "Badge", "Shelf", "Keepsake" })
             Assert.IsNotNull(kit.Find(part), part);
         for (int bay = 1; bay <= 9; bay++)

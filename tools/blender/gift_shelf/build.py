@@ -234,4 +234,87 @@ for number in range(1,10):
     emit('Label%d'%number)
 star(0,-.862,-.095,.127)
 emit('Badge')
+# Packaging hall. Units are metres. 11 masonry, 12 timber, 13 glass, 14 painted trim.
+def beam(a,b,size,color):
+    a,b = Vector(a),Vector(b)
+    start = len(verts)
+    block(0,0,0,size,size,(b-a).length,color,12,.022)
+    rotation = (b-a).to_track_quat('Z','Y')
+    for j in range(start,len(verts)):
+        verts[j] = tuple(a+rotation@Vector(verts[j]))
+
+
+def arch(origin,axis,inside,w,bottom,spring):
+    def at(u,h,inset):
+        return (origin[0]+axis[0]*u+inside[0]*inset,origin[1]+axis[1]*u+inside[1]*inset,h)
+
+    def bar(x1,z1,x2,z2,thickness=.09,inset=.15,col='655067'):
+        beam(at(x1,z1,inset),at(x2,z2,inset),thickness,col)
+
+    # Segment the window so its painted glass carries a soft sky gradient.
+    for i in range(32):
+        k = len(verts)
+        for j in (i,i+1):
+            u = -w*cos(pi*j/32)
+            for h in (bottom,spring+w*sin(pi*j/32)):
+                point(*at(u,h,.055),'FFDFAD',13)
+        faces.append((k,k+1,k+3,k+2))
+    for radius,size,inset,col in [(w+.13,.27,.13,'7B5760'),(w,.12,.24,'F1B967')]:
+        for i in range(24):
+            a,b = i*pi/24,(i+1)*pi/24
+            bar(radius*cos(a),spring+radius*sin(a),radius*cos(b),spring+radius*sin(b),size,inset,col)
+        for u in (-radius,radius):
+            bar(u,bottom,u,spring,size,inset,col)
+    for i in (-1,0,1):
+        u = i*w*.5
+        bar(u,bottom,u,spring+math.sqrt(w*w-u*u),.13 if not i else .072)
+    for h in (bottom+(spring-bottom)*.5,spring):
+        bar(-w,h,w,h,.13)
+    bar(-w-.44,bottom,w+.44,bottom,.38,.19,'885663')
+    bar(-w-.48,bottom+.16,w+.48,bottom+.16,.11,.36,'FFD58A')
+    for s in (-1,1):
+        bar(s*w*.72,bottom-.85,s*w*.72,bottom,.27,.15,'725364')
+
+
+block(0,-15.2,0,36.6,.4,20,'D49D87',11)
+block(0,15.2,0,36.6,.4,20,'BD847F',11)
+block(0,0,20,36.6,30.6,.38,'66546B',12)
+for i in range(6):
+    x = -15+6*i
+    arch((x,-15),(1,0),(0,1),2.05,5.3,12)
+    arch((x,15),(1,0),(0,-1),1.32,15.75,17.24)
+    block(x,-14.93,0,5.98,.18,3.1,'507682',14)
+for z in (0,3,15.1,18.87):
+    block(0,-14.78,z,36,.31,.23,'86545B',12)
+    if z>15: block(0,14.79,z,36,.32,.23,'885662',12)
+for x in range(-18,19,6):
+    for side in (-1,1):
+        base = 15.25 if side==1 else 0
+        block(x,14.75*side,base,.48,.5,20-base,'685066',12)
+    block(x,0,19.55,.36,30,.42,'453F58',12)
+for side in (-1,1):
+    x = side*18
+    block(x+side*.2,0,0,.4,30,20,'DBA188',11)
+    block(x,0,0,.23,30,3.1,'537983',14)
+    for z in (0,3,5.9,16.32,18.8):
+        block(x-side*.17,0,z,.31,30,.24,'8C5556',12)
+        block(x-side*.33,0,z+.19,.05,30,.058,'F5BB76',14)
+    for j in range(5):
+        arch((x,-12+6*j),(0,1),(-side,0),2.13,7,12.9)
+    for j in range(30):
+        block(x-side*.15,j-14.5,.15,.08,.064,2.84,'385B70',14)
+for y in range(-9,10,6):
+    block(0,y,16.63,36,.42,.46,'573F52',12)
+    block(0,y,19.46,36,.39,.48,'543C54',12)
+    for i in range(12):
+        x = -18+3*i
+        beam((x,y,16.96 if i%2==0 else 19.53),(x+3,y,19.53 if i%2==0 else 16.96),.21,'836071')
+    for s in (-1,1):
+        block(17.74*s,y,0,.52,.54,20,'694657',12)
+        block(17.68*s,y,0,.66,.76,1,'3B5668',14)
+        for z in (.92,6,16.28):
+            block(17.68*s,y,z,.76,.74,.25,'D18D57',14)
+        beam((s*17.72,y,13.68),(s*14.72,y,16.8),.34,'775064')
+emit('Hall')
+
 bpy.ops.export_scene.fbx(filepath=str(target),object_types={'MESH'},add_leaf_bones=False,bake_anim=False,colors_type='SRGB')
