@@ -5,9 +5,9 @@
 
 ## 1. 現在在做什麼
 
-- 玩偶王國先改[第三人稱鏡頭與鍵盤操作](docs/design/TOY_CAMERA_INPUT.md)。Claude 的灰盒操作與測試 2026-12-25 已完成，等使用者試玩。GPT 負責 PinkGhost 和靈手外觀。第一趟機關等試玩後再討論。
+- **玩偶王國開場先讀[禮物盒與遺落的包裝間 v0.6](docs/design/TOY_OPENING.md)**。小禮盒落地、E 掙脫、回到貨架光洞、揭露王國。已試玩[第三人稱操作](docs/design/TOY_CAMERA_INPUT.md)。本輪先記錄設計，尚未施工。
 
-- **2026-12-24 新版分工優先**。先讀[整體企劃](docs/design/KINGDOM_GAME_PLAN.md)與[玩偶王國關卡設計](docs/design/TOY_KINGDOM_LEVEL_PLAN.md)。Claude 沿用[第一圈灰盒](docs/design/TOY_FACTORY_GREYBOX.md)，先做帶燈回家。GPT 負責粉寶模型、材質與動畫。下面的唯一入口及三球規則只適用既有原型。
+- [整體企劃](docs/design/KINGDOM_GAME_PLAN.md)與[玩偶王國關卡設計](docs/design/TOY_KINGDOM_LEVEL_PLAN.md)保留章節脈絡。Claude 負責玩法，保留[第一圈灰盒](docs/design/TOY_FACTORY_GREYBOX.md)作對照。GPT 負責美術與動畫。下面的唯一入口及三球規則只適用既有原型。
 
 - **主要專案：`pet-prototype/`**（Unity 2022.3.18f1、URP 14）。三顆陶土球＋噬光獸（毛球）的玩法原型。
 - **唯一入口：`pet-prototype/Assets/Scenes/PetPrototype.unity`**，從工坊開始（2026-12-22 整合，舊的試玩副本場景都刪了）。用 1.7 倍鏡頭和最新西部（V4.2＋V4.3＋V4.4，`PetRedEarth.UseLatestWest`）。導覽：[pet-prototype/README.md](pet-prototype/README.md)。
