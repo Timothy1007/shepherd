@@ -54,6 +54,8 @@
 
 ### 2.2 檔案歸屬
 
+- **GPT（獨立美術試看）**：[禮物貨架](docs/design/GIFT_SHELF_STUDY.md)使用 GiftShelfStudy 場景、同名腳本、GiftShelf.fbx、GiftPaper.shader 和 tools/blender/gift_shelf/。原灰盒仍由 Claude 維護。
+
 **大家共用的檔案**：要改的話，改小、在 commit 訊息寫清楚「動了共用的什麼、為什麼」，對方 pull 後會看到。
 
 - `PetRedEarth.cs`（地形高度、全域常數、`Build` 的呼叫順序）、`PetRedEarth.Ground.cs`、`PetRedEarth.Prepare.cs`、`PetRedEarth.Flora.cs`

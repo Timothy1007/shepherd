@@ -2,7 +2,7 @@
 
 2026-12-25 · [整體企劃](KINGDOM_GAME_PLAN.md) · [八區舊版](TOY_KINGDOM_LEVEL_PLAN.md) · [實機操作](TOY_CAMERA_INPUT.md)
 
-**接手先看這裡。** 本文件記錄新版開場，尚未改進 Unity。現有 ToyFactoryGreybox 仍能玩木扣開盒、聚落、堆場、高架取燈回家。
+**接手先看這裡。** 新版開場已有獨立的[貨架尺度試看與實機圖](GIFT_SHELF_STUDY.md)，尚未接入演出和玩法。現有 ToyFactoryGreybox 仍能玩木扣開盒、聚落、堆場、高架取燈回家。
 沿用操作與粉寶資產。保留舊場景供試走，勿把舊版的「下一步帶燈回家」當成本輪施工指令。
 
 ## 玩家已選的開場方向
