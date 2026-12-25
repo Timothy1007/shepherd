@@ -244,45 +244,13 @@ def beam(a,b,size,color):
         verts[j] = tuple(a+rotation@Vector(verts[j]))
 
 
-def arch(origin,axis,inside,w,bottom,spring):
-    def at(u,h,inset):
-        return (origin[0]+axis[0]*u+inside[0]*inset,origin[1]+axis[1]*u+inside[1]*inset,h)
-
-    def bar(x1,z1,x2,z2,thickness=.09,inset=.15,col='655067'):
-        beam(at(x1,z1,inset),at(x2,z2,inset),thickness,col)
-
-    # Segment the window so its painted glass carries a soft sky gradient.
-    for i in range(32):
-        k = len(verts)
-        for j in (i,i+1):
-            u = -w*cos(pi*j/32)
-            for h in (bottom,spring+w*sin(pi*j/32)):
-                point(*at(u,h,.055),'FFDFAD',13)
-        faces.append((k,k+1,k+3,k+2))
-    for radius,size,inset,col in [(w+.13,.27,.13,'7B5760'),(w,.12,.24,'F1B967')]:
-        for i in range(24):
-            a,b = i*pi/24,(i+1)*pi/24
-            bar(radius*cos(a),spring+radius*sin(a),radius*cos(b),spring+radius*sin(b),size,inset,col)
-        for u in (-radius,radius):
-            bar(u,bottom,u,spring,size,inset,col)
-    for i in (-1,0,1):
-        u = i*w*.5
-        bar(u,bottom,u,spring+math.sqrt(w*w-u*u),.13 if not i else .072)
-    for h in (bottom+(spring-bottom)*.5,spring):
-        bar(-w,h,w,h,.13)
-    bar(-w-.44,bottom,w+.44,bottom,.38,.19,'885663')
-    bar(-w-.48,bottom+.16,w+.48,bottom+.16,.11,.36,'FFD58A')
-    for s in (-1,1):
-        bar(s*w*.72,bottom-.85,s*w*.72,bottom,.27,.15,'725364')
-
-
 block(0,-15.2,0,36.6,.4,20,'D49D87',11)
-block(0,15.2,0,36.6,.4,20,'BD847F',11)
+block(0,15.2,15,36.6,.4,5,'815972',11)
 block(0,0,20,36.6,30.6,.38,'66546B',12)
 for i in range(6):
     x = -15+6*i
-    arch((x,-15),(1,0),(0,1),2.05,5.3,12)
-    arch((x,15),(1,0),(0,-1),1.32,15.75,17.24)
+    for h in (4,8,12):
+        block(x,-14.72,h,5.5,.25,3.63,"525874",11)
     block(x,-14.93,0,5.98,.18,3.1,'507682',14)
 for z in (0,3,15.1,18.87):
     block(0,-14.78,z,36,.31,.23,'86545B',12)
@@ -294,13 +262,19 @@ for x in range(-18,19,6):
     block(x,0,19.55,.36,30,.42,'453F58',12)
 for side in (-1,1):
     x = side*18
-    block(x+side*.2,0,0,.4,30,20,'DBA188',11)
     block(x,0,0,.23,30,3.1,'537983',14)
     for z in (0,3,5.9,16.32,18.8):
         block(x-side*.17,0,z,.31,30,.24,'8C5556',12)
         block(x-side*.33,0,z+.19,.05,30,.058,'F5BB76',14)
     for j in range(5):
-        arch((x,-12+6*j),(0,1),(-side,0),2.13,7,12.9)
+        y = -12+6*j
+        for segment in range(16):
+            def arc(i):
+                return (x,y+2.92*cos(i*pi/16),9+2.92*sin(i*pi/16))
+            beam(arc(segment),arc(segment+1),.26,"BA8169")
+        block(x,y,12, .32,6,8,"544764",11)
+        for sign in (-1,1):
+            block(x,y+sign*2.88,0,.44,.22,9.1,"785868",12)
     for j in range(30):
         block(x-side*.15,j-14.5,.15,.08,.064,2.84,'385B70',14)
 for y in range(-9,10,6):
@@ -316,5 +290,149 @@ for y in range(-9,10,6):
             block(17.68*s,y,z,.76,.74,.25,'D18D57',14)
         beam((s*17.72,y,13.68),(s*14.72,y,16.8),.34,'775064')
 emit('Hall')
+
+# Storage wings continue beyond the walkable bay. Only one mail slot faces the city.
+for s in (-1,1):
+    block(s*24,0,-.35,12,30,.35,'665974',12)
+    block(s*29,0,0,.5,31,21,'393955',11)
+    for y in (-15,15):
+        block(s*23.5,y,0,11,.5,21,'38374F',11)
+    for tier in range(4):
+        z = 2.9+tier*4.15
+        block(s*21,0,z,6,30,.24,'684D68',12)
+        beam((s*18,-15,z+1.04),(s*18,15,z+1.04),.09,'D18F68')
+        for y in range(-15,16):
+            block(s*18,y,z,.06,.06,1.05,'785264',12)
+            if y%2:
+                block(s*22,y,z+.24,2,1.8,rng.uniform(.6,2.4),rng.choice(palette),11)
+    for y in range(-15,16,6):
+        block(s*23,y,0,.48,.48,20,'7D5960',12)
+block(0,0,20.04,58,30,.25,'494257',12)
+emit('Aisles')
+
+# Distant stepped dwellings and a bridge, visible through the physical slot.
+block(0,47,-14,75,1,54,'ABD4E8',19)
+for row in range(2):
+    for j in range(-8,9):
+        x = j*2.65+row
+        y = 26+row*10+rng.uniform(-1,1)
+        z = rng.uniform(4,8)+row*3
+        block(x,y,-6,2.5,3,z+6,rng.choice(['6598AF','7195B4','76A9AB']),18)
+        cap = ['B55972','447594','C58C58'][j%3]
+        block(x,y,z,2.7,3.2,.4,cap,18)
+        block(x,y-1.63,z-4,.15,.08,4.43,'F1BC7C',18)
+        block(x,y-1.58,z-1.47,2.56,.15,.13,cap,18)
+        for s in (-1,1):
+            path = [(x+s*.84*sin(pi*i/16),y-1+.25*sin(i*pi/16),
+                     z+.42+.47*sin(pi*i/16)+.22*sin(pi*i/8)) for i in range(17)]
+            k = len(verts)
+            strip(path,.24,'FDAB87',(0,.64,.76))
+            tags[k:] = [(18,h) for _,h in tags[k:]]
+        block(x,y-1,z+.4,.34,.42,.34,'F2AE76',18)
+        for dx in (-.62,.62):
+            for dz in (.9,2.1):
+                block(x+dx,y-1.56,z-dz,.31,.12,.55,'FFDEA0',17)
+block(0,22,7.7,34,1.3,.23,'7084AC',18)
+beam((-17,21.5,8.35),(17,21.5,8.35),.066,'99BCD4')
+for x in range(-17,18):
+    block(x,21.5,7.85,.06,.06,.5,'99BCD4',18)
+emit('Outlook')
+
+iron, copper, oak = '48839A','E7AB62','B57B60'
+def part(x,y,z,w,d,h,color=iron):
+    block(x,y,z,w,d,h,color,15,.025)
+
+
+def deck(x,y,z,w,d):
+    part(x,y,z-.31,w,d,.26)
+    for i in range(8):
+        part(x,y-d*.5+d*(i+.5)/8,z-.085,w+.06,d/8-.015,.085,oak)
+    for s in (-1,1):
+        part(x,y+s*d*.5,z-.24,w,.055,.06,copper)
+        for a in (-1,1):
+            part(x+a*(w*.5-.17),y+s*d*.5,z-.27,.22,.09,.24,copper)
+
+
+def roller(x,y,z,r):
+    k = len(verts)
+    for depth,ratio,color in [(0,1,'3B4962'),(.14,.84,copper),(.17,.6,iron),(.2,.32,copper)]:
+        block(0,0,depth,r*2*ratio,r*2*ratio,.15,color,15,.014,drum=True)
+    for i in range(k,len(verts)):
+        u,v,h = verts[i]
+        verts[i] = (x+u,y-h,z+v)
+
+
+# Rigid twin rails with four hangers per rail bolted to the overhead crossmembers.
+beam((3,9,16.8),(3,11.12,16.8),.32,iron)
+for y in (9.1,10.9):
+    for x in (-12,-6,0,3):
+        beam((x,9,16.76),(x,y,13.51),.21,iron)
+        part(x,y,13.35,.58,.61,.28,copper)
+    part(-4.5,y,12.93,16,.29,.52)
+    for h in (12.91,13.38):
+        part(-4.5,y,h,16,.46,.1,copper)
+    for x in (-8,-6):
+        roller(x,y-.12,13.19,.36)
+        part(x,y,12.16,.23,.18,.91)
+part(-7,10,12.01,2.96,2.48,.52)
+part(-7,10,11.83,2.63,2.17,.21,copper)
+for x in (-7.91,-6.09):
+    roller(x,8.81,12.16,.29)
+star(-7,8.65,12.25,.35)
+deck(-7,10,3.3,3,2.6)
+for x in (-8.32,-5.68):
+    for y in (8.88,11.12):
+        beam((x,y,3.3),(x,y,11.9),.054,'DFAC79')
+        part(x,y,3.3,.17,.17,.41,copper)
+        part(x,y,11.57,.26,.26,.28)
+for y in (8.88,11.12):
+    k = len(verts)
+    for i in range(16):
+        block(0,0,-1.32+i*.165,.49,.49,.16,copper if i%5==0 else '53667D',15,.012,drum=True)
+    for i in range(k,len(verts)):
+        u,v,h = verts[i]
+        verts[i] = (-7+h,y+u,11.63+v)
+emit('Hoist')
+
+deck(-11.1,10,3.3,4.8,3.1)
+for x in (-13.2,-9):
+    for y in (8.69,11.3):
+        part(x,y,0,.24,.24,3.1)
+        part(x,y,0,.45,.45,.32,copper)
+        beam((x,y,1.75),(x+(1 if x<-11 else -1),y,3.07),.15,oak)
+    part(x,11.35,3.3,.12,.12,.93)
+part(-11.1,11.35,4.2,4.32,.1,.09,copper)
+for x in (-11.85,-10.55):
+    beam((x,6,.22),(x,8.6,3.51),.17,oak)
+    roller(x,6,.23,.23)
+for j in range(10):
+    part(-11.2,6.1+j*.25,.24+j*.33,1.34,.29,.103,copper)
+part(-9.62,9.34,3.3,.77,.63,.88)
+part(-9.62,9.34,4.18,.89,.74,.1,copper)
+deck(0,12.29,7.18,3.3,1.74)
+for x in (-1.35,1.35):
+    beam((x,13.38,5.9),(x,11.53,6.93),.16,iron)
+emit('Dock')
+
+# Separate temporary dream-light meshes so the fixture design can change.
+for x,y,z in [(-12.85,6,.76),(-9.62,9.34,4.62),(-7,8.58,12.28),(1.43,12,7.54),(12,6,1),(-6,-8,1)]:
+    if z<2:
+        part(x,y,0,.16,.16,z-.2)
+        part(x,y,0,.58,.58,.15)
+    if z<11:
+        block(x,y,z-.33,.55,.55,.14,copper,15,.035,drum=True)
+    k = len(verts)
+    for j in range(13):
+        a = pi*(j+.01)/12.02
+        for i in range(16):
+            t = i*pi/8
+            r = .19*sin(a)*(1+.34*cos(a))
+            point(x+r*cos(t)+.1*(a/pi)**5,y+r*sin(t),z-.16-.26*cos(a)+.26,'DFC4FF',16)
+            if j:
+                u,v = k+16*(j-1)+i,k+16*(j-1)+(i+1)%16
+                faces.append((u,v,v+16,u+16))
+    for j in range(3):
+        block(x+.21*cos(4*j),y+.13*sin(j),z+.29+j*.117,.034,.034,.047,'E8D3FF',16,.008)
+emit('DreamStudy')
 
 bpy.ops.export_scene.fbx(filepath=str(target),object_types={'MESH'},add_leaf_bones=False,bake_anim=False,colors_type='SRGB')

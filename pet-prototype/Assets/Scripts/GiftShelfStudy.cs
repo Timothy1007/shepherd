@@ -17,7 +17,7 @@ namespace PetProto.ToyFactory
         const float JumpSmooth = .14f, PullBackSmooth = .15f;
         readonly FactoryFollow follow = new FactoryFollow();
         readonly FactoryBlocks blocks = new FactoryBlocks();
-        readonly Material[] paints = new Material[4];
+        readonly Material[] paints = new Material[3];
         public FactoryPlayer Player { get; private set; }
         public Camera Eye { get; private set; }
         public bool Wide { get; private set; }
@@ -34,6 +34,8 @@ namespace PetProto.ToyFactory
             }
             kit = Resources.Load<GameObject>("Cozy/GiftShelf").transform;
             Part("Hall", Vector3.zero);
+            foreach (string module in new[] { "Aisles", "Outlook", "Hoist", "Dock", "DreamStudy" })
+                Part(module, Vector3.zero);
             BuildShelf();
             Panel("Floor", new Vector3(0,-.1f,0), new Vector3(Width,.2f,Depth), 1);
             Wall("Floor",new Vector3(0,-.1f,0),new Vector3(Width,.2f,Depth));
@@ -49,7 +51,7 @@ namespace PetProto.ToyFactory
             Eye.transform.SetParent(transform,false);
             Eye.tag = "MainCamera";
             Eye.clearFlags = CameraClearFlags.SolidColor;
-            Eye.backgroundColor = new Color(.36f,.405f,.51f);
+            Eye.backgroundColor = new Color(.115f,.106f,.205f);
             Eye.farClipPlane = 85;
             ResetView();
             Capture(true);
@@ -59,8 +61,11 @@ namespace PetProto.ToyFactory
 
         void BuildShelf()
         {
-            Panel("Backboard",new Vector3(0,7.5f,14.94f),new Vector3(Width,15,.08f),2);
-            Panel("Daylight",new Vector3(0,OpeningHeight+.65f,14.85f),new Vector3(1.45f,1.30f,.04f),3);
+            // 讓第六層開口有真實視差，其餘架位仍有背板。
+            foreach (int side in new[] { -1, 1 })
+                Panel("Backboard", new Vector3(side*9.36f,7.5f,14.94f), new Vector3(17.28f,15,.08f),2);
+            Panel("Lower", new Vector3(0,3.75f,14.94f), new Vector3(1.44f,7.5f,.08f),2);
+            Panel("Upper", new Vector3(0,11.9f,14.94f), new Vector3(1.44f,6.2f,.08f),2);
             for (int i=0;i<=Bays;i++)
                 Part("Pier",new Vector3((i-Bays*.5f)*BayWidth,0,RackZ));
             for (int i=0;i<Bays;i++)

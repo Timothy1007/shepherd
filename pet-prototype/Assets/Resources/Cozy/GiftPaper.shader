@@ -49,24 +49,25 @@ Shader "PetProto/GiftPaper"
                 if (kind==6) d=min(abs(a.x),abs(a.y))-.065;
                 return 1-smoothstep(-.03,.03,d);
             }
-            // Project the west windows along one shared afternoon light direction.
-            float sunlight(float3 p)
+            float pool(float3 p, float3 source)
             {
-                float h=p.y+(18+p.x)*.54;
-                float u=frac((p.z-(18+p.x)*.32)/6+.5)*6-3;
-                float arch=length(float2(u,max(h-12.9,0)));
-                float pane=(1-smoothstep(1.85,2.34,arch))*smoothstep(6.7,7.35,h);
-                float frame=min(abs(u),abs(abs(u)-1.065));
-                frame=min(frame,min(abs(h-9.95),abs(h-12.9)));
-                return pane*lerp(.48,1,smoothstep(.02,.24,frame))*(1-smoothstep(12,15,p.z-(18+p.x)*.32));
+                float3 delta=p-source;
+                float r=dot(delta,delta);
+                return 1.0/(1.0+r*1.35);
+            }
+            float dreams(float3 p)
+            {
+                return pool(p,float3(-12.85,.76,6))+pool(p,float3(-9.62,4.62,9.34))
+                      +pool(p,float3(-7,12.28,8.58))+pool(p,float3(1.43,7.54,12))
+                      +pool(p,float3(12,1,6))+pool(p,float3(-6,1,-8));
             }
             half4 Frag(Data i):SV_Target
             {
                 float3 p=i.p, n=normalize(i.n);
                 float2 q=float2(p.x+p.z*.42,p.y+p.z*.16);
                 float grain=(wash(q*float2(3,17))-.5)*.065+(wash(q*5)-.5)*.073;
-                if (_Surface>2.5) return half4(lerp(float3(.91,.83,.65),float3(.39,.7,.97),saturate(p.y-7.45)),1);
-                if (_Surface>1.5) return half4(float3(.056,.053,.103)*(1+grain+.6*saturate(p.y/15)),1);
+                float3 glow=float3(.33,.16,.72)*dreams(p);
+                if (_Surface>1.5) return half4(float3(.014,.012,.033)*(1+grain+.6*saturate(p.y/15)),1);
                 if (_Surface>.5)
                 {
                     float edge=saturate((13.7-p.z)*.39);
@@ -82,24 +83,26 @@ Shader "PetProto/GiftPaper"
                     float edgeFade=1-smoothstep(.05,.36,fwidth(tile.y));
                     floorTone*=1+edgeFade*(.074*(plank-.5)+.046*(wood-.5)-.105*seam);
                     float edgeAO=saturate(min(18-abs(p.x),15-abs(p.z))*.47);
-                    floorTone*=float3(.49,.48,.71)*(.46+.54*edgeAO);
-                    floorTone+=float3(.35,.196,.074)*sunlight(p)*edge;
+                    floorTone*=float3(.122,.121,.256)*(.46+.54*edgeAO);
+                    float2 dock=abs(p.xz-float2(-11.1,10))-float2(2.4,1.5);
+                    float2 ladder=abs(p.xz-float2(-11.2,7.2))-float2(.66,1.3);
+                    floorTone*=.52+.48*smoothstep(0,1.3,min(length(max(dock,0)),length(max(ladder,0))));
+                    floorTone+=glow*.64*edge+float3(.017,.012,.028)*saturate(1-length(p.xz*.07));
                     return half4(floorTone*(1+grain*.5)*shade,1);
                 }
                 int kind=(int)round(i.tag.x);
                 half3 c=SRGBToLinear(i.dye);
-                if (kind==13)
-                {
-                    float t=saturate((p.y-7)/8);
-                    float3 sky=lerp(float3(1,.85,.49),float3(.43,.74,.96),t);
-                    return half4(sky*(.98+grain*.33),1);
-                }
+                if (kind==19) return half4(lerp(float3(.74,.62,.56),float3(.25,.47,.81),saturate((p.y-5)*.061)),1);
+                if (kind==18) return half4(c*.63+float3(.057,.112,.203),1);
+                if (kind==17) return half4(1,.69,.38,1);
+                if (kind==16) return half4(float3(.55,.28,1)+.44*saturate(n.y+.45),1);
                 if (kind>=11)
                 {
-                    float3 tint=lerp(float3(.32,.31,.52),float3(.94,.69,.52),saturate(1-abs(p.y-10)*.105));
-                    float3 room=c*tint*(.78+.22*n.y+.08*n.x+grain);
-                    room+=float3(.026,.023,.062)+c*sunlight(p)*float3(.63,.36,.19);
-                    if(kind==11) room+=float3(.14,.071,.024)*saturate(1-abs(p.y-10)*.21);
+                    float fadeOut=saturate(1-(abs(p.x)-17)*.082);
+                    float lightSide=saturate(.52+.29*n.y-.17*n.z+.12*n.x+grain);
+                    float3 room=c*float3(.22,.2,.38)*lightSide;
+                    if(kind==15) room=c*float3(.65,.54,.73)*lightSide;
+                    room=(room+glow*.64)*fadeOut+float3(.009,.008,.024);
                     return half4(room,1);
                 }
                 float2 uv=(p.xy+float2(p.z*.87,0))*3.75;
@@ -126,9 +129,9 @@ Shader "PetProto/GiftPaper"
                 }
                 c=lerp(c,float3(.57,.43,.34),(.04+.16*age)*saturate(n.y+.13));
                 c*=.86+.19*age;
-                c*=float3(.73,.72,.87)+float3(.57,.32,.12)*sunlight(p);
+                c*=float3(.32,.30,.48)*(.79+.31*cos(p.x*.32+p.y*.34));
                 c+=float3(.047,.026,.011)*saturate(1-length((p.xy-float2(0,8))*.38));
-                c+=float3(.011,.012,.033);
+                c+=float3(.008,.008,.024)+glow*.51;
                 return half4(c,1);
             }
             ENDHLSL
