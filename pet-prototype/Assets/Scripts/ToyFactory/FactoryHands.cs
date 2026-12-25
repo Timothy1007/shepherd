@@ -1,9 +1,13 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 
 namespace PetProto.ToyFactory
 {
     public enum HandSide { Left, Right }
+
+    /// <summary>手做了什麼。回饋用，GPT 的動畫和特效也可以聽。</summary>
+    public enum HandCue { Grab, PutDown, Install, Throw, Refuse }
 
     /// <summary>一隻靈手：自己的定位點、自己拿的東西。</summary>
     public sealed class SpiritHand
@@ -31,7 +35,9 @@ namespace PetProto.ToyFactory
         public const float GrabReach = 1.5f;
         public const float LoadSpeed = 2f, AimSpeed = 1.8f;   // 搬大箱子、精瞄時的走路速度（m/s），比加速優先
         private const float SwitchBonus = 0.35f;          // 現在的目標加分，走動時才不會一直跳來跳去
-        private const float AngleWeight = 0.009f;         // 每偏 1 度等於遠 0.9 公分
+        // 每偏 1 度等於遠幾公尺。跟鏡會慢半拍，所以主要看粉寶面向哪裡，鏡頭方向只當參考
+        private const float FacingWeight = 0.013f, ViewWeight = 0.005f;
+        private const float FlyingSpeed = 2.5f;           // 剛丟出去、還在飛的東西不選，標記才不會追著它跑
         private const float LoadGap = 0.12f;              // 箱子和身體中間的空隙
         private const float LoadLift = 0.12f, LoadMaxLift = 0.55f;
         private const float PushPace = 1.4f;              // 空手頂著箱子走，箱子滑動的速度
@@ -51,9 +57,9 @@ namespace PetProto.ToyFactory
         /// <summary>現在按 E 會裝上去的缺口。</summary>
         public FactorySocket Socket { get; private set; }
         public int Choices => near.Count;
-        /// <summary>做不到的時候告訴玩家原因。</summary>
-        public string Note { get; private set; } = "";
-        private float noteLeft;
+        /// <summary>最近一次做不到的原因，跟 HandCue.Refuse 一起發出。</summary>
+        public string Refusal { get; private set; } = "";
+        public event Action<HandCue> OnCue;
 
         public FactoryItem Load => Left.Held != null && Left.Held == Right.Held ? Left.Held : null;
         public bool Empty => Left.Held == null && Right.Held == null;
@@ -75,9 +81,7 @@ namespace PetProto.ToyFactory
 
         public void Step(float dt, FactoryInput input, float viewYaw, Vector3 heading)
         {
-            noteLeft -= dt;
             faceLeft -= dt;
-            if (noteLeft <= 0f) Note = "";
             FindTarget(viewYaw, input.Switch);
             if (input.Use) Use();
             if (Empty) Push(heading);
@@ -86,10 +90,11 @@ namespace PetProto.ToyFactory
             PoseLoad(dt);
         }
 
-        private void Say(string text)
+        /// <summary>做不到時一定要說原因，不能按了沒反應。</summary>
+        public void Refuse(string why)
         {
-            Note = text;
-            noteLeft = 1.6f;
+            Refusal = why;
+            OnCue?.Invoke(HandCue.Refuse);
         }
 
         // ── 選目標 ─────────────────────────────
@@ -104,7 +109,7 @@ namespace PetProto.ToyFactory
             near.Clear();
             if (Empty)
                 foreach (var item in world.Items)
-                    if (item.Grabbable && Reachable(item)) near.Add(item);
+                    if (item.Grabbable && item.Body.velocity.sqrMagnitude < FlyingSpeed * FlyingSpeed && Reachable(item)) near.Add(item);
             if (near.Count == 0 || Target == null || !near.Contains(Target)) picked = false;
             if (near.Count == 0) { Target = null; return; }
             near.Sort((a, b) => Score(a, viewYaw).CompareTo(Score(b, viewYaw)));
@@ -122,8 +127,9 @@ namespace PetProto.ToyFactory
         {
             var away = item.Shape.bounds.center - player.transform.position;
             float yaw = Mathf.Atan2(away.x, away.z) * Mathf.Rad2Deg;
-            float off = Mathf.Abs(Mathf.DeltaAngle(viewYaw, yaw)) + Mathf.Abs(Mathf.DeltaAngle(player.transform.eulerAngles.y, yaw));
-            return Vector3.Distance(Chest, item.Shape.ClosestPoint(Chest)) + off * AngleWeight - (item == Target ? SwitchBonus : 0f);
+            float off = Mathf.Abs(Mathf.DeltaAngle(viewYaw, yaw)) * ViewWeight
+                + Mathf.Abs(Mathf.DeltaAngle(player.transform.eulerAngles.y, yaw)) * FacingWeight;
+            return Vector3.Distance(Chest, item.Shape.ClosestPoint(Chest)) + off - (item == Target ? SwitchBonus : 0f);
         }
 
         private bool Reachable(FactoryItem item)
@@ -146,6 +152,7 @@ namespace PetProto.ToyFactory
             else if (Load != null) PutDownLoad();
             else if (Small != null) PutDown(Right.Held != null ? HandSide.Right : HandSide.Left);
             else if (Target != null) Grab(Target, NearerHand(Target));
+            else Refuse("附近沒有可以抓的東西");
         }
 
         private HandSide NearerHand(FactoryItem item) =>
@@ -157,9 +164,9 @@ namespace PetProto.ToyFactory
             if (!item.Grabbable) return false;
             if (item.Weight == ItemWeight.Large)
             {
-                if (!Empty) { Say("要兩隻手都空著"); return false; }
-                if (!player.Grounded) return false;
-                if (StandingOn(item)) { Say("要先下來才搬得動"); return false; }
+                if (!Empty) { Refuse("要兩隻手都空著"); return false; }
+                if (!player.Grounded) { Refuse("要站穩才搬得動"); return false; }
+                if (StandingOn(item)) { Refuse("你站在它上面，先下來才搬得動"); return false; }
                 Left.Held = Right.Held = item;
                 player.Load = item;
                 player.LoadAhead = FactoryPlayer.Radius + item.Size.z * 0.5f + LoadGap;
@@ -174,6 +181,7 @@ namespace PetProto.ToyFactory
             }
             item.Hold(player.Shape);
             Target = null;
+            OnCue?.Invoke(HandCue.Grab);
             return true;
         }
 
@@ -197,6 +205,7 @@ namespace PetProto.ToyFactory
             var item = hand.Held;
             hand.Held = null;
             socket.Fill(item);
+            OnCue?.Invoke(HandCue.Install);
         }
 
         public void PutDown(HandSide side)
@@ -209,6 +218,7 @@ namespace PetProto.ToyFactory
             if (Wall(Chest, ahead)) ahead = Vector3.zero;
             item.transform.position = player.transform.position + ahead + Vector3.up * (item.Size.y * 0.5f + 0.1f);
             item.Release(player.Shape, Vector3.zero);
+            OnCue?.Invoke(HandCue.PutDown);
         }
 
         private bool Wall(Vector3 from, Vector3 way)
@@ -233,9 +243,10 @@ namespace PetProto.ToyFactory
                 Left.Held = Right.Held = null;
                 player.Load = null;
                 item.Release(player.Shape, Vector3.zero);
+                OnCue?.Invoke(HandCue.PutDown);
                 return;
             }
-            Say("這裡放不下，換個地方");
+            Refuse("這裡放不下，換個地方");
         }
 
         private bool Occupied(Vector3 at, Vector3 size, Quaternion turn)

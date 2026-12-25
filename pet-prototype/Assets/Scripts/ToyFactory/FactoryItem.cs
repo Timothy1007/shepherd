@@ -128,6 +128,8 @@ namespace PetProto.ToyFactory
         private readonly Renderer look;
         private readonly Material lit;
         public bool Hit { get; private set; }
+        public event Action OnHit;
+        public Transform Look => look.transform;
         public string Title => "靶子";
         public Vector3 AimAt => look.bounds.center;
         public bool Wants(FactoryItem item) => !Hit;
@@ -146,6 +148,7 @@ namespace PetProto.ToyFactory
             if (!area.Contains(item.transform.position)) return;
             Hit = true;
             look.sharedMaterial = lit;
+            OnHit?.Invoke();
         }
     }
 }

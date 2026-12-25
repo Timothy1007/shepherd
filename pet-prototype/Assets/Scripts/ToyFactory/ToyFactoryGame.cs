@@ -6,6 +6,7 @@ namespace PetProto.ToyFactory
     public struct FactoryInput
     {
         public Vector2 Move, Look;
+        public Vector2 LookKeys;                // 方向鍵：x 右、y 上
         public float Zoom;
         public bool Jump, Return;
         public bool Use, Switch, Toss, Sprint, Recentre;   // E、Q、F、按住 Shift、C
@@ -69,6 +70,7 @@ namespace PetProto.ToyFactory
             Sightline = new FactorySightline(World.Blocks.Floors);
             targetMark = World.Blocks.Slab(transform, "Target mark", Vector3.zero, Vector3.one * 0.12f, Quaternion.identity, BlockTone.Treasure, false).transform;
             landingMark = World.Blocks.Drum(transform, "Landing mark", Vector3.zero, 0.22f, 0.03f, BlockTone.Treasure, false).transform;
+            ListenForFeedback();
             // 物理跟著 Step 走：主角、手和丟出去的東西同一拍，測試也能照樣重播
             oldSimulation = Physics.simulationMode;
             Physics.simulationMode = SimulationMode.Script;
@@ -110,7 +112,9 @@ namespace PetProto.ToyFactory
         {
             var input = new FactoryInput
             {
-                Move = new Vector2(Input.GetAxisRaw("Horizontal"), Input.GetAxisRaw("Vertical")),
+                // 不用 Horizontal／Vertical：那兩個軸也包含方向鍵，方向鍵現在拿來看四周
+                Move = Pair(KeyCode.A, KeyCode.D, KeyCode.S, KeyCode.W),
+                LookKeys = Pair(KeyCode.LeftArrow, KeyCode.RightArrow, KeyCode.DownArrow, KeyCode.UpArrow),
                 Zoom = Input.mouseScrollDelta.y,
                 Jump = Input.GetKeyDown(KeyCode.Space),
                 Return = Input.GetKeyDown(KeyCode.R),
@@ -129,6 +133,9 @@ namespace PetProto.ToyFactory
             return input;
         }
 
+        private static Vector2 Pair(KeyCode left, KeyCode right, KeyCode down, KeyCode up) => new Vector2(
+            (Input.GetKey(right) ? 1f : 0f) - (Input.GetKey(left) ? 1f : 0f), (Input.GetKey(up) ? 1f : 0f) - (Input.GetKey(down) ? 1f : 0f));
+
         private void HoldCursor(bool hold)
         {
             looking = hold;
@@ -139,6 +146,8 @@ namespace PetProto.ToyFactory
         public void Step(float dt, FactoryInput input)
         {
             if (Leg != FactoryLeg.Done) Clock += dt;
+            input.Look += Follow.KeyLook(input.LookKeys, dt);
+            if (input.Jump && Hands.Load != null) Hands.Refuse("搬著大箱子不能跳，按 E 放下");
             View.Look(Hands.TakeLook(input.Look, View.Pitch, input.Aim), input.Zoom * ZoomShare);
             Follow.ReadKeys(input.Move, input.Look, View.Yaw, Hands.Aiming, dt);
             var heading = Quaternion.Euler(0f, Follow.MoveYaw, 0f) * new Vector3(input.Move.x, 0f, input.Move.y);
@@ -159,6 +168,7 @@ namespace PetProto.ToyFactory
             Hands.Aim(Eye, View.Arm, input.Throw);
             Hands.Toss(Eye, input.Switch, input.Toss && !Hands.Aiming);
             ShowMarks(dt);
+            ShowFeedback(dt);
         }
 
         private static void Simulate(float dt)
@@ -223,6 +233,8 @@ namespace PetProto.ToyFactory
             if (!HasTreasure && Reached(at, FactoryWorld.LampReach, LampPickup))
             {
                 HasTreasure = true;
+                Tell("拿到小夜燈了！");
+                sounds.Play(FactorySound.Success);
                 World.Treasure.localScale = Vector3.one * CarriedSize;
                 Leg = FactoryLeg.ToHome;   // 不管前面怎麼走，拿到就是要回家
                 Place = FactoryPlace.Line;
@@ -231,6 +243,8 @@ namespace PetProto.ToyFactory
             if (!HasSideTreasure && Reached(at, FactoryWorld.SideTreasureAt, PickupReach))
             {
                 HasSideTreasure = true;
+                Tell("拿到支路小寶物了！");
+                sounds.Play(FactorySound.Success);
                 World.SideTreasure.localScale = Vector3.one * CarriedSize;
             }
             if (Player.Grounded) Enter(PlaceAt(at));
@@ -312,6 +326,7 @@ namespace PetProto.ToyFactory
 
         private void OnDestroy()
         {
+            sounds?.Release();
             Sightline?.Release();
             World?.Blocks.Release();
         }

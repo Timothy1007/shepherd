@@ -24,6 +24,9 @@ namespace PetProto.ToyFactory
 
         public FactorySightline(HashSet<Collider> floors) { this.floors = floors; }
 
+        /// <summary>這個色塊現在的顏色是不是歸這裡管。</summary>
+        public bool Fades(Renderer look) => faded.ContainsKey(look);
+
         /// <summary>現在有幾個色塊擋在中間。</summary>
         public int Blocking { get; private set; }
 

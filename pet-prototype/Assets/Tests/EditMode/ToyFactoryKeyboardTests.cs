@@ -171,6 +171,102 @@ namespace PetProto.Tests
             Assert.Less(high - low, 0.08f);
         }
 
+        [Test]
+        public void ArrowKeysLookAroundWithoutTheTouchpad()
+        {
+            Put(OpenFloor());
+            void Look(Vector2 arrows, float seconds, Vector2 move = default)
+            {
+                for (float t = 0f; t < seconds; t += Frame) game.Step(Frame, new FactoryInput { LookKeys = arrows, Move = move });
+            }
+            Look(Vector2.right, 1f);
+            Assert.That(Yaw, Is.InRange(80f, 110f));
+            float pitch = game.View.Pitch;
+            Look(Vector2.down, 0.6f);
+            Assert.Greater(game.View.Pitch, pitch + 15f, "往下看");
+            Look(Vector2.zero, 0.8f);
+            float after = Yaw;
+            Hold(D, 0.5f);
+            Assert.AreEqual(after, Yaw, 0.1f, "剛看完四周不能馬上被拉回去");
+            Hold(Vector2.zero, 0.2f);
+            game.Step(Frame, new FactoryInput { Recentre = true });
+            Hold(Vector2.zero, 1.5f);
+            Assert.AreEqual(0f, Mathf.DeltaAngle(Yaw, game.Player.transform.eulerAngles.y), 1f, "C 要回到背後");
+            Assert.AreEqual(9f, game.View.Pitch, 1f, "上下角度也要回正");
+            // 邊走邊轉：走的方向跟著彎
+            Hold(W, 0.3f);
+            var before = game.Player.Velocity;
+            Look(Vector2.left, 0.6f, W);
+            Assert.Greater(Vector3.Angle(before, game.Player.Velocity), 30f);
+        }
+
+        // ── 提示、選目標、回饋 ─────────────────────────────
+
+        private string Keys()
+        {
+            var text = "";
+            foreach (var hint in game.Hints()) text += $"[{hint.Key}]{hint.Words} ";
+            return text;
+        }
+
+        [Test]
+        public void HintsAlwaysSayWhatEachKeyDoesNow()
+        {
+            Put(new Vector3(2.5f, 0.1f, 22.7f));
+            StringAssert.Contains("[E]抓空線軸", Keys());
+            StringAssert.Contains("[Q]換抓的東西", Keys());
+            Assert.AreEqual(game.Hands.Target.GetComponent<Renderer>(), game.Glowing, "選中的東西要亮");
+            var lit = game.Glowing;
+            Press();
+            Hold(Vector2.zero, 0.2f);
+            StringAssert.Contains("[E]放下空線軸", Keys());
+            StringAssert.Contains("[F]丟向靶子", Keys());
+            StringAssert.Contains("[Q]換丟的目標", Keys());
+            Assert.IsNull(game.Glowing);
+            Assert.IsFalse(lit.HasPropertyBlock(), "沒選中就要恢復原色");
+            var thrown = game.Hands.Small;
+            game.Step(Frame, new FactoryInput { Toss = true });
+            Hold(Vector2.zero, 0.05f);
+            Assert.AreNotEqual(thrown, game.Hands.Target, "剛丟出去的不能馬上又被選");
+            Hold(Vector2.zero, 1.2f);
+            StringAssert.Contains("丟中了", game.Toast);
+            Assert.IsFalse(game.ToastIsRefusal);
+        }
+
+        [Test]
+        public void KeysThatCannotWorkExplainWhy()
+        {
+            Put(OpenFloor());
+            Press();
+            StringAssert.Contains("沒有可以抓", game.Toast);
+            game.Step(Frame, new FactoryInput { Toss = true });
+            StringAssert.Contains("沒有可以丟", game.Toast);
+            var crate = game.World.Items.Find(item => item.Id == "W1-02.roof-crate");
+            Assert.IsTrue(game.Hands.Grab(crate, HandSide.Right));
+            game.Step(Frame, new FactoryInput { Jump = true });
+            StringAssert.Contains("不能跳", game.Toast);
+            Assert.IsTrue(game.ToastIsRefusal);
+            game.Step(Frame, new FactoryInput { Toss = true });
+            StringAssert.Contains("不能丟", game.Toast);
+            Hold(Vector2.zero, 2.5f);
+            Assert.AreEqual("", game.Toast, "訊息要自己消失");
+        }
+
+        [Test]
+        public void GrabbingPrefersWhatThePlayerFaces()
+        {
+            var floor = OpenFloor();
+            Put(floor);
+            var ahead = Spool(1);
+            var aside = Spool(2);
+            ahead.transform.position = floor + new Vector3(0.9f, 0.1f, 0f);    // 粉寶面前
+            aside.transform.position = floor + new Vector3(0f, 0.1f, 0.9f);    // 鏡頭前方
+            Physics.SyncTransforms();
+            game.Player.Teleport(floor, 90f);
+            Hold(Vector2.zero, 0.2f);
+            Assert.AreEqual(ahead, game.Hands.Target);
+        }
+
         // ── 速度與跳躍 ─────────────────────────────
 
         [Test]
@@ -272,6 +368,38 @@ namespace PetProto.Tests
                         Assert.Less(Mathf.Abs(At.z - middle.z), 1.2f, $"偏 {yaw} 度走就掉下輸送帶（加速 {sprint}）");
                     }
                 }
+        }
+
+        // 從雨棚和屋頂往十六個方向衝刺跳，落到新的高處就從那裡再試，直到沒有新地方
+        [Test]
+        public void NoRoofRouteReachesTheLineOrTheLamp()
+        {
+            var spots = new System.Collections.Generic.List<Vector3>();
+            void Add(Vector3 at)
+            {
+                foreach (var spot in spots) if ((spot - at).sqrMagnitude < 0.64f) return;
+                spots.Add(at);
+                Assert.IsFalse(at.y > 4.9f, $"屋頂路線到得了 {at}，跟輸送帶一樣高了");
+            }
+            foreach (var roof in new[] { FactoryWorld.AwningAt, FactoryWorld.LowRoof, FactoryWorld.HighRoof + Vector3.left * 1.5f }) Add(roof + Vector3.up * 0.05f);
+            var player = game.Player;
+            for (int next = 0; next < spots.Count; next++)
+                for (int turn = 0; turn < 16; turn++)
+                    foreach (float wait in new[] { 0f, 0.2f, 0.5f })
+                    {
+                        player.Teleport(spots[next], turn * 22.5f);
+                        for (int i = 0; i < 4; i++) player.Step(Frame, Vector3.zero, false);
+                        var way = player.transform.forward;
+                        bool jumped = false;
+                        for (float t = 0f; t < 1.7f && At.y > 0.95f; t += Frame)
+                        {
+                            bool jump = !jumped && t >= wait;
+                            jumped |= jump;
+                            player.Step(Frame, way, jump, FactoryPlayer.SprintSpeed);
+                            if (player.Grounded) Add(At);
+                        }
+                    }
+            Assert.Greater(spots.Count, 40, "屋頂探索本身要還在");
         }
 
         // ── F、Q ─────────────────────────────

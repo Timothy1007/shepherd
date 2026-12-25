@@ -60,6 +60,7 @@ namespace PetProto.ToyFactory
             hand.Stretch = 1f;
             hand.StretchTo = Chest + velocity.normalized * 0.8f;
             Aiming = false;
+            OnCue?.Invoke(HandCue.Throw);
         }
 
         // 前面貼著牆就從身體中間丟，東西才不會跑到牆的另一邊

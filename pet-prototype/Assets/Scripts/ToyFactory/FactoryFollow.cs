@@ -17,6 +17,7 @@ namespace PetProto.ToyFactory
         private const float LeastSpeed = 0.8f;           // 頂著牆沒有真的在走就不跟
         private const float RecentreSmooth = 0.16f, RecentreSpeed = 300f, RecentreDone = 0.5f;
         private const float LookNoise = 0.02f;           // 手掌碰到觸控板的小抖動不算手動（度）
+        private const float LookTurn = 110f, LookTilt = 55f, LookEase = 9f;   // 方向鍵看四周：度／秒，起步和放開都緩一下
         private const float SameKeys = 15f;              // 鍵盤一次差 45 度，這以內都當作沒換方向
 
         /// <summary>現在按 W 會走的方向（世界座標，度）。</summary>
@@ -24,16 +25,24 @@ namespace PetProto.ToyFactory
         public bool Following { get; private set; }
         public bool Recentring { get; private set; }
 
-        private Vector2 keys;
+        private Vector2 keys, lookSpeed;
         private float sinceLook, steady, side, turnVelocity, pitchVelocity, recentreYaw;
 
         public void Reset(float yaw)
         {
             MoveYaw = yaw;
             Following = Recentring = false;
-            keys = Vector2.zero;
+            keys = lookSpeed = Vector2.zero;
             sinceLook = ManualWait;
             steady = turnVelocity = pitchVelocity = 0f;
+        }
+
+        /// <summary>方向鍵看四周，回傳這一步轉幾度。跟滑鼠走同一條路，所以一樣優先、一樣會等 1.2 秒。</summary>
+        public Vector2 KeyLook(Vector2 held, float dt)
+        {
+            lookSpeed = Vector2.Lerp(lookSpeed, held, 1f - Mathf.Exp(-LookEase * dt));
+            if (held == Vector2.zero && lookSpeed.sqrMagnitude < 0.0004f) lookSpeed = Vector2.zero;
+            return new Vector2(lookSpeed.x * LookTurn, lookSpeed.y * LookTilt) * dt;
         }
 
         /// <summary>走之前呼叫：決定這一步的「前方」是哪裡。</summary>

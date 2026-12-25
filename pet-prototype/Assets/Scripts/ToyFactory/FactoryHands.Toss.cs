@@ -31,8 +31,8 @@ namespace PetProto.ToyFactory
         {
             FindToss(eye, next);
             if (!release) return;
-            if (Load != null) { Say("大箱子不能丟，按 E 放下"); return; }
-            if (Small == null) { Say("手上沒有可以丟的東西"); return; }
+            if (Load != null) { Refuse("大箱子不能丟，按 E 放下"); return; }
+            if (Small == null) { Refuse("手上沒有可以丟的東西"); return; }
 
             var toward = TossTarget != null ? TossTarget.AimAt - Chest : player.transform.forward;
             toward.y = 0f;
