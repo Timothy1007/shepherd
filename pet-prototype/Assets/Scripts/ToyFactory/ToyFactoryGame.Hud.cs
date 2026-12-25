@@ -18,7 +18,8 @@ namespace PetProto.ToyFactory
         private static readonly Color Panel = new Color(0.08f, 0.09f, 0.12f, 0.72f), Cap = new Color(1f, 0.86f, 0.35f);
         private static readonly Color RefusalPanel = new Color(0.45f, 0.12f, 0.1f, 0.85f), CheerPanel = new Color(0.12f, 0.36f, 0.2f, 0.85f);
         private readonly List<KeyHint> hints = new List<KeyHint>();
-        private GUIStyle goalStyle, noteStyle, wordStyle, keyStyle;
+        private GUIStyle goalStyle, noteStyle, wordStyle, keyStyle, objectKey, actionStyle;
+        private const float KeySize = 24f; // 720p 下仍可辨識，跟著視窗高度縮放。
 
         private string Goal()
         {
@@ -43,10 +44,10 @@ namespace PetProto.ToyFactory
                 hints.Add(new KeyHint("左鍵", "丟出"));
                 hints.Add(new KeyHint("放開右鍵", "取消"));
             }
-            else if (Hands.Load != null) hints.Add(new KeyHint("E", $"放下{Hands.Load.Title}"));
+            else if (Hands.Load != null) hints.Add(new KeyHint("E", "放下"));
             else if (Hands.Small != null)
             {
-                hints.Add(new KeyHint("E", Hands.Socket != null ? $"裝到{Hands.Socket.Title}" : $"放下{Hands.Small.Title}"));
+                hints.Add(new KeyHint("E", Hands.Socket != null ? "裝上" : "放下"));
                 hints.Add(new KeyHint("F", Hands.TossTarget != null ? $"丟向{Hands.TossTarget.Title}" : "往前丟"));
                 if (Hands.TossChoices > 1) hints.Add(new KeyHint("Q", $"換丟的目標 {Hands.TossNumber}/{Hands.TossChoices}"));
             }
@@ -58,7 +59,7 @@ namespace PetProto.ToyFactory
             return hints;
         }
 
-        private string GrabWords() => (Hands.Target.Weight == ItemWeight.Large ? "雙手搬" : "抓") + Hands.Target.Title;
+        private string GrabWords() => Hands.Target.Weight == ItemWeight.Large ? "搬起" : "拿起";
 
         private void OnGUI() => DrawHud(Screen.width, Screen.height);
 
@@ -66,6 +67,12 @@ namespace PetProto.ToyFactory
         {
             if (goalStyle == null)
             {
+                objectKey = new GUIStyle(GUI.skin.label)
+                {
+                    fontSize = 16, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter, padding = new RectOffset()
+                };
+                objectKey.normal.textColor = new Color(.15f, .12f, .1f);
+                actionStyle = new GUIStyle(objectKey) { fontSize = 15, alignment = TextAnchor.MiddleLeft };
                 goalStyle = new GUIStyle(GUI.skin.label) { fontSize = 22, fontStyle = FontStyle.Bold };
                 noteStyle = new GUIStyle(GUI.skin.label) { fontSize = 15 };
                 wordStyle = new GUIStyle(GUI.skin.label) { fontSize = 18, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleLeft, wordWrap = false };
@@ -77,14 +84,16 @@ namespace PetProto.ToyFactory
             string side = HasSideTreasure ? "支路小寶物：拿到了" : "支路小寶物：還沒拿（堆場南邊，可以不拿）";
             Write(new Rect(20f, 46f, wide - 40f, 26f), side, noteStyle);
 
-            ShowTags(wide);
+            Hints();
+            // 物件在鏡頭外時保留下方提示。畫面上只顯示一次 E。
+            if (ShowTags(wide) && hints.Count > 0 && hints[0].Key == "E") hints.RemoveAt(0);
             if (Hands.Aiming)
                 Write(new Rect(Hands.Crosshair.x * wide - 20f, (1f - Hands.Crosshair.y) * DesignHeight - 20f, 40f, 40f), "＋", keyStyle);
             if (Toast != "") Row(wide * 0.5f, DesignHeight - 188f, new[] { new KeyHint("", Toast) }, ToastIsRefusal ? RefusalPanel : CheerPanel);
-            Row(wide * 0.5f, DesignHeight - 140f, Hints(), Panel);
+            Row(wide * 0.5f, DesignHeight - 140f, hints, Panel);
 
             Fill(new Rect(10f, DesignHeight - 88f, Mathf.Min(wide - 20f, 860f), 82f), Panel);
-            const string keys = "WASD 走　Shift 加速　空白鍵 跳　方向鍵 看四周　C 鏡頭回正　E 抓／放／裝　F 丟　Q 換目標　R 回安全點";
+            const string keys = "WASD 走　Shift 加速　空白鍵 跳　方向鍵 看四周　C 鏡頭回正　F 丟　Q 換目標　R 回安全點";
             Write(new Rect(20f, DesignHeight - 82f, wide - 40f, 26f), keys, noteStyle);
             string mouse = looking ? "滑鼠轉鏡頭，按住右鍵瞄準＋左鍵丟，Esc 放開滑鼠" : "點一下畫面可以改用滑鼠轉鏡頭";
             Write(new Rect(20f, DesignHeight - 58f, wide - 40f, 26f), $"滑鼠（不用也能玩）：{mouse}", noteStyle);
@@ -92,16 +101,29 @@ namespace PetProto.ToyFactory
         }
 
         // 按鍵直接標在會被影響的東西旁邊，不用一直低頭看畫面下方
-        private void ShowTags(float wide)
+        private bool ShowTags(float wide)
         {
-            if (Hands.Aiming || Hands.Load != null) return;
+            if (Hands.Aiming || Hands.Load != null) return false;
             if (Hands.Small == null)
-            {
-                if (Hands.Target != null) Tag(wide, targetMark.position, "E", GrabWords());
-                return;
-            }
-            if (Hands.Socket != null) Tag(wide, Hands.Socket.AimAt + Vector3.up * 0.5f, "E", "裝上");
-            else if (Hands.TossTarget != null) Tag(wide, targetMark.position, "F", "丟這裡");
+                return Hands.Target != null && ObjectKey(wide, targetMark.position, GrabWords());
+            if (Hands.Socket != null) return ObjectKey(wide, Hands.Socket.AimAt + Vector3.up * .5f, "裝上");
+            if (Hands.TossTarget != null) Tag(wide, targetMark.position, "F", "丟這裡");
+            return false;
+        }
+
+        private bool ObjectKey(float wide, Vector3 at, string verb)
+        {
+            Vector3 point = Eye.WorldToViewportPoint(at);
+            if (point.z <= 0 || point.x < 0 || point.x > 1 || point.y < 0 || point.y > 1) return false;
+            float x = Mathf.Clamp(point.x * wide - KeySize / 2, 4, wide - KeySize - 48);
+            float y = Mathf.Clamp((1 - point.y) * DesignHeight - KeySize / 2, 76, DesignHeight - 172);
+            var key = new Rect(x, y, KeySize, KeySize);
+            GUI.DrawTexture(new Rect(x, y + 2, KeySize, KeySize), Texture2D.whiteTexture, ScaleMode.StretchToFill,
+                true, 0, new Color(0, 0, 0, .48f), 0, 4);
+            GUI.DrawTexture(key, Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0, new Color(.95f, .93f, .88f), 0, 4);
+            GUI.Label(key, "E", objectKey);
+            Write(new Rect(x + KeySize + 5, y, 40, KeySize), verb, actionStyle);
+            return true;
         }
 
         private void Tag(float wide, Vector3 at, string key, string words)

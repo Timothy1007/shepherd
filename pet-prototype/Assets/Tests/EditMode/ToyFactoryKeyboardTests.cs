@@ -210,16 +210,26 @@ namespace PetProto.Tests
         }
 
         [Test]
+        public void CrateHintUsesTwoCharacterCarryVerb()
+        {
+            Put(new Vector3(-4.2f, .1f, 11.32f));
+            StringAssert.Contains("[E]搬起 ", Keys());
+            Press();
+            Assert.IsNotNull(game.Hands.Load);
+            StringAssert.Contains("[E]放下 ", Keys());
+        }
+
+        [Test]
         public void HintsAlwaysSayWhatEachKeyDoesNow()
         {
             Put(new Vector3(2.5f, 0.1f, 22.7f));
-            StringAssert.Contains("[E]抓空線軸", Keys());
+            StringAssert.Contains("[E]拿起 ", Keys());
             StringAssert.Contains("[Q]換抓的東西", Keys());
             Assert.AreEqual(game.Hands.Target.GetComponent<Renderer>(), game.Glowing, "選中的東西要亮");
             var lit = game.Glowing;
             Press();
             Hold(Vector2.zero, 0.2f);
-            StringAssert.Contains("[E]放下空線軸", Keys());
+            StringAssert.Contains("[E]放下 ", Keys());
             StringAssert.Contains("[F]丟向靶子", Keys());
             StringAssert.Contains("[Q]換丟的目標", Keys());
             Assert.IsNull(game.Glowing);
@@ -536,6 +546,7 @@ namespace PetProto.Tests
             Press();
             Assert.IsNotNull(game.Hands.Small, "撿木扣");
             Go(0.8f, 1.5f);
+            StringAssert.Contains("[E]裝上 ", Keys());
             Press();
             Assert.IsTrue(game.World.Latch.Filled);
             Hold(Vector2.zero, 1.2f);

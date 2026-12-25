@@ -197,9 +197,9 @@ namespace PetProto.ToyFactory
 
         private void ShowMarks(float dt)
         {
-            // 同一個黃色方塊：空手時指會抓的東西，拿著小東西時指 F 會丟的地方
+            // E 直接畫在物件上方，只有遠處的投擲目標需要黃色方塊。
             bool tossing = Hands.TossTarget != null;
-            targetMark.gameObject.SetActive(tossing || Hands.Target != null);
+            targetMark.gameObject.SetActive(tossing && Hands.Socket == null);
             targetMark.localScale = Vector3.one * (tossing ? 2f : 1f);   // 丟的目標比較遠，標記放大
             targetMark.Rotate(0f, 120f * dt, 0f);
             if (tossing) targetMark.position = Hands.TossTarget.AimAt + Vector3.up * 0.65f;
