@@ -1,9 +1,37 @@
 using NUnit.Framework;
 using UnityEditor;
 using UnityEngine;
+using PetProto.ToyFactory;
 
 public class GiftShelfStudyTests
 {
+    [Test]
+    public void OrbitHoldsLookUntilPlayerRecentres()
+    {
+        var orbit = new ShelfOrbit();
+        orbit.Step(new Vector2(450, 24), 0, .016f);
+        for (int i = 0; i < 180; i++) orbit.Step(Vector2.zero, 0, .016f);
+        Assert.AreEqual(90, orbit.Yaw, .01);
+        Assert.AreEqual(-20, orbit.Pitch, .01);
+        orbit.Centre(270);
+        for (int i = 0; i < 90; i++) orbit.Step(Vector2.zero, 0, .016f);
+        Assert.AreEqual(270, orbit.Yaw, .11);
+        Assert.AreEqual(4, orbit.Pitch, .11);
+    }
+
+    [Test]
+    public void OrbitStaysAboveFloorAndInFrontOfShelf()
+    {
+        Vector3 pivot = new Vector3(0, .73f, 12);
+        for (int angle = 0; angle < 360; angle += 5)
+        {
+            Vector3 back = Quaternion.Euler(-35, angle, 0) * Vector3.back;
+            Vector3 eye = pivot + back * ShelfOrbit.Clearance(pivot, back, 13, .14f);
+            Assert.GreaterOrEqual(eye.y, .139f);
+            Assert.LessOrEqual(eye.z, 13.001f);
+        }
+    }
+
     [Test]
     public void ShelfHasAllModulesAndPaperColours()
     {

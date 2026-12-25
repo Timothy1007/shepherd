@@ -8,9 +8,13 @@ namespace PetProto.ToyFactory
         public const float Width = 36, Depth = 30, RackHeight = 15, OpeningHeight = 7.5f;
         const int Bays = 9, Levels = 10, Variants = 24;
         const float Pitch = RackHeight / Levels, BayWidth = Width / Bays, RackZ = 14.1f;
-        const float Arm = 3.9f, Angle = 4, WallFront = RackZ - .91f;
+        const float Arm = 3.9f, WallFront = RackZ - .91f;
         static readonly Vector3 StartAt = new Vector3(0,.03f,-10.45f);
-        readonly PetThirdPersonCamera view = new PetThirdPersonCamera();
+        readonly ShelfOrbit view = new ShelfOrbit();
+        bool captured;
+        float height, riseSpeed, distance;
+        const float PivotHeight = .73f, GroundClearance = .14f, ShelfClearance = .12f;
+        const float JumpSmooth = .14f, PullBackSmooth = .15f;
         readonly FactoryFollow follow = new FactoryFollow();
         readonly FactoryBlocks blocks = new FactoryBlocks();
         readonly Material[] paints = new Material[4];
@@ -47,6 +51,7 @@ namespace PetProto.ToyFactory
             Eye.backgroundColor = new Color(.36f,.405f,.51f);
             Eye.farClipPlane = 85;
             ResetView();
+            Capture(true);
             Physics.SyncTransforms();
             Place(.02f);
         }
@@ -116,9 +121,28 @@ namespace PetProto.ToyFactory
         void ResetView()
         {
             Wide=false;
-            view.Begin(0);
-            view.Look(new Vector2(0,PetThirdPersonCamera.StartPitch-Angle),0);
+            view.Reset();
             follow.Reset(0);
+            height = Player.transform.position.y;
+            riseSpeed = 0;
+            distance = Arm;
+        }
+
+        void Capture(bool active)
+        {
+            captured = active;
+            Cursor.lockState = active ? CursorLockMode.Locked : CursorLockMode.None;
+            Cursor.visible = !active;
+        }
+
+        void OnApplicationFocus(bool focused)
+        {
+            if (!focused && captured) Capture(false);
+        }
+
+        void OnDisable()
+        {
+            if (captured) Capture(false);
         }
 
         static Vector2 Keys(KeyCode left, KeyCode right, KeyCode down, KeyCode up) =>
@@ -135,16 +159,27 @@ namespace PetProto.ToyFactory
             if(Input.GetKeyDown(KeyCode.V)) Wide=!Wide;
             if(Input.GetKeyDown(KeyCode.G)) keepsake.SetActive(!keepsake.activeSelf);
             var move=Keys(KeyCode.A,KeyCode.D,KeyCode.S,KeyCode.W);
-            Vector2 look=follow.KeyLook(Keys(KeyCode.LeftArrow,KeyCode.RightArrow,KeyCode.DownArrow,KeyCode.UpArrow),dt);
-            if(Input.GetMouseButton(1)) look+=new Vector2(Input.GetAxisRaw("Mouse X"),Input.GetAxisRaw("Mouse Y"))*1.2f;
-            follow.ReadKeys(move,look,view.Yaw,false,dt);
-            view.Look(look,Input.mouseScrollDelta.y*.06f);
-            var heading=Quaternion.Euler(0,Wide?0:follow.MoveYaw,0)*new Vector3(move.x,0,move.y);
+            bool released = Input.GetKeyDown(KeyCode.Escape) || Input.GetKey(KeyCode.LeftAlt);
+            if (released || Wide) Capture(false);
+            else if (Input.GetMouseButtonDown(0) || Input.GetKeyUp(KeyCode.LeftAlt) ||
+                     Input.GetKeyDown(KeyCode.V) || Input.GetKeyDown(KeyCode.R)) Capture(true);
+
+            if (!Wide)
+            {
+                Vector2 look = follow.KeyLook(Keys(KeyCode.LeftArrow,KeyCode.RightArrow,KeyCode.DownArrow,KeyCode.UpArrow),dt);
+                if (captured && Cursor.lockState == CursorLockMode.Locked && !Input.GetMouseButtonDown(0))
+                    look += new Vector2(Input.GetAxisRaw("Mouse X") * 1.6f, Input.GetAxisRaw("Mouse Y") * 1.25f);
+                if (Input.GetKeyDown(KeyCode.C)) view.Centre(Player.transform.eulerAngles.y);
+                view.Step(look, Input.mouseScrollDelta.y, dt);
+            }
+            var heading=Quaternion.Euler(0,Wide?0:view.Yaw,0)*new Vector3(move.x,0,move.y);
             float speed=Input.GetKey(KeyCode.LeftShift)||Input.GetKey(KeyCode.RightShift)?FactoryPlayer.SprintSpeed:FactoryPlayer.RunSpeed;
             Player.Step(dt,Vector3.ClampMagnitude(heading,1),Input.GetKeyDown(KeyCode.Space),speed);
-            if(Input.GetKeyDown(KeyCode.C)) follow.Recentre(Player.transform.eulerAngles.y);
-            view.Look(follow.Turn(Player.Velocity,view.Yaw,view.Pitch,Angle,false,dt),0);
-            Place(dt);
+        }
+
+        void LateUpdate()
+        {
+            Place(Mathf.Min(.05f, Time.deltaTime));
         }
 
         void Place(float dt)
@@ -157,20 +192,72 @@ namespace PetProto.ToyFactory
                 Eye.fieldOfView=50;
                 return;
             }
-            view.Place(Eye,at,Arm,dt);
-            // 在貨架前轉身時將鏡頭留在外面。
-            Vector3 pos=Eye.transform.position;
-            if (pos.z>WallFront-.1f)
-            {
-                Vector3 pivot=at+Vector3.up*.66f;
-                Eye.transform.position=Vector3.Lerp(pivot,pos,Mathf.InverseLerp(pivot.z,pos.z,WallFront-.1f));
-            }
+            height = Mathf.SmoothDamp(height, at.y, ref riseSpeed, JumpSmooth, Mathf.Infinity, dt);
+            Vector3 pivot = new Vector3(at.x, height + PivotHeight, at.z);
+            Quaternion rotation = Quaternion.Euler(view.Pitch, view.Yaw, 0);
+            Vector3 back = rotation * Vector3.back;
+            // 只有地面和貨架會遮住粉寶。靠近時立即避開，離開再緩慢拉遠。
+            float limit = ShelfOrbit.Clearance(pivot, back, WallFront - ShelfClearance, GroundClearance);
+            float wanted = Mathf.Min(Arm * view.Zoom, limit);
+            distance = Mathf.Min(limit, Mathf.Lerp(distance, wanted, 1 - Mathf.Exp(-dt / PullBackSmooth)));
+            Eye.nearClipPlane = PetThirdPersonCamera.Near;
+            Eye.fieldOfView = PetThirdPersonCamera.Fov;
+            Eye.transform.SetPositionAndRotation(pivot + back * distance, rotation);
         }
 
         void OnDestroy()
         {
             blocks.Release();
             foreach (Material m in paints) if(m) Destroy(m);
+        }
+    }
+
+    // 走路只移動支點，不改玩家選的觀看方向。
+    public sealed class ShelfOrbit
+    {
+        const float StartPitch = 4, MinPitch = -42, MaxPitch = 70;
+        const float CentreTime = .115f, ZoomStep = .075f;
+        public float Yaw { get; private set; }
+        public float Pitch { get; private set; } = StartPitch;
+        public float Zoom { get; private set; } = 1;
+        float target, speed;
+        bool centring;
+
+        public void Reset()
+        {
+            Yaw = speed = 0;
+            Pitch = StartPitch;
+            Zoom = 1;
+            centring = false;
+        }
+
+        public void Centre(float facing)
+        {
+            centring = true;
+            speed = 0;
+            target = facing;
+        }
+
+        public void Step(Vector2 degrees, float scroll, float dt)
+        {
+            if (degrees.sqrMagnitude > .0001f) centring = false;
+            if (centring)
+            {
+                Yaw = Mathf.SmoothDampAngle(Yaw, target, ref speed, CentreTime, Mathf.Infinity, dt);
+                Pitch = Mathf.Lerp(Pitch, StartPitch, 1 - Mathf.Exp(-dt / CentreTime));
+                centring = Mathf.Abs(Mathf.DeltaAngle(Yaw, target)) + Mathf.Abs(Pitch - StartPitch) > .1f;
+            }
+            Yaw = Mathf.Repeat(Yaw + degrees.x, 360);
+            Pitch = Mathf.Clamp(Pitch - degrees.y, MinPitch, MaxPitch);
+            Zoom = Mathf.Clamp(Zoom - scroll * ZoomStep, .65f, 1.4f);
+        }
+
+        public static float Clearance(Vector3 pivot, Vector3 back, float wall, float floor)
+        {
+            float limit = float.PositiveInfinity;
+            if (back.z > 0) limit = (wall - pivot.z) / back.z;
+            if (back.y < 0) limit = Mathf.Min(limit, (pivot.y - floor) / -back.y);
+            return Mathf.Max(.01f, limit);
         }
     }
 }

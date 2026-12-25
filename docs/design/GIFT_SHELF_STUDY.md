@@ -7,7 +7,10 @@
 貨架前暫用整面碰撞，透光處是色板，沒有穿越、掉落演出、攀爬路線或其他設施。
 
 - V 切換固定全景與跟隨。先按 R 復位再按 V，可從起點比較比例。
-- G 切換中央禮盒有無。WASD 走動、Shift 加速、空白鍵跳躍、方向鍵或按住滑鼠右鍵轉視角，C 回正。
+- G 切換中央禮盒有無。WASD 依畫面方向移動、Shift 加速、空白鍵跳躍。
+- 跟隨模式直接移動滑鼠即可水平環看、抬頭或低頭。方向鍵同樣可轉向，滾輪調距離，C 回到粉寶背後。走動只帶動鏡頭的位置，橫走或倒退都不自動轉向。
+- Esc 釋放游標，點一下遊戲畫面恢復。按住左 Alt 暫時釋放。V 全景維持固定構圖。
+- 只在這個場景試用 ShelfOrbit，ToyFactoryGreybox 仍使用原本的 FactoryFollow。以下是初版構圖參考。
 
 ![全景](../images/pet-prototype/gift-shelf-wide.png)
 ![跟隨視角](../images/pet-prototype/gift-shelf-play.png)
