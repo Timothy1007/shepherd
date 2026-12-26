@@ -1,5 +1,7 @@
 # 玩偶王國｜禮物盒與遺落的包裝間 v0.6
 
+最新尺寸試驗請看[小包裝間交接](COMPACT_DISPATCH_HANDOFF.md)。原版 36 × 30 公尺留作對照，縮小版未定案。
+
 2026-12-25 · [整體企劃](KINGDOM_GAME_PLAN.md) · [八區舊版](TOY_KINGDOM_LEVEL_PLAN.md) · [實機操作](TOY_CAMERA_INPUT.md)
 
 **接手先看這裡。** 新版開場已有獨立的[貨架尺度試看與實機圖](GIFT_SHELF_STUDY.md)，尚未接入演出和玩法。現有 ToyFactoryGreybox 仍能玩木扣開盒、聚落、堆場、高架取燈回家。

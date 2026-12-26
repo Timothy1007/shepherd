@@ -435,4 +435,35 @@ for x,y,z in [(-12.85,6,.76),(-9.62,9.34,4.62),(-7,8.58,12.28),(1.43,12,7.54),(1
         block(x+.21*cos(4*j),y+.13*sin(j),z+.29+j*.117,.034,.034,.047,'E8D3FF',16,.008)
 emit('DreamStudy')
 
+# Alternate room shell around the same dispatch slot. Keep the gift modules and player at 1:1.
+for name in ('Hall','Aisles','Hoist','Dock','DreamStudy'):
+    source = bpy.data.objects[name]
+    compact = source.copy()
+    compact.data = source.data.copy()
+    compact.name = name+'Compact'
+    bpy.context.collection.objects.link(compact)
+    for vertex in compact.data.vertices:
+        x,y,z = vertex.co
+        if name in ('Hall','Aisles'):
+            x *= 10/18
+            y = 6+y*.6
+        elif name=='Hoist':
+            # Lower rail mounts shift with the carriage, upper mounts meet the new roof truss.
+            x += 4
+            if z>16:
+                y += 2.4
+        elif name=='Dock':
+            x += 4 if x<-3 else 2
+        elif name=='DreamStudy':
+            if y<0:
+                y += 8
+            elif x<0:
+                x += 4
+            elif x>8:
+                x -= 4
+            else:
+                x += 2
+        vertex.co = x,y,z
+    compact.data.update()
+
 bpy.ops.export_scene.fbx(filepath=str(target),object_types={'MESH'},add_leaf_bones=False,bake_anim=False,colors_type='SRGB')

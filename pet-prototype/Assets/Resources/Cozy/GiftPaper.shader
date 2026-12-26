@@ -12,7 +12,7 @@ Shader "PetProto/GiftPaper"
             #pragma fragment Frag
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Color.hlsl"
-            float _Surface;
+            float _Surface, _Compact;
             float4 _PillowFoot;
             struct Input { float3 pos:POSITION; float3 norm:NORMAL; half4 color:COLOR; float2 uv:TEXCOORD0; };
             struct Data { float4 pos:SV_POSITION; float3 n:TEXCOORD0; float3 p:TEXCOORD1; half3 dye:COLOR; float2 tag:TEXCOORD2; };
@@ -57,6 +57,9 @@ Shader "PetProto/GiftPaper"
             }
             float dreams(float3 p)
             {
+                if (_Compact>.5) return pool(p,float3(-8.85,.76,6))+pool(p,float3(-5.62,4.62,9.34))
+                      +pool(p,float3(-3,12.28,8.58))+pool(p,float3(3.43,7.54,12))
+                      +pool(p,float3(8,1,6))+pool(p,float3(-6,1,0));
                 return pool(p,float3(-12.85,.76,6))+pool(p,float3(-9.62,4.62,9.34))
                       +pool(p,float3(-7,12.28,8.58))+pool(p,float3(1.43,7.54,12))
                       +pool(p,float3(12,1,6))+pool(p,float3(-6,1,-8));
@@ -82,10 +85,10 @@ Shader "PetProto/GiftPaper"
                     float wood=wash(p.xz*float2(.87,31));
                     float edgeFade=1-smoothstep(.05,.36,fwidth(tile.y));
                     floorTone*=1+edgeFade*(.074*(plank-.5)+.046*(wood-.5)-.105*seam);
-                    float edgeAO=saturate(min(18-abs(p.x),15-abs(p.z))*.47);
+                    float edgeAO=saturate(min(18-8*_Compact-abs(p.x),15-6*_Compact-abs(p.z-6*_Compact))*.47);
                     floorTone*=float3(.122,.121,.256)*(.46+.54*edgeAO);
-                    float2 dock=abs(p.xz-float2(-11.1,10))-float2(2.4,1.5);
-                    float2 ladder=abs(p.xz-float2(-11.2,7.2))-float2(.66,1.3);
+                    float2 dock=abs(p.xz-float2(-11.1+4*_Compact,10))-float2(2.4,1.5);
+                    float2 ladder=abs(p.xz-float2(-11.2+4*_Compact,7.2))-float2(.66,1.3);
                     floorTone*=.52+.48*smoothstep(0,1.3,min(length(max(dock,0)),length(max(ladder,0))));
                     floorTone+=glow*.64*edge+float3(.017,.012,.028)*saturate(1-length(p.xz*.07));
                     return half4(floorTone*(1+grain*.5)*shade,1);
@@ -98,7 +101,7 @@ Shader "PetProto/GiftPaper"
                 if (kind==16) return half4(float3(.55,.28,1)+.44*saturate(n.y+.45),1);
                 if (kind>=11)
                 {
-                    float fadeOut=saturate(1-(abs(p.x)-17)*.082);
+                    float fadeOut=saturate(1-(abs(p.x)-17+8*_Compact)*.082);
                     float lightSide=saturate(.52+.29*n.y-.17*n.z+.12*n.x+grain);
                     float3 room=c*float3(.22,.2,.38)*lightSide;
                     if(kind==15) room=c*float3(.65,.54,.73)*lightSide;

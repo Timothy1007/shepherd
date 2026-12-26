@@ -2,7 +2,14 @@
 
 在 pet-prototype 打開 `Assets/Scenes/GiftShelfStudy.unity`，按 Play 才會生成畫面。與 ToyFactoryGreybox 分開，沿用粉寶、移動和跟隨鏡頭。
 
-依[開場企劃](TOY_OPENING.md)的預定尺寸，地面 36 × 30 公尺，貨架暫時佔滿 36 公尺寬，分九格、十層，總高 15 公尺。
+## 第五版｜縮小包裝間
+
+獨立場景預設 Compact Room 開啟，地面 20 × 18 公尺，五格十層。停止播放後，在 GiftShelfStudy 元件取消勾選再按 Play，可對照第四版的 36 × 30 公尺、九格十層。
+兩版禮物、粉寶、梯子和平台一樣大。頂棚仍高 20 公尺，架高 15 公尺。先比較走動距離，之後再決定要不要降低頂棚。
+詳見[給 Claude 的試玩施工單](COMPACT_DISPATCH_HANDOFF.md)和[開場企劃](TOY_OPENING.md)。
+
+![小版全景](../images/pet-prototype/compact-dispatch-wide.png)
+![小版跟隨視角](../images/pet-prototype/compact-dispatch-play.png)
 第六層中央離地 7.5 公尺，左側薄荷綠、右側黃色，紅色緞帶標示空位。只讓空位透亮，不加光柱。
 貨架前暫用整面碰撞，背板已開孔。機械、梯子與遠景皆為靜態美術試擺，沒有碰撞或互動，不能實際通關。
 

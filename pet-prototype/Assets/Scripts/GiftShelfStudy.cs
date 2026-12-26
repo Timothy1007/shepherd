@@ -5,11 +5,17 @@ namespace PetProto.ToyFactory
     // 獨立尺度樣板。設計基準見 TOY_OPENING，單位均為公尺。
     public sealed class GiftShelfStudy : MonoBehaviour
     {
-        public const float Width = 36, Depth = 30, RackHeight = 15, OpeningHeight = 7.5f;
-        const int Bays = 9, Levels = 10, Variants = 24;
-        const float Pitch = RackHeight / Levels, BayWidth = Width / Bays, RackZ = 14.1f;
+        [SerializeField] bool compactRoom = true;
+        bool compact;
+        float Width => compact ? 20 : 36;
+        float Depth => compact ? 18 : 30;
+        float CentreZ => 15 - Depth/2;
+        public const float RackHeight = 15, OpeningHeight = 7.5f;
+        int Bays => compact ? 5 : 9;
+        const int Levels = 10, Variants = 24;
+        const float Pitch = RackHeight / Levels, BayWidth = 4, RackZ = 14.1f;
         const float Arm = 3.9f, WallFront = RackZ - .91f;
-        static readonly Vector3 StartAt = new Vector3(0,.03f,-10.45f);
+        Vector3 StartAt => new Vector3(0,.03f,compact ? 1.55f : -10.45f);
         readonly ShelfOrbit view = new ShelfOrbit();
         bool captured;
         float height, riseSpeed, distance;
@@ -26,23 +32,25 @@ namespace PetProto.ToyFactory
 
         void Awake()
         {
+            compact = compactRoom;
             Shader shader = Resources.Load<Shader>("Cozy/GiftPaper");
             for (int i=0; i<paints.Length; i++)
             {
                 paints[i] = new Material(shader);
                 paints[i].SetFloat("_Surface", i);
+                paints[i].SetFloat("_Compact", compact ? 1 : 0);
             }
             kit = Resources.Load<GameObject>("Cozy/GiftShelf").transform;
-            Part("Hall", Vector3.zero);
-            foreach (string module in new[] { "Aisles", "Outlook", "Hoist", "Dock", "DreamStudy" })
-                Part(module, Vector3.zero);
+            Part("Outlook", Vector3.zero);
+            foreach (string module in new[] { "Hall", "Aisles", "Hoist", "Dock", "DreamStudy" })
+                Part(compact ? module+"Compact" : module, Vector3.zero);
             BuildShelf();
-            Panel("Floor", new Vector3(0,-.1f,0), new Vector3(Width,.2f,Depth), 1);
-            Wall("Floor",new Vector3(0,-.1f,0),new Vector3(Width,.2f,Depth));
+            Panel("Floor", new Vector3(0,-.1f,CentreZ), new Vector3(Width,.2f,Depth), 1);
+            Wall("Floor",new Vector3(0,-.1f,CentreZ),new Vector3(Width,.2f,Depth));
             Wall("Shelf",new Vector3(0,7.5f,WallFront+1),new Vector3(Width,15,2));
-            Wall("Back",new Vector3(0,2,-Depth/2+.23f),new Vector3(Width,6,1));
+            Wall("Back",new Vector3(0,2,CentreZ-Depth/2+.23f),new Vector3(Width,6,1));
             foreach (int side in new[]{-1,1})
-                Wall("Side",new Vector3(side*(Width/2-.23f),2,0),new Vector3(1,6,Depth));
+                Wall("Side",new Vector3(side*(Width/2-.23f),2,CentreZ),new Vector3(1,6,Depth));
             Player = FactoryPlayer.Create(transform,StartAt,blocks);
             Player.HandLeft.gameObject.SetActive(false);
             Player.HandRight.gameObject.SetActive(false);
@@ -63,7 +71,7 @@ namespace PetProto.ToyFactory
         {
             // 讓第六層開口有真實視差，其餘架位仍有背板。
             foreach (int side in new[] { -1, 1 })
-                Panel("Backboard", new Vector3(side*9.36f,7.5f,14.94f), new Vector3(17.28f,15,.08f),2);
+                Panel("Backboard", new Vector3(side*(Width/4+.36f),7.5f,14.94f), new Vector3(Width/2-.72f,15,.08f),2);
             Panel("Lower", new Vector3(0,3.75f,14.94f), new Vector3(1.44f,7.5f,.08f),2);
             Panel("Upper", new Vector3(0,11.9f,14.94f), new Vector3(1.44f,6.2f,.08f),2);
             for (int i=0;i<=Bays;i++)
@@ -130,6 +138,7 @@ namespace PetProto.ToyFactory
         {
             Wide=false;
             view.Reset();
+            if (compact) view.Step(new Vector2(0,14),0,0);
             follow.Reset(0);
             height = Player.transform.position.y;
             riseSpeed = 0;
@@ -196,8 +205,8 @@ namespace PetProto.ToyFactory
             paints[1].SetVector("_PillowFoot",at);
             if(Wide)
             {
-                Eye.transform.SetPositionAndRotation(new Vector3(0,1.22f,-14.35f),Quaternion.Euler(-7,0,0));
-                Eye.fieldOfView=50;
+                Eye.transform.SetPositionAndRotation(new Vector3(0,1.22f,CentreZ-Depth/2+.65f),Quaternion.Euler(compact ? -14 : -7,0,0));
+                Eye.fieldOfView=compact ? 69 : 50;
                 return;
             }
             height = Mathf.SmoothDamp(height, at.y, ref riseSpeed, JumpSmooth, Mathf.Infinity, dt);
@@ -209,7 +218,7 @@ namespace PetProto.ToyFactory
             const float frameDepth = .72f;
             if (!Mathf.Approximately(back.x, 0))
                 limit = Mathf.Min(limit, (Width / 2 - frameDepth - Mathf.Sign(back.x)*pivot.x) / Mathf.Abs(back.x));
-            if (back.z < 0) limit = Mathf.Min(limit, (Depth / 2 - frameDepth + pivot.z) / -back.z);
+            if (back.z < 0) limit = Mathf.Min(limit, (Depth / 2 - frameDepth + pivot.z - CentreZ) / -back.z);
             limit = Mathf.Max(.1f, limit);
             float wanted = Mathf.Min(Arm * view.Zoom, limit);
             distance = Mathf.Min(limit, Mathf.Lerp(distance, wanted, 1 - Mathf.Exp(-dt / PullBackSmooth)));

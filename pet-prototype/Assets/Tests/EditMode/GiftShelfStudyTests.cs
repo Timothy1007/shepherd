@@ -6,6 +6,26 @@ using PetProto.ToyFactory;
 public class GiftShelfStudyTests
 {
     [Test]
+    public void CompactBayKeepsLiftAtDeckHeightAndPreservesShelfScale()
+    {
+        Transform kit = Resources.Load<GameObject>("Cozy/GiftShelf").transform;
+        Bounds shell = kit.Find("HallCompact").GetComponent<Renderer>().bounds;
+        Assert.AreEqual(20, shell.size.x, .5f);
+        Assert.AreEqual(18, shell.size.z, .55f);
+        Assert.AreEqual(20.38f, shell.size.y, .1f);
+        // GiftShelfStudy.Part 將匯入模型繞 Y 軸轉半圈，正面才朝向起點。
+        Vector3 assembledCentre = Quaternion.Euler(0, 180, 0) * shell.center;
+        Assert.AreEqual(6, assembledCentre.z, .1f);
+        foreach (string id in new[] { "Hoist", "Dock", "DreamStudy", "Aisles" })
+        {
+            Bounds before = kit.Find(id).GetComponent<Renderer>().bounds;
+            Bounds after = kit.Find(id + "Compact").GetComponent<Renderer>().bounds;
+            Assert.AreEqual(before.min.y, after.min.y, .01f);
+            Assert.AreEqual(before.max.y, after.max.y, .01f);
+        }
+    }
+
+    [Test]
     public void OrbitHoldsLookUntilPlayerRecentres()
     {
         var orbit = new ShelfOrbit();
