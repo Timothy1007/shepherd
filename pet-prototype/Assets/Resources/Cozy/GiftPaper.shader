@@ -12,7 +12,7 @@ Shader "PetProto/GiftPaper"
             #pragma fragment Frag
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Color.hlsl"
-            float _Surface, _Compact;
+            float _Surface, _Compact, _Side;
             float4 _PillowFoot;
             struct Input { float3 pos:POSITION; float3 norm:NORMAL; half4 color:COLOR; float2 uv:TEXCOORD0; };
             struct Data { float4 pos:SV_POSITION; float3 n:TEXCOORD0; float3 p:TEXCOORD1; half3 dye:COLOR; float2 tag:TEXCOORD2; };
@@ -69,7 +69,13 @@ Shader "PetProto/GiftPaper"
                 float3 p=i.p, n=normalize(i.n);
                 float2 q=float2(p.x+p.z*.42,p.y+p.z*.16);
                 float grain=(wash(q*float2(3,17))-.5)*.065+(wash(q*5)-.5)*.073;
+                if (_Side>.5 && p.z<.5) discard;
                 float3 glow=float3(.33,.16,.72)*dreams(p);
+                if (_Side>.5)
+                {
+                    float halo=pool(p,float3(-8.85,.76,10))+pool(p,float3(-5.62,4.62,13.6));
+                    glow+=float3(.17,.044,.26)*halo;
+                }
                 if (_Surface>1.5) return half4(float3(.014,.012,.033)*(1+grain+.6*saturate(p.y/15)),1);
                 if (_Surface>.5)
                 {
@@ -91,6 +97,8 @@ Shader "PetProto/GiftPaper"
                     float2 ladder=abs(p.xz-float2(-11.2+4*_Compact,7.2))-float2(.66,1.3);
                     floorTone*=.52+.48*smoothstep(0,1.3,min(length(max(dock,0)),length(max(ladder,0))));
                     floorTone+=glow*.64*edge+float3(.017,.012,.028)*saturate(1-length(p.xz*.07));
+                    floorTone*=1+_Side*(.32*(plank-.5)+.24*(wood-.5)-.34*seam);
+                    floorTone+=_Side*float3(.075,.032,.035)*saturate(1-abs(p.z-5.4)*.9);
                     return half4(floorTone*(1+grain*.5)*shade,1);
                 }
                 int kind=(int)round(i.tag.x);
@@ -135,6 +143,7 @@ Shader "PetProto/GiftPaper"
                 c*=float3(.32,.30,.48)*(.79+.31*cos(p.x*.32+p.y*.34));
                 c+=float3(.047,.026,.011)*saturate(1-length((p.xy-float2(0,8))*.38));
                 c+=float3(.008,.008,.024)+glow*.51;
+                c=lerp(c,float3(.016,.012,.053),_Side*.45*saturate((p.z-10)/3));
                 return half4(c,1);
             }
             ENDHLSL

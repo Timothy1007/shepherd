@@ -6,6 +6,14 @@ using PetProto.ToyFactory;
 public class GiftShelfStudyTests
 {
     [Test]
+    public void SideStudyHasBothIllustrationsAndSeparateScene()
+    {
+        Assert.IsNotNull(AssetDatabase.LoadAssetAtPath<SceneAsset>("Assets/Scenes/SideBySide.unity"));
+        foreach (string id in new[] { "SideDispatch", "SidePillow" })
+            Assert.IsNotNull(Resources.Load<Texture2D>("Cozy/" + id));
+    }
+
+    [Test]
     public void CompactBayKeepsLiftAtDeckHeightAndPreservesShelfScale()
     {
         Transform kit = Resources.Load<GameObject>("Cozy/GiftShelf").transform;

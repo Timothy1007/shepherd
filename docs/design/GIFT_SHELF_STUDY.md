@@ -1,5 +1,20 @@
 # 包裝間｜貨架與粉寶的尺度試看
 
+## 橫向鏡頭試看
+
+獨立開啟 `Assets/Scenes/SideBySide.unity` 後按 Play，建議 16:9。原 GiftShelfStudy 與玩法灰盒保留。
+Tab 在同一位置切換 2D 與 2.5D，A／D 或左右鍵移動，空白鍵跳，V 看全景，R 回起點。2.5D 時按 M 可試原有立體粉寶。
+兩版共用橫向移動控制、角色尺寸及視野中心。水平跟隨保留 0.72 公尺緩衝、約 0.19 秒平滑時間，跳躍不抬鏡頭。
+2D 使用依正面實機圖生成的單張插畫和透明角色圖。2.5D 用同一角色圖搭配立體貨架與 8 度俯角透視。
+角色圖僅有單一姿勢，無走路逐格動畫。只能在地面移動與跳躍，平台、靈手和攀爬仍待設計。兩版光影細節不同。
+
+| 視角 | 2D | 2.5D |
+|---|---|---|
+| 跟隨 | [實機](../images/pet-prototype/side-2d.png) | [實機](../images/pet-prototype/side-25d.png) |
+| 全景 | [實機](../images/pet-prototype/side-2d-wide.png) | [實機](../images/pet-prototype/side-25d-wide.png) |
+
+## 原第三人稱場景
+
 在 pet-prototype 打開 `Assets/Scenes/GiftShelfStudy.unity`，按 Play 才會生成畫面。與 ToyFactoryGreybox 分開，沿用粉寶、移動和跟隨鏡頭。
 
 ## 第五版｜縮小包裝間

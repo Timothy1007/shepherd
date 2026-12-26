@@ -3,7 +3,7 @@ using UnityEngine;
 namespace PetProto.ToyFactory
 {
     // 獨立尺度樣板。設計基準見 TOY_OPENING，單位均為公尺。
-    public sealed class GiftShelfStudy : MonoBehaviour
+    public sealed partial class GiftShelfStudy : MonoBehaviour
     {
         [SerializeField] bool compactRoom = true;
         bool compact;
@@ -61,6 +61,11 @@ namespace PetProto.ToyFactory
             Eye.clearFlags = CameraClearFlags.SolidColor;
             Eye.backgroundColor = new Color(.115f,.106f,.205f);
             Eye.farClipPlane = 85;
+            if (sideStudy)
+            {
+                BeginSide();
+                return;
+            }
             ResetView();
             Capture(true);
             Physics.SyncTransforms();
@@ -168,6 +173,7 @@ namespace PetProto.ToyFactory
         void Update()
         {
             float dt=Mathf.Min(.05f,Time.deltaTime);
+            if (sideStudy) { StepSide(dt); return; }
             if(Input.GetKeyDown(KeyCode.R))
             {
                 Player.Teleport(StartAt,0);
@@ -196,6 +202,7 @@ namespace PetProto.ToyFactory
 
         void LateUpdate()
         {
+            if (sideStudy) { FrameSide(Time.deltaTime); return; }
             Place(Mathf.Min(.05f, Time.deltaTime));
         }
 
@@ -229,6 +236,7 @@ namespace PetProto.ToyFactory
 
         void OnDestroy()
         {
+            ReleaseIllustrations();
             blocks.Release();
             foreach (Material m in paints) if(m) Destroy(m);
         }
