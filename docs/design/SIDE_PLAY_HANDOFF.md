@@ -1,5 +1,9 @@
 # 橫版包裝間｜第一段試玩分工
 
+目前整合入口為 SideBySide.unity，SideTraversal.unity 保留獨立灰盒。以下為原交接紀錄。
+GiftShelfStudy.Side.cs 用 SideTraversal.Embed 關閉灰盒獨立輸入、鏡頭與外觀，共用原玩法、提示和抵達判定。
+吊台跟隨 Hoist.At，靈手跟隨 HandLeft 和 HandRight。抵達出貨口為本段終點。
+
 此輪先測試分層橫版，尚未決定放棄 3D。不要同時施工舊版自由移動包裝間。
 
 Claude 可以直接從 e7afc966 或更新版本平行開始。只新增 Assets/Scripts/ToyFactory/SideTrial/ 下的玩法、自己的測試和獨立場景 SideTraversal。不要改 SideBySide、GiftShelfStudy、粉寶或美術資產。GPT 負責這些檔案及之後整合。使用既有 Unity 專案。

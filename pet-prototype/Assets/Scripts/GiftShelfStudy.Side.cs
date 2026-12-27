@@ -2,13 +2,46 @@ using UnityEngine;
 
 namespace PetProto.ToyFactory
 {
+    public sealed partial class SideTraversal
+    {
+        // Configure before Awake so the standalone keyboard and camera never start.
+        internal static SideTraversal Embed(Transform parent)
+        {
+            var root = new GameObject("Traversal rules");
+            root.SetActive(false);
+            root.transform.SetParent(parent,false);
+            var route = root.AddComponent<SideTraversal>();
+            route.standalone = false;
+            root.SetActive(true);
+            foreach (var renderer in root.GetComponentsInChildren<Renderer>(true)) renderer.enabled = false;
+            return route;
+        }
+
+        internal void Overlay(Camera camera)
+        {
+            Eye = camera;
+            DrawHud(Screen.width,Screen.height);
+            Eye = null;
+        }
+    }
+
     public sealed partial class GiftShelfStudy
     {
         [SerializeField] bool sideStudy;
         const float Lane = 5.4f, SideHeight = 6.25f, CameraRise = 2.04f;
-        const float SideSpeed = 3.5f, Ease = .135f, LookAhead = .55f;
+        const float SideSpeed = SideTraversal.WalkSpeed, Ease = .135f, LookAhead = .55f;
         const float FirstX = -4.35f;
-        float trackingX, trackingSpeed;
+        float trackingX, trackingSpeed, level, levelSpeed;
+        public SideTraversal Route { get; private set; }
+        Transform carriage;
+
+        void OnGUI()
+        {
+            if (!Route) return;
+            var matrix = GUI.matrix;
+            Route.Overlay(Eye);
+            GUI.matrix = matrix;
+        }
         int facing;
         bool flat = true, useModel;
         SpriteRenderer character;
@@ -35,6 +68,8 @@ namespace PetProto.ToyFactory
             foreach (var m in paints) m.SetFloat("_Side",1);
             character = Illustration("SidePillow",.92f,1);
             BuildLayers();
+            carriage = transform.Find("HoistCompact");
+            Panel("Window step",new Vector3(0,7.409f,12.24f),new Vector3(1.44f,.18f,1.76f),2);
             Eye.nearClipPlane = .06f;
             Physics.SyncTransforms();
             ResetSide();
@@ -43,7 +78,9 @@ namespace PetProto.ToyFactory
 
         void ResetSide()
         {
-            Player.Teleport(new Vector3(FirstX,.02f,Lane), 142);
+            Route.Restart();
+            level = levelSpeed = reachTime = landed = stride = 0;
+            inAir = false;
             trackingX = FirstX;
             trackingSpeed = 0;
             facing = 1;
@@ -58,20 +95,32 @@ namespace PetProto.ToyFactory
             if (!flat && Input.GetKeyDown(KeyCode.M)) useModel = !useModel;
             float x = Mathf.Clamp(Keys(KeyCode.A,KeyCode.D,KeyCode.S,KeyCode.W).x +
                         Keys(KeyCode.LeftArrow,KeyCode.RightArrow,KeyCode.DownArrow,KeyCode.UpArrow).x,-1,1);
-            if (x != 0) facing = x>0 ? 1 : -1;
-            Player.Step(dt, Vector3.right*x, Input.GetKeyDown(KeyCode.Space),SideSpeed);
-            Player.transform.rotation = Quaternion.Euler(0,142*facing,0);
+            float y = (Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.UpArrow) ? 1 : 0)
+                    - (Input.GetKey(KeyCode.S) || Input.GetKey(KeyCode.DownArrow) ? 1 : 0);
+            Route.Play(new SideInput(x,y,Input.GetKeyDown(KeyCode.Space),Input.GetKeyDown(KeyCode.E)),dt);
+
         }
 
         void FrameSide(float dt)
         {
+            facing = Route.Facing;
+            Player.transform.rotation = Quaternion.Euler(0,142*facing,0);
             var pos = Player.transform.position;
+            Vector2 offset = Route.Hoist.At - SideHoist.Bottom;
+            if (carriage) carriage.localPosition = new Vector3(offset.x,offset.y,offset.y*.5f);
+            lift.localPosition = offset;
+            level = Mathf.SmoothDamp(level,Mathf.Clamp(Route.CameraLevel,0,7.5f),ref levelSpeed,.24f,10,dt);
+            // The side rules use one collision lane. In perspective the rungs, deck and window recede.
+            float depth = Mathf.Lerp(Lane,9.64f,level/3.3f);
+            depth = Mathf.Lerp(depth,12.15f,Mathf.InverseLerp(3.3f,7.18f,level));
+            pos.z = depth;
+            Player.Visual.position = pos;
             paints[1].SetVector("_PillowFoot",pos);
             bool drawModel = !flat && useModel;
             if (Player.Visual.gameObject.activeSelf != drawModel) Player.Visual.gameObject.SetActive(drawModel);
             character.enabled = !drawModel;
             character.flipX = facing<0;
-            character.transform.position = new Vector3(pos.x,pos.y,flat ? -12 : Lane);
+            character.transform.position = new Vector3(pos.x,pos.y,flat ? -12 : depth);
             character.transform.rotation = Quaternion.Euler(flat ? 0 : 8,0,0);
 
             Eye.farClipPlane = flat ? 12 : 85;
@@ -87,8 +136,8 @@ namespace PetProto.ToyFactory
             Eye.fieldOfView = 45;
             Quaternion angle = Quaternion.Euler(flat ? 0 : 8,0,0);
             float arm = flat ? 7 : heightSpan*.5f/Mathf.Tan(Eye.fieldOfView*.5f*Mathf.Deg2Rad);
-            float centre = Wide ? 4.34f : CameraRise*heightSpan/SideHeight;
-            var focus = new Vector3(Wide ? 0 : trackingX, centre, flat ? -12 : Lane);
+            float centre = Wide ? 4.34f : CameraRise*heightSpan/SideHeight + level*.89f;
+            var focus = new Vector3(Wide ? 0 : trackingX, centre, flat ? -12 : depth);
             AnimateSide(dt,focus.x);
             Eye.transform.SetPositionAndRotation(focus + angle*Vector3.back*arm,angle);
         }

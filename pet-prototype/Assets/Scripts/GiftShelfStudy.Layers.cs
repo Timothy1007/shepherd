@@ -12,6 +12,7 @@ namespace PetProto.ToyFactory
         readonly List<Transform> lights = new List<Transform>();
         readonly Dictionary<float,Transform> planes = new Dictionary<float,Transform>();
         GameObject theatre;
+        Transform lift;
         Sprite bar, cog, spool, parcels, rack, glint, idle;
         Sprite[] poses;
         float clock, stride, landed;
@@ -62,13 +63,13 @@ namespace PetProto.ToyFactory
             cog = Cut(props,.501f,.496f,.491f,.49f);
             bar = Cut(wood,.28f,.594f,.137f,.024f);
             glint = Cut(Texture2D.whiteTexture,0,0,1,1);
-            Piece(Cut(sky,0,0,1,1),.1f,-80,0,4.08f,22,12.38f,new Color(.62f,.59f,.79f));
+            Piece(Cut(sky,0,0,1,1),.1f,-80,0,5.75f,26,15.3f,new Color(.62f,.59f,.79f));
             var deep = new Color(.24f,.28f,.46f,.82f);
             foreach(float x in new[]{-10f,-4.6f,4.1f,10f})
             {
                 float y = x<0 ? 4.8f : 5.6f;
                 wheels.Add(Piece(cog,.28f,-72,x,y,4.85f,4.85f,deep).transform);
-                Piece(bar,.38f,-70,x,y,12,.28f,deep,90);
+                Piece(bar,.38f,-70,x,y,19,.28f,deep,90);
             }
             for (int j=-3;j<=3;j++)
             {
@@ -78,7 +79,7 @@ namespace PetProto.ToyFactory
             for (int j=-2;j<=2;j++)
             {
                 float x = j*5.2f+1.25f;
-                Piece(bar,.68f,-54,x,4.7f,11,.31f,deep,90);
+                Piece(bar,.68f,-54,x,4.7f,18,.31f,deep,90);
                 Piece(bar,.68f,-54,x+1.13f,5,3.4f,.23f,deep,38);
                 Piece(j%2==0?spool:parcels,.8f,-45,x,.91f,2.55f,2.41f,new Color(.52f,.44f,.67f));
             }
@@ -93,10 +94,16 @@ namespace PetProto.ToyFactory
                 Piece(cog,1,-25,x,.19f,.41f,.41f,Color.white);
             }
             for(int j=0;j<10;j++) Piece(bar,1,-26,-7.2f,.29f+j*.31f,1.35f,.106f,Color.white);
+            lift = new GameObject("Moving deck").transform;
+            lift.SetParent(planes[1],false);
             foreach (float x in new[]{-4.32f,-1.68f})
-                Piece(bar,1,-30,x,6.6f,7,.068f,Color.white,90);
+                Piece(bar,1,-30,x,8.3f,10,.068f,Color.white,90).transform.SetParent(lift,false);
             Piece(bar,1,-23,-7.1f,3.17f,4.8f,.26f,Color.white);
-            Piece(bar,1,-23,-3,3.17f,3,.26f,Color.white);
+            Piece(bar,1,-23,-3,3.17f,3,.26f,Color.white).transform.SetParent(lift,false);
+            foreach(float edge in new[]{-.78f,.78f})
+                Piece(bar,1,-32,edge,8.19f,1.52f,.14f,Color.white,90);
+            Piece(bar,1,-32,0,8.94f,1.7f,.14f,Color.white);
+            Piece(glint,1,-36,0,8.17f,1.95f,2.14f,Color.white).sharedMaterial=haze;
             Piece(bar,1,-23,2,7.05f,3.3f,.26f,Color.white);
             Piece(bar,1,-23,0,7.41f,1.44f,.18f,Color.white);
             foreach(var spot in new[]{new Vector2(-8.8f,0),new Vector2(-5.62f,3.3f),new Vector2(3.43f,7.18f),new Vector2(7,0)})
@@ -147,31 +154,45 @@ namespace PetProto.ToyFactory
                 }
             }
             float speed = Mathf.Abs(Player.Velocity.x);
-            float gait = Player.Grounded ? Mathf.Clamp01(speed/SideSpeed) : 0;
-            stride = Mathf.Repeat(stride + dt*gait*13f,2*Mathf.PI);
-            if (Player.Grounded && inAir) landed = .12f;
-            inAir = !Player.Grounded;
+            bool climbing = Route.Pose == SidePose.Climb;
+            bool supported = Route.Gripping || Route.Riding || Player.Grounded || dt == 0;
+            if (supported && inAir) landed=.085f;
+            inAir = !supported;
             landed = Mathf.Max(0,landed-dt);
-            int pose = inAir ? (Player.Velocity.y>0 ? 7 : 8) : 6;
-            character.sprite = poses[pose];
-            float scale = 1.018f / character.sprite.bounds.size.x;
-            float roll = Mathf.Sin(stride)*gait;
-            float stretch = inAir ? 1 : 1.46f + .012f*Mathf.Sin(clock*3) + .026f*roll*roll - .15f*landed/.12f;
-            character.transform.localScale = new Vector3(scale,scale*stretch,1);
-            float rise = (ContactRow[pose]/1254f-.166f)*1.018f/.326f * stretch;
+            if (supported) stride = Mathf.Repeat(stride+dt*speed*3.45f,6);
+            int pose = inAir ? (Player.Velocity.y>0 ? 7 : 8)
+                : Route.Gripping || speed < .14f ? -1 : (int)stride;
             var foot = character.transform.position;
-            character.transform.Rotate(0,0,roll*3.8f);
-            // The trial's flat deck is at zero. Ignore controller skin and the reset offset.
-            if (Player.Grounded || dt == 0 && foot.y <= .021f) foot.y = -.012f + Mathf.Abs(roll)*.018f;
-            character.transform.position = foot + character.transform.up*rise;
+            if (supported) foot.y -= .028f;
+            if (pose < 0)
+            {
+                // Level the two original sleeve tips without stretching the silhouette.
+                character.sprite = idle;
+                character.transform.localScale = Vector3.one*1.01f;
+                float lean = climbing ? Mathf.Sin(foot.y*10)*3 : 0;
+                character.transform.Rotate(0,0,facing*(-9+lean));
+                character.transform.position = foot + Vector3.up*(.411f+.004f*Mathf.Sin(clock*3)-landed*.35f);
+            }
+            else
+            {
+                character.sprite = poses[pose];
+                float scale = 1.018f / character.sprite.bounds.size.x;
+                // Retain all six drawings, reduce only the variation in crown height.
+                float stretch = inAir ? 1 : Mathf.Lerp(1,309f/(ContactRow[pose]-CrownRow[pose]),.64f);
+                character.transform.localScale = new Vector3(scale,scale*stretch,1);
+                float rise = (ContactRow[pose]/1254f-.166f)*1.018f/.326f * stretch;
+                character.transform.position = foot + character.transform.up*(rise-landed*.32f);
+            }
             DrawReach(dt,foot);
         }
 
+        static readonly float[] CrownRow = {44,54,66,70,50,36};
         static readonly float[] ContactRow = {365,361,363,351,353,359,369,307,327};
         const float ReachDuration = .82f;
         float reachTime;
         SpriteRenderer spirit;
-        Material blue;
+        Material blue, gripArt;
+        readonly SpriteRenderer[] grips = new SpriteRenderer[2];
 
         void BuildReach()
         {
@@ -180,25 +201,47 @@ namespace PetProto.ToyFactory
             spirit.sprite = glint;
             blue = new Material(Resources.Load<Shader>("Cozy/SpiritSleeve"));
             spirit.sharedMaterial = blue;
-            spirit.sortingOrder = 0;
+            gripArt = new Material(blue);
+            gripArt.SetFloat("_Reach",1);
+            gripArt.SetFloat("_Grip",1);
+            spirit.sortingOrder = 2;
+            for(int i=0;i<2;i++)
+            {
+                grips[i] = Instantiate(spirit,transform);
+                grips[i].sortingOrder = i==0 ? 2 : 0;
+                grips[i].sharedMaterial = gripArt;
+            }
         }
 
         void DrawReach(float dt, Vector3 foot)
         {
             reachTime = Mathf.Max(0,reachTime-dt);
-            spirit.enabled = reachTime>0 && character.enabled;
+            Vector3 shoulder = foot + Vector3.up*(inAir ? .49f : .535f);
+            var size = spirit.sprite.bounds.size;
+            for (int i=0;i<2;i++)
+            {
+                var hand = grips[i];
+                hand.enabled = Route.Gripping && character.enabled;
+                if (!hand.enabled) continue;
+
+                Vector3 target = (i==0 ? Player.HandLeft : Player.HandRight).position;
+                target.z = shoulder.z;
+                float side = Mathf.Sign(target.x-shoulder.x);
+                Vector3 start = shoulder + Vector3.right*(side*.17f);
+                hand.sortingOrder = side==facing ? 0 : 2;
+                Vector3 delta = target-start;
+                var tr = hand.transform;
+                tr.rotation = Quaternion.Euler(0,0,Mathf.Atan2(delta.y,delta.x)*Mathf.Rad2Deg);
+                tr.localScale = new Vector3(2.25f*delta.magnitude/1.75f/size.x,.41f/size.y,1);
+                tr.position = start+delta*(1.025f/1.75f);
+            }
+            spirit.enabled = reachTime>0 && character.enabled && !Route.Gripping;
             if (!spirit.enabled) return;
             float amount = Mathf.SmoothStep(0,1,Mathf.Min(ReachDuration-reachTime,reachTime)/.32f);
             blue.SetFloat("_Reach",amount);
-            var size = spirit.sprite.bounds.size;
             spirit.transform.localScale = new Vector3(facing*2.25f/size.x,.92f/size.y,1);
-            spirit.transform.rotation = character.transform.rotation;
-            // Start behind the leading cuff, with a separate socket for each airborne pose.
-            bool rising = inAir && Player.Velocity.y > 0;
-            float cuffX = inAir ? (rising ? .20f : .21f) : .21f;
-            float cuffY = inAir ? (rising ? .22f : .17f) : .103f;
-            spirit.transform.position = foot + spirit.transform.right*(facing*(1.125f+cuffX))
-                + spirit.transform.up*(.315f+cuffY);
+            spirit.transform.rotation = Quaternion.Euler(flat ? 0 : 8,0,0);
+            spirit.transform.position = shoulder + Vector3.right*(facing*(1.025f-.131f));
         }
 
         void ReleaseLayers()
@@ -207,6 +250,7 @@ namespace PetProto.ToyFactory
             foreach(var sprite in cuts) if(sprite) Destroy(sprite);
             if(haze) Destroy(haze);
             if(blue) Destroy(blue);
+            if(gripArt) Destroy(gripArt);
 
         }
     }

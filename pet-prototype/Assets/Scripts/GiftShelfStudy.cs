@@ -51,7 +51,12 @@ namespace PetProto.ToyFactory
             Wall("Back",new Vector3(0,2,CentreZ-Depth/2+.23f),new Vector3(Width,6,1));
             foreach (int side in new[]{-1,1})
                 Wall("Side",new Vector3(side*(Width/2-.23f),2,CentreZ),new Vector3(1,6,Depth));
-            Player = FactoryPlayer.Create(transform,StartAt,blocks);
+            if (sideStudy)
+            {
+                Route = SideTraversal.Embed(transform);
+                Player = Route.Player;
+            }
+            else Player = FactoryPlayer.Create(transform,StartAt,blocks);
             Player.HandLeft.gameObject.SetActive(false);
             Player.HandRight.gameObject.SetActive(false);
             PinkGhost.Attach(Player);
