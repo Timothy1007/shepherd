@@ -52,6 +52,7 @@ namespace PetProto.ToyFactory
         void StepSide(float dt)
         {
             if (Input.GetKeyDown(KeyCode.R)) { Wide = false; ResetSide(); }
+            if (Input.GetKeyDown(KeyCode.F)) reachTime = ReachDuration;
             if (Input.GetKeyDown(KeyCode.Tab)) flat = !flat;
             if (Input.GetKeyDown(KeyCode.V)) Wide = !Wide;
             if (!flat && Input.GetKeyDown(KeyCode.M)) useModel = !useModel;
@@ -70,7 +71,7 @@ namespace PetProto.ToyFactory
             if (Player.Visual.gameObject.activeSelf != drawModel) Player.Visual.gameObject.SetActive(drawModel);
             character.enabled = !drawModel;
             character.flipX = facing<0;
-            character.transform.position = new Vector3(pos.x,pos.y+.401f,flat ? -12 : Lane);
+            character.transform.position = new Vector3(pos.x,pos.y,flat ? -12 : Lane);
             character.transform.rotation = Quaternion.Euler(flat ? 0 : 8,0,0);
 
             Eye.farClipPlane = flat ? 12 : 85;

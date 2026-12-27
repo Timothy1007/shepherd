@@ -122,6 +122,7 @@ namespace PetProto.ToyFactory
                 dust.Add(p);
             }
             idle=character.sprite;
+            BuildReach();
             var sheet=Resources.Load<Texture2D>("Cozy/PillowMotion");
             poses=new Sprite[9];
             for (int i=0;i<9;i++)
@@ -151,11 +152,47 @@ namespace PetProto.ToyFactory
             inAir=!Player.Grounded;
             landed-=dt;
             int frame=inAir ? (Player.Velocity.y>0?7:8) : landed>0?6:speed>.12f?(int)stride%6:-1;
-            character.sprite=frame<0?idle:poses[frame];
-            float size = frame<0?.92f:1.018f;
-            character.transform.localScale = Vector3.one*(size/character.sprite.bounds.size.x);
-            float rise = frame<0?.396f:frame==6?.376f:frame>=7?.39f:frame<3?.35f:.328f;
-            character.transform.position += Vector3.up*(rise-.401f);
+            // Contact rows measured in the 418px cells before Unity resamples the sheet.
+            int pose = frame < 0 ? 6 : frame;
+            character.sprite = poses[pose];
+            float scale = 1.018f / character.sprite.bounds.size.x;
+            float stretch = frame < 0 ? 1.15f + .016f*Mathf.Sin(clock*3) : 1;
+            character.transform.localScale = new Vector3(scale,scale*stretch,1);
+            float rise = (ContactRow[pose]/1254f-.166f)*1.018f/.326f * stretch;
+            var foot = character.transform.position;
+            // The trial's flat deck is at zero. Ignore controller skin and the reset offset.
+            if (Player.Grounded || dt == 0 && foot.y <= .021f) foot.y = -.012f;
+            character.transform.position = foot + character.transform.up*rise;
+            DrawReach(dt,foot);
+        }
+
+        static readonly float[] ContactRow = {365,361,363,351,353,359,369,307,327};
+        const float ReachDuration = .82f;
+        float reachTime;
+        SpriteRenderer spirit;
+        Material blue;
+
+        void BuildReach()
+        {
+            spirit = new GameObject("Spirit preview").AddComponent<SpriteRenderer>();
+            spirit.transform.SetParent(transform,false);
+            spirit.sprite = glint;
+            blue = new Material(Resources.Load<Shader>("Cozy/SpiritSleeve"));
+            spirit.sharedMaterial = blue;
+            spirit.sortingOrder = 2;
+        }
+
+        void DrawReach(float dt, Vector3 foot)
+        {
+            reachTime = Mathf.Max(0,reachTime-dt);
+            spirit.enabled = reachTime>0 && character.enabled;
+            if (!spirit.enabled) return;
+            float amount = Mathf.SmoothStep(0,1,Mathf.Min(ReachDuration-reachTime,reachTime)/.32f);
+            blue.SetFloat("_Reach",amount);
+            var size = spirit.sprite.bounds.size;
+            spirit.transform.localScale = new Vector3(facing*2.25f/size.x,.92f/size.y,1);
+            spirit.transform.rotation = character.transform.rotation;
+            spirit.transform.position = foot + spirit.transform.right*(facing*1.405f) + spirit.transform.up*.46f;
         }
 
         void ReleaseLayers()
@@ -163,6 +200,7 @@ namespace PetProto.ToyFactory
             if(character && idle) character.sprite=idle;
             foreach(var sprite in cuts) if(sprite) Destroy(sprite);
             if(haze) Destroy(haze);
+            if(blue) Destroy(blue);
 
         }
     }

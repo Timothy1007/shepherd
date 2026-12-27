@@ -12,6 +12,9 @@ public class GiftShelfStudyTests
         var paper = Resources.Load<Shader>("Cozy/NearPaper");
         Assert.IsNotNull(paper);
         Assert.IsFalse(ShaderUtil.ShaderHasError(paper));
+        var sleeve = Resources.Load<Shader>("Cozy/SpiritSleeve");
+        Assert.IsNotNull(sleeve);
+        Assert.IsFalse(ShaderUtil.ShaderHasError(sleeve));
         foreach (string id in new[] { "SideDispatch", "SidePillow", "DispatchDistance", "DispatchProps", "PillowMotion" })
             Assert.IsNotNull(Resources.Load<Texture2D>("Cozy/" + id));
     }
