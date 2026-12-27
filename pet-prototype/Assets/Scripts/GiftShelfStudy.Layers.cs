@@ -64,6 +64,13 @@ namespace PetProto.ToyFactory
             bar = Cut(wood,.28f,.594f,.137f,.024f);
             glint = Cut(Texture2D.whiteTexture,0,0,1,1);
             Piece(Cut(sky,0,0,1,1),.1f,-80,0,5.75f,26,15.3f,new Color(.62f,.59f,.79f));
+            // A recessed silhouette beyond the playable wall lets the camera track to the ladder.
+            foreach (int sign in new[]{-1,1})
+            {
+                Piece(glint,1,-12,sign*12.45f,4.5f,5.9f,18,new Color(.055f,.042f,.116f));
+                Piece(rack,1,-11,sign*11.53f,3.9f,4.13f,8.3f,new Color(.22f,.19f,.35f));
+                Piece(bar,1,-10,sign*9.53f,4.7f,16,.18f,new Color(.38f,.33f,.49f),90);
+            }
             var deep = new Color(.24f,.28f,.46f,.82f);
             foreach(float x in new[]{-10f,-4.6f,4.1f,10f})
             {
@@ -113,7 +120,7 @@ namespace PetProto.ToyFactory
                 lights.Add(Piece(glint,1,-18,spot.x,spot.y+.78f,1.58f,1.58f,Color.white).transform);
                 lights[lights.Count-1].GetComponent<SpriteRenderer>().sharedMaterial=haze;
             }
-            var near = new Color(.23f,.18f,.35f);
+            var near = new Color(.16f,.13f,.26f);
             for(int j=-2;j<=2;j++)
             {
                 Piece(j%2==0?spool:parcels,1.24f,5,j*5.65f,-1.32f,2.91f,2.68f,near);

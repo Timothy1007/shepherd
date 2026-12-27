@@ -35,7 +35,7 @@ Shader "PetProto/NearPaper"
                     return half4(lerp(float3(.51,.13,.94),float3(.96,.69,1),light),
                                  saturate(light+.67*exp(-r*5))*(1-smoothstep(.75,1,r)));
                 }
-                return tex2Dbias(_MainTex,float4(i.uv,0,2.6))*i.dye;
+                return tex2Dbias(_MainTex,float4(i.uv,0,3.65))*i.dye;
             }
             ENDHLSL
         }

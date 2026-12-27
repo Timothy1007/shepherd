@@ -29,9 +29,9 @@ namespace PetProto.ToyFactory
     {
         [SerializeField] bool sideStudy;
         const float Lane = 5.4f, SideHeight = 6.25f, CameraRise = 2.04f;
-        const float SideSpeed = SideTraversal.WalkSpeed, Ease = .135f, LookAhead = .55f;
+        const float SideSpeed = SideTraversal.WalkSpeed, Ease = .085f, LookAhead = .38f;
         const float FirstX = -4.35f;
-        float trackingX, trackingSpeed, level, levelSpeed;
+        float trackingX, trackingSpeed, previousX, preview, level, levelSpeed;
         public SideTraversal Route { get; private set; }
         Transform carriage;
 
@@ -81,7 +81,8 @@ namespace PetProto.ToyFactory
             Route.Restart();
             level = levelSpeed = reachTime = landed = stride = 0;
             inAir = false;
-            trackingX = FirstX;
+            trackingX = previousX = FirstX;
+            preview = 0;
             trackingSpeed = 0;
             facing = 1;
         }
@@ -125,9 +126,15 @@ namespace PetProto.ToyFactory
 
             Eye.farClipPlane = flat ? 12 : 85;
             float heightSpan = Mathf.Min(SideHeight,17.2f/Eye.aspect);
-            float bound = Mathf.Max(0,9.82f-heightSpan*.5f*Eye.aspect);
-            float lead = LookAhead*Mathf.Clamp(Player.Velocity.x/SideSpeed,-1,1);
-            float target = Mathf.Clamp(pos.x+lead,-bound,bound);
+            // Follow actual displacement, including the moving lift. Ease only the look direction and the last part of travel.
+            float motion = pos.x - previousX;
+            previousX = pos.x;
+            float lead = dt>0 ? LookAhead*Mathf.Clamp(motion/(dt*SideSpeed),-1,1) : 0;
+            preview = Mathf.Lerp(preview,lead,1-Mathf.Exp(-dt*5));
+            float bound = Mathf.Min(8.05f,15.3f-heightSpan*.5f*Eye.aspect);
+            float target = Mathf.Clamp(pos.x+preview,-bound,bound);
+            trackingX = Mathf.Clamp(trackingX + motion*.72f,-bound,bound);
+            trackingX = Mathf.SmoothDamp(trackingX,target,ref trackingSpeed,Ease,9,dt);
             trackingX = Mathf.Clamp(Mathf.SmoothDamp(trackingX,target,ref trackingSpeed,Ease,8,dt),-bound,bound);
             // 全景只用來比較構圖，不因角色移動而切換或追焦。
             if (Wide) heightSpan = Mathf.Max(11.25f,20/Eye.aspect);
