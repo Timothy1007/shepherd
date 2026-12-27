@@ -1,0 +1,169 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace PetProto.ToyFactory
+{
+    // All artwork moves relative to the same camera, with the walkable surfaces at ratio 1.
+    public sealed partial class GiftShelfStudy
+    {
+        readonly List<Sprite> cuts = new List<Sprite>();
+        readonly List<SpriteRenderer> dust = new List<SpriteRenderer>();
+        readonly List<Transform> wheels = new List<Transform>();
+        readonly List<Transform> lights = new List<Transform>();
+        readonly Dictionary<float,Transform> planes = new Dictionary<float,Transform>();
+        GameObject theatre;
+        Sprite bar, cog, spool, parcels, rack, glint, idle;
+        Sprite[] poses;
+        float clock, stride, landed;
+        bool inAir;
+        Material haze;
+
+        Sprite Cut(Texture2D source, float x, float top, float w, float h)
+        {
+            var rect = new Rect(source.width*x,source.height*(1-top-h),source.width*w,source.height*h);
+            var sprite = Sprite.Create(source,rect,Vector2.one*.5f,100,0,SpriteMeshType.FullRect);
+            cuts.Add(sprite);
+            return sprite;
+        }
+
+        SpriteRenderer Piece(Sprite sprite, float rate, int order, float x, float y,
+                             float width, float height, Color tint, float angle=0)
+        {
+            if (!planes.TryGetValue(rate,out Transform plane))
+            {
+                plane = new GameObject("Travel "+rate).transform;
+                plane.SetParent(theatre.transform,false);
+                planes.Add(rate,plane);
+            }
+            var sr = new GameObject(sprite.texture.name).AddComponent<SpriteRenderer>();
+            sr.transform.SetParent(plane,false);
+            sr.sprite = sprite;
+            sr.sortingOrder = order;
+            sr.color = tint;
+            sr.transform.localPosition = new Vector3(x,y,0);
+            sr.transform.localRotation = Quaternion.Euler(0,0,angle);
+            sr.transform.localScale = new Vector3(width/sprite.bounds.size.x,height/sprite.bounds.size.y,1);
+            if (rate>1) sr.sharedMaterial = haze;
+            return sr;
+        }
+
+        void BuildLayers()
+        {
+            theatre = new GameObject("Paper stage");
+            theatre.transform.SetParent(transform,false);
+            theatre.transform.localPosition = new Vector3(0,0,-11);
+            haze = new Material(Resources.Load<Shader>("Cozy/NearPaper"));
+            var props = Resources.Load<Texture2D>("Cozy/DispatchProps");
+            var sky = Resources.Load<Texture2D>("Cozy/DispatchDistance");
+            var wood = Resources.Load<Texture2D>("Cozy/SideDispatch");
+            rack = Cut(props,.008f,.004f,.477f,.49f);
+            spool = Cut(props,.507f,.004f,.49f,.49f);
+            parcels = Cut(props,.004f,.514f,.49f,.48f);
+            cog = Cut(props,.501f,.496f,.491f,.49f);
+            bar = Cut(wood,.28f,.594f,.137f,.024f);
+            glint = Cut(Texture2D.whiteTexture,0,0,1,1);
+            Piece(Cut(sky,0,0,1,1),.1f,-80,0,4.08f,22,12.38f,new Color(.62f,.59f,.79f));
+            var deep = new Color(.24f,.28f,.46f,.82f);
+            foreach(float x in new[]{-10f,-4.6f,4.1f,10f})
+            {
+                float y = x<0 ? 4.8f : 5.6f;
+                wheels.Add(Piece(cog,.28f,-72,x,y,4.85f,4.85f,deep).transform);
+                Piece(bar,.38f,-70,x,y,12,.28f,deep,90);
+            }
+            for (int j=-3;j<=3;j++)
+            {
+                float h = j==0 ? 2.15f : (j%2==0?5.6f:3.75f);
+                Piece(rack,.51f,-60,j*3.76f,h*.5f-.22f,4.34f,h,new Color(.49f,.42f,.64f));
+            }
+            for (int j=-2;j<=2;j++)
+            {
+                float x = j*5.2f+1.25f;
+                Piece(bar,.68f,-54,x,4.7f,11,.31f,deep,90);
+                Piece(bar,.68f,-54,x+1.13f,5,3.4f,.23f,deep,38);
+                Piece(j%2==0?spool:parcels,.8f,-45,x,.91f,2.55f,2.41f,new Color(.52f,.44f,.67f));
+            }
+            Piece(bar,.68f,-53,0,6.03f,25,.28f,deep);
+            Piece(Cut(wood,0,.888f,1,.111f),1,-19,0,-.62f,20,1.27f,Color.white);
+            // Platform positions match the independent traversal prototype.
+            foreach (float x in new[]{-9.28f,-4.88f})
+                Piece(bar,1,-33,x,1.62f,3.28f,.2f,new Color(.57f,.59f,.81f),90);
+            foreach (float x in new[]{-7.85f,-6.55f})
+            {
+                Piece(bar,1,-28,x,1.8f,3.32f,.123f,Color.white,90);
+                Piece(cog,1,-25,x,.19f,.41f,.41f,Color.white);
+            }
+            for(int j=0;j<10;j++) Piece(bar,1,-26,-7.2f,.29f+j*.31f,1.35f,.106f,Color.white);
+            foreach (float x in new[]{-4.32f,-1.68f})
+                Piece(bar,1,-30,x,6.6f,7,.068f,Color.white,90);
+            Piece(bar,1,-23,-7.1f,3.17f,4.8f,.26f,Color.white);
+            Piece(bar,1,-23,-3,3.17f,3,.26f,Color.white);
+            Piece(bar,1,-23,2,7.05f,3.3f,.26f,Color.white);
+            Piece(bar,1,-23,0,7.41f,1.44f,.18f,Color.white);
+            foreach(var spot in new[]{new Vector2(-8.8f,0),new Vector2(-5.62f,3.3f),new Vector2(3.43f,7.18f),new Vector2(7,0)})
+            {
+                Piece(bar,1,-21,spot.x,spot.y+.23f,.48f,.39f,new Color(.7f,.68f,.94f),90);
+                Piece(bar,1,-19,spot.x,spot.y+.47f,.56f,.1f,Color.white);
+                lights.Add(Piece(glint,1,-18,spot.x,spot.y+.78f,1.58f,1.58f,Color.white).transform);
+                lights[lights.Count-1].GetComponent<SpriteRenderer>().sharedMaterial=haze;
+            }
+            var near = new Color(.23f,.18f,.35f);
+            for(int j=-2;j<=2;j++)
+            {
+                Piece(j%2==0?spool:parcels,1.24f,5,j*5.65f,-1.32f,2.91f,2.68f,near);
+                wheels.Add(Piece(cog,1.43f,6,j*6.8f+3.4f,-1.52f,3.2f,3.2f,near).transform);
+            }
+            var random = new System.Random(244);
+            for(int j=0;j<112;j++)
+            {
+                float size = .04f+.105f*(float)random.NextDouble();
+                var p = Piece(glint,j%2==0?.56f:1.12f,j%2==0?-48:4,(float)random.NextDouble()*22-11,0,
+                              size,size,new Color(1,.79f,1,.52f));
+                p.sharedMaterial=haze;
+                dust.Add(p);
+            }
+            idle=character.sprite;
+            var sheet=Resources.Load<Texture2D>("Cozy/PillowMotion");
+            poses=new Sprite[9];
+            for (int i=0;i<9;i++)
+                poses[i]=Cut(sheet,(i%3)/3f+.003f,(i/3)/3f+.005f,.326f,.322f);
+        }
+
+        void AnimateSide(float dt, float cameraX)
+        {
+            clock+=dt;
+            theatre.SetActive(flat);
+            if(flat)
+            {
+                foreach(var pair in planes)
+                    pair.Value.localPosition = Vector3.right*cameraX*(1-pair.Key);
+                for(int j=0;j<wheels.Count;j++)
+                    wheels[j].localRotation=Quaternion.Euler(0,0,clock*(j%2==0?6:-5));
+                for(int j=0;j<dust.Count;j++)
+                {
+                    var t=dust[j].transform;
+                    t.localPosition=new Vector3(t.localPosition.x,
+                        Mathf.Repeat(j*4.076f+clock*(.065f+.033f*(j%5)),11)-1,0);
+                }
+            }
+            float speed = Mathf.Abs(Player.Velocity.x);
+            stride += dt*speed*3.45f;
+            if (Player.Grounded && inAir) landed=.1f;
+            inAir=!Player.Grounded;
+            landed-=dt;
+            int frame=inAir ? (Player.Velocity.y>0?7:8) : landed>0?6:speed>.12f?(int)stride%6:-1;
+            character.sprite=frame<0?idle:poses[frame];
+            float size = frame<0?.92f:1.018f;
+            character.transform.localScale = Vector3.one*(size/character.sprite.bounds.size.x);
+            float rise = frame<0?.396f:frame==6?.376f:frame>=7?.39f:frame<3?.35f:.328f;
+            character.transform.position += Vector3.up*(rise-.401f);
+        }
+
+        void ReleaseLayers()
+        {
+            if(character && idle) character.sprite=idle;
+            foreach(var sprite in cuts) if(sprite) Destroy(sprite);
+            if(haze) Destroy(haze);
+
+        }
+    }
+}

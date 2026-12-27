@@ -11,7 +11,7 @@ namespace PetProto.ToyFactory
         float trackingX, trackingSpeed;
         int facing;
         bool flat = true, useModel;
-        SpriteRenderer paper, character;
+        SpriteRenderer character;
 
         SpriteRenderer Illustration(string resource, float width, int order)
         {
@@ -26,18 +26,15 @@ namespace PetProto.ToyFactory
 
         void ReleaseIllustrations()
         {
-            if (paper) Destroy(paper.sprite);
+            ReleaseLayers();
             if (character) Destroy(character.sprite);
         }
 
         void BeginSide()
         {
             foreach (var m in paints) m.SetFloat("_Side",1);
-            paper = Illustration("SideDispatch",20,0);
-            // 原畫地板線在高度的 89%，明確固定畫布高度，避免匯入設定改變比例。
-            paper.transform.localScale = new Vector3(1,11.25f/paper.sprite.bounds.size.y,1);
-            paper.transform.position = new Vector3(0,4.38f,-11);
             character = Illustration("SidePillow",.92f,1);
+            BuildLayers();
             Eye.nearClipPlane = .06f;
             Physics.SyncTransforms();
             ResetSide();
@@ -75,7 +72,7 @@ namespace PetProto.ToyFactory
             character.flipX = facing<0;
             character.transform.position = new Vector3(pos.x,pos.y+.401f,flat ? -12 : Lane);
             character.transform.rotation = Quaternion.Euler(flat ? 0 : 8,0,0);
-            paper.enabled = flat;
+
             Eye.farClipPlane = flat ? 12 : 85;
             float halfWidth = SideHeight * .5f * Eye.aspect;
             float bound = Mathf.Max(0,9.82f-halfWidth);
@@ -92,6 +89,7 @@ namespace PetProto.ToyFactory
             float arm = flat ? 7 : heightSpan*.5f/Mathf.Tan(Eye.fieldOfView*.5f*Mathf.Deg2Rad);
             float centre = Wide ? 4.34f : CameraRise*heightSpan/SideHeight;
             var focus = new Vector3(Wide ? 0 : trackingX, centre, flat ? -12 : Lane);
+            AnimateSide(dt,focus.x);
             Eye.transform.SetPositionAndRotation(focus + angle*Vector3.back*arm,angle);
         }
     }

@@ -9,7 +9,10 @@ public class GiftShelfStudyTests
     public void SideStudyHasBothIllustrationsAndSeparateScene()
     {
         Assert.IsNotNull(AssetDatabase.LoadAssetAtPath<SceneAsset>("Assets/Scenes/SideBySide.unity"));
-        foreach (string id in new[] { "SideDispatch", "SidePillow" })
+        var paper = Resources.Load<Shader>("Cozy/NearPaper");
+        Assert.IsNotNull(paper);
+        Assert.IsFalse(ShaderUtil.ShaderHasError(paper));
+        foreach (string id in new[] { "SideDispatch", "SidePillow", "DispatchDistance", "DispatchProps", "PillowMotion" })
             Assert.IsNotNull(Resources.Load<Texture2D>("Cozy/" + id));
     }
 
@@ -24,6 +27,9 @@ public class GiftShelfStudyTests
         // GiftShelfStudy.Part 將匯入模型繞 Y 軸轉半圈，正面才朝向起點。
         Vector3 assembledCentre = Quaternion.Euler(0, 180, 0) * shell.center;
         Assert.AreEqual(6, assembledCentre.z, .1f);
+        var paper = Resources.Load<Shader>("Cozy/NearPaper");
+        Assert.IsNotNull(paper);
+        Assert.IsFalse(ShaderUtil.ShaderHasError(paper));
         foreach (string id in new[] { "Hoist", "Dock", "DreamStudy", "Aisles" })
         {
             Bounds before = kit.Find(id).GetComponent<Renderer>().bounds;
