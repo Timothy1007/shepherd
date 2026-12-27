@@ -63,7 +63,7 @@ namespace PetProto.ToyFactory
             cog = Cut(props,.501f,.496f,.491f,.49f);
             bar = Cut(wood,.28f,.594f,.137f,.024f);
             glint = Cut(Texture2D.whiteTexture,0,0,1,1);
-            Piece(Cut(sky,0,0,1,1),.1f,-80,0,5.75f,26,15.3f,new Color(.62f,.59f,.79f));
+            Piece(Cut(sky,0,0,1,1),.1f,-80,0,5.75f,26,15.3f,new Color(.38f,.4f,.59f));
             // A recessed silhouette beyond the playable wall lets the camera track to the ladder.
             foreach (int sign in new[]{-1,1})
             {
@@ -81,14 +81,14 @@ namespace PetProto.ToyFactory
             for (int j=-3;j<=3;j++)
             {
                 float h = j==0 ? 2.15f : (j%2==0?5.6f:3.75f);
-                Piece(rack,.51f,-60,j*3.76f,h*.5f-.22f,4.34f,h,new Color(.49f,.42f,.64f));
+                Piece(rack,.51f,-60,j*3.76f,h*.5f-.22f,4.34f,h,new Color(.35f,.32f,.47f));
             }
             for (int j=-2;j<=2;j++)
             {
                 float x = j*5.2f+1.25f;
                 Piece(bar,.68f,-54,x,4.7f,18,.31f,deep,90);
                 Piece(bar,.68f,-54,x+1.13f,5,3.4f,.23f,deep,38);
-                Piece(j%2==0?spool:parcels,.8f,-45,x,.91f,2.55f,2.41f,new Color(.52f,.44f,.67f));
+                Piece(j%2==0?spool:parcels,.8f,-45,x,.91f,2.55f,2.41f,new Color(.38f,.33f,.52f));
             }
             Piece(bar,.68f,-53,0,6.03f,25,.28f,deep);
             Piece(Cut(wood,0,.888f,1,.111f),1,-19,0,-.62f,20,1.27f,Color.white);
@@ -136,7 +136,7 @@ namespace PetProto.ToyFactory
                 dust.Add(p);
             }
             idle=character.sprite;
-            BuildReach();
+            BuildCompanion();
             var sheet=Resources.Load<Texture2D>("Cozy/PillowMotion");
             poses=new Sprite[9];
             for (int i=0;i<9;i++)
@@ -190,65 +190,64 @@ namespace PetProto.ToyFactory
                 float rise = (ContactRow[pose]/1254f-.166f)*1.018f/.326f * stretch;
                 character.transform.position = foot + character.transform.up*(rise-landed*.32f);
             }
-            DrawReach(dt,foot);
+            FollowCompanion(dt,foot);
         }
 
         static readonly float[] CrownRow = {44,54,66,70,50,36};
         static readonly float[] ContactRow = {365,361,363,351,353,359,369,307,327};
-        const float ReachDuration = .82f;
-        float reachTime;
-        SpriteRenderer spirit;
-        Material blue, gripArt;
-        readonly SpriteRenderer[] grips = new SpriteRenderer[2];
+        SpriteRenderer companion, pinkHalo, aquaHalo;
+        Vector2 hover, hoverVelocity;
+        int companionSide;
+        bool snapCompanion;
+        const float CompanionWidth = 1.32f, HoverSpacing = 1.16f;
 
-        void BuildReach()
+        SpriteRenderer Halo(string label, Color tint, float diameter)
         {
-            spirit = new GameObject("Spirit preview").AddComponent<SpriteRenderer>();
-            spirit.transform.SetParent(transform,false);
-            spirit.sprite = glint;
-            blue = new Material(Resources.Load<Shader>("Cozy/SpiritSleeve"));
-            spirit.sharedMaterial = blue;
-            gripArt = new Material(blue);
-            gripArt.SetFloat("_Reach",1);
-            gripArt.SetFloat("_Grip",1);
-            spirit.sortingOrder = 2;
-            for(int i=0;i<2;i++)
-            {
-                grips[i] = Instantiate(spirit,transform);
-                grips[i].sortingOrder = i==0 ? 2 : 0;
-                grips[i].sharedMaterial = gripArt;
-            }
+            var halo = new GameObject(label).AddComponent<SpriteRenderer>();
+            halo.transform.SetParent(transform,false);
+            halo.sprite = glint;
+            halo.sortingOrder = -2;
+            halo.sharedMaterial = haze;
+            halo.color = tint;
+            halo.transform.localScale = Vector3.one*(diameter/glint.bounds.size.x);
+            return halo;
         }
 
-        void DrawReach(float dt, Vector3 foot)
+        void BuildCompanion()
         {
-            reachTime = Mathf.Max(0,reachTime-dt);
-            Vector3 shoulder = foot + Vector3.up*(inAir ? .49f : .535f);
-            var size = spirit.sprite.bounds.size;
-            for (int i=0;i<2;i++)
-            {
-                var hand = grips[i];
-                hand.enabled = Route.Gripping && character.enabled;
-                if (!hand.enabled) continue;
+            companion = Illustration("MofuHover",CompanionWidth,0);
+            pinkHalo = Halo("Rose",new Color(1,.24f,.49f,.32f),1.84f);
+            aquaHalo = Halo("Dream",new Color(.14f,.69f,1,.27f),1.72f);
+        }
 
-                Vector3 target = (i==0 ? Player.HandLeft : Player.HandRight).position;
-                target.z = shoulder.z;
-                float side = Mathf.Sign(target.x-shoulder.x);
-                Vector3 start = shoulder + Vector3.right*(side*.17f);
-                hand.sortingOrder = side==facing ? 0 : 2;
-                Vector3 delta = target-start;
-                var tr = hand.transform;
-                tr.rotation = Quaternion.Euler(0,0,Mathf.Atan2(delta.y,delta.x)*Mathf.Rad2Deg);
-                tr.localScale = new Vector3(2.25f*delta.magnitude/1.75f/size.x,.41f/size.y,1);
-                tr.position = start+delta*(1.025f/1.75f);
+        void FollowCompanion(float dt,Vector3 foot)
+        {
+            // Keep the hovering partner outside the ladder and lift hints. Cross over the ears on a turnaround.
+            bool climb = Route.Pose == SidePose.Climb;
+            if (climb || foot.x < -7.55f) companionSide = 1;
+            else if (foot.x > 7.55f) companionSide = -1;
+            else if (Mathf.Abs(Player.Velocity.x)>.55f && Player.Grounded) companionSide = -facing;
+
+            float phase = clock*3.35f;
+            float height = climb ? 1.12f : .87f;
+            Vector2 target = new Vector2(foot.x+companionSide*HoverSpacing,foot.y+height+.078f*Mathf.Sin(phase));
+            if (snapCompanion || (hover-target).sqrMagnitude>16)
+            {
+                hover = target;
+                hoverVelocity = Vector2.zero;
+                snapCompanion = false;
             }
-            spirit.enabled = reachTime>0 && character.enabled && !Route.Gripping;
-            if (!spirit.enabled) return;
-            float amount = Mathf.SmoothStep(0,1,Mathf.Min(ReachDuration-reachTime,reachTime)/.32f);
-            blue.SetFloat("_Reach",amount);
-            spirit.transform.localScale = new Vector3(facing*2.25f/size.x,.92f/size.y,1);
-            spirit.transform.rotation = Quaternion.Euler(flat ? 0 : 8,0,0);
-            spirit.transform.position = shoulder + Vector3.right*(facing*(1.025f-.131f));
+            hover = Vector2.SmoothDamp(hover,target,ref hoverVelocity,.16f,12,dt);
+            float gap = hover.x-foot.x;
+            float arch = 1-Mathf.SmoothStep(0,1,Mathf.Abs(gap)/HoverSpacing);
+            float y = Mathf.Max(foot.y+.68f,hover.y) + arch*.76f;
+            if (Mathf.Abs(gap)>.18f) companion.flipX = gap<0;
+            var at = new Vector3(hover.x,y,foot.z);
+            companion.transform.position = at;
+            companion.transform.rotation = Quaternion.Euler(flat ? 0 : 8,0,3*Mathf.Sin(phase-.6f)-hoverVelocity.x*1.2f);
+            pinkHalo.transform.position = foot + Vector3.up*.39f;
+            aquaHalo.transform.position = at;
+            pinkHalo.transform.rotation = aquaHalo.transform.rotation = Quaternion.Euler(flat ? 0 : 8,0,0);
         }
 
         void ReleaseLayers()
@@ -256,8 +255,7 @@ namespace PetProto.ToyFactory
             if(character && idle) character.sprite=idle;
             foreach(var sprite in cuts) if(sprite) Destroy(sprite);
             if(haze) Destroy(haze);
-            if(blue) Destroy(blue);
-            if(gripArt) Destroy(gripArt);
+            if(companion) Destroy(companion.sprite);
 
         }
     }

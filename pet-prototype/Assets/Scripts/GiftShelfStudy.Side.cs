@@ -79,18 +79,20 @@ namespace PetProto.ToyFactory
         void ResetSide()
         {
             Route.Restart();
-            level = levelSpeed = reachTime = landed = stride = 0;
+            level = levelSpeed = landed = stride = 0;
             inAir = false;
             trackingX = previousX = FirstX;
             preview = 0;
             trackingSpeed = 0;
             facing = 1;
+            companionSide = 1;
+            snapCompanion = true;
         }
 
         void StepSide(float dt)
         {
             if (Input.GetKeyDown(KeyCode.R)) { Wide = false; ResetSide(); }
-            if (Input.GetKeyDown(KeyCode.F)) reachTime = ReachDuration;
+
             if (Input.GetKeyDown(KeyCode.Tab)) flat = !flat;
             if (Input.GetKeyDown(KeyCode.V)) Wide = !Wide;
             if (!flat && Input.GetKeyDown(KeyCode.M)) useModel = !useModel;
@@ -114,6 +116,10 @@ namespace PetProto.ToyFactory
             // The side rules use one collision lane. In perspective the rungs, deck and window recede.
             float depth = Mathf.Lerp(Lane,9.64f,level/3.3f);
             depth = Mathf.Lerp(depth,12.15f,Mathf.InverseLerp(3.3f,7.18f,level));
+            // Pass in front of the work lamp on the maintenance deck, including the trailing companion.
+            float deckBlend = Mathf.InverseLerp(1.6f,3.3f,level)*(1-Mathf.InverseLerp(3.3f,4.6f,level));
+            float lampBlend = 1-Mathf.SmoothStep(0,1,Mathf.Abs(pos.x+5.62f)/2.1f);
+            depth -= deckBlend*lampBlend*1.18f;
             pos.z = depth;
             Player.Visual.position = pos;
             paints[1].SetVector("_PillowFoot",pos);

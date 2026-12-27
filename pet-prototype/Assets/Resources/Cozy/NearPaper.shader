@@ -29,11 +29,11 @@ Shader "PetProto/NearPaper"
                 {
                     float2 q=i.uv*2-1;
                     float r=dot(q,q);
-                    if(i.dye.a<.95) return half4(1,.72,1,exp(-r*6)*i.dye.a);
+                    if(i.dye.a<.95) return half4(i.dye.rgb,exp(-r*5)*i.dye.a);
                     float core=length(float2(q.x*(1+.84*q.y),q.y*.78));
                     float light=1-smoothstep(.175,.2,core);
                     return half4(lerp(float3(.51,.13,.94),float3(.96,.69,1),light),
-                                 saturate(light+.67*exp(-r*5))*(1-smoothstep(.75,1,r)));
+                                 saturate(.48*light+.22*exp(-r*5))*(1-smoothstep(.75,1,r)));
                 }
                 return tex2Dbias(_MainTex,float4(i.uv,0,3.65))*i.dye;
             }

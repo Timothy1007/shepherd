@@ -12,11 +12,16 @@ public class GiftShelfStudyTests
         var paper = Resources.Load<Shader>("Cozy/NearPaper");
         Assert.IsNotNull(paper);
         Assert.IsFalse(ShaderUtil.ShaderHasError(paper));
-        var sleeve = Resources.Load<Shader>("Cozy/SpiritSleeve");
-        Assert.IsNotNull(sleeve);
-        Assert.IsFalse(ShaderUtil.ShaderHasError(sleeve));
-        foreach (string id in new[] { "SideDispatch", "SidePillow", "DispatchDistance", "DispatchProps", "PillowMotion" })
+        foreach (string id in new[] { "SideDispatch", "SidePillow", "DispatchDistance", "DispatchProps", "PillowMotion", "MofuHover" })
             Assert.IsNotNull(Resources.Load<Texture2D>("Cozy/" + id));
+    }
+
+    [Test]
+    public void FloatingCompanionRetainsTheDrawnAspectRatio()
+    {
+        var art = Resources.Load<Texture2D>("Cozy/MofuHover");
+        Assert.IsNotNull(art);
+        Assert.AreEqual(1.5f,(float)art.width/art.height,.01f);
     }
 
     [Test]
