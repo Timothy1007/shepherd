@@ -8,12 +8,14 @@ namespace PetProto.ToyFactory
     {
         readonly List<Sprite> cuts = new List<Sprite>();
         readonly List<SpriteRenderer> dust = new List<SpriteRenderer>();
-        readonly List<Transform> wheels = new List<Transform>();
-        readonly List<Transform> lights = new List<Transform>();
         readonly Dictionary<float,Transform> planes = new Dictionary<float,Transform>();
         GameObject theatre;
         Transform lift;
-        Sprite bar, cog, spool, parcels, rack, glint, idle;
+        Sprite cog, glint, idle;
+        readonly Sprite[] climbArt = new Sprite[6], flight = new Sprite[6];
+        SidePose lastPose;
+        bool celebrated;
+        float cheer, climbFinish;
         Sprite[] poses;
         float clock, stride, landed;
         bool inAir;
@@ -48,86 +50,125 @@ namespace PetProto.ToyFactory
             return sr;
         }
 
+        static readonly Color Ink = new Color(.056f,.04f,.12f);
+        static readonly Color Plank = new Color(.135f,.105f,.24f);
+        static readonly Color Rim = new Color(.64f,.57f,.82f);
+        Transform wheel;
+
+        void Rail(float x,float y,float w,float h,Color color,int order,Transform parent=null,float angle=0)
+        {
+            var part = Piece(glint,1,order,x,y,w,h,color,angle);
+            if(parent) part.transform.SetParent(parent,false);
+        }
+
+        void Deck(float x,float top,float width,Transform parent=null)
+        {
+            Rail(x,top-.098f,width,.196f,Ink,-23,parent);
+            Rail(x,top-.076f,width-.04f,.104f,Plank,-22,parent);
+            Rail(x,top-.012f,width,.024f,Rim,-21,parent);
+            for(int sign=-1;sign<=1;sign+=2)
+                Piece(cog,1,-20,x+sign*(width*.5f-.12f),top-.096f,.16f,.16f,new Color(1,.88f,.79f))
+                    .transform.SetParent(parent ? parent : planes[1],false);
+        }
+
         void BuildLayers()
         {
             theatre = new GameObject("Paper stage");
             theatre.transform.SetParent(transform,false);
             theatre.transform.localPosition = new Vector3(0,0,-11);
             haze = new Material(Resources.Load<Shader>("Cozy/NearPaper"));
-            var props = Resources.Load<Texture2D>("Cozy/DispatchProps");
-            var sky = Resources.Load<Texture2D>("Cozy/DispatchDistance");
-            var wood = Resources.Load<Texture2D>("Cozy/SideDispatch");
-            rack = Cut(props,.008f,.004f,.477f,.49f);
-            spool = Cut(props,.507f,.004f,.49f,.49f);
-            parcels = Cut(props,.004f,.514f,.49f,.48f);
-            cog = Cut(props,.501f,.496f,.491f,.49f);
-            bar = Cut(wood,.28f,.594f,.137f,.024f);
-            glint = Cut(Texture2D.whiteTexture,0,0,1,1);
-            Piece(Cut(sky,0,0,1,1),.1f,-80,0,5.75f,26,15.3f,new Color(.38f,.4f,.59f));
-            // A recessed silhouette beyond the playable wall lets the camera track to the ladder.
+            var props = Resources.Load<Texture2D>("Cozy/SewingProps");
+            var sky = Resources.Load<Texture2D>("Cozy/SortingHall");
+            cog=Cut(props,.077f,.076f,.365f,.378f);
+            var bench=Cut(props,.526f,.089f,.44f,.36f);
+            var sewing=Cut(props,.009f,.62f,.46f,.273f);
+            var scissors=Cut(props,.478f,.596f,.512f,.292f);
+            glint=Cut(Texture2D.whiteTexture,0,0,1,1);
+            Piece(Cut(sky,0,0,1,1),.2f,-80,0,5.34f,25.8f,14.6f,Color.white);
+            var far = new Color(.64f,.67f,.91f,.7f);
+            Piece(bench,.72f,-55,1f,1,3.8f,2.8f,far);
+            Piece(bench,.72f,-55,6.45f,1.3f,5.2f,3.7f,far).flipX=true;
+            Piece(bench,.74f,-62,6,7.45f,4,3.1f,far);
+            Piece(bench,.74f,-62,-6.2f,7.65f,3.7f,2.9f,far);
+            foreach(float center in new[]{-6.2f,6f})
+            {
+                Piece(glint,.74f,-63,center,6.46f,4.4f,.21f,new Color(.14f,.12f,.24f));
+                foreach(int sign in new[]{-1,1})
+                    Piece(glint,.74f,-64,center+sign*1.92f,6.2f,.17f,14,new Color(.14f,.12f,.24f,.78f));
+            }
+            // Spool is on a different plane from the walkway, and winds only with the hoist.
+            var frame = new Color(.12f,.11f,.22f,.78f);
             foreach (int sign in new[]{-1,1})
+                Piece(glint,.65f,-58,-5.55f+sign*.86f,2.17f,.2f,5.35f,frame,sign*19);
+            Piece(glint,.65f,-59,-3,4.22f,15,.19f,frame);
+            wheel=Piece(cog,.65f,-56,-5.55f,4.22f,3.78f,3.78f,far).transform;
+            for(int sign=-1;sign<=1;sign+=2)
             {
-                Piece(glint,1,-12,sign*12.45f,4.5f,5.9f,18,new Color(.055f,.042f,.116f));
-                Piece(rack,1,-11,sign*11.53f,3.9f,4.13f,8.3f,new Color(.22f,.19f,.35f));
-                Piece(bar,1,-10,sign*9.53f,4.7f,16,.18f,new Color(.38f,.33f,.49f),90);
+                Rail(sign*12.29f,5,6,17,Ink,-17);
+                Rail(sign*9.35f,5,.15f,17,Plank,-16);
             }
-            var deep = new Color(.24f,.28f,.46f,.82f);
-            foreach(float x in new[]{-10f,-4.6f,4.1f,10f})
+            for (int sign=-1;sign<=1;sign+=2)
             {
-                float y = x<0 ? 4.8f : 5.6f;
-                wheels.Add(Piece(cog,.28f,-72,x,y,4.85f,4.85f,deep).transform);
-                Piece(bar,.38f,-70,x,y,19,.28f,deep,90);
+                var dark=new Color(.46f,.4f,.58f);
+                Piece(Cut(sky,.014f,.11f,.22f,.82f),1,-16,sign*12.12f,4.3f,5.46f,15,dark);
+                Piece(sewing,1.04f,-14,sign*10.9f,.9f,3.5f,2.1f,dark);
+                for(int k=0;k<4;k++)
+                    Rail(sign*11.31f,.07f+k*3.13f,3.95f,.24f,Ink,-15);
             }
-            for (int j=-3;j<=3;j++)
+            Rail(0,-1.5f,21,3,Ink,-20);
+            Rail(0,-.12f,21,.2f,Plank,-19);
+            Rail(0,-.01f,21,.028f,Rim,-18);
+            for(int j=-52;j<=52;j++) Rail(j*.18f,-.12f,.09f,.012f,new Color(.43f,.35f,.61f),-17);
+            foreach (float x in new[]{-8.97f,-5.18f})
             {
-                float h = j==0 ? 2.15f : (j%2==0?5.6f:3.75f);
-                Piece(rack,.51f,-60,j*3.76f,h*.5f-.22f,4.34f,h,new Color(.35f,.32f,.47f));
+                Rail(x,1.6f,.24f,3.2f,Ink,-33);
+                Rail(x-.056f,1.6f,.04f,3.2f,Plank,-32);
+                Rail(x-.26f,2.82f,.125f,.81f,Ink,-33,null,45);
+                Rail(x+.26f,2.82f,.125f,.81f,Ink,-33,null,-45);
             }
-            for (int j=-2;j<=2;j++)
+            foreach(float x in new[]{-7.71f,-6.69f})
             {
-                float x = j*5.2f+1.25f;
-                Piece(bar,.68f,-54,x,4.7f,18,.31f,deep,90);
-                Piece(bar,.68f,-54,x+1.13f,5,3.4f,.23f,deep,38);
-                Piece(j%2==0?spool:parcels,.8f,-45,x,.91f,2.55f,2.41f,new Color(.38f,.33f,.52f));
+                Rail(x,1.69f,.078f,3.38f,Ink,-25);
+                Rail(x-.026f,1.69f,.019f,3.38f,Rim,-24);
             }
-            Piece(bar,.68f,-53,0,6.03f,25,.28f,deep);
-            Piece(Cut(wood,0,.888f,1,.111f),1,-19,0,-.62f,20,1.27f,Color.white);
-            // Platform positions match the independent traversal prototype.
-            foreach (float x in new[]{-9.28f,-4.88f})
-                Piece(bar,1,-33,x,1.62f,3.28f,.2f,new Color(.57f,.59f,.81f),90);
-            foreach (float x in new[]{-7.85f,-6.55f})
+            for(int j=0;j<10;j++)
             {
-                Piece(bar,1,-28,x,1.8f,3.32f,.123f,Color.white,90);
-                Piece(cog,1,-25,x,.19f,.41f,.41f,Color.white);
+                float y=.29f+j*.31f;
+                Rail(-7.2f,y,1.01f,.077f,Ink,-26);
+                Rail(-7.2f,y+.024f,1.01f,.021f,Rim,-25);
             }
-            for(int j=0;j<10;j++) Piece(bar,1,-26,-7.2f,.29f+j*.31f,1.35f,.106f,Color.white);
-            lift = new GameObject("Moving deck").transform;
+            lift=new GameObject("Ribbon lift").transform;
             lift.SetParent(planes[1],false);
-            foreach (float x in new[]{-4.32f,-1.68f})
-                Piece(bar,1,-30,x,8.3f,10,.068f,Color.white,90).transform.SetParent(lift,false);
-            Piece(bar,1,-23,-7.1f,3.17f,4.8f,.26f,Color.white);
-            Piece(bar,1,-23,-3,3.17f,3,.26f,Color.white).transform.SetParent(lift,false);
-            foreach(float edge in new[]{-.78f,.78f})
-                Piece(bar,1,-32,edge,8.19f,1.52f,.14f,Color.white,90);
-            Piece(bar,1,-32,0,8.94f,1.7f,.14f,Color.white);
-            Piece(glint,1,-36,0,8.17f,1.95f,2.14f,Color.white).sharedMaterial=haze;
-            Piece(bar,1,-23,2,7.05f,3.3f,.26f,Color.white);
-            Piece(bar,1,-23,0,7.41f,1.44f,.18f,Color.white);
-            foreach(var spot in new[]{new Vector2(-8.8f,0),new Vector2(-5.62f,3.3f),new Vector2(3.43f,7.18f),new Vector2(7,0)})
+            foreach(float x in new[]{-4.32f,-1.68f})
             {
-                Piece(bar,1,-21,spot.x,spot.y+.23f,.48f,.39f,new Color(.7f,.68f,.94f),90);
-                Piece(bar,1,-19,spot.x,spot.y+.47f,.56f,.1f,Color.white);
-                lights.Add(Piece(glint,1,-18,spot.x,spot.y+.78f,1.58f,1.58f,Color.white).transform);
-                lights[lights.Count-1].GetComponent<SpriteRenderer>().sharedMaterial=haze;
+                Rail(x,8.3f,.05f,10,Ink,-29,lift);
+                Rail(x-.013f,8.3f,.012f,10,Rim,-28,lift);
+                Piece(cog,1,-24,x,3.75f,.2f,.2f,Color.white).transform.SetParent(lift,false);
             }
-            var near = new Color(.16f,.13f,.26f);
-            for(int j=-2;j<=2;j++)
+            Rail(-3,3.75f,2.64f,.065f,Plank,-27,lift);
+            for(int j=0;j<6;j++) Rail(-4.1f+.44f*j,3.53f,.048f,.625f,Ink,-29,lift,j%2==0?45:-45);
+            Deck(-7.1f,3.3f,4.8f);
+            Deck(-3,3.3f,3,lift);
+            Deck(2,7.18f,3.3f);
+            foreach(float anchor in new[]{1.02f,3.22f})
             {
-                Piece(j%2==0?spool:parcels,1.24f,5,j*5.65f,-1.32f,2.91f,2.68f,near);
-                wheels.Add(Piece(cog,1.43f,6,j*6.8f+3.4f,-1.52f,3.2f,3.2f,near).transform);
+                Rail(anchor,6.65f,.14f,.99f,Plank,-42,null,32);
+                Piece(cog,1,-41,anchor+.26f,6.24f,.38f,.38f,Color.white);
+            }
+            Deck(0,7.5f,1.44f);
+            foreach(float x in new[]{-.78f,.78f}) Rail(x,8.19f,.14f,1.52f,Plank,-32);
+            Rail(0,8.94f,1.7f,.14f,Plank,-32);
+            var beyond=Resources.Load<Texture2D>("Cozy/DispatchDistance");
+            Piece(Cut(beyond,.4f,.17f,.27f,.44f),1,-36,0,8.19f,1.46f,1.39f,Color.white);
+            Piece(glint,1,-35,0,8.19f,2.1f,2.1f,new Color(.87f,.72f,1,.48f)).sharedMaterial=haze;
+            var near = new Color(.54f,.5f,.68f);
+            foreach(float x in new[]{-10.75f,-1.7f,7.35f})
+            {
+                Piece(sewing,1.32f,5,x,-.53f,3.8f,2.17f,near);
+                Piece(scissors,1.34f,5,x+5.1f,-.72f,4.4f,2.45f,near);
             }
             var random = new System.Random(244);
-            for(int j=0;j<112;j++)
+            for(int j=0;j<80;j++)
             {
                 float size = .04f+.105f*(float)random.NextDouble();
                 var p = Piece(glint,j%2==0?.56f:1.12f,j%2==0?-48:4,(float)random.NextDouble()*22-11,0,
@@ -136,6 +177,15 @@ namespace PetProto.ToyFactory
                 dust.Add(p);
             }
             idle=character.sprite;
+            var climb=Resources.Load<Texture2D>("Cozy/PillowClimb");
+            var fly=Resources.Load<Texture2D>("Cozy/MofuFlight");
+            float[] rows={0,.329f,.654f,1};
+            for(int i=0;i<6;i++)
+            {
+                climbArt[i]=Cut(climb,(i%3)/3f+.002f,(i/3)*.5f+.006f,.329f,.488f);
+                int row=i/2;
+                flight[i]=Cut(fly,(i%2)*.5f+.004f,rows[row]+.002f,.492f,rows[row+1]-rows[row]-.004f);
+            }
             BuildCompanion();
             var sheet=Resources.Load<Texture2D>("Cozy/PillowMotion");
             poses=new Sprite[9];
@@ -146,20 +196,25 @@ namespace PetProto.ToyFactory
         void AnimateSide(float dt, float cameraX)
         {
             clock+=dt;
-            theatre.SetActive(flat);
-            if(flat)
+            AnimateScenery(dt,cameraX);
+            AnimatePillow(dt);
+        }
+
+        void AnimateScenery(float dt,float cameraX)
+        {
+            wheel.localRotation=Quaternion.Euler(0,0,-40*(lift.localPosition.x+lift.localPosition.y));
+            foreach(var pair in planes)
+                pair.Value.localPosition = Vector3.right*cameraX*(1-pair.Key);
+            for(int j=0;j<dust.Count;j++)
             {
-                foreach(var pair in planes)
-                    pair.Value.localPosition = Vector3.right*cameraX*(1-pair.Key);
-                for(int j=0;j<wheels.Count;j++)
-                    wheels[j].localRotation=Quaternion.Euler(0,0,clock*(j%2==0?6:-5));
-                for(int j=0;j<dust.Count;j++)
-                {
-                    var t=dust[j].transform;
-                    t.localPosition=new Vector3(t.localPosition.x,
-                        Mathf.Repeat(j*4.076f+clock*(.065f+.033f*(j%5)),11)-1,0);
-                }
+                var t=dust[j].transform;
+                t.localPosition=new Vector3(t.localPosition.x,
+                    Mathf.Repeat(j*4.076f+clock*(.065f+.033f*(j%5)),11)-1,0);
             }
+        }
+
+        void AnimatePillow(float dt)
+        {
             float speed = Mathf.Abs(Player.Velocity.x);
             bool climbing = Route.Pose == SidePose.Climb;
             bool supported = Route.Gripping || Route.Riding || Player.Grounded || dt == 0;
@@ -171,7 +226,25 @@ namespace PetProto.ToyFactory
                 : Route.Gripping || speed < .14f ? -1 : (int)stride;
             var foot = character.transform.position;
             if (supported) foot.y -= .028f;
-            if (pose < 0)
+            if(lastPose==SidePose.Climb && !climbing && foot.y>3.23f) climbFinish=.17f;
+            lastPose=Route.Pose;
+            climbFinish=Mathf.Max(0,climbFinish-dt);
+            if (Route.Gripping || (climbFinish>0 && supported) || (landed>0 && speed<.14f))
+            {
+                int frame=5;
+                if (climbing)
+                {
+                    float phase=Mathf.Repeat(foot.y/.31f,2);
+                    frame=foot.y>3.01f ? 4 : foot.y>2.76f ? 3 : phase<.72f ? 0 : phase<1 ? 1 : phase<1.72f ? 2 : 1;
+                }
+                else if(Route.Pose==SidePose.Mantle) frame=Route.MantleProgress<.32f ? 3 : Route.MantleProgress<.85f ? 4 : 5;
+                character.flipX=frame>=4 && facing<0;
+                character.sprite=climbArt[frame];
+                float width=frame==5 ? .96f : .9f;
+                character.transform.localScale=Vector3.one*(width/character.sprite.bounds.size.x);
+                character.transform.position=foot+Vector3.up*(frame==5 ? .371f : frame==4 ? .386f : .39f);
+            }
+            else if (pose < 0)
             {
                 // Level the two original sleeve tips without stretching the silhouette.
                 character.sprite = idle;
@@ -197,7 +270,7 @@ namespace PetProto.ToyFactory
         static readonly float[] ContactRow = {365,361,363,351,353,359,369,307,327};
         SpriteRenderer companion, pinkHalo, aquaHalo;
         Vector2 hover, hoverVelocity;
-        int companionSide;
+        int companionSide, plumeFacing=1;
         bool snapCompanion;
         const float CompanionWidth = 1.32f, HoverSpacing = 1.16f;
 
@@ -213,9 +286,40 @@ namespace PetProto.ToyFactory
             return halo;
         }
 
+        Material plume;
+
+        // Build a strip once on load. Coordinates are pixels from the sprite rectangle's lower left.
+        static void DividePlume(Sprite sprite)
+        {
+            const int strips=20;
+            var points=new Vector2[2*(strips+1)];
+            var indices=new ushort[strips*6];
+            for(int i=0;i<=strips;i++)
+            {
+                float x=sprite.rect.width*(i/(float)strips);
+                points[i*2]=new Vector2(x,0);
+                points[i*2+1]=new Vector2(x,sprite.rect.height);
+                if(i==strips) break;
+                int n=i*6;
+                ushort a=(ushort)(i*2);
+                indices[n]=a;
+                indices[n+1]=(ushort)(a+1);
+                indices[n+2]=(ushort)(a+2);
+                indices[n+3]=(ushort)(a+2);
+                indices[n+4]=(ushort)(a+1);
+                indices[n+5]=(ushort)(a+3);
+            }
+            sprite.OverrideGeometry(points,indices);
+        }
+
         void BuildCompanion()
         {
-            companion = Illustration("MofuHover",CompanionWidth,0);
+            companion = new GameObject("Mofu").AddComponent<SpriteRenderer>();
+            companion.transform.SetParent(transform,false);
+            companion.sortingOrder=0;
+            plume=new Material(haze);
+            companion.sharedMaterial=plume;
+            foreach(var sprite in flight) DividePlume(sprite);
             pinkHalo = Halo("Rose",new Color(1,.24f,.49f,.32f),1.84f);
             aquaHalo = Halo("Dream",new Color(.14f,.69f,1,.27f),1.72f);
         }
@@ -241,13 +345,24 @@ namespace PetProto.ToyFactory
             float gap = hover.x-foot.x;
             float arch = 1-Mathf.SmoothStep(0,1,Mathf.Abs(gap)/HoverSpacing);
             float y = Mathf.Max(foot.y+.68f,hover.y) + arch*.76f;
-            if (Mathf.Abs(gap)>.18f) companion.flipX = gap<0;
+            if (Mathf.Abs(gap)>.18f) plumeFacing = gap<0?-1:1;
             var at = new Vector3(hover.x,y,foot.z);
+            if(Route.Arrived && !celebrated) { cheer=1.15f; celebrated=true; }
+            cheer=Mathf.Max(0,cheer-dt);
+            bool fast = Mathf.Abs(hoverVelocity.x)>2.4f;
+            int frame = cheer>0 ? 5 : hoverVelocity.y>1.12f ? 3 : hoverVelocity.y< -1.12f ? 4
+                : fast ? 2 : Mathf.Repeat(clock,3.2f)<.17f ? 1 : 0;
+            companion.sprite=flight[frame];
+            float pulse = Mathf.Sin(phase-.65f);
+            float scale = CompanionWidth/companion.sprite.bounds.size.x;
+            companion.transform.localScale = new Vector3(plumeFacing*scale,scale*(1+.023f*pulse),1);
+            plume.SetFloat("_PlumePhase",clock*5.8f);
+            plume.SetFloat("_PlumeStrength",frame==2?.18f:.32f);
             companion.transform.position = at;
-            companion.transform.rotation = Quaternion.Euler(flat ? 0 : 8,0,3*Mathf.Sin(phase-.6f)-hoverVelocity.x*1.2f);
+            companion.transform.rotation = Quaternion.Euler(0,0,3*Mathf.Sin(phase-.6f)-hoverVelocity.x*1.2f);
             pinkHalo.transform.position = foot + Vector3.up*.39f;
             aquaHalo.transform.position = at;
-            pinkHalo.transform.rotation = aquaHalo.transform.rotation = Quaternion.Euler(flat ? 0 : 8,0,0);
+            pinkHalo.transform.rotation = aquaHalo.transform.rotation = Quaternion.Euler(0,0,0);
         }
 
         void ReleaseLayers()
@@ -255,7 +370,8 @@ namespace PetProto.ToyFactory
             if(character && idle) character.sprite=idle;
             foreach(var sprite in cuts) if(sprite) Destroy(sprite);
             if(haze) Destroy(haze);
-            if(companion) Destroy(companion.sprite);
+            if(plume) Destroy(plume);
+
 
         }
     }

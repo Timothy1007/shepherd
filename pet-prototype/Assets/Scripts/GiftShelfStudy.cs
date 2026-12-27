@@ -32,6 +32,19 @@ namespace PetProto.ToyFactory
 
         void Awake()
         {
+            if (sideStudy)
+            {
+                Route = SideTraversal.Embed(transform);
+                Player = Route.Player;
+                Player.Visual.gameObject.SetActive(false);
+                Eye = new GameObject("Side camera",typeof(Camera),typeof(AudioListener)).GetComponent<Camera>();
+                Eye.transform.SetParent(transform,false);
+                Eye.tag = "MainCamera";
+                Eye.clearFlags = CameraClearFlags.SolidColor;
+                Eye.backgroundColor = new Color(.075f,.062f,.16f);
+                BeginSide();
+                return;
+            }
             compact = compactRoom;
             Shader shader = Resources.Load<Shader>("Cozy/GiftPaper");
             for (int i=0; i<paints.Length; i++)
@@ -51,12 +64,7 @@ namespace PetProto.ToyFactory
             Wall("Back",new Vector3(0,2,CentreZ-Depth/2+.23f),new Vector3(Width,6,1));
             foreach (int side in new[]{-1,1})
                 Wall("Side",new Vector3(side*(Width/2-.23f),2,CentreZ),new Vector3(1,6,Depth));
-            if (sideStudy)
-            {
-                Route = SideTraversal.Embed(transform);
-                Player = Route.Player;
-            }
-            else Player = FactoryPlayer.Create(transform,StartAt,blocks);
+            Player = FactoryPlayer.Create(transform,StartAt,blocks);
             Player.HandLeft.gameObject.SetActive(false);
             Player.HandRight.gameObject.SetActive(false);
             PinkGhost.Attach(Player);
@@ -66,11 +74,7 @@ namespace PetProto.ToyFactory
             Eye.clearFlags = CameraClearFlags.SolidColor;
             Eye.backgroundColor = new Color(.115f,.106f,.205f);
             Eye.farClipPlane = 85;
-            if (sideStudy)
-            {
-                BeginSide();
-                return;
-            }
+
             ResetView();
             Capture(true);
             Physics.SyncTransforms();

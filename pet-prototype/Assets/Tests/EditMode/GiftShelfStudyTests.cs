@@ -6,22 +6,23 @@ using PetProto.ToyFactory;
 public class GiftShelfStudyTests
 {
     [Test]
-    public void SideStudyHasBothIllustrationsAndSeparateScene()
+    public void SideStudyHasAnimatedCharactersAndLayeredHall()
     {
         Assert.IsNotNull(AssetDatabase.LoadAssetAtPath<SceneAsset>("Assets/Scenes/SideBySide.unity"));
         var paper = Resources.Load<Shader>("Cozy/NearPaper");
         Assert.IsNotNull(paper);
         Assert.IsFalse(ShaderUtil.ShaderHasError(paper));
-        foreach (string id in new[] { "SideDispatch", "SidePillow", "DispatchDistance", "DispatchProps", "PillowMotion", "MofuHover" })
+        foreach (string id in new[] { "SidePillow", "DispatchDistance", "PillowMotion", "SortingHall", "SewingProps" })
             Assert.IsNotNull(Resources.Load<Texture2D>("Cozy/" + id));
     }
 
-    [Test]
-    public void FloatingCompanionRetainsTheDrawnAspectRatio()
+    [TestCase("MofuFlight",1f)]
+    [TestCase("PillowClimb",1.5f)]
+    public void CharacterAtlasRetainsDrawnAspectRatio(string resource,float ratio)
     {
-        var art = Resources.Load<Texture2D>("Cozy/MofuHover");
+        var art = Resources.Load<Texture2D>("Cozy/"+resource);
         Assert.IsNotNull(art);
-        Assert.AreEqual(1.5f,(float)art.width/art.height,.01f);
+        Assert.AreEqual(ratio,(float)art.width/art.height,.01f);
     }
 
     [Test]
