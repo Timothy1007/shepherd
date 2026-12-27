@@ -6,7 +6,7 @@ namespace PetProto.ToyFactory
     {
         [SerializeField] bool sideStudy;
         const float Lane = 5.4f, SideHeight = 6.25f, CameraRise = 2.04f;
-        const float SideSpeed = 3.5f, Ease = .19f, DeadBand = .72f;
+        const float SideSpeed = 3.5f, Ease = .135f, LookAhead = .55f;
         const float FirstX = -4.35f;
         float trackingX, trackingSpeed;
         int facing;
@@ -44,7 +44,7 @@ namespace PetProto.ToyFactory
         void ResetSide()
         {
             Player.Teleport(new Vector3(FirstX,.02f,Lane), 142);
-            trackingX = FirstX + .58f;
+            trackingX = FirstX;
             trackingSpeed = 0;
             facing = 1;
         }
@@ -75,12 +75,11 @@ namespace PetProto.ToyFactory
             character.transform.rotation = Quaternion.Euler(flat ? 0 : 8,0,0);
 
             Eye.farClipPlane = flat ? 12 : 85;
-            float halfWidth = SideHeight * .5f * Eye.aspect;
-            float bound = Mathf.Max(0,9.82f-halfWidth);
-            float delta = Player.transform.position.x - trackingX;
-            float target = trackingX+delta-Mathf.Clamp(delta,-DeadBand,DeadBand);
+            float heightSpan = Mathf.Min(SideHeight,17.2f/Eye.aspect);
+            float bound = Mathf.Max(0,9.82f-heightSpan*.5f*Eye.aspect);
+            float lead = LookAhead*Mathf.Clamp(Player.Velocity.x/SideSpeed,-1,1);
+            float target = Mathf.Clamp(pos.x+lead,-bound,bound);
             trackingX = Mathf.Clamp(Mathf.SmoothDamp(trackingX,target,ref trackingSpeed,Ease,8,dt),-bound,bound);
-            float heightSpan = Mathf.Min(SideHeight,19.96f/Eye.aspect);
             // 全景只用來比較構圖，不因角色移動而切換或追焦。
             if (Wide) heightSpan = Mathf.Max(11.25f,20/Eye.aspect);
             Eye.orthographic = flat;

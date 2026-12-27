@@ -147,21 +147,22 @@ namespace PetProto.ToyFactory
                 }
             }
             float speed = Mathf.Abs(Player.Velocity.x);
-            stride += dt*speed*3.45f;
-            if (Player.Grounded && inAir) landed=.1f;
-            inAir=!Player.Grounded;
-            landed-=dt;
-            int frame=inAir ? (Player.Velocity.y>0?7:8) : landed>0?6:speed>.12f?(int)stride%6:-1;
-            // Contact rows measured in the 418px cells before Unity resamples the sheet.
-            int pose = frame < 0 ? 6 : frame;
+            float gait = Player.Grounded ? Mathf.Clamp01(speed/SideSpeed) : 0;
+            stride = Mathf.Repeat(stride + dt*gait*13f,2*Mathf.PI);
+            if (Player.Grounded && inAir) landed = .12f;
+            inAir = !Player.Grounded;
+            landed = Mathf.Max(0,landed-dt);
+            int pose = inAir ? (Player.Velocity.y>0 ? 7 : 8) : 6;
             character.sprite = poses[pose];
             float scale = 1.018f / character.sprite.bounds.size.x;
-            float stretch = frame < 0 ? 1.15f + .016f*Mathf.Sin(clock*3) : 1;
+            float roll = Mathf.Sin(stride)*gait;
+            float stretch = inAir ? 1 : 1.46f + .012f*Mathf.Sin(clock*3) + .026f*roll*roll - .15f*landed/.12f;
             character.transform.localScale = new Vector3(scale,scale*stretch,1);
             float rise = (ContactRow[pose]/1254f-.166f)*1.018f/.326f * stretch;
             var foot = character.transform.position;
+            character.transform.Rotate(0,0,roll*3.8f);
             // The trial's flat deck is at zero. Ignore controller skin and the reset offset.
-            if (Player.Grounded || dt == 0 && foot.y <= .021f) foot.y = -.012f;
+            if (Player.Grounded || dt == 0 && foot.y <= .021f) foot.y = -.012f + Mathf.Abs(roll)*.018f;
             character.transform.position = foot + character.transform.up*rise;
             DrawReach(dt,foot);
         }
@@ -179,7 +180,7 @@ namespace PetProto.ToyFactory
             spirit.sprite = glint;
             blue = new Material(Resources.Load<Shader>("Cozy/SpiritSleeve"));
             spirit.sharedMaterial = blue;
-            spirit.sortingOrder = 2;
+            spirit.sortingOrder = 0;
         }
 
         void DrawReach(float dt, Vector3 foot)
@@ -192,7 +193,12 @@ namespace PetProto.ToyFactory
             var size = spirit.sprite.bounds.size;
             spirit.transform.localScale = new Vector3(facing*2.25f/size.x,.92f/size.y,1);
             spirit.transform.rotation = character.transform.rotation;
-            spirit.transform.position = foot + spirit.transform.right*(facing*1.405f) + spirit.transform.up*.46f;
+            // Start behind the leading cuff, with a separate socket for each airborne pose.
+            bool rising = inAir && Player.Velocity.y > 0;
+            float cuffX = inAir ? (rising ? .20f : .21f) : .21f;
+            float cuffY = inAir ? (rising ? .22f : .17f) : .103f;
+            spirit.transform.position = foot + spirit.transform.right*(facing*(1.125f+cuffX))
+                + spirit.transform.up*(.315f+cuffY);
         }
 
         void ReleaseLayers()
