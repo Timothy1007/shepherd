@@ -2,7 +2,7 @@
 
 目前整合入口為 SideBySide.unity，SideTraversal.unity 保留獨立灰盒。以下為原交接紀錄。
 GiftShelfStudy.Side.cs 用 SideTraversal.Embed 關閉灰盒獨立輸入、鏡頭與外觀，共用原玩法、提示和抵達判定。
-吊台跟隨 Hoist.At，靈手跟隨 HandLeft 和 HandRight。抵達出貨口為本段終點。
+吊台跟隨 Hoist.At。抵達出貨口為本段終點。雙手定位保留給灰盒測試，外觀依[雙角色企劃](TOY_SIDE_DUO.md)改為毛球跟隨。
 
 此輪先測試分層橫版，尚未決定放棄 3D。不要同時施工舊版自由移動包裝間。
 
