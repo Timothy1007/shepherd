@@ -81,7 +81,7 @@ namespace PetProto.ToyFactory
             Passage(78.05f,0,Lilac);
             Passage(80.78f,.6f,Honey);
             Passage(Rack+1,0,Lilac);
-            for(int i=0;i<4;i++) Shelf(98.5f+i*2.02f,.63f*(i+1),1.1f);
+            for(int i=0;i<4;i++) Shelf(98.28f+i*2.17f,.63f*(i+1),.94f);
             Shelf(106.5f,Landing,2);
             Shelf(109.05f,Landing,1.14f);
             Shelf(112,Landing,3);

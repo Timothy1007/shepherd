@@ -37,7 +37,7 @@ namespace PetProto.ToyFactory
             }
             Scrap(-11.15f,0,true);
             Scrap(-7.9f,0);
-            Scrap(-5.25f,3.3f,true);
+            Scrap(-6.11f,3.3f,true);
             Scrap(-3.64f,0,true);
             Scrap(-2.96f,0);
             Scrap(1.94f,0);
@@ -75,7 +75,7 @@ namespace PetProto.ToyFactory
         float DropOffset()
         {
             float t=DropSeconds-dropTime;
-            if(t<.64f) return 5.35f*(1-t*t/(.64f*.64f));
+            if(t<.64f) return 3.19f*(1-t*t/(.64f*.64f));
             return .23f*Mathf.Max(0,Mathf.Sin((t-.64f)*Mathf.PI/.22f));
         }
 
@@ -106,17 +106,6 @@ namespace PetProto.ToyFactory
             {
                 float forward=(x-foot.x)*direction;
                 return forward>=-.26f && forward<=1.24f && Mathf.Abs(y-foot.y)<.54f;
-            }
-            if(Room==0 && !reunited && Within(-8.57f,0))
-            {
-                reunited=true;
-                unwind=.87f;
-                ribbonStop.enabled=false;
-                snapCompanion=true;
-                ProgressChanged("spool");
-                discovery="毛球醒了！";
-                packingMessage=1.45f;
-                Scatter(-8.57f,.55f);
             }
             foreach(var mouse in mice)
                 if(mouse.room==Room && mouse.shells>0 && Within(mouse.x,0)) HitMouse(mouse);

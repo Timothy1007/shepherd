@@ -161,8 +161,22 @@ namespace PetProto.ToyFactory
             AnimatePacking(dt,focus);
             DrawSwat();
             DrawEncounter(focus);
+            if(fade>0 && transitTube)
+            {
+                float phase=1-fade/(2*FadeTime);
+                float pull=Mathf.Sin(phase*Mathf.PI);
+                var body=character.transform;
+                body.position=Vector3.Lerp(body.position,new Vector3(mouthX,pos.y+.92f,-12),pull);
+                body.localScale*=1-.9f*pull;
+                body.rotation=Quaternion.Euler(0,0,360*phase*facing);
+                var friend=companion.transform;
+                friend.position=Vector3.Lerp(friend.position,new Vector3(mouthX,pos.y+.96f,-12),pull);
+                friend.localScale*=1-.9f*pull;
+                aquaHalo.enabled=pinkHalo.enabled=false;
+            }
             veil.transform.localPosition=new Vector3(focus.x,focus.y,0);
-            veil.color=new Color(.05f,.04f,.1f,Mathf.SmoothStep(0,1,Mathf.Clamp01((1-Mathf.Abs(fade/FadeTime-1))*1.27f)));
+            veil.color=new Color(.05f,.04f,.1f,Mathf.SmoothStep(0,1,Mathf.Clamp01((1-Mathf.Abs(fade/FadeTime-1)*(transitTube?1.9f:1))*1.27f)));
+            if(Room==0 && Route.ReturnFade>0) veil.color=new Color(.05f,.04f,.1f,Route.ReturnFade);
             Eye.transform.SetPositionAndRotation(focus + Vector3.back*7,Quaternion.identity);
         }
     }

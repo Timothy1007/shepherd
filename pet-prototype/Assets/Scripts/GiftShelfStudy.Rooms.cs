@@ -12,7 +12,8 @@ namespace PetProto.ToyFactory
         BoxCollider wagon;
         Transform curtain, weight, vista;
         SpriteRenderer veil;
-        bool pushing, returnedFromHall;
+        bool pushing, transitTube;
+        float mouthX;
         float opening, cartX, fade, roomX, roomY, roomVelocity, caption;
         int destination;
         public int Room { get; private set; }
@@ -51,7 +52,7 @@ namespace PetProto.ToyFactory
             truss=Group("Suspended reels",0,0);
             for(int j=-1;j<=1;j++)
             {
-                var edge=Piece(lowerTrim,1,8,j*10.8f,-.87f,10.82f,1.36f,new Color(.74f,.7f,.89f,.94f));
+                var edge=Piece(lowerTrim,1,8,j*10.8f,-1.06f,10.82f,1.08f,new Color(.74f,.7f,.89f,.94f));
                 edge.transform.SetParent(trim,false);
                 edge.flipX=j!=0;
                 float x=j*6.2f;
@@ -61,11 +62,11 @@ namespace PetProto.ToyFactory
             }
             for(int i=0;i<3;i++)
             {
-                float x=38.89f-i*1.57f, top=1.24f+i*.58f;
-                shelves[i]=Solid("Brake gantry",x,top-.09f,1.49f,.18f);
-                if(i==2) hatch=Group("Folding shelf",x-.745f,top);
-                if(i==2) Deck(.745f,0,1.49f,hatch);
-                else Deck(x,top,1.49f);
+                float x=39.69f-i*1.97f, top=1.24f+i*.58f;
+                shelves[i]=Solid("Brake gantry",x,top-.09f,1.06f,.18f);
+                if(i==2) hatch=Group("Folding shelf",x-.53f,top);
+                if(i==2) Deck(.53f,0,1.06f,hatch);
+                else Deck(x,top,1.06f);
                 Rail(x,top+2.4f,.03f,4.8f,Plank,-41);
             }
             brake=Group("Pawl",35.75f,2.65f);
@@ -89,7 +90,7 @@ namespace PetProto.ToyFactory
         {
             for(int i=0;i<steps.Length;i++)
             {
-                float x=7.76f-2.05f*i, top=(i+1)*Rise, width=i==4?1.86f:1.06f;
+                float x=7.76f-2.02f*i, top=(i+1)*Rise, width=.82f;
                 steps[i]=Solid("Hanging step",x,top-.09f,width,.18f);
                 PackingDeck(x,top,width);
                 foreach(float sign in new[]{-1f,1f})
@@ -154,7 +155,7 @@ namespace PetProto.ToyFactory
             Room=0;
             foreach(var plane in planes) plane.Value.gameObject.SetActive(true);
             hatch.localRotation=Quaternion.identity;
-            released=returnedFromHall=pushing=false;
+            released=transitTube=pushing=false;
             brake.localRotation=Quaternion.Euler(0,0,38);
             trim.gameObject.SetActive(false);
             truss.gameObject.SetActive(false);
@@ -181,7 +182,7 @@ namespace PetProto.ToyFactory
             trim.gameObject.SetActive(index!=0);
             truss.gameObject.SetActive(index==2);
             Wide=false;
-            float x=index==0?0:index==1?(backward?41.42f:32.42f):64.42f;
+            float x=index==0?13.32f:index==1?(backward?41.42f:32.42f):64.42f;
             float y=index==0?7.5f:0;
             if(index>=3 || (index==2 && origin>=3))
             {
@@ -197,7 +198,14 @@ namespace PetProto.ToyFactory
             roomX=previousX=x;
             roomY=level=y;
             snapCompanion=true;
-            returnedFromHall=true;
+            if(index==0)
+            {
+                trackingX=x;
+                foreach(var board in packingBoards) board.enabled=true;
+            }
+            if(transitTube) mouthX=index==2 ? (origin==3?78.05f:80.78f)
+                : index==3 ? (origin==2?97:112)
+                : index==4 ? (origin==2?129:origin==3?130.75f:144.8f) : 161;
             caption=1.65f;
             foreach(var plane in planes)
                 if(plane.Key!=1) plane.Value.gameObject.SetActive(index==0);
@@ -216,7 +224,7 @@ namespace PetProto.ToyFactory
                     EnterRoom(destination);
                     Player.Step(0.015f,Vector3.zero,false);
                 }
-                else if(Room!=0 && Room<3 && destination<3)
+                else if(!transitTube && Room<3 && destination<3)
                 {
                     float direction=fade>FadeTime ? Mathf.Sign(destination-Room) : facing;
                     float pace=fade>FadeTime ? 1.55f : 2.4f;
@@ -236,8 +244,7 @@ namespace PetProto.ToyFactory
                 for(int i=0;i<steps.Length;i++) steps[i].enabled=Route.Position.y+.035f>=(i+1)*Rise;
                 if(PackingInput(ref input,dt)) return;
                 Route.Play(input,dt);
-                if(Route.Arrived && Route.Position.y>=7.47f && Mathf.Abs(Route.Position.x)<.83f &&
-                   Player.Grounded && (!returnedFromHall || input.Use)) destination=1;
+                if(Route.Position.y>=7.47f && Route.Position.x>13.05f && Player.Grounded && input.X>0) destination=1;
             }
             else
             {
@@ -268,7 +275,15 @@ namespace PetProto.ToyFactory
                 if(Room<=2 && x<Room*32+.91f && input.X<0 && Player.Grounded) destination=Room-1;
                 if(Room==1 && opening>=1 && x>40.98f && x<43.35f && Player.Grounded && input.X>0) destination=2;
             }
-            if(destination!=Room) { fade=2*FadeTime; swing=buffer=0; }
+            if(destination!=Room)
+            {
+                transitTube=Room>=3 || destination>=3;
+                mouthX=Room==2 ? (destination==3?78.05f:80.78f)
+                    : Room==3 ? (destination==2?97:112)
+                    : Room==4 ? (destination==2?129:destination==3?130.75f:144.8f) : 161;
+                fade=2*FadeTime;
+                swing=buffer=0;
+            }
         }
 
         void AnnexCamera(ref Vector3 focus,float dt,float half)
@@ -281,7 +296,7 @@ namespace PetProto.ToyFactory
             focus.x=roomX;
             focus.y=CameraRise+roomY;
             float middle=Room==1?38:Room*32+9;
-            trim.localPosition=new Vector3(middle-(focus.x-middle)*.32f,(Room==4?0:roomY*.92f)-(Room>=3?.29f:0),0);
+            trim.localPosition=new Vector3(middle-(focus.x-middle)*.32f,Mathf.Min(0,focus.y-Eye.orthographicSize+.61f),0);
             if(Room>=3) dispatchSky[Room-3].localPosition=new Vector3(middle+(focus.x-middle)*.5f,3,0);
             truss.localPosition=new Vector3(73+(focus.x-73)*.31f,0,0);
             vista.localPosition=new Vector3(Room==2?73+(focus.x-73)*.66f:73,2,0);
@@ -293,7 +308,7 @@ namespace PetProto.ToyFactory
             string hint=Room==0 && PackingHint()!=null ? PackingHint() : Room>=2 ? DispatchHint() : caption>0 ? (Room==1?"配重房":Room==2?"王國外廊":"包裝間")
                 : Room==1 && cartX>=Catch && !released ? (Player.transform.position.y>2.38f ? "E  鬆開棘輪" : "車輪卡住了，棘輪在上方")
                 : Room==1 && cartX<Plate ? "向右推車"
-                : Room==0 && returnedFromHall && Route.Position.y>7.45f && Mathf.Abs(Route.Position.x)<.83f ? "E  進入配重房" : "";
+                : "";
             if(wakePulse>0) hint=Vitals.Progress.AtLamp?"在美夢燈旁醒來":"回到包裝間";
             if(hint!="") GUI.Box(new Rect(Screen.width/2-165,30,330,30),hint);
         }

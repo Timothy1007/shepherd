@@ -5,7 +5,7 @@ namespace PetProto.ToyFactory
 {
     public sealed partial class GiftShelfStudy
     {
-        const float MachineX=-9.72f, TinX=-12.13f, TinTop=4.58f;
+        const float TinX=-12.7f, TinTop=4.58f;
         const float RevealTime=.66f;
         Sprite packingWheel, boardArt, tinArt, openArt, closedArt, taggedArt, lowerTrim;
         readonly Sprite[] parcels=new Sprite[4];
@@ -20,14 +20,14 @@ namespace PetProto.ToyFactory
         {
             return OnSurface(tinArt,-11,x,surface,.58f,.275f,Color.white);
         }
-        SpriteRenderer shutBox, openBox, pantryTin, machineLight, blockedRibbon;
+        SpriteRenderer shutBox, openBox, pantryTin;
         readonly Transform[] fluff=new Transform[14];
-        Transform crank, foreground, ceiling, hangingGift;
-        BoxCollider ribbonStop;
+        Transform foreground, ceiling;
+
         readonly List<BoxCollider> packingBoards=new List<BoxCollider>();
         int knocks;
         bool unwrapped, reunited, pantry, letter;
-        float shake, reveal, unwind, packingMessage;
+        float shake, reveal, packingMessage;
         string discovery;
 
         void PackingDeck(float x,float top,float width,Transform parent=null)
@@ -106,7 +106,7 @@ namespace PetProto.ToyFactory
             for(int j=-2;j<=2;j++)
             {
                 var near=new Color(.6f,.53f,.76f,.94f);
-                var bottom=Piece(lowerTrim,1,9,j*10.4f,.12f,10.42f,1.35f,near);
+                var bottom=Piece(lowerTrim,1,9,j*10.4f,0,10.42f,1.12f,near);
                 bottom.transform.SetParent(foreground,false);
 
                 var top=Piece(upper,1,8,j*11.7f,-.44f,11.72f,1.24f,near);
@@ -139,17 +139,29 @@ namespace PetProto.ToyFactory
             }
             shutBox=OnSurface(closedArt,-11,FirstX,0,1.25f,1.02f,Color.white);
             openBox=OnSurface(openArt,-11,FirstX,0,1.35f,.8f,Color.white);
-            Piece(Cut(kit,.5f,.5f,.5f,.5f),1,-32,MachineX,.9f,2.18f,2.18f,Color.white);
-            for(int i=0;i<4;i++)
-                Piece(packingWheel,1,-30,-8.57f,3.25f+i*.085f,.28f,.28f,Honey);
-            crank=Piece(packingWheel,1,-14,MachineX+.45f,.62f,.69f,.69f,Color.white).transform;
-            machineLight=Shine(MachineX,1.1f,Lilac,2.7f);
-            ribbonStop=Solid("Taut ribbon",-8.57f,1.35f,.13f,2.7f);
-            blockedRibbon=Piece(glint,1,-12,-8.57f,1.58f,.14f,3.16f,new Color(.91f,.32f,.43f));
-            Board(-10.24f,3.94f,1.06f);
+            // A parcel emerges from a dark chute bolted underneath the tin shelf.
+            Rail(FirstX,3.68f,1.9f,1.41f,Ink,-9);
+            Rail(FirstX,3.78f,1.66f,1.17f,Plank,-8);
+            for(int i=-2;i<=2;i++)
+                Rail(FirstX+i*.29f,3.78f,.16f,1.18f,Ink,-7);
+            foreach(int edge in new[]{-1,1})
+            {
+                Rail(FirstX+edge*.91f,3.78f,.13f,1.14f,Plank,-6);
+                Rail(FirstX+edge*.88f,3.78f,.024f,1.14f,Rim,-5);
+            }
+            Rail(FirstX,3.14f,2.02f,.25f,Plank,-6);
+            Rail(FirstX,3.22f,2.04f,.035f,Rim,-5);
+            foreach(int sign in new[]{-1,1})
+            {
+                Piece(packingWheel,1,-4,FirstX+.85f*sign,3.14f,.23f,.23f,Honey);
+                Rail(FirstX+.12f*sign,3.68f,.32f,.09f,Honey,-5,null,sign*34);
+            }
+            Piece(Cut(kit,.5f,.5f,.5f,.5f),1,-45,-9.72f,.88f,2,2,new Color(.62f,.54f,.76f));
+            packingBoards.Add(Solid("Outbound gallery",9.5f,7.41f,9.15f,.18f));
+            Board(-10.62f,3.94f,.82f);
             Board(TinX,TinTop,1.64f);
             pantryTin=CookieTin(TinX,TinTop);
-            foreach(float x in new[]{-12.77f,-11.49f})
+            foreach(float x in new[]{-13.34f,-12.06f})
                 Rail(x,7.88f,.036f,6.6f,Plank,-41);
             for(int j=0;j<3;j++)
             {
@@ -180,15 +192,9 @@ namespace PetProto.ToyFactory
                 for(int n=0;n<12;n++)
                     Piece(packingWheel,1,-57,x-1.95f+.35f*n,.89f,.42f,.42f,new Color(.48f,.45f,.64f));
             }
-            hangingGift=Group("Spare pulley",4.85f,10.8f);
-            Rail(0,-1.63f,.044f,3.3f,Rim,-47,hangingGift);
-            Piece(packingWheel,1,-45,0,-3.3f,.82f,.82f,Rim).transform.SetParent(hangingGift,false);
-            var outside=Resources.Load<Texture2D>("Cozy/ShelfTown");
-            Piece(Cut(outside,.44f,.25f,.19f,.35f),1,-35,0,8.19f,1.4f,1.38f,Color.white);
-            Piece(packingWheel,1,-21,0,8.98f,.6f,.6f,Honey);
-            foreach(float x in new[]{-7.2f,7.76f,0})
+            foreach(float x in new[]{-7.2f,7.76f,12.12f})
             {
-                float y=x==0?8.88f:x<0?3.7f:1.08f;
+                float y=x>12?8.88f:x<0?3.7f:1.08f;
                 Shine(x,y,Lilac,1.46f);
                 if(x!=0)
                 {
@@ -202,8 +208,7 @@ namespace PetProto.ToyFactory
         {
             knocks=0;
             unwrapped=reunited=pantry=letter=false;
-            reveal=shake=unwind=packingMessage=0;
-            ribbonStop.enabled=true;
+            reveal=shake=packingMessage=0;
             Player.Teleport(new Vector3(FirstX,.02f,Lane),90);
         }
 
@@ -213,7 +218,6 @@ namespace PetProto.ToyFactory
             letter=keys.Contains("undelivered");
             if(!atLamp && !keys.Contains("curtain") && !keys.Contains("spool") && !pantry && !letter) return;
             unwrapped=reunited=true;
-            ribbonStop.enabled=false;
             Player.Teleport(new Vector3(-7.95f,.02f,Lane),90);
             previousX=trackingX=-7.95f;
         }
@@ -236,6 +240,13 @@ namespace PetProto.ToyFactory
                 return true;
             }
             if(reveal>0) return true;
+            if(!reunited && Route.Position.x>=-10.7f)
+            {
+                reunited=snapCompanion=true;
+                ProgressChanged("spool");
+                discovery="毛球跟上來了！";
+                packingMessage=1.1f;
+            }
             foreach(var platform in packingBoards)
                 platform.enabled=Route.Position.y+.035f>=platform.transform.position.y+.09f;
             if(!input.Use || !Player.Grounded) return false;
@@ -257,7 +268,9 @@ namespace PetProto.ToyFactory
             if(!unwrapped) return dropTime>0?"":knocks<2?"J 或 1　搖晃禮物盒":"J 或 1　頂開盒蓋";
             if(reveal>0) return "";
             if(packingMessage>0) return discovery;
-            if(!reunited) return Route.Position.x< -10.1f?"向右移動　J　揮袖":"J　打斷紅緞帶";
+            if(!reunited) return "向右移動　J　揮袖";
+            if(Route.Hoist.AtTop && Route.Position.y>7 && Route.Position.x<3.6f && Player.Grounded)
+                return "往右助跑　空白鍵跳過缺口　E 下降";
             if(!pantry && Near(TinX,TinTop,1)) return "J　敲開餅乾盒";
             if(!letter && Near(12.6f,1.8f)) return "E　查看寄送標籤";
             return null;
@@ -271,9 +284,8 @@ namespace PetProto.ToyFactory
             character.enabled=pinkHalo.enabled=!visible || unwrapped;
             companion.enabled=aquaHalo.enabled=!visible || reunited;
             if(!visible) return;
-            foreground.localPosition=new Vector3(-focus.x*.29f,Mathf.Min(focus.y-Eye.orthographicSize+.02f,-1.04f),0);
+            foreground.localPosition=new Vector3(-focus.x*.29f,Mathf.Min(focus.y-Eye.orthographicSize-.12f,-1.2f),0);
             ceiling.localPosition=new Vector3(-focus.x*.18f,focus.y+Eye.orthographicSize+.17f,0);
-            hangingGift.localRotation=Quaternion.Euler(0,0,4*Mathf.Sin(clock*1.26f));
             for(int i=0;i<fluff.Length;i++)
             {
                 float p=reveal>0?1-reveal/RevealTime:1-shake/.28f;
@@ -290,15 +302,10 @@ namespace PetProto.ToyFactory
             }
             shake=Mathf.Max(0,shake-dt);
             reveal=Mathf.Max(0,reveal-dt);
-            unwind=Mathf.Max(0,unwind-dt);
             shutBox.enabled=!unwrapped;
             openBox.enabled=unwrapped;
             shutBox.transform.localPosition=new Vector3(FirstX+shake*.3f*Mathf.Sin(shake*28),.487f+DropOffset(),0);
             pantryTin.enabled=!pantry;
-            machineLight.enabled=!reunited;
-            blockedRibbon.enabled=!reunited || unwind>0;
-            blockedRibbon.transform.localPosition=new Vector3(-8.57f,1.58f+(reunited?3.25f*(1-unwind/.87f):0),0);
-            crank.localRotation=Quaternion.Euler(0,0,unwind*620);
             if(reveal>0)
             {
                 float t=1-reveal/RevealTime;

@@ -27,6 +27,7 @@ namespace PetProto.ToyFactory
 
         private const float ClimbSpeed = 2f, SnapSpeed = 5f;
         private const float LadderReach = 0.75f;     // 梯子寬 1.35 m，站在梯子前面就抓得到
+        internal const float PackingDeckEnd = -5.68f; // 1.18 m run-up gap before the lift
         private const float CallReach = 1.8f;        // 離維修台右端多近可以叫吊台
         private const float DescendFrom = 2.8f;      // 短台右側才提示搭下去
         private const float RideMargin = 0.25f;      // 開動時離台邊至少這麼遠，不會在半路走下去
@@ -74,7 +75,7 @@ namespace PetProto.ToyFactory
             Block("Ground", -10f, 10f, 0f, 1f, BlockTone.Ground);
             Block("Wall left", -10.2f, -Bound - FactoryPlayer.Radius, 12f, 12f, BlockTone.Wall);
             Block("Wall right", Bound + FactoryPlayer.Radius, 10.2f, 12f, 12f, BlockTone.Wall);
-            deck = Block("Maintenance deck", DeckLeft, DeckRight, DeckTop, 0.26f, BlockTone.Path);
+            deck = Block("Maintenance deck", DeckLeft, standalone ? DeckRight : PackingDeckEnd, DeckTop, 0.26f, BlockTone.Path);
             dock = Block("Dock", DockLeft, DockRight, DockTop, 0.26f, BlockTone.Path);
             exit = Block("Exit", -ExitHalf, ExitHalf, ExitTop, 0.18f, BlockTone.Safe);
             hoistDeck = Block("Hoist", -SideHoist.HalfWidth, SideHoist.HalfWidth, 0f, 0.26f, BlockTone.Movable);
@@ -147,12 +148,12 @@ namespace PetProto.ToyFactory
             if (OnHoist())
             {
                 // 剛到站時不提示下降，不然畫面上唯一的提示會叫人走回頭路
-                if (Hoist.AtTop && Position.x < DescendFrom) return null;
+                if (Hoist.AtTop && Position.x < DescendFrom && standalone) return null;
                 at = new Vector3(Hoist.At.x, Hoist.At.y + 1.5f, Lane);
                 return Hoist.AtBottom ? "啟動" : "下降";
             }
-            bool waiting = Hoist.AtTop && Level(DeckTop) && Position.x > DeckRight - CallReach;
-            if (!waiting && !(Hoist.AtBottom && Level(DockTop))) return null;
+            bool waiting = Hoist.AtTop && Level(DeckTop) && Position.x > (standalone ? DeckRight : PackingDeckEnd) - CallReach;
+            if (!waiting && !(Hoist.AtBottom && Level(standalone ? DockTop : ExitTop))) return null;
             at = new Vector3(Position.x, Position.y + 1.35f, Lane);
             return "叫來";
         }
@@ -170,7 +171,7 @@ namespace PetProto.ToyFactory
         private bool Level(float top) => Mathf.Abs(Position.y - top) < 0.12f;
         private bool LadderNear() => Mathf.Abs(Position.x - LadderX) < LadderReach && (Level(0f) || Level(DeckTop));
         private bool OnHoist() => Level(Hoist.At.y) && Mathf.Abs(Position.x - Hoist.At.x) <= SideHoist.HalfWidth;
-        private bool OverDock() => Position.y > DockTop - 0.12f && Position.x > DockLeft - 0.2f && Position.x < DockRight + 0.2f;
+        private bool OverDock() => standalone && Position.y > DockTop - 0.12f && Position.x > DockLeft - 0.2f && Position.x < DockRight + 0.2f;
 
         // ── 吊台 ─────────────────────────────
 
@@ -199,14 +200,14 @@ namespace PetProto.ToyFactory
         }
 
         // 單向平台：腳在台面上方才踩得到，從下面和梯子都能穿過去。
-        // 吊台跟短台會疊在同一個高度，任何時候只留一個有碰撞。
+        // 只有獨立試驗場保留短台和自動翻上。包裝間全程由吊台本身承重。
         private void SolidUnderfoot()
         {
             float foot = Position.y + FootSlack;
             deck.enabled = Pose != SidePose.Climb && foot >= DeckTop;
-            exit.enabled = foot >= ExitTop;
-            dock.enabled = !Riding && foot >= DockTop;
-            hoistDeck.enabled = Riding || (!Hoist.AtTop && !OverDock() && foot >= Hoist.At.y);
+            exit.enabled = standalone && foot >= ExitTop;
+            dock.enabled = standalone && !Riding && foot >= DockTop;
+            hoistDeck.enabled = Riding || ((!standalone || !Hoist.AtTop) && !OverDock() && foot >= Hoist.At.y);
         }
 
         // ── 走、爬、翻 ─────────────────────────────
@@ -217,6 +218,7 @@ namespace PetProto.ToyFactory
             if (x != 0f) Facing = x > 0f ? 1 : -1;
             if (Riding)
             {
+                if (!standalone) input.Jump=false;
                 // 開動中不會走出台邊
                 float room = SideHoist.HalfWidth - RideMargin, off = Position.x - Hoist.At.x;
                 if (off * x > 0f && Mathf.Abs(off) >= room) x = 0f;
@@ -224,14 +226,14 @@ namespace PetProto.ToyFactory
             Player.Step(dt, Vector3.right * x, input.Jump, WalkSpeed);
             float drift = Lane - Player.transform.position.z;
             if (Mathf.Abs(drift) > 0.001f) Player.Shape.Move(Vector3.forward * drift);
-            if (CanMantle(x))
+            if (standalone && CanMantle(x))
             {
                 mantleFrom = Position;
                 Enter(SidePose.Mantle);
                 return;
             }
             if (Player.Grounded) Landed();
-            else if (safeY > HighFall && !Riding && Position.y < safeY - FallCatch)
+            else if (safeY > (standalone ? HighFall : DockTop - FootSlack) && !Riding && Position.y < safeY - FallCatch)
             {
                 returned = false;
                 Enter(SidePose.Return);
@@ -251,7 +253,7 @@ namespace PetProto.ToyFactory
         {
             safeY = Position.y;
             safeX = Position.x;
-            if (Arrived || !Level(ExitTop) || Mathf.Abs(Position.x) > ExitHalf + 0.1f) return;
+            if (Arrived || !Level(ExitTop) || (standalone && Mathf.Abs(Position.x) > ExitHalf + 0.1f)) return;
             Arrived = true;
             Riding = false;
             sounds.Play(FactorySound.Success);
@@ -296,6 +298,7 @@ namespace PetProto.ToyFactory
                 returned = true;
                 bool atExit = safeY > ExitTop - 0.1f;
                 float x = atExit ? 0f : Mathf.Clamp(safeX, DockLeft + 0.8f, DockRight - 0.8f);
+                if (!standalone) x = atExit ? Mathf.Clamp(safeX, 5.5f, 13f) : Hoist.At.x;
                 Player.Teleport(new Vector3(x, (atExit ? ExitTop : DockTop) + 0.02f, Lane), 90f * Facing);
                 OnReturn?.Invoke();
             }

@@ -108,7 +108,7 @@ namespace PetProto.ToyFactory
             cog=Cut(props,.077f,.076f,.365f,.378f);
             glint=Cut(Texture2D.whiteTexture,0,0,1,1);
             PreparePackingArt();
-            foreach (float x in new[]{-8.97f,-5.18f})
+            foreach (float x in new[]{-8.97f,-6.02f})
             {
                 Rail(x,1.6f,.24f,3.2f,Ink,-33);
                 Rail(x-.056f,1.6f,.04f,3.2f,Plank,-32);
@@ -138,20 +138,20 @@ namespace PetProto.ToyFactory
             }
             Rail(-3,3.75f,2.64f,.065f,Plank,-27,lift);
             for(int j=0;j<6;j++) Rail(-4.1f+.44f*j,3.53f,.048f,.625f,Ink,-29,lift,j%2==0?45:-45);
-            PackingDeck(-7.1f,3.3f,4.8f);
+            const float left=SideTraversal.DeckLeft, right=SideTraversal.PackingDeckEnd;
+            PackingDeck((left+right)*.5f,SideTraversal.DeckTop,right-left);
             PackingDeck(-3,3.3f,3,lift);
-            PackingDeck(2,7.18f,3.3f);
-            foreach(float anchor in new[]{1.02f,3.22f})
+            // Receiving gallery starts beyond the lift's right edge.
+            for(int i=0;i<3;i++) PackingDeck(6.45f+i*3.05f,7.5f,3.05f);
+            foreach(float x in new[]{5.25f,8.65f,12.25f})
             {
-                Rail(anchor,6.65f,.14f,.99f,Plank,-42,null,32);
-                Piece(cog,1,-41,anchor+.26f,6.24f,.38f,.38f,Color.white);
+                Rail(x,9.46f,.06f,3.92f,Plank,-34);
+                Piece(packingWheel,1,-30,x,7.68f,.29f,.29f,Honey);
             }
-            PackingDeck(0,7.5f,1.44f);
-            foreach(float x in new[]{-.78f,.78f}) Rail(x,8.19f,.14f,1.52f,Plank,-32);
-            Rail(0,8.94f,1.7f,.14f,Plank,-32);
-
-            Rail(0,8.19f,1.46f,1.39f,Plank,-36);
-            Piece(glint,1,-35,0,8.19f,2.1f,2.1f,new Color(.87f,.72f,1,.48f)).sharedMaterial=haze;
+            Rail(13.4f,8.8f,2.7f,2.6f,Ink,-35);
+            Rail(13.45f,10.2f,3.2f,.33f,Plank,-29);
+            Rail(13.96f,8.8f,.98f,2.74f,Ink,7);
+            Rail(13.48f,8.8f,.055f,2.74f,Rim,8);
             var random = new System.Random(244);
             for(int j=0;j<80;j++)
             {
