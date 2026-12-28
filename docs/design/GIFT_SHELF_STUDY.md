@@ -89,3 +89,5 @@ G 只切換中央盒子，周圍的禮物沒有動態復位。
 ![走近貨架](../images/pet-prototype/gift-shelf-close.png)
 
 模型由 `tools/blender/gift_shelf/build.py` 產生。24 組包裝排列共用網格，紙張花紋由 GiftPaper 著色器繪製。
+
+2D 最新試玩入口為 SideBySide，操作與三房銜接見 [粉寶與毛球](TOY_SIDE_DUO.md#三房串接試玩)。

@@ -19,6 +19,7 @@ namespace PetProto.ToyFactory
 
         internal void Overlay(Camera camera)
         {
+            toastLeft=0;
             Eye = camera;
             DrawHud(Screen.width,Screen.height);
             Eye = null;
@@ -38,7 +39,8 @@ namespace PetProto.ToyFactory
         {
             if (!Route) return;
             var matrix = GUI.matrix;
-            Route.Overlay(Eye);
+            if(Room==0) Route.Overlay(Eye);
+            RoomHud();
             GUI.matrix = matrix;
         }
         int facing;
@@ -65,6 +67,7 @@ namespace PetProto.ToyFactory
         {
             character = Illustration("SidePillow",.92f,1);
             BuildLayers();
+            BuildRooms();
             Eye.nearClipPlane = .06f;
             Physics.SyncTransforms();
             ResetSide();
@@ -74,6 +77,7 @@ namespace PetProto.ToyFactory
         void ResetSide()
         {
             Route.Restart();
+            ResetRooms();
             level = levelSpeed = landed = stride = 0;
             inAir = false;
             trackingX = previousX = FirstX;
@@ -91,18 +95,18 @@ namespace PetProto.ToyFactory
         {
             if (Input.GetKeyDown(KeyCode.R)) { Wide = false; ResetSide(); }
 
-            if (Input.GetKeyDown(KeyCode.V)) Wide = !Wide;
+            if (Room==0 && Input.GetKeyDown(KeyCode.V)) Wide = !Wide;
             float x = Mathf.Clamp(Keys(KeyCode.A,KeyCode.D,KeyCode.S,KeyCode.W).x +
                         Keys(KeyCode.LeftArrow,KeyCode.RightArrow,KeyCode.DownArrow,KeyCode.UpArrow).x,-1,1);
             float y = (Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.UpArrow) ? 1 : 0)
                     - (Input.GetKey(KeyCode.S) || Input.GetKey(KeyCode.DownArrow) ? 1 : 0);
-            Route.Play(new SideInput(x,y,Input.GetKeyDown(KeyCode.Space),Input.GetKeyDown(KeyCode.E)),dt);
+            Travel(new SideInput(x,y,Input.GetKeyDown(KeyCode.Space),Input.GetKeyDown(KeyCode.E)),dt);
 
         }
 
         void FrameSide(float dt)
         {
-            facing = Route.Facing;
+            if(Room==0) facing = Route.Facing;
             Player.transform.rotation = Quaternion.Euler(0,142*facing,0);
             var pos = Player.transform.position;
             Vector2 offset = Route.Hoist.At - SideHoist.Bottom;
@@ -129,7 +133,10 @@ namespace PetProto.ToyFactory
             Eye.orthographicSize = heightSpan*.5f;
             float centre = Wide ? 4.34f : CameraRise*heightSpan/SideHeight + level*.89f;
             var focus = new Vector3(Wide ? 0 : trackingX, centre, -12);
+            if(Room!=0) AnnexCamera(ref focus,dt,heightSpan*Eye.aspect*.5f);
             AnimateSide(dt,focus.x);
+            veil.transform.localPosition=new Vector3(focus.x,focus.y,0);
+            veil.color=new Color(.05f,.04f,.1f,1-Mathf.Abs(fade/FadeTime-1));
             Eye.transform.SetPositionAndRotation(focus + Vector3.back*7,Quaternion.identity);
         }
     }

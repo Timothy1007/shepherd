@@ -159,7 +159,7 @@ namespace PetProto.ToyFactory
             foreach(float x in new[]{-.78f,.78f}) Rail(x,8.19f,.14f,1.52f,Plank,-32);
             Rail(0,8.94f,1.7f,.14f,Plank,-32);
             var beyond=Resources.Load<Texture2D>("Cozy/DispatchDistance");
-            Piece(Cut(beyond,.4f,.17f,.27f,.44f),1,-36,0,8.19f,1.46f,1.39f,Color.white);
+            Rail(0,8.19f,1.46f,1.39f,Rim,-36);
             Piece(glint,1,-35,0,8.19f,2.1f,2.1f,new Color(.87f,.72f,1,.48f)).sharedMaterial=haze;
             var near = new Color(.54f,.5f,.68f);
             foreach(float x in new[]{-10.75f,-1.7f,7.35f})
@@ -223,15 +223,15 @@ namespace PetProto.ToyFactory
             landed = Mathf.Max(0,landed-dt);
             if (supported) stride = Mathf.Repeat(stride+dt*speed*3.45f,6);
             int pose = inAir ? (Player.Velocity.y>0 ? 7 : 8)
-                : Route.Gripping || speed < .14f ? -1 : (int)stride;
+                : Route.Gripping || Route.Riding || speed < .14f ? -1 : (int)stride;
             var foot = character.transform.position;
             if (supported) foot.y -= .028f;
             if(lastPose==SidePose.Climb && !climbing && foot.y>3.23f) climbFinish=.17f;
             lastPose=Route.Pose;
             climbFinish=Mathf.Max(0,climbFinish-dt);
-            if (Route.Gripping || (climbFinish>0 && supported) || (landed>0 && speed<.14f))
+            if (pushing || Route.Gripping || (climbFinish>0 && supported) || (landed>0 && speed<.14f))
             {
-                int frame=5;
+                int frame=pushing?4:5;
                 if (climbing)
                 {
                     float phase=Mathf.Repeat(foot.y/.31f,2);
@@ -243,15 +243,23 @@ namespace PetProto.ToyFactory
                 float width=frame==5 ? .96f : .9f;
                 character.transform.localScale=Vector3.one*(width/character.sprite.bounds.size.x);
                 character.transform.position=foot+Vector3.up*(frame==5 ? .371f : frame==4 ? .386f : .39f);
+                if (climbing || pushing)
+                {
+                    float shift = pushing ? Mathf.Sin(stride*Mathf.PI) : Mathf.Sin(clock*3+foot.y*10);
+                    character.transform.Rotate(0,0,shift*2);
+                    character.transform.position+=Vector3.up*(shift*.011f);
+                }
             }
             else if (pose < 0)
             {
                 // Level the two original sleeve tips without stretching the silhouette.
                 character.sprite = idle;
-                character.transform.localScale = Vector3.one*1.01f;
-                float lean = climbing ? Mathf.Sin(foot.y*10)*3 : 0;
+                float breath = Mathf.Sin(clock*2.8f)+.25f*Mathf.Sin(clock*5.6f);
+                float glance = Mathf.Pow(Mathf.Max(0,Mathf.Cos(clock*1.25f)),8);
+                character.transform.localScale = new Vector3(1.01f-.019f*breath,1.01f+.04f*breath,1);
+                float lean = Route.Riding ? 3*Mathf.Sin(clock*4) : 1.2f*breath-5*glance;
                 character.transform.Rotate(0,0,facing*(-9+lean));
-                character.transform.position = foot + Vector3.up*(.411f+.004f*Mathf.Sin(clock*3)-landed*.35f);
+                character.transform.position = foot + Vector3.up*(.411f+.016f*breath-landed*.35f);
             }
             else
             {
@@ -328,8 +336,8 @@ namespace PetProto.ToyFactory
         {
             // Keep the hovering partner outside the ladder and lift hints. Cross over the ears on a turnaround.
             bool climb = Route.Pose == SidePose.Climb;
-            if (climb || foot.x < -7.55f) companionSide = 1;
-            else if (foot.x > 7.55f) companionSide = -1;
+            if (climb || foot.x < (Room==0?-7.55f:Room*32+1.35f)) companionSide = 1;
+            else if (foot.x > (Room==0?7.55f:Room==1?42.8f:80.6f)) companionSide = -1;
             else if (Mathf.Abs(Player.Velocity.x)>.55f && Player.Grounded) companionSide = -facing;
 
             float phase = clock*3.35f;
