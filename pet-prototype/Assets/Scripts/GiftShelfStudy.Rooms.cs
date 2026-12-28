@@ -225,7 +225,11 @@ namespace PetProto.ToyFactory
                 return;
             }
             if(Room==0 && !unwrapped) input.Use|=attack;
-            else StepSwat(input,dt,attack);
+            else
+            {
+                StepSwat(input,dt,attack);
+                StepEncounter(dt);
+            }
             destination=Room;
             if(Room==0)
             {
@@ -290,6 +294,7 @@ namespace PetProto.ToyFactory
                 : Room==1 && cartX>=Catch && !released ? (Player.transform.position.y>2.38f ? "E  鬆開棘輪" : "車輪卡住了，棘輪在上方")
                 : Room==1 && cartX<Plate ? "向右推車"
                 : Room==0 && returnedFromHall && Route.Position.y>7.45f && Mathf.Abs(Route.Position.x)<.83f ? "E  進入配重房" : "";
+            if(wakePulse>0) hint=Vitals.Progress.AtLamp?"在美夢燈旁醒來":"回到包裝間";
             if(hint!="") GUI.Box(new Rect(Screen.width/2-165,30,330,30),hint);
         }
     }

@@ -74,10 +74,12 @@ namespace PetProto.ToyFactory
             BuildDispatch();
             BuildPacking();
             BuildSwat();
+            BuildEncounter();
             Eye.nearClipPlane = .06f;
             Physics.SyncTransforms();
             ResetSide();
             SaveReady();
+            Vitals.OnWake+=WakeFeedback;
             FrameSide(0);
         }
 
@@ -88,6 +90,8 @@ namespace PetProto.ToyFactory
             ResetDispatch();
             ResetPacking();
             ResetSwat();
+            hitPulse=wakePulse=0;
+            foreach(var mouse in mice) mouse.Reset();
             level = levelSpeed = landed = stride = 0;
             inAir = false;
             trackingX = previousX = FirstX;
@@ -156,6 +160,7 @@ namespace PetProto.ToyFactory
             AnimateSide(dt,focus.x);
             AnimatePacking(dt,focus);
             DrawSwat();
+            DrawEncounter(focus);
             veil.transform.localPosition=new Vector3(focus.x,focus.y,0);
             veil.color=new Color(.05f,.04f,.1f,Mathf.SmoothStep(0,1,Mathf.Clamp01((1-Mathf.Abs(fade/FadeTime-1))*1.27f)));
             Eye.transform.SetPositionAndRotation(focus + Vector3.back*7,Quaternion.identity);

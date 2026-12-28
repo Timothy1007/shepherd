@@ -118,6 +118,8 @@ namespace PetProto.ToyFactory
                 packingMessage=1.45f;
                 Scatter(-8.57f,.55f);
             }
+            foreach(var mouse in mice)
+                if(mouse.room==Room && mouse.shells>0 && Within(mouse.x,0)) HitMouse(mouse);
             foreach(var item in tufts)
             {
                 Vector3 at=item.transform.localPosition;

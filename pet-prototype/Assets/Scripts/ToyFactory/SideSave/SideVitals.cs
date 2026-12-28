@@ -70,12 +70,5 @@ namespace PetProto.ToyFactory
 #endif
             Step(Time.deltaTime);
         }
-
-        // 暫用提示，滿血時不顯示。正式外觀換好後拿掉這段即可
-        private void OnGUI()
-        {
-            if (Progress == null || Life.Stitches == SideLife.Full) return;
-            GUI.Box(new Rect(16f, 30f, 130f, 30f), "縫線　" + new string('●', Life.Stitches) + new string('○', SideLife.Full - Life.Stitches));
-        }
     }
 }
