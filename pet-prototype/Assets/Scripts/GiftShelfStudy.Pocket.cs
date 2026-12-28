@@ -6,24 +6,21 @@ namespace PetProto.ToyFactory
     {
         const float KnockTime=.39f, ImpactAt=.68f;
         float pocketOpen;
-        SpriteRenderer lining, foldedCover, drape, glimmer, contactShadow;
+        SpriteRenderer lining, foldedCover, glimmer, contactShadow;
 
         void BuildPocket()
         {
             Solid("Linen ceiling",14.87f,MillFloor+2.88f,4.5f,.42f);
             Rail(14.95f,MillFloor+4.11f,4.72f,2.93f,Ink,-25);
-            Piece(bundles,1,-20,14.88f,MillFloor+3.51f,4.71f,1.74f,new Color(.51f,.46f,.67f));
-            Piece(rafters,1,-15,14.88f,MillFloor+2.72f,4.68f,.48f,Rim);
+            var folded=MillCut(0,1430,1024,618);
+            Piece(folded,1,-20,14.88f,MillFloor+4.18f,4.79f,2.41f,BenchTint);
+            Piece(patchedEdge,1,-15,14.81f,MillFloor+2.56f,4.92f,1.38f,BenchTint);
             Board(TinX-.18f,TinTop,2.34f);
             pantryTin=CookieTin(TinX,TinTop);
             OnSurface(taggedArt,-13,TagX,MillFloor,.63f,.78f,Color.white);
             Shine(TinX,MillFloor+1.35f,Lilac,2.08f);
             lining=Piece(glint,1,-3,14.92f,MillFloor+1.32f,4.65f,2.82f,Ink);
-            var trim=Resources.Load<Texture2D>("Cozy/MillTrimmings");
-            foldedCover=Piece(Cut(trim,1f/3,0,1f/3,.5f),1,-2,15.07f,MillFloor+1.3f,4.57f,3.06f,Color.white);
-            foldedCover.flipX=true;
-            drape=Piece(Cut(Resources.Load<Texture2D>("Cozy/LoomShaft"),.01f,.024f,.3f,.96f),
-                        1,-2,SealX,MillFloor+1.69f,1.23f,3.4f,Color.white);
+            foldedCover=Piece(folded,1,-2,15.08f,MillFloor+1.35f,4.63f,2.92f,Color.white);
             glimmer=Piece(glint,1,-1,SealX-.41f,MillFloor+.23f,1.1f,.59f,Lilac);
             glimmer.sharedMaterial=haze;
         }
@@ -32,10 +29,7 @@ namespace PetProto.ToyFactory
         {
             lining.color=new Color(Ink.r,Ink.g,Ink.b,1-pocketOpen);
             foldedCover.color=new Color(.46f,.4f,.6f,1-pocketOpen);
-            drape.transform.localPosition=new Vector3(SealX,MillFloor+1.69f+.16f*seal.hits+1.85f*pocketOpen+.045f*Mathf.Sin(clock*2),0);
-            drape.transform.localRotation=Quaternion.Euler(0,0,2*Mathf.Sin(clock*1.6f)+8*pocketOpen);
             glimmer.color=new Color(.77f,.62f,1,(.67f+.18f*Mathf.Sin(clock*3))*(1-pocketOpen));
-            drape.enabled=pocketOpen<1;
             pantryTin.enabled=!pantry && pocketOpen>.05f;
         }
 

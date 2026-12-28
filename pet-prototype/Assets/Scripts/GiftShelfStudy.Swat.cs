@@ -49,8 +49,8 @@ namespace PetProto.ToyFactory
             Scatterable(tissue,-5.85f,0,.37f,.26f);
             Scrap(-7.9f,0);
             Scrap(-3.85f,0,true);
-            Scrap(-2.1f,ClothLevel,true);
-            Scrap(1.55f,MillFloor,true);
+            Scrap(-1.64f,ClothLevel,true);
+            Scrap(.43f,MillFloor,true);
             Scrap(10.84f,0);
             Scrap(34.1f,0,true);
             Scrap(39.76f,0);

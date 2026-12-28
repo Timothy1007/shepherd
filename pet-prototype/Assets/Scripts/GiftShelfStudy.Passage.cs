@@ -11,27 +11,20 @@ namespace PetProto.ToyFactory
             // Three continuous spans and three floor profiles share the same 1200-unit drawing.
             var canopy=Cut(atlas,0,0,1,.25f);
             var trussArt=Cut(atlas,0,.25f,1,.25f);
-            Sprite Profile(int index) => Cut(atlas,index/3f,.75f,1f/3,.25f);
-            var cushion=Profile(0);
-            var rolls=Profile(1);
-            var bench=Profile(2);
-            void Bank(float left,float right,float top,Sprite material,float thickness)
+            plainEdge=MillCut(0,0,1024,384);
+            patchedEdge=MillCut(0,384,1024,384);
+            void Bank(float left,float right,float top,bool patch)
             {
                 float x=(left+right)*.5f, width=right-left;
                 Solid("Cloth bank",x,(top-3)*.5f,width,top+3);
                 Rail(x,(top-3)*.5f,width+.01f,top+3,Ink,-25);
-                // Split long benches at a leg so the fasteners keep their round silhouette.
-                const float maximumSpan=3.6f;
-                int count=material==bench && width>maximumSpan ? 2 : 1;
-                float span=width/count;
-                for(int i=0;i<count;i++)
-                    Piece(material,1,-19,left+span*(i+.5f),top-thickness*.495f,span*1.009f,thickness,Color.white).flipX=i==1;
+                PaintBench(left,right,top,patch);
             }
             Solid("West wall",-22.6f,5,.4f,14);
-            Bank(-22.4f,-18.05f,0,cushion,1.83f);
-            Bank(-18.05f,-15.84f,.55f,rolls,1.86f);
-            Bank(-15.84f,-13.12f,1.09f,bench,2.06f);
-            Bank(-13.12f,-11.33f,.54f,cushion,1.83f);
+            Bank(-22.4f,-18.05f,0,true);
+            Bank(-18.05f,-15.84f,.55f,false);
+            Bank(-15.84f,-13.12f,1.09f,true);
+            Bank(-13.12f,-11.33f,.54f,false);
             // Leave the drop shaft clear and lift the fabric above the two highest steps.
             Piece(canopy,1,-12,-14.13f,4.12f,10.43f,2.76f,Color.white);
             Rail(-14.13f,8.67f,10.39f,6.55f,Ink,-13);

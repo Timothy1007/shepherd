@@ -79,6 +79,10 @@ namespace PetProto.ToyFactory
             Physics.SyncTransforms();
             ResetSide();
             SaveReady();
+#if UNITY_EDITOR
+            // Keep the persisted lamp for manual resume and the built game.
+            if(!Vitals.Progress.Empty) ResetSide();
+#endif
             Vitals.OnWake+=WakeFeedback;
             FrameSide(0);
         }
@@ -107,6 +111,14 @@ namespace PetProto.ToyFactory
 
         void StepSide(float dt)
         {
+            if(Input.GetKeyDown(KeyCode.F5) || Input.GetKeyDown(KeyCode.F8))
+            {
+                Wide=false;
+                Vitals.Restarted();
+                if(Input.GetKeyDown(KeyCode.F5)) PreviewMill();
+                else RestoreProgress(Vitals.Progress.Keys(),Vitals.Progress.AtLamp);
+                return;
+            }
             if (Input.GetKeyDown(KeyCode.F6))
             {
                 RestoreProgress(new System.Collections.Generic.HashSet<string>{"curtain"},false);

@@ -47,6 +47,9 @@ namespace PetProto.ToyFactory
                 for(int column=0;column<4;column++)
                     art[row,column]=Cut(atlas,column*.25f,row*.25f,.25f,.25f);
 
+            for(int stage=0;stage<3;stage++)
+                art[(int)MaterialKind.Seal,stage]=MillCut(320*stage,768,320,648);
+
             Breakable Add(MaterialKind kind,float x,float floor,float left,float right,float width,float height)
             {
                 int row=(int)kind;

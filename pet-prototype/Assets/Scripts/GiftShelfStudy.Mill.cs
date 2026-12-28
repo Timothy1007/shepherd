@@ -19,6 +19,46 @@ namespace PetProto.ToyFactory
         SpriteRenderer knot, indicator, localGlow;
         bool CarMoving => carY!=carTarget;
 
+        // Jump from either padded seam to the preceding ledge, even with the drive jammed.
+        const float LowerSpring=1.32f, UpperSpring=-2.82f, SpringSeconds=.78f;
+        Transform lowerPad, upperPad;
+        Vector3 springFrom, springTo;
+        float springTime;
+        bool OnSpring(float x,float y)=>Player.Grounded && Near(x,y,.68f);
+
+        void PreviewMill()
+        {
+            ResetSide();
+            unwrapped=reunited=true;
+            previousX=trackingX=-7.95f;
+            Player.Teleport(new Vector3(trackingX,.02f,Lane),90);
+            discovery="F5　重試斷桌　　R　從禮盒開始　　F8　讀取存檔";
+            packingMessage=3;
+        }
+
+        bool SpringJump(SideInput input,float dt)
+        {
+            if(springTime<=0)
+            {
+                if(!input.Jump || input.X>0) return false;
+                bool lower=OnSpring(LowerSpring,MillFloor);
+                if(!lower && !OnSpring(UpperSpring,ClothLevel)) return false;
+                springFrom=Route.Position;
+                springTo=lower?new Vector3(-1.52f,ClothLevel+.03f,Lane):new Vector3(TableEnd-1.14f,.03f,Lane);
+                springTime=SpringSeconds;
+                facing=-1;
+                Scatter(springFrom.x,springFrom.y+.12f);
+            }
+            springTime=Mathf.Max(0,springTime-dt);
+            float t=1-springTime/SpringSeconds;
+            // Rise clear of the receiving lip before drifting over it.
+            var point=Vector3.Lerp(springFrom,springTo,Mathf.SmoothStep(0,1,(t-.31f)/.66f));
+            point.y=Mathf.Lerp(springFrom.y,springTo.y,t)+10.3f*t*(1-t);
+            Player.Teleport(point,-90);
+            if(springTime==0) bounceTime=.55f;
+            return true;
+        }
+
         void ResetMill(ISet<string> keys=null)
         {
             bridgeReady=keys!=null && keys.Contains(BridgeKey);
@@ -26,7 +66,7 @@ namespace PetProto.ToyFactory
             bridgeAmount=bridgeReady?1:0;
             carY=carTarget=bridgeReady?0:MillFloor;
             millRiding=false;
-            bounceTime=driveTurn=0;
+            springTime=bounceTime=driveTurn=0;
             PlaceCar();
         }
 
@@ -64,6 +104,8 @@ namespace PetProto.ToyFactory
 
         string MillHint()
         {
+            if(OnSpring(LowerSpring,MillFloor) || OnSpring(UpperSpring,ClothLevel))
+                return "空白鍵　借布墊彈回左上方";
             if(!repaired && Near(MotorX,Pit,1.36f)) return "J　打散卡住輪子的線團";
             if(millRiding || CarMoving || !Player.Grounded) return "";
             if(repaired && CanCallMill) return "E　叫回升降機";
@@ -106,6 +148,7 @@ namespace PetProto.ToyFactory
                 PlaceCar();
                 if(millRiding) return;
             }
+            if(SpringJump(input,dt)) return;
             if(input.X!=0) facing=input.X>0?1:-1;
             bool airborne=!Player.Grounded;
             Player.Step(dt,Vector3.right*input.X,input.Jump,SideSpeed);
@@ -117,7 +160,10 @@ namespace PetProto.ToyFactory
         {
             var p=Route.Position;
             // Lower the gaze before the edge. During a fall track the feet instead of the last grounded level.
+            if(springTime>0) return p.y;
             float y=Mathf.Min(Player.GroundLevel,p.y);
+            if(facing<0 && (Mathf.Abs(y-ClothLevel)<.1f || y>-.15f)) return y;
+            if(p.x<UpperSpring+.73f && Mathf.Abs(y-ClothLevel)<.1f) return y;
             if(!bridgeReady && y>-.15f && p.x<1)
                 y-=2.94f*Mathf.SmoothStep(0,1,(p.x-TableEnd+3.1f)/2.6f);
             else if(Mathf.Abs(y-ClothLevel)<.09f)
@@ -140,6 +186,16 @@ namespace PetProto.ToyFactory
                 float distance=Mathf.Repeat(i+side*turn/30,8);
                 float y=1.81f-distance*1.22f;
                 beltTabs[i].localPosition=new Vector3(MotorX+side*(1.32f+(y+2.89f)*.135f),y,0);
+            }
+            AnimatePad(lowerPad);
+            AnimatePad(upperPad);
+            void AnimatePad(Transform pad)
+            {
+                float floor=pad==lowerPad?MillFloor:ClothLevel;
+                float pulse=.026f*Mathf.Sin(clock*4)+.09f;
+                if(Mathf.Abs(floor-springFrom.y)<.1f && springTime>0)
+                    pulse-=.17f*Mathf.Sin(Mathf.Min(1,(SpringSeconds-springTime)*4)*Mathf.PI);
+                pad.localPosition=new Vector3(pad.localPosition.x,floor+pulse,0);
             }
             motor.localRotation=Quaternion.Euler(0,0,-turn*3);
             bounceTime=Mathf.Max(0,bounceTime-dt);

@@ -4,6 +4,24 @@ namespace PetProto.ToyFactory
 {
     public sealed partial class GiftShelfStudy
     {
+        Texture2D joinery;
+        Sprite MillCut(int x,int y,int width,int height)
+        {
+            const float size=2048;
+            if(!joinery) joinery=Resources.Load<Texture2D>("Cozy/MillJoinery");
+            return Cut(joinery,x/size,y/size,width/size,height/size);
+        }
+
+        Sprite plainEdge, patchedEdge;
+        static readonly Color BenchTint=new Color(.78f,.73f,.89f);
+        void PaintBench(float left,float right,float top,bool patched,bool reverse=false)
+        {
+            float width=right-left;
+            float depth=Mathf.Clamp(width*.4f,1.14f,2.15f);
+            Piece(patched?patchedEdge:plainEdge,1,-19,(left+right)/2,top-depth*.472f,
+                width+.045f,depth,BenchTint).flipX=reverse;
+        }
+
         void BuildMill()
         {
             var atlas=Resources.Load<Texture2D>("Cozy/DormantMill");
@@ -18,10 +36,26 @@ namespace PetProto.ToyFactory
             var dim=new Color(.72f,.69f,.86f);
             var distant=new Color(.57f,.55f,.74f);
             var near=new Color(.26f,.22f,.4f);
-            var frame=Resources.Load<Texture2D>("Cozy/Selvage");
-            var beam=Cut(frame,0,.25f,1,.25f);
-            var cushion=Cut(frame,0,.75f,1f/3,.25f);
-            var rolls=Cut(frame,1f/3,.75f,1f/3,.25f);
+            var valance=MillCut(1024,0,1024,744);
+            var spool=MillCut(1515,768,532,648);
+            var pad=MillCut(978,771,500,240);
+            var fall=MillCut(1040,1450,1008,598);
+            var ceilingTint=new Color(.54f,.51f,.73f);
+            Piece(valance,.97f,-11,-4.16f,4.92f,10.07f,3.32f,ceilingTint);
+            Piece(valance,.97f,-11,5.56f,5.41f,9.67f,3.56f,ceilingTint).flipX=true;
+            Piece(valance,.97f,-11,13.88f,4.82f,7.42f,3.09f,ceilingTint);
+            Piece(valance,1,-36,3.48f,-2.74f,8.74f,2.49f,ceilingTint).flipX=true;
+            Piece(valance,1,-36,-4.93f,-2.47f,8.59f,2.93f,ceilingTint);
+            // Close silhouettes stay below the walkable edge and pass at different speeds.
+            Piece(spool,1.12f,8,-7.46f,-1.87f,2.26f,2.99f,near,-19);
+            Piece(fall,1.12f,7,-7.55f,-3.32f,5.12f,2.06f,near);
+            Piece(spool,1.14f,8,6.58f,-9.86f,2.33f,3.12f,near,21);
+            Piece(fall,1.09f,7,3.86f,-9.55f,6.11f,2.37f,near,-4);
+            // This swag hangs behind the lift. Its left edge starts beyond the guide rail.
+            Piece(fall,1,-24,13.78f,-.94f,6.68f,2.14f,near);
+            Piece(spool,1.12f,8,16.85f,-9.61f,1.75f,2.74f,near,-16);
+            lowerPad=Piece(pad,1,-9,LowerSpring,MillFloor+.09f,1.44f,.58f,Color.white).transform;
+            upperPad=Piece(pad,1,-9,UpperSpring,ClothLevel+.09f,1.37f,.56f,Color.white).transform;
             var details=Resources.Load<Texture2D>("Cozy/MillTrimmings");
             var bolts=Cut(details,1f/3,0,1f/3,.5f);
             var basket=Cut(details,2f/3,0,1f/3,.5f);
@@ -48,22 +82,28 @@ namespace PetProto.ToyFactory
                 Rail(x+.04f,-2.89f,.023f,10.06f,new Color(.43f,.29f,.41f),-55,null,-side*7.7f);
             }
 
-            Piece(beam,.84f,-64,11,5.3f,11,2.7f,distant).flipX=true;
+            Piece(valance,.84f,-64,11,5.3f,11,2.7f,distant).flipX=true;
             Piece(joist,.78f,-67,.4f,-2.73f,14.9f,3.34f,distant);
-            Piece(shears,1.18f,10,-8.64f,-1.46f,2.9f,4.38f,near,26);
+            // Tie the shelf ends into the wall instead of leaving a cut-off plank in midair.
+            foreach(float stud in new[]{-.79f,7.81f})
+            {
+                Rail(stud,-2,.32f,3.28f,Ink,-35);
+                Rail(stud,-2,.23f,3.18f,new Color(.23f,.16f,.28f),-34);
+                Piece(drum,1,-33,stud,-2.67f,.49f,.49f,dim);
+            }
+            Piece(shears,1.11f,10,-9.44f,-1.91f,2.9f,4.38f,near,26);
             Piece(drum,1.18f,9,-4.7f,-8.23f,4.1f,4.1f,near);
             Piece(silk,1.18f,9,-.66f,-9.49f,4.8f,2.12f,near,5);
             Piece(drum,1.18f,9,14.9f,5.2f,3.6f,3.6f,near);
-            Piece(beam,1.18f,9,15,-9.68f,7,2.6f,near,180);
+            Piece(valance,1.18f,9,15,-9.68f,7,2.6f,near,180);
 
-            void ShelfSlab(float left,float right,float y,Sprite art,float depth)
+            void Bench(float left,float right,float y,bool patch,bool reverse=false)
             {
-                float mid=(left+right)*.5f;
-                Solid("Mill bench",mid,y-.24f,right-left,.48f);
-                Piece(art,1,-20,mid,y-depth*.48f,right-left,depth,dim);
+                Solid("Mill bench",(left+right)/2,y-.24f,right-left,.48f);
+                PaintBench(left,right,y,patch,reverse);
             }
-            ShelfSlab(-11.33f,TableEnd,0,timber,3.82f);
-            ShelfSlab(CarRight,17,0,timber,3.18f);
+            Bench(-11.33f,TableEnd,0,true);
+            Bench(CarRight,17,0,false,true);
             Solid("Silk catch",(-4.16f+ClothEnd)/2,ClothLevel-.13f,4.56f,.26f);
             landingSilk=Group("Silk catch fringe",-1.88f,ClothLevel);
             Piece(silk,1,-18,0,-1.02f,4.6f,2.28f,Color.white).transform.SetParent(landingSilk,false);
@@ -74,13 +114,10 @@ namespace PetProto.ToyFactory
             }
             Solid("Inside left leg",-4.32f,-4.9f,.38f,9.5f);
             Piece(timber,1,-39,-6,-5.02f,8.02f,3.72f,distant,77);
-            ShelfSlab(-4.18f,-.66f,MillFloor,rolls,2.04f);
-            ShelfSlab(-.66f,2.5f,MillFloor,cushion,1.64f);
-            ShelfSlab(2.5f,5.5f,Pit,timber,1.97f);
-            ShelfSlab(5.5f,CarLeft,MillFloor,rolls,1.73f);
-            ShelfSlab(CarLeft,CarRight,MillFloor,timber,1.4f);
-            ShelfSlab(CarRight,13.3f,MillFloor,cushion,1.58f);
-            ShelfSlab(13.3f,17.2f,MillFloor,rolls,1.8f);
+            Bench(-4.18f,2.5f,MillFloor,false);
+            Bench(2.5f,5.5f,Pit,true,true);
+            Bench(5.5f,CarRight,MillFloor,true,true);
+            Bench(CarRight,17.2f,MillFloor,false,true);
             Rail(6.4f,-10.15f,22,2.4f,Ink,-35);
             Piece(joist,1,-32,8.52f,-9.61f,11.75f,2.24f,distant);
             Piece(joist,1,-33,-1.49f,-9.49f,8.69f,2.12f,distant);

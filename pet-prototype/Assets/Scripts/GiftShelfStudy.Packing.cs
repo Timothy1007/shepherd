@@ -178,6 +178,9 @@ namespace PetProto.ToyFactory
         string PackingHint()
         {
             if(Room!=0) return null;
+#if UNITY_EDITOR
+            if(!unwrapped && knocks==0 && dropTime<=0) return "J　搖晃禮盒　　F5　斷桌　　F8　讀檔";
+#endif
             if(!unwrapped) return dropTime>0?"":knocks<2?"J 或 1　搖晃禮物盒":"J 或 1　頂開盒蓋";
             if(reveal>0) return "";
             if(packingMessage>0) return discovery;
