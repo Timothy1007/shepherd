@@ -16,7 +16,34 @@ namespace PetProto.ToyFactory
         SidePose lastPose;
         bool celebrated;
         float cheer, climbFinish;
-        Sprite[] poses;
+
+        readonly Sprite[] acts=new Sprite[12];
+        readonly Sprite[] rest=new Sprite[12], dash=new Sprite[12];
+        float resting;
+        void ReadCycles()
+        {
+            var action=Resources.Load<Texture2D>("Cozy/PillowActs");
+            int[] bounds={
+                56,39,306,333,402,24,710,282,778,48,1054,300,1126,114,1410,333,
+                64,392,316,689,406,395,694,680,750,413,1058,668,1110,440,1422,665,
+                56,778,316,1054,408,772,676,1051,770,763,1020,1039,1130,748,1392,1027};
+            var a=Resources.Load<Texture2D>("Cozy/PillowRest");
+            var b=Resources.Load<Texture2D>("Cozy/PillowDash");
+            // Painted extrema in sheet pixels, with a small transparent gutter on each side.
+            int[] boxes={
+                34,42,330,342,378,45,694,336,730,60,1078,324,1098,96,1436,309,
+                28,440,356,674,386,413,704,680,750,395,1054,662,1108,380,1416,641,
+                28,760,332,1039,382,778,696,1042,740,763,1044,1045,1120,754,1418,1057};
+            for(int i=0;i<12;i++)
+            {
+                int k=i*4;
+                acts[i]=Cut(action,(bounds[k]-6)/1448f,(bounds[k+1]-6)/1086f,
+                    (bounds[k+2]-bounds[k]+12)/1448f,(bounds[k+3]-bounds[k+1]+12)/1086f);
+                dash[i]=Cut(b,(boxes[k]-6)/1448f,(boxes[k+1]-6)/1086f,
+                    (boxes[k+2]-boxes[k]+12)/1448f,(boxes[k+3]-boxes[k+1]+12)/1086f);
+                rest[i]=Cut(a,i%4*.25f,i/4/3f,.25f,1f/3);
+            }
+        }
         float clock, stride, landed;
         bool inAir;
         Material haze;
@@ -158,7 +185,7 @@ namespace PetProto.ToyFactory
             Deck(0,7.5f,1.44f);
             foreach(float x in new[]{-.78f,.78f}) Rail(x,8.19f,.14f,1.52f,Plank,-32);
             Rail(0,8.94f,1.7f,.14f,Plank,-32);
-            var beyond=Resources.Load<Texture2D>("Cozy/DispatchDistance");
+
             Rail(0,8.19f,1.46f,1.39f,Rim,-36);
             Piece(glint,1,-35,0,8.19f,2.1f,2.1f,new Color(.87f,.72f,1,.48f)).sharedMaterial=haze;
             var near = new Color(.54f,.5f,.68f);
@@ -177,6 +204,7 @@ namespace PetProto.ToyFactory
                 dust.Add(p);
             }
             idle=character.sprite;
+            ReadCycles();
             var climb=Resources.Load<Texture2D>("Cozy/PillowClimb");
             var fly=Resources.Load<Texture2D>("Cozy/MofuFlight");
             float[] rows={0,.329f,.654f,1};
@@ -187,10 +215,7 @@ namespace PetProto.ToyFactory
                 flight[i]=Cut(fly,(i%2)*.5f+.004f,rows[row]+.002f,.492f,rows[row+1]-rows[row]-.004f);
             }
             BuildCompanion();
-            var sheet=Resources.Load<Texture2D>("Cozy/PillowMotion");
-            poses=new Sprite[9];
-            for (int i=0;i<9;i++)
-                poses[i]=Cut(sheet,(i%3)/3f+.003f,(i/3)/3f+.005f,.326f,.322f);
+
         }
 
         void AnimateSide(float dt, float cameraX)
@@ -221,17 +246,29 @@ namespace PetProto.ToyFactory
             if (supported && inAir) landed=.085f;
             inAir = !supported;
             landed = Mathf.Max(0,landed-dt);
-            if (supported) stride = Mathf.Repeat(stride+dt*speed*3.45f,6);
+            if (supported) stride = Mathf.Repeat(stride+dt*speed*5.15f,12);
             int pose = inAir ? (Player.Velocity.y>0 ? 7 : 8)
                 : Route.Gripping || Route.Riding || speed < .14f ? -1 : (int)stride;
+            resting=pose<0 && !Route.Gripping ? resting+dt : 0;
             var foot = character.transform.position;
             if (supported) foot.y -= .028f;
             if(lastPose==SidePose.Climb && !climbing && foot.y>3.23f) climbFinish=.17f;
             lastPose=Route.Pose;
             climbFinish=Mathf.Max(0,climbFinish-dt);
-            if (pushing || Route.Gripping || (climbFinish>0 && supported) || (landed>0 && speed<.14f))
+            if (pushing || (climbing && foot.y<2.73f) || inAir || (landed>0 && !Route.Gripping))
             {
-                int frame=pushing?4:5;
+                int drawing=pushing ? 4+(int)Mathf.PingPong(clock*9,3.99f)
+                    : climbing ? 8+(int)Mathf.Repeat(foot.y/.155f,4)
+                    : !inAir ? 3 : Player.Velocity.y>1.7f ? 0 : Player.Velocity.y< -1.7f ? 2 : 1;
+                character.sprite=acts[drawing];
+                character.flipX=!climbing && facing<0;
+                float h=Mathf.Lerp(.78f,character.sprite.bounds.size.y*.28f,.65f);
+                character.transform.localScale=new Vector3(.28f,h/character.sprite.bounds.size.y,1);
+                character.transform.position=foot+Vector3.up*(h*.48f);
+            }
+            else if (Route.Gripping || (climbFinish>0 && supported) || (landed>0 && speed<.14f))
+            {
+                int frame=5;
                 if (climbing)
                 {
                     float phase=Mathf.Repeat(foot.y/.31f,2);
@@ -243,39 +280,35 @@ namespace PetProto.ToyFactory
                 float width=frame==5 ? .96f : .9f;
                 character.transform.localScale=Vector3.one*(width/character.sprite.bounds.size.x);
                 character.transform.position=foot+Vector3.up*(frame==5 ? .371f : frame==4 ? .386f : .39f);
-                if (climbing || pushing)
+                if (climbing)
                 {
-                    float shift = pushing ? Mathf.Sin(stride*Mathf.PI) : Mathf.Sin(clock*3+foot.y*10);
+                    float shift = Mathf.Sin(clock*3+foot.y*10);
                     character.transform.Rotate(0,0,shift*2);
                     character.transform.position+=Vector3.up*(shift*.011f);
                 }
             }
             else if (pose < 0)
             {
-                // Level the two original sleeve tips without stretching the silhouette.
-                character.sprite = idle;
-                float breath = Mathf.Sin(clock*2.8f)+.25f*Mathf.Sin(clock*5.6f);
-                float glance = Mathf.Pow(Mathf.Max(0,Mathf.Cos(clock*1.25f)),8);
-                character.transform.localScale = new Vector3(1.01f-.019f*breath,1.01f+.04f*breath,1);
-                float lean = Route.Riding ? 3*Mathf.Sin(clock*4) : 1.2f*breath-5*glance;
-                character.transform.Rotate(0,0,facing*(-9+lean));
-                character.transform.position = foot + Vector3.up*(.411f+.016f*breath-landed*.35f);
+                float time=Mathf.Repeat(resting,6.4f);
+                float breath=.5f-.5f*Mathf.Cos(resting*2.945f);
+                int index=Mathf.RoundToInt(breath*3);
+                if(time>=1.8f && time<2.12f) index=4+Mathf.Min(3,(int)((time-1.8f)*12.5f));
+                if(time>=4.1f && time<5.3f) index=8+Mathf.Min(3,(int)((time-4.1f)/.3f));
+                character.sprite=rest[index];
+                float height=.89f+.026f*breath;
+                character.transform.localScale=new Vector3(.91f-.009f*breath,height,1)/3.62f;
+                character.transform.position=foot+Vector3.up*(height*(index>=8?.434f:.43f));
             }
             else
             {
-                character.sprite = poses[pose];
-                float scale = 1.018f / character.sprite.bounds.size.x;
-                // Retain all six drawings, reduce only the variation in crown height.
-                float stretch = inAir ? 1 : Mathf.Lerp(1,309f/(ContactRow[pose]-CrownRow[pose]),.64f);
-                character.transform.localScale = new Vector3(scale,scale*stretch,1);
-                float rise = (ContactRow[pose]/1254f-.166f)*1.018f/.326f * stretch;
-                character.transform.position = foot + character.transform.up*(rise-landed*.32f);
+                character.sprite=dash[pose];
+                float height=Mathf.Lerp(.78f,character.sprite.bounds.size.y*.28f,.46f);
+                character.transform.localScale=new Vector3(.277f,height/character.sprite.bounds.size.y,1);
+                character.transform.position=foot+Vector3.up*(height*.48f+.028f*Mathf.Abs(Mathf.Sin(stride*.524f)));
             }
             FollowCompanion(dt,foot);
         }
 
-        static readonly float[] CrownRow = {44,54,66,70,50,36};
-        static readonly float[] ContactRow = {365,361,363,351,353,359,369,307,327};
         SpriteRenderer companion, pinkHalo, aquaHalo;
         Vector2 hover, hoverVelocity;
         int companionSide, plumeFacing=1;

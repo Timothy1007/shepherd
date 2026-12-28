@@ -26,20 +26,57 @@ namespace PetProto.ToyFactory
             return box;
         }
 
-        void Path(float x,float y,float end,float height)
+        // Art and collision share a single horizontal top. Only the hanging boards are one-way.
+        void Floor(float x,float end,float top)
         {
-            var span=new Vector2(end-x,height-y);
-            var normal=Vector2.Perpendicular(span.normalized);
-            var mid=new Vector2(x,y)+span*.5f;
-            float angle=Mathf.Atan2(span.y,span.x)*Mathf.Rad2Deg;
-            var center=mid-normal*.5f;
-            Solid("Walkway",center.x,center.y,span.magnitude+.03f,1,angle);
-            Rail(mid.x,mid.y-2.13f,span.magnitude+.25f,3.7f,Ink,-25,null,angle);
+            float mid=(x+end)*.5f;
+            Solid("Timber",mid,top-2,end-x,4);
+            Rail(mid,top-2,end-x,4,Ink,-26);
+            Deck(mid,top,end-x);
+        }
+
+        readonly BoxCollider[] shelves=new BoxCollider[3];
+        Transform trim, truss, brake, hatch;
+        bool released;
+        const float Catch=37.25f;
+        void BuildBridge()
+        {
+            Floor(Walk,68,0);
+            Floor(68,71,.54f);
+            Floor(71,74,1.08f);
+            Floor(74,76,.54f);
+            Floor(76,79,0);
+            Floor(79,82,.6f);
+            var trimArt=Cut(Resources.Load<Texture2D>("Cozy/SpoolSilhouette"),.008f,.03f,.984f,.94f);
+            trim=Group("Near packing bench",0,0);
+            truss=Group("Suspended reels",0,0);
+            for(int j=-1;j<=1;j++)
+            {
+                var edge=Piece(trimArt,1,8,j*10.8f,-1.04f,11,3.1f,new Color(.55f,.48f,.72f));
+                edge.sharedMaterial=haze;
+                edge.transform.SetParent(trim,false);
+                edge.flipX=j!=0;
+                float x=j*6.2f;
+                Rail(x,5.6f,.064f,4,Plank,-56,truss);
+                Piece(cog,1,-55,x,3.63f,1.1f,1.1f,Rim).transform.SetParent(truss,false);
+                Rail(x+3.1f,4.12f,6.25f,.07f,Plank,-57,truss);
+            }
             for(int i=0;i<3;i++)
             {
-                var line=mid-normal*(i==0?.22f:i==1?.115f:.025f);
-                Rail(line.x,line.y,span.magnitude+.2f,i==0?.45f:i==1?.2f:.05f,i==0?Ink:i==1?Plank:Rim,-24+i,null,angle);
+                float x=38.65f-i*1.45f, top=1.24f+i*.58f;
+                shelves[i]=Solid("Brake gantry",x,top-.09f,1.65f,.18f);
+                if(i==2) hatch=Group("Folding shelf",x-.825f,top);
+                if(i==2) Deck(.825f,0,1.65f,hatch);
+                else Deck(x,top,1.65f);
+                Rail(x,top+2.4f,.03f,4.8f,Plank,-41);
             }
+            brake=Group("Pawl",35.75f,2.65f);
+            Rail(0,.24f,.09f,.56f,Rim,-16,brake);
+            Piece(cog,1,-15,0,.53f,.45f,.45f,new Color(1,.74f,.39f)).transform.SetParent(brake,false);
+            Rail(35.75f,1.76f,.036f,2.24f,Plank,-36);
+            Rail(36.5f,.64f,1.5f,.036f,Plank,-36);
+            Piece(cog,1,-35,35.75f,.64f,.34f,.34f,Rim);
+            Rail(Catch,.04f,1.45f,.08f,Rim,-19);
         }
 
         Transform Group(string label,float x,float y)
@@ -61,17 +98,17 @@ namespace PetProto.ToyFactory
                     Rail(x+sign*(width*.5f-.12f),top+2.5f,.022f,5,Plank,-40);
             }
 
-            var sky=Resources.Load<Texture2D>("Cozy/KingdomVista");
+            var sky=Resources.Load<Texture2D>("Cozy/ShelfTown");
             var hall=Resources.Load<Texture2D>("Cozy/SortingHall");
             Piece(Cut(hall,0,0,1,1),1,-80,38,2.6f,22,12,new Color(.78f,.74f,.94f));
-            Path(Hall,0,Hall+12.4f,0);
+            Floor(Hall,Hall+12.4f,0);
             Solid("End wall",44.6f,2,.4f,6);
             Solid("Return",31.8f,2,.4f,6);
             var gold=new Color(.94f,.69f,.41f);
             for(int i=0;i<4;i++)
             {
                 float x=32+i*4.1f;
-                Rail(x,2.6f,.22f,6,Ink,-54);
+                Rail(x,3.6f,.22f,8,Ink,-54);
                 Rail(x,3.98f,1.3f,.15f,Plank,-53);
                 Piece(cog,1,-52,x,3.95f,.68f,.68f,Rim);
             }
@@ -99,17 +136,7 @@ namespace PetProto.ToyFactory
             vista=Piece(Cut(sky,0,0,1,1),1,-80,73,2,26,13,Color.white).transform;
             Solid("Arch",63.8f,2,.4f,6);
             Solid("Balustrade",82.2f,2,.4f,6);
-            Path(Walk,0,67,0);
-            Path(67,0,71,-1.25f);
-            Path(71,-1.25f,73,-1.25f);
-            Path(73,-1.25f,78,1.1f);
-            Path(78,1.1f,82,1.1f);
-            for(int i=0;i<7;i++)
-            {
-                float x=64+i*3;
-                Rail(x,-1.5f,.16f,4.8f,Plank,-43);
-                Piece(cog,1,-41,x,.9f,.36f,.36f,Ink);
-            }
+            BuildBridge();
             veil=Piece(glint,1,100,0,0,32,18,Color.clear);
         }
 
@@ -117,7 +144,11 @@ namespace PetProto.ToyFactory
         {
             Room=0;
             foreach(var plane in planes) plane.Value.gameObject.SetActive(true);
-            returnedFromHall=pushing=false;
+            hatch.localRotation=Quaternion.identity;
+            released=returnedFromHall=pushing=false;
+            brake.localRotation=Quaternion.Euler(0,0,38);
+            trim.gameObject.SetActive(false);
+            truss.gameObject.SetActive(false);
             fade=caption=opening=0;
             cartX=StartCart;
             AdjustCart();
@@ -137,6 +168,8 @@ namespace PetProto.ToyFactory
         {
             bool backward=index<Room;
             Room=index;
+            trim.gameObject.SetActive(index!=0);
+            truss.gameObject.SetActive(index==2);
             Wide=false;
             float x=index==0?0:index==1?(backward?40.1f:33.2f):65.2f;
             float y=index==0?7.5f:0;
@@ -177,9 +210,19 @@ namespace PetProto.ToyFactory
                 if(input.X!=0) facing=input.X>0?1:-1;
                 if(Room==1)
                 {
-                    pushing=input.X>0 && Player.Grounded && !input.Jump && x>cartX-1.09f && x<cartX-.56f && cartX<Plate;
+                    float foot=Player.transform.position.y;
+                    foreach(var board in shelves)
+                        board.enabled=(!released || board!=shelves[2]) && foot+.035f>=board.transform.position.y+.09f;
+                    if(released) hatch.localRotation=Quaternion.RotateTowards(hatch.localRotation,Quaternion.Euler(0,0,-90),dt*270);
+                    if(!released && input.Use && cartX>=Catch && foot>=2.38f && Mathf.Abs(x-35.75f)<.85f)
+                    {
+                        released=true;
+                        brake.localRotation=Quaternion.Euler(0,0,-52);
+                    }
+                    float limit=released?Plate:Catch;
+                    pushing=foot<.25f && input.X>0 && Player.Grounded && !input.Jump && x>cartX-1.09f && x<cartX-.56f && cartX<limit;
                     float previousOpening=opening;
-                    if(pushing) cartX=Mathf.Min(Plate,cartX+dt*1.6f);
+                    if(pushing) cartX=Mathf.Min(limit,cartX+dt*1.6f);
                     if(cartX>=Plate) opening=Mathf.Min(1,opening+dt/1.6f);
                     if(pushing || previousOpening!=opening) AdjustCart();
                 }
@@ -196,16 +239,19 @@ namespace PetProto.ToyFactory
             float edge=Mathf.Min(half,(right-left)*.5f);
             float target=Mathf.Clamp(Player.transform.position.x+preview,left+edge,right-edge);
             roomX=Mathf.Clamp(Mathf.Lerp(roomX,target,1-Mathf.Exp(-13*dt)),left+edge,right-edge);
-            roomY=Mathf.SmoothDamp(roomY,Player.GroundLevel*.82f,ref roomVelocity,.19f,9,dt);
+            roomY=Mathf.SmoothDamp(roomY,Player.GroundLevel*(Room==1?.38f:.82f),ref roomVelocity,.19f,9,dt);
             focus.x=roomX;
             focus.y=CameraRise+roomY;
+            trim.localPosition=new Vector3((Room==1?38:73)-(focus.x-(Room==1?38:73))*.32f,roomY*.92f,0);
+            truss.localPosition=new Vector3(73+(focus.x-73)*.31f,0,0);
             vista.localPosition=new Vector3(73+(focus.x-73)*.66f,2,0);
         }
 
         void RoomHud()
         {
             string hint=caption>0 ? (Room==1?"配重房":Room==2?"王國外廊":"包裝間")
-                : Room==1 && cartX<Plate ? "向右推車，壓住金色踏板"
+                : Room==1 && cartX>=Catch && !released ? (Player.transform.position.y>2.38f ? "E  鬆開棘輪" : "車輪卡住了，棘輪在上方")
+                : Room==1 && cartX<Plate ? "向右推車"
                 : Room==0 && returnedFromHall && Route.Position.y>7.45f && Mathf.Abs(Route.Position.x)<.83f ? "E  進入配重房" : "";
             if(hint!="") GUI.Box(new Rect(Screen.width/2-110,30,220,30),hint);
         }
