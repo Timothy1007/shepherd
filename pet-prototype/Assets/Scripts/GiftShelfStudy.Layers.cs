@@ -115,8 +115,6 @@ namespace PetProto.ToyFactory
             var far = new Color(.64f,.67f,.91f,.7f);
             Piece(bench,.72f,-55,1f,1,3.8f,2.8f,far);
             Piece(bench,.72f,-55,6.45f,1.3f,5.2f,3.7f,far).flipX=true;
-            Piece(bench,.74f,-62,6,7.45f,4,3.1f,far);
-            Piece(bench,.74f,-62,-6.2f,7.65f,3.7f,2.9f,far);
             foreach(float center in new[]{-6.2f,6f})
             {
                 Piece(glint,.74f,-63,center,6.46f,4.4f,.21f,new Color(.14f,.12f,.24f));
@@ -312,6 +310,10 @@ namespace PetProto.ToyFactory
         SpriteRenderer companion, pinkHalo, aquaHalo;
         Vector2 hover, hoverVelocity;
         int companionSide, plumeFacing=1;
+        const float TurnDuration=.32f;
+        float turnTime, paddle, bank;
+        bool cruising;
+        readonly Sprite[] motionArt=new Sprite[12];
         bool snapCompanion;
         const float CompanionWidth = 1.32f, HoverSpacing = 1.16f;
 
@@ -361,6 +363,12 @@ namespace PetProto.ToyFactory
             plume=new Material(haze);
             companion.sharedMaterial=plume;
             foreach(var sprite in flight) DividePlume(sprite);
+            var atlas=Resources.Load<Texture2D>("Cozy/MofuTurn");
+            for(int i=0;i<12;i++)
+            {
+                motionArt[i]=Cut(atlas,(i%4)*.25f,(i/4)/3f,.25f,1f/3);
+                DividePlume(motionArt[i]);
+            }
             pinkHalo = Halo("Rose",new Color(1,.24f,.49f,.32f),1.84f);
             aquaHalo = Halo("Dream",new Color(.14f,.69f,1,.27f),1.72f);
         }
@@ -380,27 +388,50 @@ namespace PetProto.ToyFactory
             {
                 hover = target;
                 hoverVelocity = Vector2.zero;
+                turnTime=bank=0;
+                plumeFacing=companionSide;
+                cruising=false;
                 snapCompanion = false;
             }
             hover = Vector2.SmoothDamp(hover,target,ref hoverVelocity,.16f,12,dt);
             float gap = hover.x-foot.x;
             float arch = 1-Mathf.SmoothStep(0,1,Mathf.Abs(gap)/HoverSpacing);
-            float y = Mathf.Max(foot.y+.68f,hover.y) + arch*.76f;
-            if (Mathf.Abs(gap)>.18f) plumeFacing = gap<0?-1:1;
+            float y = Mathf.Max(foot.y+.62f,hover.y) + arch*.69f;
+            int desired = Mathf.Abs(gap)>.24f ? (gap<0?-1:1) : plumeFacing;
+            if(turnTime<=0 && desired!=plumeFacing) turnTime=TurnDuration;
             var at = new Vector3(hover.x,y,foot.z);
             if(Route.Arrived && !celebrated) { cheer=1.15f; celebrated=true; }
             cheer=Mathf.Max(0,cheer-dt);
-            bool fast = Mathf.Abs(hoverVelocity.x)>2.4f;
-            int frame = cheer>0 ? 5 : hoverVelocity.y>1.12f ? 3 : hoverVelocity.y< -1.12f ? 4
-                : fast ? 2 : Mathf.Repeat(clock,3.2f)<.17f ? 1 : 0;
-            companion.sprite=flight[frame];
-            float pulse = Mathf.Sin(phase-.65f);
-            float scale = CompanionWidth/companion.sprite.bounds.size.x;
-            companion.transform.localScale = new Vector3(plumeFacing*scale,scale*(1+.023f*pulse),1);
+            // Different entry and exit thresholds keep a changing pace from flashing between poses.
+            float speed=Mathf.Abs(hoverVelocity.x);
+            cruising=speed>(cruising?1.55f:2.75f);
+            paddle=Mathf.Repeat(paddle+dt*(cruising?12:7),6);
+            int beat=(int)paddle;
+            if(beat>3) beat=6-beat;
+            var drawing=motionArt[(cruising?4:0)+beat];
+            float width=cruising?1.36f:1.3f;
+            if(turnTime>0)
+            {
+                float half=TurnDuration*.5f;
+                float remaining=Mathf.Max(0,turnTime-dt);
+                if(turnTime>half && remaining<=half) plumeFacing=-plumeFacing;
+                turnTime=remaining;
+                drawing=motionArt[8+Mathf.Clamp((int)(4*(1-Mathf.Abs(turnTime/half-1))),0,3)];
+            }
+            else if(cheer>0 || (!cruising && Mathf.Repeat(clock,4.8f)<.13f))
+            {
+                drawing=flight[cheer>0?5:1];
+                width=CompanionWidth;
+            }
+            companion.sprite=drawing;
+            float scale=width/drawing.bounds.size.x;
+            companion.transform.localScale=new Vector3(plumeFacing*scale,scale*(1+.018f*Mathf.Sin(phase)),1);
             plume.SetFloat("_PlumePhase",clock*5.8f);
-            plume.SetFloat("_PlumeStrength",frame==2?.18f:.32f);
-            companion.transform.position = at;
-            companion.transform.rotation = Quaternion.Euler(0,0,3*Mathf.Sin(phase-.6f)-hoverVelocity.x*1.2f);
+            plume.SetFloat("_PlumeStrength",cruising?.13f:.19f);
+            companion.transform.position=at;
+            float slope=Mathf.Clamp(hoverVelocity.y*4,-21,21);
+            bank=Mathf.Lerp(bank,-plumeFacing*slope-hoverVelocity.x*1.25f,1-Mathf.Exp(-dt*12));
+            companion.transform.rotation=Quaternion.Euler(0,0,bank+2*Mathf.Sin(phase-.6f));
             pinkHalo.transform.position = foot + Vector3.up*.39f;
             aquaHalo.transform.position = at;
             pinkHalo.transform.rotation = aquaHalo.transform.rotation = Quaternion.Euler(0,0,0);

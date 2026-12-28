@@ -6,7 +6,7 @@ namespace PetProto.ToyFactory
     {
         // Separate collision lanes horizontally, with enough space for a full camera width.
         const float Hall=32, Walk=64, Plate=Hall+6.8f, StartCart=Hall+3.6f;
-        const float Rise=.66f, FadeTime=.19f;
+        const float Rise=.66f, FadeTime=.34f;
         readonly BoxCollider[] steps=new BoxCollider[5];
         readonly Transform[] rollers=new Transform[2];
         BoxCollider wagon;
@@ -63,11 +63,11 @@ namespace PetProto.ToyFactory
             }
             for(int i=0;i<3;i++)
             {
-                float x=38.65f-i*1.45f, top=1.24f+i*.58f;
-                shelves[i]=Solid("Brake gantry",x,top-.09f,1.65f,.18f);
-                if(i==2) hatch=Group("Folding shelf",x-.825f,top);
-                if(i==2) Deck(.825f,0,1.65f,hatch);
-                else Deck(x,top,1.65f);
+                float x=38.89f-i*1.57f, top=1.24f+i*.58f;
+                shelves[i]=Solid("Brake gantry",x,top-.09f,1.49f,.18f);
+                if(i==2) hatch=Group("Folding shelf",x-.745f,top);
+                if(i==2) Deck(.745f,0,1.49f,hatch);
+                else Deck(x,top,1.49f);
                 Rail(x,top+2.4f,.03f,4.8f,Plank,-41);
             }
             brake=Group("Pawl",35.75f,2.65f);
@@ -91,7 +91,7 @@ namespace PetProto.ToyFactory
         {
             for(int i=0;i<steps.Length;i++)
             {
-                float x=5.55f-1.47f*i, top=(i+1)*Rise, width=i==4?2:1.55f;
+                float x=6.76f-1.77f*i, top=(i+1)*Rise, width=i==4?2:1.33f;
                 steps[i]=Solid("Hanging step",x,top-.09f,width,.18f);
                 Deck(x,top,width);
                 foreach(float sign in new[]{-1f,1f})
@@ -137,6 +137,17 @@ namespace PetProto.ToyFactory
             Solid("Arch",63.8f,2,.4f,6);
             Solid("Balustrade",82.2f,2,.4f,6);
             BuildBridge();
+            // A recessed landing at the left edge signals the way back before the camera stops.
+            foreach(float entrance in new[]{Hall,Walk})
+            {
+                Rail(entrance+.35f,1.56f,1.94f,3.12f,Ink,-34);
+                Rail(entrance+.35f,2.97f,2.2f,.22f,Plank,-33);
+                Rail(entrance+1.26f,1.47f,.14f,2.94f,Plank,-32);
+                Rail(entrance+.14f,1.42f,.5f,3.08f,Ink,7);
+                Rail(entrance+.42f,1.42f,.045f,2.99f,Rim,8);
+                Piece(cog,1,-30,entrance+1.25f,2.94f,.43f,.43f,Rim);
+                Piece(glint,1,-31,entrance+1.25f,2.94f,1.5f,1.5f,new Color(.7f,.5f,1,.58f)).sharedMaterial=haze;
+            }
             veil=Piece(glint,1,100,0,0,32,18,Color.clear);
         }
 
@@ -171,7 +182,7 @@ namespace PetProto.ToyFactory
             trim.gameObject.SetActive(index!=0);
             truss.gameObject.SetActive(index==2);
             Wide=false;
-            float x=index==0?0:index==1?(backward?40.1f:33.2f):65.2f;
+            float x=index==0?0:index==1?(backward?41.42f:32.42f):64.42f;
             float y=index==0?7.5f:0;
             Player.Teleport(new Vector3(x,y+.02f,Lane),0);
             facing=backward?-1:1;
@@ -193,7 +204,17 @@ namespace PetProto.ToyFactory
             {
                 float before=fade;
                 fade=Mathf.Max(0,fade-dt);
-                if(before>FadeTime && fade<=FadeTime) EnterRoom(destination);
+                if(before>FadeTime && fade<=FadeTime)
+                {
+                    EnterRoom(destination);
+                    Player.Step(0.015f,Vector3.zero,false);
+                }
+                else if(Room!=0)
+                {
+                    float direction=fade>FadeTime ? Mathf.Sign(destination-Room) : facing;
+                    float pace=fade>FadeTime ? 1.55f : 2.4f;
+                    Player.Step(dt,Vector3.right*direction,false,pace);
+                }
                 return;
             }
             destination=Room;
@@ -227,8 +248,8 @@ namespace PetProto.ToyFactory
                     if(pushing || previousOpening!=opening) AdjustCart();
                 }
                 Player.Step(dt,Vector3.right*input.X,input.Jump,pushing?1.6f:SideSpeed);
-                if(x<Room*32+.55f) destination=Room-1;
-                if(Room==1 && opening>=1 && x>41.1f && x<43.35f) destination=2;
+                if(x<Room*32+.91f && input.X<0 && Player.Grounded) destination=Room-1;
+                if(Room==1 && opening>=1 && x>40.98f && x<43.35f && Player.Grounded && input.X>0) destination=2;
             }
             if(destination!=Room) fade=2*FadeTime;
         }
@@ -249,6 +270,7 @@ namespace PetProto.ToyFactory
 
         void RoomHud()
         {
+            if(fade>0) return;
             string hint=caption>0 ? (Room==1?"配重房":Room==2?"王國外廊":"包裝間")
                 : Room==1 && cartX>=Catch && !released ? (Player.transform.position.y>2.38f ? "E  鬆開棘輪" : "車輪卡住了，棘輪在上方")
                 : Room==1 && cartX<Plate ? "向右推車"

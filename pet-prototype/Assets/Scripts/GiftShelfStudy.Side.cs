@@ -39,7 +39,7 @@ namespace PetProto.ToyFactory
         {
             if (!Route) return;
             var matrix = GUI.matrix;
-            if(Room==0) Route.Overlay(Eye);
+            if(Room==0 && fade<=0) Route.Overlay(Eye);
             RoomHud();
             GUI.matrix = matrix;
         }
@@ -136,7 +136,7 @@ namespace PetProto.ToyFactory
             if(Room!=0) AnnexCamera(ref focus,dt,heightSpan*Eye.aspect*.5f);
             AnimateSide(dt,focus.x);
             veil.transform.localPosition=new Vector3(focus.x,focus.y,0);
-            veil.color=new Color(.05f,.04f,.1f,1-Mathf.Abs(fade/FadeTime-1));
+            veil.color=new Color(.05f,.04f,.1f,Mathf.SmoothStep(0,1,Mathf.Clamp01((1-Mathf.Abs(fade/FadeTime-1))*1.27f)));
             Eye.transform.SetPositionAndRotation(focus + Vector3.back*7,Quaternion.identity);
         }
     }
