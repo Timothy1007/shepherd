@@ -132,9 +132,6 @@ namespace PetProto.ToyFactory
             Rail(-26.4f,5,8,17,Ink,-30);
             // Hide the overscan above the ceiling, including the excess length of the moving cables.
             Rail(0,13.28f,32,3.45f,Ink,-10);
-            Rail(0,11.52f,28,.23f,Plank,-11);
-            for(int i=-3;i<=3;i++)
-                Piece(packingWheel,1,-9,i*4,11.49f,.72f,.72f,steel);
             var trims=Resources.Load<Texture2D>("Cozy/PackingFrame");
             BuildCurtains(scraps);
             lowerTrim=Cut(trims,.006f,.688f,.988f,.298f);
@@ -157,7 +154,6 @@ namespace PetProto.ToyFactory
             var items=Resources.Load<Texture2D>("Cozy/ParcelWorks");
             BuildPresent();
             var shaft=Cut(Resources.Load<Texture2D>("Cozy/LoomShaft"),0,0,1,1);
-            Piece(shaft,1,-23,FirstX,7.14f,5.26f,10.3f,new Color(.72f,.72f,.86f));
             Shine(FirstX,2.12f,new Color(.49f,.61f,1),5.3f);
             Shine(-6.95f,1.6f,new Color(.47f,.37f,.77f),5.9f);
             // The machine sits on the floor behind the path. Its axle matches the painted spindle.

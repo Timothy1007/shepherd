@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="2040" height="2040" viewBox="0 0 1200 1200">
+<defs>
+ <g id="stud" stroke="#100e25" stroke-width="4">
+  <circle r="11" fill="#95607a"/><path d="M-5 0Q-3-6 3-5" stroke="#fac693" fill="none"/>
+ </g>
+ <g id="reel" stroke="#100d22" stroke-width="6">
+  <circle r="68" fill="#282043"/><circle r="56" fill="#181530"/>
+  <path d="M-55 0H55M0-55V55M-39-39L39 39M-39 39L39-39" stroke="#493454" stroke-width="12"/>
+  <circle r="24" fill="#67405c"/><use xlink:href="#stud"/>
+  <path d="M-60 22A64 64 0 0 0 45 45" fill="none" stroke="#795071" stroke-width="3"/>
+ </g>
+ <g id="tie">
+  <path fill="#734560" d="M-22 0H20L25 75Q0 96-23 78Z"/>
+  <path fill="#b47179" d="M-24 42L21 35L23 54L-23 62Z"/>
+  <use xlink:href="#stud" y="22"/>
+ </g>
+</defs>
+<g stroke="#100d24" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+<!-- The low passage. Cloth caught on three hooks, pulled back over the well. -->
+<path fill="#110f25" d="M0 3H1200V105L1027 85Q864 164 726 99L477 129L163 170L0 250Z"/>
+<path fill="#312340" d="M0 34L1200 15V69L0 104Z"/>
+<path fill="#271e40" d="M0 53Q130 165 343 58Q566 124 718 48Q978 134 1200 47L1200 174Q1094 175 1028 125
+ Q907 222 717 96Q504 221 343 106Q180 213 0 266Z"/>
+<path fill="#493058" d="M0 40Q116 133 337 58Q499 113 713 44Q889 160 1038 45Q1112 83 1200 44V129
+ Q1114 139 1034 78Q878 206 716 87Q520 181 340 90Q231 160 142 178Q25 207 0 256Z"/>
+<path fill="#34254c" d="M0 60Q45 98 174 92Q39 138 0 213ZM326 59Q357 148 284 258L279 211L243 230Q290 146 295 61Z"/>
+<path fill="#51335a" d="M712 42Q663 109 713 190L722 163L750 191Q718 110 746 43Z"/>
+<path fill="none" stroke="#805172" stroke-width="3" d="M23 200Q45 180 128 165T289 102M387 101Q501 148 661 97M756 99Q870 172 992 98"/>
+<use xlink:href="#tie" x="324"/><use xlink:href="#tie" x="722"/><use xlink:href="#tie" x="1036"/>
+<path fill="none" d="M298 154Q288 278 191 217Q148 182 149 293M1057 87Q1108 218 1200 150"/>
+<!-- Truss above the lift -->
+<g transform="translate(0 300)">
+<path fill="#151329" d="M0 4H1200V110H1060L909 206H839L943 105H247L119 200H0Z"/>
+<path fill="#372846" d="M0 76H1200V115L0 139ZM26 132L42 212L180 128H230L51 254H0V132ZM811 110L902 201L1041 105H997L904 156L851 110Z"/>
+<path d="M0 105L1200 82M40 232L177 144M909 181L1001 117" stroke="#674260" fill="none"/>
+<path d="M98 91Q304 310 515 96Q663 237 871 105M305 114Q553 408 867 102M982 107Q1072 215 1200 160" fill="none" stroke-width="9"/>
+<use xlink:href="#reel" x="104" y="143"/><use xlink:href="#reel" transform="translate(869 137) scale(.76)"/>
+<path fill="#453052" d="M460 24H548L533 171L482 183Z"/>
+<use xlink:href="#stud" x="503" y="145"/><use xlink:href="#stud" x="1120" y="91"/>
+</g>
+<!-- underside of outbound gallery -->
+<g transform="translate(0 600)">
+<path fill="#17142d" d="M6 4H1200V141H935L880 188H646L543 120H9Z"/>
+<path fill="#39294a" d="M42 91L250 246L451 90H392L248 193L109 91ZM650 85L771 204H988L1139 94H1088L976 164H803L725 85Z"/>
+<path fill="#523858" d="M7 25H1200V101L725 96L696 88L680 101L7 119Z"/>
+<path fill="#2e2446" d="M178 23H305L284 235L246 265L204 235ZM927 5H1010L1000 214L961 233L933 215Z"/>
+<path fill="none" d="M258 194Q424 328 647 93M290 119Q447 250 568 91"/>
+<use xlink:href="#stud" x="244" y="213"/><use xlink:href="#stud" x="964" y="193"/>
+<use xlink:href="#reel" transform="translate(652 128) scale(.85)"/>
+<path fill="#623856" d="M645 89Q774 207 943 73Q922 193 862 261L855 216L813 248L830 178Q709 191 645 89Z"/>
+</g>
+<!-- landing cushion, tied bolts, workshop bench -->
+<g transform="translate(0 900)">
+<path fill="#241d40" d="M5 12H395V196L220 210L191 199L63 243L6 224Z"/>
+<path fill="#44345f" d="M9 70H388Q416 176 336 179L49 195Q-10 186 9 70Z"/>
+<path fill="#69578a" d="M3 9H395L392 94Q385 143 308 115Q178 161 95 115Q10 143 5 93Z"/>
+<path fill="#514069" d="M75 11Q126 40 97 149L61 209L58 163L24 181Q74 69 49 11Z"/>
+<path fill="none" stroke="#c996a0" stroke-dasharray="10 12" d="M112 96Q193 137 303 96Q364 123 379 87"/>
+<path fill="#beabe2" d="M3 4H397L392 23L5 26Z"/>
+<use xlink:href="#stud" x="80" y="51"/>
+</g>
+<g transform="translate(400 900)">
+<path fill="#292045" d="M7 52H391V216L286 236L4 195Z"/>
+<path fill="#57406e" d="M52 69H372Q417 99 378 151Q322 201 34 160Q-26 130 52 69Z"/>
+<path fill="#7b567c" d="M20 7H375Q418 49 376 97Q214 126 26 94Q-18 62 20 7Z"/>
+<path fill="none" d="M41 29Q-8 66 44 75H189M362 133L73 124"/>
+<path fill="#b9a4d9" d="M5 3H394L388 22L8 24Z"/>
+<path fill="#ae746e" d="M261 14L300 15L285 183L246 181ZM81 16H104L118 177H88Z"/>
+<use xlink:href="#stud" x="277" y="61"/>
+</g>
+<g transform="translate(800 900)">
+<path fill="#241c3c" d="M4 17H396V93H4Z"/>
+<path fill="#483453" d="M14 73L142 189L163 171L65 65ZM336 62L214 183L239 198L390 66Z"/>
+<path fill="#644965" d="M26 34H75L69 240L27 264ZM315 25H366L377 248L326 221Z"/>
+<path fill="#644e78" d="M3 7H397V68L201 77L184 61L181 78L4 81Z"/>
+<path fill="#baa3d7" d="M3 3H397V20L4 24Z"/>
+<path fill="none" stroke="#92708e" stroke-width="3" d="M75 48L149 45M235 52L295 49"/>
+<use xlink:href="#stud" x="50" y="49"/><use xlink:href="#stud" x="341" y="48"/>
+</g>
+</g></svg>
