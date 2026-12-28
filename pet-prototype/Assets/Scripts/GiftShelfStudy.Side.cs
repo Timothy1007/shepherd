@@ -150,6 +150,12 @@ namespace PetProto.ToyFactory
             else if(Room==0 && reveal>0) heightSpan*=Mathf.SmoothStep(.82f,1,1-reveal/RevealTime);
             float bound = Mathf.Min(13f,14.42f-heightSpan*.5f*Eye.aspect);
             float west=-bound-2.04f;
+            if(Room==0)
+            {
+                float approach=Mathf.SmoothStep(0,1,(pos.x-11.6f)/3.6f);
+                bound+=7.6f*approach*Mathf.Clamp01((6-pos.y)/2);
+                pocketOpen=Mathf.SmoothStep(0,1,(pos.x-13.13f)/1.65f);
+            }
             float target = Mathf.Clamp(pos.x+preview,west,bound);
             trackingX = Mathf.Clamp(trackingX + motion*.72f,west,bound);
             trackingX = Mathf.Clamp(Mathf.SmoothDamp(trackingX,target,ref trackingSpeed,Ease,8,dt),west,bound);

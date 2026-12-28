@@ -5,7 +5,7 @@ namespace PetProto.ToyFactory
 {
     public sealed partial class GiftShelfStudy
     {
-        const float DropSeconds=.86f, SwingSeconds=.32f, HitDelay=.073f, RewardSeconds=.85f;
+        const float DropSeconds=1.04f, SwingSeconds=.32f, HitDelay=.073f, RewardSeconds=.85f;
         const int TinStrength=3;
         readonly Sprite[] strikes=new Sprite[4];
         readonly List<SpriteRenderer> tufts=new List<SpriteRenderer>();
@@ -89,12 +89,6 @@ namespace PetProto.ToyFactory
             prize.enabled=false;
         }
 
-        float DropOffset()
-        {
-            float t=DropSeconds-dropTime;
-            if(t<.64f) return 3.19f*(1-t*t/(.64f*.64f));
-            return .23f*Mathf.Max(0,Mathf.Sin((t-.64f)*Mathf.PI/.22f));
-        }
 
         void StepSwat(SideInput input,float dt,bool attack)
         {
