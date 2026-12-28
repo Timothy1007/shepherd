@@ -31,7 +31,7 @@ namespace PetProto.ToyFactory
         [SerializeField] bool sideStudy;
         const float Lane = 5.4f, SideHeight = 6.25f, CameraRise = 2.04f;
         const float SideSpeed = SideTraversal.WalkSpeed, Ease = .085f, LookAhead = .38f;
-        const float FirstX = -4.35f;
+        const float FirstX = -12.65f;
         float trackingX, trackingSpeed, previousX, preview, level, levelSpeed;
         public SideTraversal Route { get; private set; }
 
@@ -39,7 +39,8 @@ namespace PetProto.ToyFactory
         {
             if (!Route) return;
             var matrix = GUI.matrix;
-            if(Room==0 && fade<=0) Route.Overlay(Eye);
+            if(Room==0 && fade<=0 && PackingHint()==null) Route.Overlay(Eye);
+            GUI.matrix=matrix;
             RoomHud();
             GUI.matrix = matrix;
         }
@@ -69,6 +70,7 @@ namespace PetProto.ToyFactory
             BuildLayers();
             BuildRooms();
             BuildDispatch();
+            BuildPacking();
             Eye.nearClipPlane = .06f;
             Physics.SyncTransforms();
             ResetSide();
@@ -81,6 +83,7 @@ namespace PetProto.ToyFactory
             Route.Restart();
             ResetRooms();
             ResetDispatch();
+            ResetPacking();
             level = levelSpeed = landed = stride = 0;
             inAir = false;
             trackingX = previousX = FirstX;
@@ -133,18 +136,19 @@ namespace PetProto.ToyFactory
             previousX = pos.x;
             float lead = dt>0 ? LookAhead*Mathf.Clamp(motion/(dt*SideSpeed),-1,1) : 0;
             preview = Mathf.Lerp(preview,lead,1-Mathf.Exp(-dt*5));
-            float bound = Mathf.Min(8.05f,15.3f-heightSpan*.5f*Eye.aspect);
+            float bound = Mathf.Min(13f,14.42f-heightSpan*.5f*Eye.aspect);
             float target = Mathf.Clamp(pos.x+preview,-bound,bound);
             trackingX = Mathf.Clamp(trackingX + motion*.72f,-bound,bound);
             trackingX = Mathf.Clamp(Mathf.SmoothDamp(trackingX,target,ref trackingSpeed,Ease,8,dt),-bound,bound);
             // 全景只用來比較構圖，不因角色移動而切換或追焦。
-            if (Wide) heightSpan = Mathf.Max(11.25f,20/Eye.aspect);
+            if (Wide) heightSpan = Mathf.Max(13.4f,29/Eye.aspect);
             Eye.orthographic = true;
             Eye.orthographicSize = heightSpan*.5f;
-            float centre = Wide ? 4.34f : CameraRise*heightSpan/SideHeight + level*.89f;
+            float centre = Wide ? 5.3f : CameraRise*heightSpan/SideHeight + level*.89f;
             var focus = new Vector3(Wide ? 0 : trackingX, centre, -12);
             if(Room!=0) AnnexCamera(ref focus,dt,heightSpan*Eye.aspect*.5f);
             AnimateSide(dt,focus.x);
+            AnimatePacking(dt,focus);
             veil.transform.localPosition=new Vector3(focus.x,focus.y,0);
             veil.color=new Color(.05f,.04f,.1f,Mathf.SmoothStep(0,1,Mathf.Clamp01((1-Mathf.Abs(fade/FadeTime-1))*1.27f)));
             Eye.transform.SetPositionAndRotation(focus + Vector3.back*7,Quaternion.identity);

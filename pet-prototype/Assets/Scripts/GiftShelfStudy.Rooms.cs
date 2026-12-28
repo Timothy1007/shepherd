@@ -93,7 +93,7 @@ namespace PetProto.ToyFactory
             {
                 float x=6.76f-1.77f*i, top=(i+1)*Rise, width=i==4?2:1.33f;
                 steps[i]=Solid("Hanging step",x,top-.09f,width,.18f);
-                Deck(x,top,width);
+                PackingDeck(x,top,width);
                 foreach(float sign in new[]{-1f,1f})
                     Rail(x+sign*(width*.5f-.12f),top+2.5f,.022f,5,Plank,-40);
             }
@@ -230,6 +230,7 @@ namespace PetProto.ToyFactory
             if(Room==0)
             {
                 for(int i=0;i<steps.Length;i++) steps[i].enabled=Route.Position.y+.035f>=(i+1)*Rise;
+                if(PackingInput(ref input,dt)) return;
                 Route.Play(input,dt);
                 if(Route.Arrived && Route.Position.y>=7.47f && Mathf.Abs(Route.Position.x)<.83f &&
                    Player.Grounded && (!returnedFromHall || input.Use)) destination=1;
@@ -285,7 +286,7 @@ namespace PetProto.ToyFactory
         void RoomHud()
         {
             if(fade>0) return;
-            string hint=Room>=2 ? DispatchHint() : caption>0 ? (Room==1?"配重房":Room==2?"王國外廊":"包裝間")
+            string hint=Room==0 && PackingHint()!=null ? PackingHint() : Room>=2 ? DispatchHint() : caption>0 ? (Room==1?"配重房":Room==2?"王國外廊":"包裝間")
                 : Room==1 && cartX>=Catch && !released ? (Player.transform.position.y>2.38f ? "E  鬆開棘輪" : "車輪卡住了，棘輪在上方")
                 : Room==1 && cartX<Plate ? "向右推車"
                 : Room==0 && returnedFromHall && Route.Position.y>7.45f && Mathf.Abs(Route.Position.x)<.83f ? "E  進入配重房" : "";

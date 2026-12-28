@@ -142,6 +142,7 @@ namespace PetProto.ToyFactory
         public void RestoreProgress(ISet<string> keys,bool atLamp)
         {
             ResetSide();
+            RestorePacking(keys,atLamp);
             cookie=keys.Contains("cookie");
             shortcut=keys.Contains("shortcut");
             lit=keys.Contains("lamp");

@@ -105,45 +105,9 @@ namespace PetProto.ToyFactory
             theatre.transform.localPosition = new Vector3(0,0,-11);
             haze = new Material(Resources.Load<Shader>("Cozy/NearPaper"));
             var props = Resources.Load<Texture2D>("Cozy/SewingProps");
-            var sky = Resources.Load<Texture2D>("Cozy/SortingHall");
             cog=Cut(props,.077f,.076f,.365f,.378f);
-            var bench=Cut(props,.526f,.089f,.44f,.36f);
-            var sewing=Cut(props,.009f,.62f,.46f,.273f);
-            var scissors=Cut(props,.478f,.596f,.512f,.292f);
             glint=Cut(Texture2D.whiteTexture,0,0,1,1);
-            Piece(Cut(sky,0,0,1,1),.2f,-80,0,5.34f,25.8f,14.6f,Color.white);
-            var far = new Color(.64f,.67f,.91f,.7f);
-            Piece(bench,.72f,-55,1f,1,3.8f,2.8f,far);
-            Piece(bench,.72f,-55,6.45f,1.3f,5.2f,3.7f,far).flipX=true;
-            foreach(float center in new[]{-6.2f,6f})
-            {
-                Piece(glint,.74f,-63,center,6.46f,4.4f,.21f,new Color(.14f,.12f,.24f));
-                foreach(int sign in new[]{-1,1})
-                    Piece(glint,.74f,-64,center+sign*1.92f,6.2f,.17f,14,new Color(.14f,.12f,.24f,.78f));
-            }
-            // Spool is on a different plane from the walkway, and winds only with the hoist.
-            var frame = new Color(.12f,.11f,.22f,.78f);
-            foreach (int sign in new[]{-1,1})
-                Piece(glint,.65f,-58,-5.55f+sign*.86f,2.17f,.2f,5.35f,frame,sign*19);
-            Piece(glint,.65f,-59,-3,4.22f,15,.19f,frame);
-            wheel=Piece(cog,.65f,-56,-5.55f,4.22f,3.78f,3.78f,far).transform;
-            for(int sign=-1;sign<=1;sign+=2)
-            {
-                Rail(sign*12.29f,5,6,17,Ink,-17);
-                Rail(sign*9.35f,5,.15f,17,Plank,-16);
-            }
-            for (int sign=-1;sign<=1;sign+=2)
-            {
-                var dark=new Color(.46f,.4f,.58f);
-                Piece(Cut(sky,.014f,.11f,.22f,.82f),1,-16,sign*12.12f,4.3f,5.46f,15,dark);
-                Piece(sewing,1.04f,-14,sign*10.9f,.9f,3.5f,2.1f,dark);
-                for(int k=0;k<4;k++)
-                    Rail(sign*11.31f,.07f+k*3.13f,3.95f,.24f,Ink,-15);
-            }
-            Rail(0,-1.5f,21,3,Ink,-20);
-            Rail(0,-.12f,21,.2f,Plank,-19);
-            Rail(0,-.01f,21,.028f,Rim,-18);
-            for(int j=-52;j<=52;j++) Rail(j*.18f,-.12f,.09f,.012f,new Color(.43f,.35f,.61f),-17);
+            PreparePackingArt();
             foreach (float x in new[]{-8.97f,-5.18f})
             {
                 Rail(x,1.6f,.24f,3.2f,Ink,-33);
@@ -153,14 +117,16 @@ namespace PetProto.ToyFactory
             }
             foreach(float x in new[]{-7.71f,-6.69f})
             {
-                Rail(x,1.69f,.078f,3.38f,Ink,-25);
+                Rail(x,1.69f,.107f,3.38f,Ink,-25);
                 Rail(x-.026f,1.69f,.019f,3.38f,Rim,-24);
             }
             for(int j=0;j<10;j++)
             {
                 float y=.29f+j*.31f;
-                Rail(-7.2f,y,1.01f,.077f,Ink,-26);
-                Rail(-7.2f,y+.024f,1.01f,.021f,Rim,-25);
+                foreach(float end in new[]{-7.71f,-6.69f})
+                    Piece(packingWheel,1,-23,end,y,.135f,.135f,Color.white);
+                Rail(-7.2f,y,1.01f,.103f,Ink,-26);
+                Rail(-7.2f,y+.024f,1.01f,.041f,new Color(.83f,.61f,.43f),-25);
             }
             lift=new GameObject("Ribbon lift").transform;
             lift.SetParent(planes[1],false);
@@ -168,30 +134,24 @@ namespace PetProto.ToyFactory
             {
                 Rail(x,8.3f,.05f,10,Ink,-29,lift);
                 Rail(x-.013f,8.3f,.012f,10,Rim,-28,lift);
-                Piece(cog,1,-24,x,3.75f,.2f,.2f,Color.white).transform.SetParent(lift,false);
+                Piece(packingWheel,1,-24,x,3.75f,.43f,.43f,Color.white).transform.SetParent(lift,false);
             }
             Rail(-3,3.75f,2.64f,.065f,Plank,-27,lift);
             for(int j=0;j<6;j++) Rail(-4.1f+.44f*j,3.53f,.048f,.625f,Ink,-29,lift,j%2==0?45:-45);
-            Deck(-7.1f,3.3f,4.8f);
-            Deck(-3,3.3f,3,lift);
-            Deck(2,7.18f,3.3f);
+            PackingDeck(-7.1f,3.3f,4.8f);
+            PackingDeck(-3,3.3f,3,lift);
+            PackingDeck(2,7.18f,3.3f);
             foreach(float anchor in new[]{1.02f,3.22f})
             {
                 Rail(anchor,6.65f,.14f,.99f,Plank,-42,null,32);
                 Piece(cog,1,-41,anchor+.26f,6.24f,.38f,.38f,Color.white);
             }
-            Deck(0,7.5f,1.44f);
+            PackingDeck(0,7.5f,1.44f);
             foreach(float x in new[]{-.78f,.78f}) Rail(x,8.19f,.14f,1.52f,Plank,-32);
             Rail(0,8.94f,1.7f,.14f,Plank,-32);
 
-            Rail(0,8.19f,1.46f,1.39f,Rim,-36);
+            Rail(0,8.19f,1.46f,1.39f,Plank,-36);
             Piece(glint,1,-35,0,8.19f,2.1f,2.1f,new Color(.87f,.72f,1,.48f)).sharedMaterial=haze;
-            var near = new Color(.54f,.5f,.68f);
-            foreach(float x in new[]{-10.75f,-1.7f,7.35f})
-            {
-                Piece(sewing,1.32f,5,x,-.53f,3.8f,2.17f,near);
-                Piece(scissors,1.34f,5,x+5.1f,-.72f,4.4f,2.45f,near);
-            }
             var random = new System.Random(244);
             for(int j=0;j<80;j++)
             {
@@ -315,7 +275,7 @@ namespace PetProto.ToyFactory
         bool cruising;
         readonly Sprite[] motionArt=new Sprite[12];
         bool snapCompanion;
-        const float CompanionWidth = 1.32f, HoverSpacing = 1.16f;
+        const float CompanionWidth = .858f, HoverSpacing = .986f;
 
         SpriteRenderer Halo(string label, Color tint, float diameter)
         {
@@ -370,20 +330,20 @@ namespace PetProto.ToyFactory
                 DividePlume(motionArt[i]);
             }
             pinkHalo = Halo("Rose",new Color(1,.24f,.49f,.32f),1.84f);
-            aquaHalo = Halo("Dream",new Color(.14f,.69f,1,.27f),1.72f);
+            aquaHalo = Halo("Dream",new Color(.14f,.69f,1,.27f),1.204f);
         }
 
         void FollowCompanion(float dt,Vector3 foot)
         {
             // Keep the hovering partner outside the ladder and lift hints. Cross over the ears on a turnaround.
             bool climb = Route.Pose == SidePose.Climb;
-            if (climb || foot.x < (Room==0?-7.55f:Room*32+1.35f)) companionSide = 1;
-            else if (foot.x > (Room==0?7.55f:Room==1?42.8f:Room*32+16.6f)) companionSide = -1;
+            if (climb || foot.x < (Room==0?-12.9f:Room*32+1.35f)) companionSide = 1;
+            else if (foot.x > (Room==0?12.9f:Room==1?42.8f:Room*32+16.6f)) companionSide = -1;
             else if (Mathf.Abs(Player.Velocity.x)>.55f && Player.Grounded) companionSide = -facing;
 
             float phase = clock*3.35f;
             float height = climb ? 1.12f : .87f;
-            Vector2 target = new Vector2(foot.x+companionSide*HoverSpacing,foot.y+height+.078f*Mathf.Sin(phase));
+            Vector2 target = new Vector2(foot.x+companionSide*HoverSpacing,foot.y+height+.0585f*Mathf.Sin(phase));
             if (snapCompanion || (hover-target).sqrMagnitude>16)
             {
                 hover = target;
@@ -409,7 +369,7 @@ namespace PetProto.ToyFactory
             int beat=(int)paddle;
             if(beat>3) beat=6-beat;
             var drawing=motionArt[(cruising?4:0)+beat];
-            float width=cruising?1.36f:1.3f;
+            float width=cruising?.884f:.845f;
             if(turnTime>0)
             {
                 float half=TurnDuration*.5f;
