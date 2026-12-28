@@ -33,7 +33,7 @@ namespace PetProto.ToyFactory
         [SerializeField] bool sideStudy;
         const float Lane = 5.4f, SideHeight = 6.25f, CameraRise = 2.04f;
         const float SideSpeed = SideTraversal.WalkSpeed, Ease = .085f, LookAhead = .38f;
-        const float FirstX = -12.65f;
+        const float FirstX = -20.5f;
         float trackingX, trackingSpeed, previousX, preview, level, levelSpeed;
         public SideTraversal Route { get; private set; }
 
@@ -149,7 +149,7 @@ namespace PetProto.ToyFactory
             if(Room==0 && !unwrapped) heightSpan*=.82f;
             else if(Room==0 && reveal>0) heightSpan*=Mathf.SmoothStep(.82f,1,1-reveal/RevealTime);
             float bound = Mathf.Min(13f,14.42f-heightSpan*.5f*Eye.aspect);
-            float west=-bound-2.04f;
+            float west=Room==0 ? -24.9f+heightSpan*.5f*Eye.aspect : -bound;
             if(Room==0)
             {
                 float approach=Mathf.SmoothStep(0,1,(pos.x-11.6f)/3.6f);

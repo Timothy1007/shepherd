@@ -143,13 +143,13 @@ namespace PetProto.ToyFactory
             Piece(quilt,1,-19,11.72f,6.92f,4.77f,1.22f,Color.white);
             foreach(float x in new[]{5.25f,8.65f})
             {
-                Rail(x,9.46f,.06f,3.92f,Plank,-34);
-                Piece(packingWheel,1,-30,x,7.68f,.29f,.29f,Honey);
+                Rail(x,9.46f,.06f,3.92f,Plank,-32);
+                Piece(packingWheel,1,-30,x,7.64f,.24f,.24f,Rim);
             }
             Piece(archArt,1,-32,12.79f,8.9f,2.79f,2.93f,Color.white);
             Shine(12.8f,9.97f,Lilac,2.25f);
             var random = new System.Random(244);
-            for(int j=0;j<80;j++)
+            for(int j=0;j<14;j++)
             {
                 float size = .04f+.105f*(float)random.NextDouble();
                 var p = Piece(glint,j%2==0?.56f:1.12f,j%2==0?-48:4,(float)random.NextDouble()*22-11,0,
@@ -192,9 +192,16 @@ namespace PetProto.ToyFactory
             }
         }
 
+        float previousRiderX;
+        bool wasRiding;
+
         void AnimatePillow(float dt)
         {
             float speed = Mathf.Abs(Player.Velocity.x);
+            float riderX=Route.Position.x-Route.Hoist.At.x;
+            if(Route.Riding && wasRiding && dt>0) speed=Mathf.Abs(riderX-previousRiderX)/dt;
+            previousRiderX=riderX;
+            wasRiding=Route.Riding;
             bool climbing = Route.Pose == SidePose.Climb;
             bool supported = ridingCab || Route.Gripping || Route.Riding || Player.Grounded || dt == 0;
             if (supported && inAir) landed=.085f;
@@ -202,7 +209,7 @@ namespace PetProto.ToyFactory
             landed = Mathf.Max(0,landed-dt);
             if (supported) stride = Mathf.Repeat(stride+dt*speed*5.15f,12);
             int pose = inAir ? (Player.Velocity.y>0 ? 7 : 8)
-                : Route.Gripping || Route.Riding || speed < .14f ? -1 : (int)stride;
+                : Route.Gripping || speed < .14f ? -1 : (int)stride;
             resting=pose<0 && !Route.Gripping ? resting+dt : 0;
             var foot = character.transform.position;
             if (supported) foot.y -= .028f;

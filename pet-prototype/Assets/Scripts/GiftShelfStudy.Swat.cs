@@ -41,14 +41,31 @@ namespace PetProto.ToyFactory
                 cut.flipX=tufts.Count%2==0;
                 tufts.Add(cut);
             }
-            Snip(-11.47f,0,.67f,true);
+            var loose=Resources.Load<Texture2D>("Cozy/PackingLoose");
+            var tubes=Cut(loose,.06f,0,.37f,.54f);
+            var spools=Cut(loose,.48f,.02f,.51f,.52f);
+            var tissue=Cut(loose,.01f,.61f,.43f,.36f);
+            var yarn=Cut(loose,.46f,.57f,.535f,.42f);
+            void Scatterable(Sprite art,float x,float y,float width,float height)
+            {
+                tufts.Add(OnSurface(art,-6,x,y,width,height,new Color(.86f,.8f,.94f)));
+            }
+            Scatterable(tissue,-19.26f,0,.52f,.38f);
+            Scatterable(tubes,-17.24f,.55f,.47f,.64f);
+            Scatterable(yarn,-14.35f,1.09f,.72f,.52f);
+            Scatterable(spools,-12.34f,.54f,.65f,.56f);
+            Scatterable(tissue,-5.85f,0,.37f,.26f);
+            Scatterable(yarn,-.94f,.58f,.64f,.46f);
+            Scatterable(tubes,3.11f,1.09f,.44f,.63f);
+            Scatterable(spools,6.68f,7.5f,.71f,.58f);
+            Scatterable(tissue,11.62f,7.5f,.57f,.39f);
             Snip(-11.02f,0,.46f,false);
             Snip(-9.11f,0,.68f,true);
             Snip(-8.65f,0,.43f,false);
             Snip(-3.96f,0,.64f,true);
             Snip(-2.26f,0,.51f,false);
-            Snip(1.42f,0,.72f,true);
-            Snip(4.9f,0,.46f,false);
+            Snip(1.42f,1.09f,.72f,true);
+            Snip(4.9f,.53f,.46f,false);
             Snip(-8.95f,3.3f,.45f,false);
             Snip(5.66f,7.5f,.49f,false);
             Snip(9.34f,7.5f,.71f,true);
@@ -57,8 +74,8 @@ namespace PetProto.ToyFactory
             Scrap(-6.11f,3.3f,true);
             Scrap(-3.64f,0,true);
             Scrap(-2.96f,0);
-            Scrap(1.94f,0);
-            Scrap(5.6f,0,true);
+
+
             Scrap(6.27f,0);
             Scrap(34.1f,0,true);
             Scrap(39.76f,0);
