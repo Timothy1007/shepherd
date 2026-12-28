@@ -146,23 +146,11 @@ namespace PetProto.ToyFactory
             machineLight=Shine(MachineX,1.1f,Lilac,2.7f);
             ribbonStop=Solid("Taut ribbon",-8.57f,1.35f,.13f,2.7f);
             blockedRibbon=Piece(glint,1,-12,-8.57f,1.58f,.14f,3.16f,new Color(.91f,.32f,.43f));
-            Solid("Small carton",-11.13f,.26f,.75f,.52f);
-            OnSurface(parcels[2],-13,-11.13f,0,.75f,.56f,Color.white);
-            Board(-9.96f,3.94f,1.38f);
-            Board(TinX,TinTop,2.05f);
+            Board(-10.24f,3.94f,1.06f);
+            Board(TinX,TinTop,1.64f);
             pantryTin=CookieTin(TinX,TinTop);
-            var shelfColor=new Color(.9f,.87f,.98f);
-            for(int i=0;i<3;i++)
-            {
-                float y=1.16f+i*1.09f;
-                Piece(boardArt,1,-51,-12.26f,y-.27f,3.34f,.59f,new Color(.69f,.64f,.9f));
-                for(int j=0;j<3;j++)
-                {
-                    int variant=(i*3+j+1)%4;
-                    float h=variant==1?.91f:variant==3?.79f:.66f;
-                    OnSurface(parcels[variant],-52,-13.3f+j*1.02f,y,variant==1?.66f:.92f,h,shelfColor);
-                }
-            }
+            foreach(float x in new[]{-12.77f,-11.49f})
+                Rail(x,7.88f,.036f,6.6f,Plank,-41);
             for(int j=0;j<3;j++)
             {
                 float x=9.21f+j*1.68f,y=.6f*(j+1);
@@ -192,13 +180,13 @@ namespace PetProto.ToyFactory
                 for(int n=0;n<12;n++)
                     Piece(packingWheel,1,-57,x-1.95f+.35f*n,.89f,.42f,.42f,new Color(.48f,.45f,.64f));
             }
-            hangingGift=Group("Undelivered",4.85f,10.8f);
+            hangingGift=Group("Spare pulley",4.85f,10.8f);
             Rail(0,-1.63f,.044f,3.3f,Rim,-47,hangingGift);
-            Piece(parcels[3],1,-45,0,-3.79f,1.16f,1.03f,shelfColor).transform.SetParent(hangingGift,false);
+            Piece(packingWheel,1,-45,0,-3.3f,.82f,.82f,Rim).transform.SetParent(hangingGift,false);
             var outside=Resources.Load<Texture2D>("Cozy/ShelfTown");
             Piece(Cut(outside,.44f,.25f,.19f,.35f),1,-35,0,8.19f,1.4f,1.38f,Color.white);
             Piece(packingWheel,1,-21,0,8.98f,.6f,.6f,Honey);
-            foreach(float x in new[]{-7.2f,6.76f,0})
+            foreach(float x in new[]{-7.2f,7.76f,0})
             {
                 float y=x==0?8.88f:x<0?3.7f:1.08f;
                 Shine(x,y,Lilac,1.46f);
@@ -235,9 +223,10 @@ namespace PetProto.ToyFactory
             packingMessage=Mathf.Max(0,packingMessage-dt);
             if(!unwrapped)
             {
-                if(input.Use)
+                if(input.Use && dropTime<=0)
                 {
                     shake=.28f;
+                    Route.Feedback(FactorySound.PutDown);
                     if(++knocks>=3)
                     {
                         unwrapped=true;
@@ -250,22 +239,7 @@ namespace PetProto.ToyFactory
             foreach(var platform in packingBoards)
                 platform.enabled=Route.Position.y+.035f>=platform.transform.position.y+.09f;
             if(!input.Use || !Player.Grounded) return false;
-            if(!reunited && Near(MachineX,0,1.06f))
-            {
-                reunited=true;
-                unwind=.87f;
-                ribbonStop.enabled=false;
-                snapCompanion=true;
-                ProgressChanged("spool");
-                discovery="毛球醒了！";
-            }
-            else if(!pantry && Near(TinX,TinTop,1))
-            {
-                pantry=true;
-                ProgressChanged("packingTin");
-                discovery="餅乾盒裡有一枚星形布章";
-            }
-            else if(!letter && Near(12.6f,1.8f))
+            if(!letter && Near(12.6f,1.8f))
             {
                 letter=true;
                 ProgressChanged("undelivered");
@@ -280,11 +254,11 @@ namespace PetProto.ToyFactory
         string PackingHint()
         {
             if(Room!=0) return null;
-            if(!unwrapped) return knocks<2?"E　搖晃禮物盒":"E　頂開盒蓋";
+            if(!unwrapped) return dropTime>0?"":knocks<2?"J 或 1　搖晃禮物盒":"J 或 1　頂開盒蓋";
             if(reveal>0) return "";
             if(packingMessage>0) return discovery;
-            if(!reunited) return Route.Position.x< -10.78f?"向右移動　空白鍵跳過紙箱":"E　轉動包裝機";
-            if(!pantry && Near(TinX,TinTop,1)) return "E　打開餅乾盒";
+            if(!reunited) return Route.Position.x< -10.1f?"向右移動　J　揮袖":"J　打斷紅緞帶";
+            if(!pantry && Near(TinX,TinTop,1)) return "J　敲開餅乾盒";
             if(!letter && Near(12.6f,1.8f)) return "E　查看寄送標籤";
             return null;
         }
@@ -302,17 +276,24 @@ namespace PetProto.ToyFactory
             hangingGift.localRotation=Quaternion.Euler(0,0,4*Mathf.Sin(clock*1.26f));
             for(int i=0;i<fluff.Length;i++)
             {
-                float p=1-reveal/RevealTime;
-                fluff[i].gameObject.SetActive(reveal>0);
+                float p=reveal>0?1-reveal/RevealTime:1-shake/.28f;
+                fluff[i].gameObject.SetActive(reveal>0 || (!unwrapped && shake>0));
                 fluff[i].localPosition=new Vector3(FirstX+(i%2==0?-1:1)*p*(.57f+i*.083f),
                     .47f*(1-p)+4*p*(1-p)*(.42f+i%5*.21f),0);
+            }
+            float previousDrop=dropTime;
+            dropTime=Mathf.Max(0,dropTime-dt);
+            if(previousDrop>0 && dropTime==0)
+            {
+                shake=.26f;
+                Route.Feedback(FactorySound.PutDown);
             }
             shake=Mathf.Max(0,shake-dt);
             reveal=Mathf.Max(0,reveal-dt);
             unwind=Mathf.Max(0,unwind-dt);
             shutBox.enabled=!unwrapped;
             openBox.enabled=unwrapped;
-            shutBox.transform.localPosition=new Vector3(FirstX+shake*.3f*Mathf.Sin(shake*28),.487f,0);
+            shutBox.transform.localPosition=new Vector3(FirstX+shake*.3f*Mathf.Sin(shake*28),.487f+DropOffset(),0);
             pantryTin.enabled=!pantry;
             machineLight.enabled=!reunited;
             blockedRibbon.enabled=!reunited || unwind>0;

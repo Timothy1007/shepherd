@@ -89,7 +89,7 @@ namespace PetProto.ToyFactory
         {
             for(int i=0;i<steps.Length;i++)
             {
-                float x=6.76f-1.77f*i, top=(i+1)*Rise, width=i==4?2:1.33f;
+                float x=7.76f-2.05f*i, top=(i+1)*Rise, width=i==4?1.86f:1.06f;
                 steps[i]=Solid("Hanging step",x,top-.09f,width,.18f);
                 PackingDeck(x,top,width);
                 foreach(float sign in new[]{-1f,1f})
@@ -203,7 +203,7 @@ namespace PetProto.ToyFactory
                 if(plane.Key!=1) plane.Value.gameObject.SetActive(index==0);
         }
 
-        public void Travel(SideInput input,float dt)
+        public void Travel(SideInput input,float dt,bool attack=false)
         {
             caption=Mathf.Max(0,caption-dt);
             pushing=false;
@@ -224,6 +224,8 @@ namespace PetProto.ToyFactory
                 }
                 return;
             }
+            if(Room==0 && !unwrapped) input.Use|=attack;
+            else StepSwat(input,dt,attack);
             destination=Room;
             if(Room==0)
             {
@@ -262,7 +264,7 @@ namespace PetProto.ToyFactory
                 if(Room<=2 && x<Room*32+.91f && input.X<0 && Player.Grounded) destination=Room-1;
                 if(Room==1 && opening>=1 && x>40.98f && x<43.35f && Player.Grounded && input.X>0) destination=2;
             }
-            if(destination!=Room) fade=2*FadeTime;
+            if(destination!=Room) { fade=2*FadeTime; swing=buffer=0; }
         }
 
         void AnnexCamera(ref Vector3 focus,float dt,float half)

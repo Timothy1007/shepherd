@@ -81,9 +81,9 @@ namespace PetProto.ToyFactory
             Passage(78.05f,0,Lilac);
             Passage(80.78f,.6f,Honey);
             Passage(Rack+1,0,Lilac);
-            for(int i=0;i<4;i++) Shelf(99+i*1.77f,.63f*(i+1),1.35f);
+            for(int i=0;i<4;i++) Shelf(98.5f+i*2.02f,.63f*(i+1),1.1f);
             Shelf(106.5f,Landing,2);
-            Shelf(109.05f,Landing,1.55f);
+            Shelf(109.05f,Landing,1.14f);
             Shelf(112,Landing,3);
             tin=CookieTin(106.5f,Landing);
             Passage(112,Landing,Honey);
@@ -213,13 +213,6 @@ namespace PetProto.ToyFactory
             if(Room==3 && use)
             {
                 if(Near(97)) destination=2;
-                else if(Near(106.5f,Landing) && !cookie)
-                {
-                    cookie=true;
-                    tin.enabled=false;
-                    ProgressChanged("cookie");
-                    Tell("餅乾盒裡藏著一枚金色鈕扣");
-                }
                 else if(Near(112,Landing))
                 {
                     if(!shortcut) { shortcut=true; ProgressChanged("shortcut"); }
@@ -278,7 +271,7 @@ namespace PetProto.ToyFactory
             if(Room==3)
             {
                 if(Near(97)) return "E　王國外廊";
-                if(Near(106.5f,Landing)) return cookie?"已取走金鈕扣":"E　打開餅乾盒";
+                if(Near(106.5f,Landing)) return cookie?"已取走金鈕扣":"J　敲開餅乾盒";
                 if(Near(112,Landing)) return shortcut?"E　分流室":"E　打開維修捷徑";
             }
             if(Room==4)

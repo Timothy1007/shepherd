@@ -17,6 +17,8 @@ namespace PetProto.ToyFactory
             return route;
         }
 
+        internal void Feedback(FactorySound sound) => sounds.Play(sound);
+
         internal void Overlay(Camera camera)
         {
             toastLeft=0;
@@ -71,6 +73,7 @@ namespace PetProto.ToyFactory
             BuildRooms();
             BuildDispatch();
             BuildPacking();
+            BuildSwat();
             Eye.nearClipPlane = .06f;
             Physics.SyncTransforms();
             ResetSide();
@@ -84,6 +87,7 @@ namespace PetProto.ToyFactory
             ResetRooms();
             ResetDispatch();
             ResetPacking();
+            ResetSwat();
             level = levelSpeed = landed = stride = 0;
             inAir = false;
             trackingX = previousX = FirstX;
@@ -113,7 +117,9 @@ namespace PetProto.ToyFactory
                         Keys(KeyCode.LeftArrow,KeyCode.RightArrow,KeyCode.DownArrow,KeyCode.UpArrow).x,-1,1);
             float y = (Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.UpArrow) ? 1 : 0)
                     - (Input.GetKey(KeyCode.S) || Input.GetKey(KeyCode.DownArrow) ? 1 : 0);
-            Travel(new SideInput(x,y,Input.GetKeyDown(KeyCode.Space),Input.GetKeyDown(KeyCode.E)),dt);
+            bool attack=Input.GetKeyDown(KeyCode.J) || Input.GetMouseButtonDown(0);
+            bool knock=Room==0 && !unwrapped && (Input.GetKeyDown(KeyCode.Alpha1) || Input.GetKeyDown(KeyCode.Keypad1));
+            Travel(new SideInput(x,y,Input.GetKeyDown(KeyCode.Space),Input.GetKeyDown(KeyCode.E) || knock),dt,attack);
 
         }
 
@@ -149,6 +155,7 @@ namespace PetProto.ToyFactory
             if(Room!=0) AnnexCamera(ref focus,dt,heightSpan*Eye.aspect*.5f);
             AnimateSide(dt,focus.x);
             AnimatePacking(dt,focus);
+            DrawSwat();
             veil.transform.localPosition=new Vector3(focus.x,focus.y,0);
             veil.color=new Color(.05f,.04f,.1f,Mathf.SmoothStep(0,1,Mathf.Clamp01((1-Mathf.Abs(fade/FadeTime-1))*1.27f)));
             Eye.transform.SetPositionAndRotation(focus + Vector3.back*7,Quaternion.identity);
