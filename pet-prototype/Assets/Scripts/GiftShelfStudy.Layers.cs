@@ -113,31 +113,20 @@ namespace PetProto.ToyFactory
                 Rail(x,1.6f,.24f,3.2f,Ink,-33);
                 Rail(x-.056f,1.6f,.04f,3.2f,Plank,-32);
             }
-            foreach(float x in new[]{-7.71f,-6.69f})
-            {
-                Rail(x,1.69f,.107f,3.38f,Ink,-25);
-                Rail(x-.026f,1.69f,.019f,3.38f,Rim,-24);
-            }
-            for(int j=0;j<10;j++)
-            {
-                float y=.29f+j*.31f;
-                foreach(float end in new[]{-7.71f,-6.69f})
-                    Piece(packingWheel,1,-23,end,y,.135f,.135f,Color.white);
-                Rail(-7.2f,y,1.01f,.103f,Ink,-26);
-                Rail(-7.2f,y+.024f,1.01f,.041f,new Color(.83f,.61f,.43f),-25);
-            }
+            RigLadder();
             lift=new GameObject("Ribbon lift").transform;
             lift.SetParent(planes[1],false);
             foreach(float x in new[]{-4.05f,-1.95f})
             {
-                Rail(x,8.13f,.082f,10.4f,Ink,-29,lift);
-                Rail(x-.012f,8.13f,.03f,10.4f,Honey,-28,lift);
-                for(int k=0;k<15;k++)
-                    Rail(x,3.52f+k*.58f,.115f,.075f,Plank,-27,lift);
+                Rail(x,8.13f,.068f,10.4f,Ink,-29,lift);
+                Rail(x-.012f,8.13f,.023f,10.4f,Rim,-28,lift);
+                for(int k=0;k<8;k++)
+                    Rail(x,3.52f+k*1.16f,.115f,.075f,Plank,-27,lift);
             }
             const float left=SideTraversal.DeckLeft, right=SideTraversal.PackingDeckEnd;
             PackingDeck((left+right)*.5f,SideTraversal.DeckTop,right-left);
             PackingDeck(-3,3.3f,3,lift);
+            RigCab();
             // Receiving gallery starts beyond the lift's right edge.
             Piece(rafters,1,-19,7.17f,7.04f,4.56f,.97f,Color.white);
             Piece(quilt,1,-19,11.72f,6.92f,4.77f,1.22f,Color.white);

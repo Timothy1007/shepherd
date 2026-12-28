@@ -103,6 +103,7 @@ namespace PetProto.ToyFactory
             var wall=Resources.Load<Texture2D>("Cozy/ParcelLoft");
             var rig=Resources.Load<Texture2D>("Cozy/ParcelRig");
             LoadParcelArt();
+            PrepareSpindles();
             boardArt=Cut(rig,.011f,.701f,.478f,.137f);
             liftArt=Cut(rig,.506f,.19f,.486f,.139f);
             var edges=Resources.Load<Texture2D>("Cozy/QuietShelves");
@@ -115,8 +116,8 @@ namespace PetProto.ToyFactory
 
             archArt=Cut(rig,.517f,.508f,.469f,.458f);
             packingWheel=Cut(kit,.5f,0,.5f,.5f);
-            Piece(Cut(wall,0,0,1,1),.54f,-80,0,5.4f,32.9f,14.1f,new Color(.49f,.49f,.69f));
-            var steel=new Color(.47f,.39f,.62f);
+            Piece(Cut(wall,0,0,1,1),.44f,-80,0,5.4f,31.5f,14.5f,new Color(.42f,.43f,.62f));
+            var steel=new Color(.36f,.32f,.51f);
             // Recessed drive shafts turn with the carriage. Keep the centre of the light well open.
             foreach(float x in new[]{-6.9f,6.8f})
             {
@@ -125,7 +126,7 @@ namespace PetProto.ToyFactory
                 foreach(float y in new[]{2.7f,8.92f})
                     Piece(packingWheel,.78f,-63,x,y,.81f,.81f,steel);
             }
-            wheel=Piece(packingWheel,.78f,-56,-6.9f,5.4f,3.1f,3.1f,steel).transform;
+            wheel=Piece(handwheel,.78f,-56,-6.9f,5.4f,2.35f,2.35f,steel).transform;
             Piece(glint,1.18f,9,0,13,40,1,Ink);
             Rail(18.02f,5,8,17,Ink,-30);
             Rail(-26.4f,5,8,17,Ink,-30);
@@ -159,7 +160,10 @@ namespace PetProto.ToyFactory
             Piece(shaft,1,-23,FirstX,7.14f,5.26f,10.3f,new Color(.72f,.72f,.86f));
             Shine(FirstX,2.12f,new Color(.49f,.61f,1),5.3f);
             Shine(-6.95f,1.6f,new Color(.47f,.37f,.77f),5.9f);
-            Piece(Cut(mill,.016f,.106f,.478f,.456f),1,-45,-9.99f,1.06f,2.29f,2.18f,new Color(.79f,.7f,.86f));
+            // The machine sits on the floor behind the path. Its axle matches the painted spindle.
+            Piece(stitcher,1,-45,-9.76f,.834f,1.79f,1.75f,new Color(.77f,.69f,.86f));
+            Piece(handwheel,1,-44,-9.28f,1.34f,.65f,.65f,new Color(.73f,.62f,.79f));
+            BuildSeams();
             packingBoards.Add(Solid("Outbound gallery",9.5f,7.41f,9.15f,.18f));
             BuildPocket(shaft);
             for(int j=0;j<3;j++)
@@ -280,6 +284,7 @@ namespace PetProto.ToyFactory
             if(!visible) return;
             for(int i=0;i<fringe.Count;i++)
                 fringe[i].localRotation=Quaternion.Euler(0,0,5*Mathf.Sin(clock*1.48f+i*3)+2*Mathf.Sin(clock*2.2f+i));
+            MoveSeams(dt);
             AnimatePresent(dt);
             AnimatePocket();
         }
