@@ -146,10 +146,13 @@ namespace PetProto.ToyFactory
             previousX = pos.x;
             float lead = dt>0 ? LookAhead*Mathf.Clamp(motion/(dt*SideSpeed),-1,1) : 0;
             preview = Mathf.Lerp(preview,lead,1-Mathf.Exp(-dt*5));
+            if(Room==0 && !unwrapped) heightSpan*=.82f;
+            else if(Room==0 && reveal>0) heightSpan*=Mathf.SmoothStep(.82f,1,1-reveal/RevealTime);
             float bound = Mathf.Min(13f,14.42f-heightSpan*.5f*Eye.aspect);
-            float target = Mathf.Clamp(pos.x+preview,-bound,bound);
-            trackingX = Mathf.Clamp(trackingX + motion*.72f,-bound,bound);
-            trackingX = Mathf.Clamp(Mathf.SmoothDamp(trackingX,target,ref trackingSpeed,Ease,8,dt),-bound,bound);
+            float west=-bound-2.04f;
+            float target = Mathf.Clamp(pos.x+preview,west,bound);
+            trackingX = Mathf.Clamp(trackingX + motion*.72f,west,bound);
+            trackingX = Mathf.Clamp(Mathf.SmoothDamp(trackingX,target,ref trackingSpeed,Ease,8,dt),west,bound);
             // 全景只用來比較構圖，不因角色移動而切換或追焦。
             if (Wide) heightSpan = Mathf.Max(13.4f,29/Eye.aspect);
             Eye.orthographic = true;

@@ -139,7 +139,8 @@ namespace PetProto.ToyFactory
             PackingDeck((left+right)*.5f,SideTraversal.DeckTop,right-left);
             PackingDeck(-3,3.3f,3,lift);
             // Receiving gallery starts beyond the lift's right edge.
-            for(int i=0;i<3;i++) PackingDeck(6.45f+i*3.05f,7.5f,3.05f);
+            Piece(rafters,1,-19,7.17f,7.04f,4.56f,.97f,Color.white);
+            Piece(quilt,1,-19,11.72f,6.92f,4.77f,1.22f,Color.white);
             foreach(float x in new[]{5.25f,8.65f})
             {
                 Rail(x,9.46f,.06f,3.92f,Plank,-34);

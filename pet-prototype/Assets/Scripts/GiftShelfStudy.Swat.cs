@@ -35,7 +35,24 @@ namespace PetProto.ToyFactory
                 sr.flipX=tufts.Count%2==0;
                 tufts.Add(sr);
             }
-            Scrap(-11.15f,0,true);
+            void Snip(float x,float y,float size,bool paper)
+            {
+                var cut=OnSurface(paper?streamers:blooms,-7,x,y,size*(paper?.78f:1.38f),size,new Color(.86f,.8f,.98f));
+                cut.flipX=tufts.Count%2==0;
+                tufts.Add(cut);
+            }
+            Snip(-11.47f,0,.67f,true);
+            Snip(-11.02f,0,.46f,false);
+            Snip(-9.11f,0,.68f,true);
+            Snip(-8.65f,0,.43f,false);
+            Snip(-3.96f,0,.64f,true);
+            Snip(-2.26f,0,.51f,false);
+            Snip(1.42f,0,.72f,true);
+            Snip(4.9f,0,.46f,false);
+            Snip(-8.95f,3.3f,.45f,false);
+            Snip(5.66f,7.5f,.49f,false);
+            Snip(9.34f,7.5f,.71f,true);
+            Snip(9.85f,7.5f,.45f,false);
             Scrap(-7.9f,0);
             Scrap(-6.11f,3.3f,true);
             Scrap(-3.64f,0,true);
