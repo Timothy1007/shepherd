@@ -6,7 +6,43 @@ namespace PetProto.ToyFactory
     {
         bool paintingMill;
         Material floorInk, farInk, nearInk;
-        Texture2D joinery, boards;
+        Texture2D joinery, boards, studio;
+        Material distanceInk, enamelInk;
+        Sprite StudioCut(int x,int y,int w,int h)
+        {
+            if(!studio) studio=Resources.Load<Texture2D>("Cozy/MillStudio");
+            const float size=2048;
+            return Cut(studio,x/size,y/size,w/size,h/size);
+        }
+
+        void DressMillWalls()
+        {
+            var rolls=StudioCut(0,646,1024,846);
+            var drape=StudioCut(0,1498,1024,536);
+            var shaft=StudioCut(1050,640,722,1400);
+            // X is the projected position when the camera centres on the prop.
+            // Horizontal parallax moves the plane by (1-rate)*cameraX.
+            void Wall(Sprite art,float rate,int order,float x,float y,float w,float h,bool flip=false)
+            {
+                var piece=Piece(art,rate,order,x*rate,y,w,h,Color.white);
+                piece.flipX=flip;
+                if(art==rolls) piece.color=new Color(.59f,.57f,.76f);
+                if(art==shaft) piece.color=new Color(.61f,.62f,.78f);
+                if(order<=-70) piece.sharedMaterial=distanceInk;
+            }
+            Wall(rolls,.58f,-74,-21.3f,-.7f,8.4f,6.1f);
+            Wall(rolls,.71f,-64,-15.45f,-.22f,6.13f,5.12f,true);
+            Wall(rolls,.71f,-65,-16.12f,-4.84f,6.68f,5.31f);
+            Wall(drape,.77f,-62,-16,3.54f,9.8f,2.66f);
+            Wall(rolls,.84f,-42,-24.29f,1.12f,4.98f,4.44f);
+            Wall(rolls,.84f,-43,-24.35f,-2.35f,5.41f,3.98f);
+            // Only the mill bay has arched recesses. The far backing extends past both camera extremes.
+            Wall(BoardCut(1296,4,752,272),.54f,-72,-1.55f,1.36f,9.2f,4.05f);
+            Wall(BoardCut(0,1280,2048,768),.78f,-59,1.14f,-4.93f,11.38f,8.22f);
+            Wall(shaft,.61f,-75,14.65f,-1.95f,6.18f,25.6f);
+            Wall(shaft,.81f,-64,12.77f,-1.91f,5.42f,25.86f,true);
+        }
+
         Sprite BoardCut(int x,int y,int w,int h)
         {
             if(!boards) boards=Resources.Load<Texture2D>("Cozy/MillBoards");
@@ -55,12 +91,7 @@ namespace PetProto.ToyFactory
             Piece(valance,.97f,-11,-4.16f,5.62f,10.07f,3.32f,ceilingTint);
             Piece(valance,.97f,-11,5.56f,5.41f,9.67f,3.56f,ceilingTint).flipX=true;
             Piece(valance,.97f,-11,13.88f,4.82f,7.42f,3.09f,ceilingTint);
-            var windows=BoardCut(1296,4,752,272);
-            Piece(windows,.65f,-73,-.77f,-5.99f,14.86f,4.26f,distant);
-            Piece(windows,.65f,-73,14.04f,-5.99f,14.86f,4.26f,distant).flipX=true;
-            for(int i=-1;i<=1;i++)
-                Piece(windows,.63f,-74,-1.47f+i*10.37f,1.48f,10.4f,3.76f,distant);
-            Piece(BoardCut(0,1280,2048,768),.91f,-57,1.2f,-4.56f,12.92f,7.6f,distant);
+            DressMillWalls();
             // Close silhouettes stay below the walkable edge and pass at different speeds.
             Piece(spool,1.12f,8,-7.46f,-1.87f,2.26f,2.99f,near,-19);
             Piece(spool,1.12f,8,-9.28f,-2.14f,2.29f,2.66f,near,24);
@@ -78,7 +109,7 @@ namespace PetProto.ToyFactory
             var bolts=Cut(details,1f/3,0,1f/3,.5f);
             var basket=Cut(details,2f/3,0,1f/3,.5f);
             var joist=Cut(details,0,.5f,1,.5f);
-            Piece(bolts,1,-35,-9.27f,.49f,2.65f,1.57f,distant);
+
             Piece(bolts,1,-44,-2.59f,-6.87f,4.62f,3.17f,distant);
 
             Piece(bolts,1,-33,15.25f,-7.04f,3.5f,2.51f,distant);
@@ -86,8 +117,10 @@ namespace PetProto.ToyFactory
 
             Piece(joist,.87f,-64,3.43f,5.95f,13,3.5f,distant);
             // The needle is recessed behind the walkable bench. Neither wheel has collision.
-            Piece(enamel,.94f,-58,-1.2f,2.67f,13.7f,5.4f,new Color(.9f,.85f,.98f));
-            flywheel=Piece(drum,.94f,-54,4.12f,1.85f,4.55f,4.55f,dim).transform;
+            Piece(enamel,.94f,-58,-1.2f,2.67f,13.7f,5.4f,new Color(.9f,.85f,.98f)).sharedMaterial=enamelInk;
+            var wheel=Piece(drum,.94f,-54,4.12f,1.85f,4.55f,4.55f,dim);
+            wheel.sharedMaterial=enamelInk;
+            flywheel=wheel.transform;
             foreach(float side in new[]{-1f,1f})
             {
                 float x=MotorX+side*1.32f;
@@ -102,7 +135,7 @@ namespace PetProto.ToyFactory
 
             Piece(valance,.84f,-64,11,5.3f,11,2.7f,distant).flipX=true;
 
-            Piece(shears,1.11f,10,-10.07f,-1.63f,2.9f,4.38f,near,26);
+            Piece(shears,1.11f,10,-10.07f,-2.53f,2.9f,4.38f,near,26);
             Piece(drum,1.18f,9,-5.28f,-8.49f,4.85f,4.85f,near);
             Piece(silk,1.18f,9,-.66f,-9.49f,4.8f,2.12f,near,5);
             Piece(drum,1.18f,9,14.9f,5.2f,3.6f,3.6f,near);
@@ -136,8 +169,8 @@ namespace PetProto.ToyFactory
 
             Rail(18.95f,-2,4,25,Ink,-44);
             Solid("East wall",17.25f,-2,.5f,23);
-            Piece(archArt,1,-32,16.2f,1.4f,2.79f,2.93f,dim);
-            Shine(16.2f,2.43f,Lilac,1.9f);
+            Piece(StudioCut(522,0,528,625),1,-28,16.03f,1.41f,2.03f,2.97f,Color.white);
+            Shine(16.03f,2.48f,Lilac,1.37f).sortingOrder=-27;
 
             motor=Piece(drum,1,-17,MotorX,Pit+.68f,1.48f,1.48f,dim).transform;
             knot=Piece(Cut(details,0,0,1f/3,.5f),1,-7,MotorX,Pit+.66f,1.88f,1.46f,Color.white);

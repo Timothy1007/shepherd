@@ -40,20 +40,34 @@ Shader "PetProto/MillPaper"
                 half pool=exp2(-dot(atFeet,atFeet))*_Foot.w;
                 half pink=exp2(-dot(d,d)*.32)*_Foot.w;
                 half blue=exp2(-dot(m,m)*.59)*_Friend.w;
-                if(_Depth<0)
+                // A slit above the drive casts from upper right to the torn table edge.
+                float ray=i.world.x+3.64-.82*i.world.y;
+                half slit=(1-smoothstep(.19,1.34,abs(ray)))+.24*(1-smoothstep(.04,.47,abs(ray-1.56)));
+                half upper=smoothstep(-3.36,1.05,i.world.y);
+                half shaft=slit*smoothstep(-1.52,.27,i.world.y);
+                float2 bounce=(i.world.xy-float2(4.24,-7.85))*float2(.41,.77);
+                half reflection=exp2(-dot(bounce,bounce));
+                half3 cool=half3(.053,.084,.164);
+                if(_Depth<-2.5)
                 {
-                    // Compress contrast on the far side of the drop, including the ink outlines.
-                    half mist=smoothstep(.3,3.6,-i.world.y);
-                    half3 air=lerp(half3(.005,.004,.019),half3(.009,.009,.038),mist);
-                    float ray=i.world.x-.36*i.world.y;
-                    half band=exp2(-.24*ray*ray)+.58*exp2(-.42*(ray-8)*(ray-8));
-                    air+=half3(.006,.007,.021)*band;
-                    paper.rgb=paper.rgb*half3(.48,.55,.77)*(1-.55*mist)+air;
+                    // Preserve deep enamel and only catch the edge of the casting.
+                    paper.rgb=paper.rgb*(half3(.75,.77,1.02)+shaft*.85)+cool*shaft*.16+half3(.002,.002,.006);
+                }
+                else if(_Depth<0)
+                {
+                    half farPlane=step(_Depth,-1.5);
+                    half centre=1-smoothstep(3,12,abs(i.world.x+2));
+                    half3 air=half3(.004,.004,.019)+upper*half3(.008,.011,.033)*(1+centre*1.8);
+                    air+=cool*(shaft+reflection*1.24);
+                    half3 fade=lerp(half3(.44,.45,.62),half3(.21,.25,.35),farPlane);
+                    paper.rgb=paper.rgb*fade+air*lerp(.38,1,farPlane);
                 }
                 else if(_Depth>0) paper.rgb*=half3(.29,.27,.42);
                 else
                 {
                     half3 fill=half3(.39,.38,.54)+pink*half3(.94,.61,.53)+blue*half3(.24,.36,.48);
+                    fill+=half3(.46,.40,.33)*exp2(-dot(i.world.xy-float2(-20.5,.55),i.world.xy-float2(-20.5,.55))*1.6);
+                    fill+=cool*(shaft*4.6+reflection*3.6);
                     paper.rgb=paper.rgb*fill+pool*(half3(.08,.022,.017)+paper.rgb*half3(.93,.61,.42));
                 }
                 return paper;

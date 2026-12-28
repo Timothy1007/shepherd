@@ -44,7 +44,8 @@ namespace PetProto.ToyFactory
             contactShadow=Piece(glint,1,-13,FirstX,.014f,1.53f,.18f,Ink);
             contactShadow.sharedMaterial=haze;
             openBox=OnSurface(openArt,-11,FirstX,0,1.34f,.64f,Color.white);
-            shutBox=OnSurface(closedArt,-10,FirstX,0,1.4f,.51f,Color.white);
+            shutBox=OnSurface(StudioCut(0,248,516,192),-10,FirstX,0,1.4f,.51f,Color.white);
+            openBox.color=new Color(1,.94f,.97f);
         }
 
         void AnimatePresent(float dt)

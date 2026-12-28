@@ -369,6 +369,8 @@ namespace PetProto.ToyFactory
             if(plume) Destroy(plume);
             if(floorInk) Destroy(floorInk);
             if(farInk) Destroy(farInk);
+            if(distanceInk) Destroy(distanceInk);
+            if(enamelInk) Destroy(enamelInk);
             if(nearInk) Destroy(nearInk);
 
 

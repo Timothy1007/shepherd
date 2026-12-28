@@ -7,7 +7,7 @@ namespace PetProto.ToyFactory
     {
         const float TinX=15.96f, TinTop=MillFloor+.65f;
         const float RevealTime=.87f;
-        Sprite archArt, packingWheel, tinArt, openArt, closedArt, taggedArt, lowerTrim;
+        Sprite packingWheel, tinArt, openArt, closedArt, taggedArt, lowerTrim;
         readonly Sprite[] parcels=new Sprite[4];
 
         // All prop rectangles are cropped to their ink. Placement uses the top of the supporting surface.
@@ -42,7 +42,7 @@ namespace PetProto.ToyFactory
             parcels[3]=Region(wraps,672,696,527,515);
             tinArt=Region(treats,54,302,518,223);
             var keepsake=Resources.Load<Texture2D>("Cozy/KeepsakeBox");
-            openArt=Cut(keepsake,.01f,.51f,.98f,.41f);
+            openArt=StudioCut(0,0,516,244);
             closedArt=Cut(keepsake,.01f,.07f,.98f,.33f);
             taggedArt=BoardCut(1030,8,242,252);
         }
@@ -52,14 +52,15 @@ namespace PetProto.ToyFactory
         {
             var kit=Resources.Load<Texture2D>("Cozy/PackingKit");
             var wall=Resources.Load<Texture2D>("Cozy/ParcelLoft");
-            var rig=Resources.Load<Texture2D>("Cozy/ParcelRig");
+            distanceInk=new Material(farInk);
+            distanceInk.SetFloat("_Depth",-2);
+            enamelInk=new Material(farInk);
+            enamelInk.SetFloat("_Depth",-3);
             LoadParcelArt();
-            archArt=Cut(rig,.517f,.508f,.469f,.458f);
+
             packingWheel=Cut(kit,.5f,0,.5f,.5f);
             var far=Cut(wall,0,0,1,1);
-            Piece(far,.44f,-80,-1,-1.84f,38,21,new Color(.31f,.30f,.45f));
-
-            Rail(-26.4f,4,8,17,Ink,-30);
+            Piece(far,.44f,-80,-1,-1.84f,38,28,new Color(.31f,.30f,.45f)).sharedMaterial=distanceInk;
             var trims=Resources.Load<Texture2D>("Cozy/PackingFrame");
 
             lowerTrim=Cut(trims,.006f,.688f,.988f,.298f);
@@ -83,7 +84,7 @@ namespace PetProto.ToyFactory
             BuildSeams();
             BuildPocket();
             paintingMill=false;
-            Shine(FirstX,2.12f,new Color(.49f,.61f,1),5.3f);
+            Shine(FirstX,2.12f,new Color(.39f,.51f,.93f),4.64f);
         }
 
         void ResetPacking()
