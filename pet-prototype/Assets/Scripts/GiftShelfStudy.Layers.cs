@@ -10,7 +10,6 @@ namespace PetProto.ToyFactory
         readonly List<SpriteRenderer> dust = new List<SpriteRenderer>();
         readonly Dictionary<float,Transform> planes = new Dictionary<float,Transform>();
         GameObject theatre;
-        Transform lift;
         Sprite cog, glint, idle;
         readonly Sprite[] climbArt = new Sprite[6], flight = new Sprite[6];
         SidePose lastPose;
@@ -80,7 +79,6 @@ namespace PetProto.ToyFactory
         static readonly Color Ink = new Color(.056f,.04f,.12f);
         static readonly Color Plank = new Color(.135f,.105f,.24f);
         static readonly Color Rim = new Color(.64f,.57f,.82f);
-        Transform wheel;
 
         void Rail(float x,float y,float w,float h,Color color,int order,Transform parent=null,float angle=0)
         {
@@ -108,32 +106,6 @@ namespace PetProto.ToyFactory
             cog=Cut(props,.077f,.076f,.365f,.378f);
             glint=Cut(Texture2D.whiteTexture,0,0,1,1);
             PreparePackingArt();
-            foreach (float x in new[]{-8.97f,-6.02f})
-            {
-                Rail(x,1.6f,.24f,3.2f,Ink,-33);
-                Rail(x-.056f,1.6f,.04f,3.2f,Plank,-32);
-            }
-            RigLadder();
-            lift=new GameObject("Ribbon lift").transform;
-            lift.SetParent(planes[1],false);
-            foreach(float x in new[]{-4.05f,-1.95f})
-            {
-                Rail(x,8.13f,.068f,10.4f,Ink,-29,lift);
-                Rail(x-.012f,8.13f,.023f,10.4f,Rim,-28,lift);
-                for(int k=0;k<8;k++)
-                    Rail(x,3.52f+k*1.16f,.115f,.075f,Plank,-27,lift);
-            }
-            const float left=SideTraversal.DeckLeft, right=SideTraversal.PackingDeckEnd;
-            PackingDeck((left+right)*.5f,SideTraversal.DeckTop,right-left);
-            PackingDeck(-3,3.3f,3,lift);
-            RigCab();
-            foreach(float x in new[]{5.25f,8.65f})
-            {
-                Rail(x,9.46f,.06f,3.92f,Plank,-32);
-                Piece(packingWheel,1,-30,x,7.64f,.24f,.24f,Rim);
-            }
-            Piece(archArt,1,-32,12.79f,8.9f,2.79f,2.93f,Color.white);
-            Shine(12.8f,9.97f,Lilac,2.25f);
             var random = new System.Random(244);
             for(int j=0;j<14;j++)
             {
@@ -167,7 +139,6 @@ namespace PetProto.ToyFactory
 
         void AnimateScenery(float dt,float cameraX)
         {
-            wheel.localRotation=Quaternion.Euler(0,0,-40*(lift.localPosition.x+lift.localPosition.y));
             foreach(var pair in planes)
                 pair.Value.localPosition = Vector3.right*cameraX*(1-pair.Key);
             for(int j=0;j<dust.Count;j++)
@@ -178,18 +149,12 @@ namespace PetProto.ToyFactory
             }
         }
 
-        float previousRiderX;
-        bool wasRiding;
-
         void AnimatePillow(float dt)
         {
             float speed = Mathf.Abs(Player.Velocity.x);
-            float riderX=Route.Position.x-Route.Hoist.At.x;
-            if(Route.Riding && wasRiding && dt>0) speed=Mathf.Abs(riderX-previousRiderX)/dt;
-            previousRiderX=riderX;
-            wasRiding=Route.Riding;
+            if(millRiding) speed=0;
             bool climbing = Route.Pose == SidePose.Climb;
-            bool supported = ridingCab || Route.Gripping || Route.Riding || Player.Grounded || dt == 0;
+            bool supported = millRiding || ridingCab || Route.Gripping || Route.Riding || Player.Grounded || dt == 0;
             if (supported && inAir) landed=.085f;
             inAir = !supported;
             landed = Mathf.Max(0,landed-dt);
@@ -327,7 +292,7 @@ namespace PetProto.ToyFactory
             // Keep the hovering partner outside the ladder and lift hints. Cross over the ears on a turnaround.
             bool climb = Route.Pose == SidePose.Climb;
             if (climb || foot.x < (Room==0?-12.9f:Room*32+1.35f)) companionSide = 1;
-            else if (foot.x > (Room==0?12.9f:Room==1?42.8f:Room*32+16.6f)) companionSide = -1;
+            else if (foot.x > (Room==0?15.5f:Room==1?42.8f:Room*32+16.6f)) companionSide = -1;
             else if (Mathf.Abs(Player.Velocity.x)>.55f && Player.Grounded) companionSide = -facing;
 
             float phase = clock*3.35f;

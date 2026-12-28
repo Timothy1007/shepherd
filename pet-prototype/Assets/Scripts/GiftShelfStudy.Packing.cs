@@ -5,9 +5,9 @@ namespace PetProto.ToyFactory
 {
     public sealed partial class GiftShelfStudy
     {
-        const float TinX=19.16f, TinTop=2.48f;
+        const float TinX=15.96f, TinTop=MillFloor+.65f;
         const float RevealTime=.87f;
-        Sprite rafters, quilt, bundles, streamers, blooms, liftArt, archArt, packingWheel, boardArt, tinArt, openArt, closedArt, taggedArt, lowerTrim;
+        Sprite rafters, quilt, bundles, archArt, packingWheel, tinArt, openArt, closedArt, taggedArt, lowerTrim;
         readonly Sprite[] parcels=new Sprite[4];
 
         // All prop rectangles are cropped to their ink. Placement uses the top of the supporting surface.
@@ -28,21 +28,6 @@ namespace PetProto.ToyFactory
         bool unwrapped, reunited, pantry, letter;
         float shake, reveal, packingMessage;
         string discovery;
-
-        void PackingDeck(float x,float top,float width,Transform parent=null)
-        {
-            if(width>4)
-            {
-                PackingDeck(x-width*.25f,top,width*.5f,parent);
-                PackingDeck(x+width*.25f,top,width*.5f,parent);
-                return;
-            }
-            var surface=parent?liftArt:top>4?bundles:width>2?quilt:top>3?rafters:boardArt;
-            if(width<1) surface=top<1 || top>2.5f?quilt:rafters;
-            float depth=parent?.81f:Mathf.Clamp(width*.29f,.31f,1.13f);
-            var ledge=Piece(surface,1,-19,x,top-depth*.475f,width*1.025f,depth,Color.white);
-            if(parent) ledge.transform.SetParent(parent,false);
-        }
 
         void LoadParcelArt()
         {
@@ -78,20 +63,12 @@ namespace PetProto.ToyFactory
             }
             void Heap(float x,float baseY,float width,float height,bool flip)
             {
-                var heap=Piece(bobbins,1,11,x,baseY+height*.5f,width,height,shadow);
-                heap.transform.SetParent(planes[1.18f],false);
+                var heap=Piece(bobbins,1.18f,11,x,baseY+height*.5f,width,height,shadow);
+
                 heap.flipX=flip;
             }
             Heap(-26.94f,-1.6f,4.7f,3.04f,false);
-            Heap(-3.46f,-1.53f,4.75f,2.17f,false);
-            Heap(3.1f,-1.8f,5.1f,2.5f,true);
-            Heap(12.44f,-1.65f,4.3f,2.06f,false);
-            Heap(23.89f,-.75f,4.8f,2.63f,true);
             Swag(-15.81f,4.28f,1.57f);
-            Swag(-6.06f,3.26f,1.58f);
-            Swag(2.76f,4.57f,2.04f);
-            Swag(-4.6f,12.62f,4.74f);
-            Swag(11.92f,11.72f,2.71f);
         }
 
         void PreparePackingArt()
@@ -100,35 +77,18 @@ namespace PetProto.ToyFactory
             var wall=Resources.Load<Texture2D>("Cozy/ParcelLoft");
             var rig=Resources.Load<Texture2D>("Cozy/ParcelRig");
             LoadParcelArt();
-            PrepareSpindles();
-            boardArt=Cut(rig,.011f,.701f,.478f,.137f);
-            liftArt=Cut(rig,.506f,.19f,.486f,.139f);
             var edges=Resources.Load<Texture2D>("Cozy/QuietShelves");
             quilt=Cut(edges,.003f,.05f,.994f,.307f);
             rafters=Cut(edges,.003f,.41f,.994f,.223f);
             bundles=Cut(edges,.003f,.72f,.994f,.28f);
             var scraps=Resources.Load<Texture2D>("Cozy/LoomFloss");
-            streamers=Cut(scraps,.027f,.51f,.398f,.475f);
-            blooms=Cut(scraps,.439f,.587f,.519f,.378f);
 
             archArt=Cut(rig,.517f,.508f,.469f,.458f);
             packingWheel=Cut(kit,.5f,0,.5f,.5f);
-            Piece(Cut(wall,0,0,1,1),.44f,-80,0,5.4f,31.5f,14.5f,new Color(.42f,.43f,.62f));
-            var steel=new Color(.36f,.32f,.51f);
-            // Recessed drive shafts turn with the carriage. Keep the centre of the light well open.
-            foreach(float x in new[]{-6.9f,6.8f})
-            {
-                Piece(glint,.78f,-66,x,5,.35f,14,Ink);
-                Piece(glint,.78f,-65,x,5,.22f,14,Plank);
-                foreach(float y in new[]{2.7f,8.92f})
-                    Piece(packingWheel,.78f,-63,x,y,.81f,.81f,steel);
-            }
-            wheel=Piece(handwheel,.78f,-56,-6.9f,5.4f,2.35f,2.35f,steel).transform;
-            Piece(glint,1.18f,9,0,13,40,1,Ink);
-            Rail(18.02f,5,8,17,Ink,-30);
-            Rail(-26.4f,5,8,17,Ink,-30);
-            // Hide the overscan above the ceiling, including the excess length of the moving cables.
-            Rail(0,13.28f,32,3.45f,Ink,-10);
+            var far=Cut(wall,0,0,1,1);
+            Piece(far,.44f,-80,-1,-1.84f,38,21,new Color(.31f,.30f,.45f));
+
+            Rail(-26.4f,4,8,17,Ink,-30);
             var trims=Resources.Load<Texture2D>("Cozy/PackingFrame");
             BuildCurtains(scraps);
             lowerTrim=Cut(trims,.006f,.688f,.988f,.298f);
@@ -137,66 +97,25 @@ namespace PetProto.ToyFactory
         void Board(float x,float y,float width)
         {
             packingBoards.Add(Solid("Shelf lip",x,y-.09f,width,.18f));
-            PackingDeck(x,y,width);
+            OnSurface(quilt,-19,x,y-.65f,width,.68f,Color.white);
         }
 
         void BuildPacking()
         {
             // Expand only the embedded room. The separate movement test keeps its original walls.
-            foreach(string label in new[]{"Ground","Wall left","Wall right"})
+            foreach(string label in new[]{"Ground","Wall left","Wall right","Maintenance deck","Dock","Exit","Hoist"})
                 Route.transform.Find(label).gameObject.SetActive(false);
             BuildPassage();
-            Solid("East lintel",14.2f,8.22f,.4f,7.56f);
-            var mill=Resources.Load<Texture2D>("Cozy/ParcelMill");
-            var items=Resources.Load<Texture2D>("Cozy/ParcelWorks");
             BuildPresent();
-            var shaft=Cut(Resources.Load<Texture2D>("Cozy/LoomShaft"),0,0,1,1);
-            Shine(FirstX,2.12f,new Color(.49f,.61f,1),5.3f);
-            Shine(-6.95f,1.6f,new Color(.47f,.37f,.77f),5.9f);
-            // The machine sits on the floor behind the path. Its axle matches the painted spindle.
-            Piece(stitcher,1,-45,-9.76f,.834f,1.79f,1.75f,new Color(.77f,.69f,.86f));
-            Piece(handwheel,1,-44,-9.28f,1.34f,.65f,.65f,new Color(.73f,.62f,.79f));
+            BuildMill();
             BuildSeams();
-            packingBoards.Add(Solid("Outbound gallery",9.5f,7.41f,9.15f,.18f));
-            BuildPocket(shaft);
-            for(int j=0;j<3;j++)
-            {
-                float x=9.21f+j*1.68f,y=.6f*(j+1);
-                Solid("Shipping crate",x,y*.5f,1.56f,y);
-                // The boards rest on wooden crates, not on fragile ribbon bows.
-                Rail(x,y*.5f,1.49f,y,Ink,-48);
-                Rail(x,y*.5f,1.38f,y-.08f,Plank,-47);
-                for(int row=0;row<=j;row++)
-                {
-                    float mid=.6f*row+.29f;
-                    Rail(x,mid,1.31f,.49f,new Color(.33f,.22f,.39f),-46);
-                    Rail(x,mid,1.29f,.068f,new Color(.53f,.36f,.44f),-45,null,row%2==0?18:-18);
-                }
-                var cap=j==0?rafters:j==1?quilt:bundles;
-                Piece(cap,1,-19,x,y-.177f,1.59f,.37f,Color.white);
-                for(int bolt=-1;bolt<=1;bolt+=2)
-                    Piece(packingWheel,1,-22,x+.58f*bolt,.16f,.16f,.16f,Honey);
-            }
-            OnSurface(taggedArt,-13,12.6f,1.8f,.63f,.78f,Color.white);
-            // The roller bench behind the path leads the eye toward the first hanging step.
-            {
-                float x=-3.4f;
-                Piece(Cut(mill,.495f,.327f,.503f,.224f),1,-57,x,.69f,3.44f,1.47f,new Color(.54f,.47f,.69f));
-            }
-            foreach(float x in new[]{-7.2f,7.76f})
-            {
-                float y=x<0?3.91f:1.08f;
-                Shine(x,y,Lilac,1.46f);
-                if(x!=0)
-                {
-                    Rail(x,y+.63f,.024f,1.25f,Plank,-39);
-                    Piece(Cut(items,.003f,.503f,.494f,.494f),1,-33,x,y,.53f,.53f,Color.white);
-                }
-            }
+            BuildPocket();
+            Shine(FirstX,2.12f,new Color(.49f,.61f,1),5.3f);
         }
 
         void ResetPacking()
         {
+            ResetMill();
             pocketOpen=0;
             knocks=0;
             unwrapped=reunited=pantry=letter=false;
@@ -208,8 +127,9 @@ namespace PetProto.ToyFactory
         {
             pantry=keys.Contains("packingTin");
             RestoreSeal(keys);
+            ResetMill(keys);
             letter=keys.Contains("undelivered");
-            if(!atLamp && !keys.Contains("curtain") && !keys.Contains("spool") && !seal.Broken && !letter) return;
+            if(!atLamp && !keys.Contains("curtain") && !keys.Contains("spool") && !repaired && !seal.Broken && !letter) return;
             unwrapped=reunited=true;
             Player.Teleport(new Vector3(-7.95f,.02f,Lane),90);
             previousX=trackingX=-7.95f;
@@ -243,7 +163,7 @@ namespace PetProto.ToyFactory
             foreach(var platform in packingBoards)
                 platform.enabled=Route.Position.y+.035f>=platform.transform.position.y+.09f;
             if(!input.Use || !Player.Grounded) return false;
-            if(!letter && Near(12.6f,1.8f))
+            if(!letter && Near(TagX,MillFloor))
             {
                 letter=true;
                 ProgressChanged("undelivered");
@@ -262,13 +182,11 @@ namespace PetProto.ToyFactory
             if(reveal>0) return "";
             if(packingMessage>0) return discovery;
             if(!reunited) return Route.Position.x< -18.8f?"向右移動　J　揮袖":Route.Position.x< -15?"空白鍵　跳上布捲":"";
-            if(Route.Hoist.AtTop && Route.Position.y>7 && Route.Position.x<3.6f && Player.Grounded)
-                return "往右助跑　空白鍵跳過缺口　E 下降";
             if(!seal.Broken && Near(SealX,AlcoveFloor,1.32f))
                 return seal.hits==0?"木板縫裡透著光……":"J　揮袖打破木板";
             if(!pantry && Near(TinX,TinTop,1)) return "J　敲開餅乾盒";
-            if(!letter && Near(12.6f,1.8f)) return "E　查看寄送標籤";
-            return null;
+            if(!letter && Near(TagX,MillFloor)) return "E　查看寄送標籤";
+            return MillHint();
         }
 
         void AnimatePacking(float dt,Vector3 focus)
@@ -276,7 +194,9 @@ namespace PetProto.ToyFactory
             bool visible=Room==0;
             character.enabled=pinkHalo.enabled=!visible || unwrapped;
             companion.enabled=aquaHalo.enabled=!visible || reunited;
+            localGlow.enabled=visible && unwrapped;
             if(!visible) return;
+            TurnMill(dt);
             for(int i=0;i<fringe.Count;i++)
                 fringe[i].localRotation=Quaternion.Euler(0,0,5*Mathf.Sin(clock*1.48f+i*3)+2*Mathf.Sin(clock*2.2f+i));
             MoveSeams(dt);

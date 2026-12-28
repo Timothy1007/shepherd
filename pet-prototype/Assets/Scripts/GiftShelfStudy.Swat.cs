@@ -35,12 +35,6 @@ namespace PetProto.ToyFactory
                 sr.flipX=tufts.Count%2==0;
                 tufts.Add(sr);
             }
-            void Snip(float x,float y,float size,bool paper)
-            {
-                var cut=OnSurface(paper?streamers:blooms,-7,x,y,size*(paper?.78f:1.38f),size,new Color(.86f,.8f,.98f));
-                cut.flipX=tufts.Count%2==0;
-                tufts.Add(cut);
-            }
             BuildBreakables();
             var loose=Resources.Load<Texture2D>("Cozy/PackingLoose");
             var tubes=Cut(loose,.06f,0,.37f,.54f);
@@ -53,24 +47,11 @@ namespace PetProto.ToyFactory
             Scatterable(tubes,-17.24f,.55f,.47f,.64f);
             Scatterable(spools,-12.34f,.54f,.65f,.56f);
             Scatterable(tissue,-5.85f,0,.37f,.26f);
-            Scatterable(spools,6.68f,7.5f,.71f,.58f);
-            Scatterable(tissue,11.62f,7.5f,.57f,.39f);
-            Snip(-9.11f,0,.68f,true);
-            Snip(-8.65f,0,.43f,false);
-            Snip(-3.96f,0,.64f,true);
-            Snip(-2.26f,0,.51f,false);
-            Snip(1.42f,1.09f,.72f,true);
-            Snip(4.9f,.53f,.46f,false);
-            Snip(-8.95f,3.3f,.45f,false);
-            Snip(5.66f,7.5f,.49f,false);
-            Snip(9.34f,7.5f,.71f,true);
-            Snip(9.85f,7.5f,.45f,false);
             Scrap(-7.9f,0);
-            Scrap(-6.11f,3.3f,true);
-            Scrap(-3.64f,0,true);
-            Scrap(-2.96f,0);
-
-
+            Scrap(-3.85f,0,true);
+            Scrap(-2.1f,ClothLevel,true);
+            Scrap(1.55f,MillFloor,true);
+            Scrap(10.84f,0);
             Scrap(34.1f,0,true);
             Scrap(39.76f,0);
             Scrap(66.55f,0);
@@ -109,7 +90,7 @@ namespace PetProto.ToyFactory
             debris=Mathf.Max(0,debris-dt);
             rewardTime=Mathf.Max(0,rewardTime-dt);
             tinKick=Mathf.Max(0,tinKick-dt);
-            if(Route.Gripping || ridingCab || (Room==0 && reveal>0))
+            if(millRiding || Route.Gripping || ridingCab || (Room==0 && reveal>0))
             {
                 buffer=swing=0;
                 return;
@@ -136,6 +117,7 @@ namespace PetProto.ToyFactory
                 if(mouse.room==Room && mouse.shells>0 && Within(mouse.x,0)) HitMouse(mouse);
             if(Room==0)
             {
+                if(!repaired && Within(MotorX,Pit)) RepairMill();
                 foreach(var item in packingProps)
                 {
                     float hitY=item==seal?Mathf.Clamp(foot.y,item.floor,item.floor+SealHeight):item.floor;

@@ -6,8 +6,7 @@ namespace PetProto.ToyFactory
     {
         // Separate collision lanes horizontally, with enough space for a full camera width.
         const float Hall=32, Walk=64, Plate=Hall+6.8f, StartCart=Hall+3.6f;
-        const float Rise=.66f, FadeTime=.34f;
-        readonly BoxCollider[] steps=new BoxCollider[5];
+        const float FadeTime=.34f;
         readonly Transform[] rollers=new Transform[2];
         BoxCollider wagon;
         Transform curtain, weight, vista;
@@ -88,18 +87,6 @@ namespace PetProto.ToyFactory
 
         void BuildRooms()
         {
-            for(int i=0;i<steps.Length;i++)
-            {
-                float x=7.76f-2.02f*i, top=(i+1)*Rise, width=.82f;
-                steps[i]=Solid("Hanging step",x,top-.09f,width,.18f);
-                PackingDeck(x,top,width);
-                foreach(float sign in new[]{-1f,1f})
-                    Rail(x+sign*(width*.5f-.12f),(top+4.64f)*.5f,.034f,4.64f-top,Plank,-40);
-                Piece(packingWheel,1,-38,x,4.64f,.37f,.37f,Rim);
-            }
-
-            Rail(3.74f,4.64f,9.14f,.15f,Ink,-42);
-            foreach(float end in new[]{-.67f,8.15f}) Rail(end,8,.055f,6.74f,Plank,-42);
             var sky=Resources.Load<Texture2D>("Cozy/ShelfTown");
             var hall=Resources.Load<Texture2D>("Cozy/SortingHall");
             Piece(Cut(hall,0,0,1,1),1,-80,38,2.6f,22,12,new Color(.78f,.74f,.94f));
@@ -185,8 +172,8 @@ namespace PetProto.ToyFactory
             trim.gameObject.SetActive(index!=0);
             truss.gameObject.SetActive(index==2);
             Wide=false;
-            float x=index==0?13.32f:index==1?(backward?41.42f:32.42f):64.42f;
-            float y=index==0?7.5f:0;
+            float x=index==0?16.1f:index==1?(backward?41.42f:32.42f):64.42f;
+            float y=0;
             if(index>=3 || (index==2 && origin>=3))
             {
                 x=index*32+1.45f;
@@ -244,10 +231,9 @@ namespace PetProto.ToyFactory
             destination=Room;
             if(Room==0)
             {
-                for(int i=0;i<steps.Length;i++) steps[i].enabled=Route.Position.y+.035f>=(i+1)*Rise;
                 if(PackingInput(ref input,dt)) return;
-                Route.Play(input,dt);
-                if(Route.Position.y>=7.47f && Route.Position.x>13.05f && Player.Grounded && input.X>0) destination=1;
+                StepMill(input,dt);
+                if(Route.Position.y>-.06f && Route.Position.x>MillExit && Player.Grounded && input.X>0) destination=1;
             }
             else
             {

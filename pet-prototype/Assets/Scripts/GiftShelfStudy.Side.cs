@@ -129,12 +129,11 @@ namespace PetProto.ToyFactory
 
         void FrameSide(float dt)
         {
-            if(Room==0) facing = Route.Facing;
             Player.transform.rotation = Quaternion.Euler(0,142*facing,0);
             var pos = Player.transform.position;
-            Vector2 offset = Route.Hoist.At - SideHoist.Bottom;
-            lift.localPosition = offset;
-            level = Mathf.SmoothDamp(level,Mathf.Clamp(Route.CameraLevel,0,7.5f),ref levelSpeed,.24f,10,dt);
+            float desired=Room==0?MillCameraLevel():Route.CameraLevel;
+            level=Mathf.SmoothDamp(level,desired,ref levelSpeed,.16f,17,dt);
+            if(Room==0) level=Mathf.Clamp(level,pos.y-4.06f,pos.y+.73f);
             character.flipX = facing<0;
             character.transform.position = new Vector3(pos.x,pos.y,-12);
             character.transform.rotation = Quaternion.identity;
@@ -148,13 +147,10 @@ namespace PetProto.ToyFactory
             preview = Mathf.Lerp(preview,lead,1-Mathf.Exp(-dt*5));
             if(Room==0 && !unwrapped) heightSpan*=.82f;
             else if(Room==0 && reveal>0) heightSpan*=Mathf.SmoothStep(.82f,1,1-reveal/RevealTime);
-            float bound = Mathf.Min(13f,14.42f-heightSpan*.5f*Eye.aspect);
-            float west=Room==0 ? -24.9f+heightSpan*.5f*Eye.aspect : -bound;
+            float bound=17-heightSpan*.5f*Eye.aspect;
+            float west=-24.9f+heightSpan*.5f*Eye.aspect;
             if(Room==0)
             {
-                float approach=Mathf.SmoothStep(0,1,(pos.x-11.6f)/3.6f);
-                // Keep the covered room off centre until the last plank falls.
-                bound+=Mathf.Lerp(4.3f,7.6f,pocketOpen)*approach*Mathf.Clamp01((6-pos.y)/2);
                 const float curtainSeconds=.38f;
                 pocketOpen=Mathf.MoveTowards(pocketOpen,seal.Broken?1:0,dt/curtainSeconds);
             }
@@ -162,11 +158,11 @@ namespace PetProto.ToyFactory
             trackingX = Mathf.Clamp(trackingX + motion*.72f,west,bound);
             trackingX = Mathf.Clamp(Mathf.SmoothDamp(trackingX,target,ref trackingSpeed,Ease,8,dt),west,bound);
             // 全景只用來比較構圖，不因角色移動而切換或追焦。
-            if (Wide) heightSpan = Mathf.Max(13.4f,29/Eye.aspect);
+            if (Wide) heightSpan = Mathf.Max(16.6f,40/Eye.aspect);
             Eye.orthographic = true;
             Eye.orthographicSize = heightSpan*.5f;
-            float centre = Wide ? 5.3f : CameraRise*heightSpan/SideHeight + level*.89f;
-            var focus = new Vector3(Wide ? 0 : trackingX, centre, -12);
+            float centre = Wide ? -2.25f : CameraRise*heightSpan/SideHeight + level;
+            var focus = new Vector3(Wide ? -3 : trackingX, centre, -12);
             if(Room!=0) AnnexCamera(ref focus,dt,heightSpan*Eye.aspect*.5f);
             AnimateSide(dt,focus.x);
             AnimatePacking(dt,focus);

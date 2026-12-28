@@ -32,6 +32,8 @@ R 之後場景看起來是全新的，但存檔還在。這時再歸零或重開
 | `lamp` | 點亮美夢燈 | `respawn` |
 | `spool` | 已遇見毛球 | `progress` |
 | `undelivered` | 已讀寄送標籤 | `progress` |
+| `millDrive` | 解開傳動輪線結，啟用升降機 | `progress` |
+| `millBridge` | 首次到頂展開回程布橋，讀檔復原上站與傳動 | `progress` |
 | `packingPassage` | 第三擊打通藏物間 | `progress` |
 | `packingTin` | 已領星形布章，舊檔也視為入口已通 | `progress` |
 | `curtain` | 配重房簾子打開 | `progress` |

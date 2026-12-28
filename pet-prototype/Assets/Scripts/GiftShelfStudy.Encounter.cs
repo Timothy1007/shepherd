@@ -31,7 +31,7 @@ namespace PetProto.ToyFactory
         }
 
         // Leave a safe landing at both the ladder and the door.
-        readonly ClockMouse[] mice={new ClockMouse(0,-6.15f,-2.4f),new ClockMouse(2,65.55f,67.55f)};
+        readonly ClockMouse[] mice={new ClockMouse(0,12.86f,15.37f),new ClockMouse(2,65.55f,67.55f)};
         readonly SpriteRenderer[] hearts=new SpriteRenderer[SideLife.Full];
         Sprite sewn, torn, mouseBody, wound;
         float hitPulse, wakePulse;

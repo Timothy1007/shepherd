@@ -6,42 +6,33 @@ namespace PetProto.ToyFactory
     {
         const float KnockTime=.39f, ImpactAt=.68f;
         float pocketOpen;
-        SpriteRenderer lining, drape, glimmer, contactShadow;
+        SpriteRenderer lining, foldedCover, drape, glimmer, contactShadow;
 
-        void BuildPocket(Sprite shaft)
+        void BuildPocket()
         {
-            // Carry the stack into the wall. The upper freight route stays sealed.
-            Solid("Fabric store",17.08f,.90f,7.52f,1.8f);
-            Solid("End of bolt",20.65f,3,.49f,5);
-            Solid("Inside ceiling",17.45f,4.83f,6.92f,.8f);
-            Rail(17.64f,3.1f,7.42f,4.68f,Ink,-26);
-            Piece(Cut(Resources.Load<Texture2D>("Cozy/ParcelLoft"),.774f,.32f,.226f,.68f),
-                  1,-24,18.18f,3.39f,4.65f,3.9f,new Color(.53f,.5f,.73f));
-            Piece(shaft,1,-23,17.32f,5.28f,7.15f,3.55f,new Color(.52f,.52f,.71f));
-            Rail(17.53f,5.49f,7.08f,2.16f,Ink,-17);
-            Piece(bundles,1,-15,17.1f,1.02f,7.65f,1.64f,Color.white);
-            Piece(rafters,1,-14,17.29f,4.29f,6.79f,.58f,new Color(.64f,.57f,.79f));
-            Piece(bundles,1,-13,17.72f,5.5f,7.3f,2.34f,new Color(.51f,.48f,.7f));
-            Piece(shaft,1,-12,21.62f,3.88f,4.54f,5.73f,new Color(.67f,.61f,.79f));
-            Piece(shaft,1,-25,15.91f,3.71f,4.19f,5.64f,new Color(.45f,.41f,.64f));
-            Board(TinX-.2f,TinTop,2.62f);
-            Rail(18.96f,2.04f,2.34f,.63f,Plank,-21);
+            Solid("Linen ceiling",14.87f,MillFloor+2.88f,4.5f,.42f);
+            Rail(14.95f,MillFloor+4.11f,4.72f,2.93f,Ink,-25);
+            Piece(bundles,1,-20,14.88f,MillFloor+3.51f,4.71f,1.74f,new Color(.51f,.46f,.67f));
+            Piece(rafters,1,-15,14.88f,MillFloor+2.72f,4.68f,.48f,Rim);
+            Board(TinX-.18f,TinTop,2.34f);
             pantryTin=CookieTin(TinX,TinTop);
-            OnSurface(blooms,-6,17.04f,1.8f,.6f,.44f,Color.white);
-            OnSurface(streamers,-6,19.91f,TinTop,.31f,.44f,Color.white);
-            Shine(18.93f,3.16f,Lilac,2.64f);
-            lining=Piece(glint,1,-3,17.62f,3.22f,7.28f,3.19f,Ink);
+            OnSurface(taggedArt,-13,TagX,MillFloor,.63f,.78f,Color.white);
+            Shine(TinX,MillFloor+1.35f,Lilac,2.08f);
+            lining=Piece(glint,1,-3,14.92f,MillFloor+1.32f,4.65f,2.82f,Ink);
+            var trim=Resources.Load<Texture2D>("Cozy/MillTrimmings");
+            foldedCover=Piece(Cut(trim,1f/3,0,1f/3,.5f),1,-2,15.07f,MillFloor+1.3f,4.57f,3.06f,Color.white);
+            foldedCover.flipX=true;
             drape=Piece(Cut(Resources.Load<Texture2D>("Cozy/LoomShaft"),.01f,.024f,.3f,.96f),
-                        1,-2,14.56f,3.26f,1.37f,3.72f,Color.white);
-            Piece(quilt,1,5,14.51f,5.35f,1.72f,1.31f,Color.white);
-            glimmer=Piece(glint,1,-1,13.98f,1.99f,1.12f,.6f,Lilac);
+                        1,-2,SealX,MillFloor+1.69f,1.23f,3.4f,Color.white);
+            glimmer=Piece(glint,1,-1,SealX-.41f,MillFloor+.23f,1.1f,.59f,Lilac);
             glimmer.sharedMaterial=haze;
         }
 
         void AnimatePocket()
         {
             lining.color=new Color(Ink.r,Ink.g,Ink.b,1-pocketOpen);
-            drape.transform.localPosition=new Vector3(14.56f,3.77f+.16f*seal.hits+1.85f*pocketOpen+.045f*Mathf.Sin(clock*2),0);
+            foldedCover.color=new Color(.46f,.4f,.6f,1-pocketOpen);
+            drape.transform.localPosition=new Vector3(SealX,MillFloor+1.69f+.16f*seal.hits+1.85f*pocketOpen+.045f*Mathf.Sin(clock*2),0);
             drape.transform.localRotation=Quaternion.Euler(0,0,2*Mathf.Sin(clock*1.6f)+8*pocketOpen);
             glimmer.color=new Color(.77f,.62f,1,(.67f+.18f*Mathf.Sin(clock*3))*(1-pocketOpen));
             drape.enabled=pocketOpen<1;
