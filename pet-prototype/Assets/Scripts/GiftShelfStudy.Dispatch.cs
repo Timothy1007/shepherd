@@ -76,8 +76,6 @@ namespace PetProto.ToyFactory
                 Floor(start,start+18,0);
             }
             var props=Resources.Load<Texture2D>("Cozy/ParcelWorks");
-            var box=Cut(props,.003f,.003f,.494f,.494f);
-            var gift=Cut(props,.503f,.003f,.494f,.494f);
             var lamp=Cut(props,.003f,.503f,.494f,.494f);
             var handle=Cut(props,.503f,.503f,.494f,.494f);
             Passage(78.05f,0,Lilac);
@@ -87,11 +85,11 @@ namespace PetProto.ToyFactory
             Shelf(106.5f,Landing,2);
             Shelf(109.05f,Landing,1.55f);
             Shelf(112,Landing,3);
-            tin=Piece(box,1,-11,106.5f,Landing+.45f,1.23f,1.12f,Color.white);
+            tin=CookieTin(106.5f,Landing);
             Passage(112,Landing,Honey);
             lockBar=Piece(glint,1,-18,112,Landing+.78f,1.4f,.16f,Honey,32).transform;
             for(int i=0;i<11;i++)
-                Piece(gift,1,-52,99+i*1.35f,.53f,1.4f,1.38f,new Color(.46f,.46f,.68f)).flipX=i%2==0;
+                OnSurface(parcels[i%4],-52,99+i*1.35f,0,1.04f,i%4==1?1.34f:.84f,new Color(.82f,.8f,.94f));
             Passage(Sort+1,0,Honey);
             Passage(Sort+2.75f,0,Lilac);
             Shelf(139.5f,Landing,13);
@@ -103,7 +101,7 @@ namespace PetProto.ToyFactory
             Rail(138.5f,.84f,8.8f,.21f,Ink,-40);
             for(int i=0;i<drums.Length;i++)
                 drums[i]=Piece(cog,1,-39,134.45f+i*.61f,.84f,.34f,.34f,Rim).transform;
-            package=Piece(gift,1,-29,138,1.45f,1.13f,1.13f,Color.white).transform;
+            package=OnSurface(closedArt,-29,138,1,.98f,.88f,Color.white).transform;
             Rail(Switch,.98f,1.18f,.07f,Lilac,-32);
             Rail(Scale,.98f,1.18f,.07f,Honey,-32);
             lever=Piece(handle,1,-12,Switch,.4f,.91f,.91f,Color.white).transform;
@@ -122,7 +120,7 @@ namespace PetProto.ToyFactory
             for(int i=0;i<3;i++)
             {
                 float x=169+3*i;
-                Piece(gift,1,-49,x,1.12f,3.12f,3.12f,new Color(.66f,.64f,.86f));
+                OnSurface(parcels[i],-49,x,0,2.66f,i==1?3.12f:2.07f,new Color(.84f,.81f,.95f));
                 Rail(x,.48f,.68f,.96f,Ink,-40);
                 Rail(x,.93f,.77f,.12f,Plank,-39);
                 Rail(x+.22f,.46f,.09f,.09f,Honey,-38);
@@ -169,7 +167,7 @@ namespace PetProto.ToyFactory
         {
             float old=packageX;
             packageX=Mathf.MoveTowards(packageX,parcelTarget,dt*4);
-            package.localPosition=new Vector3(packageX,1.45f,0);
+            package.localPosition=new Vector3(packageX,1.417f,0);
             if(old!=packageX)
                 foreach(var roller in drums) roller.Rotate(0,0,(old-packageX)*300);
             lever.localScale=new Vector3((parcelTarget==Switch?-1:1)*Mathf.Abs(lever.localScale.x),lever.localScale.y,1);

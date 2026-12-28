@@ -47,13 +47,11 @@ namespace PetProto.ToyFactory
             Floor(74,76,.54f);
             Floor(76,79,0);
             Floor(79,82,.6f);
-            var trimArt=Cut(Resources.Load<Texture2D>("Cozy/SpoolSilhouette"),.008f,.03f,.984f,.94f);
             trim=Group("Near packing bench",0,0);
             truss=Group("Suspended reels",0,0);
             for(int j=-1;j<=1;j++)
             {
-                var edge=Piece(trimArt,1,8,j*10.8f,-1.04f,11,3.1f,new Color(.55f,.48f,.72f));
-                edge.sharedMaterial=haze;
+                var edge=Piece(lowerTrim,1,8,j*10.8f,-.87f,10.82f,1.36f,new Color(.74f,.7f,.89f,.94f));
                 edge.transform.SetParent(trim,false);
                 edge.flipX=j!=0;
                 float x=j*6.2f;
