@@ -11,7 +11,7 @@ namespace PetProto.ToyFactory
         void BuildPocket()
         {
             Solid("Linen ceiling",14.87f,MillFloor+2.88f,4.5f,.42f);
-            Rail(14.95f,MillFloor+4.11f,4.72f,2.93f,Ink,-25);
+            Rail(14.95f,MillFloor+4.07f,4.38f,2.34f,Ink,-25);
             var folded=MillCut(0,1430,1024,618);
             Piece(folded,1,-20,14.88f,MillFloor+4.18f,4.79f,2.41f,BenchTint);
             Piece(patchedEdge,1,-15,14.81f,MillFloor+2.56f,4.92f,1.38f,BenchTint);

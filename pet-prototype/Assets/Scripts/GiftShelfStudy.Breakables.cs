@@ -29,6 +29,8 @@ namespace PetProto.ToyFactory
                 kick=age=0;
                 body.sprite=stages[0];
                 body.enabled=true;
+                body.color=new Color(.9f,.84f,.97f);
+                body.transform.localRotation=Quaternion.identity;
                 body.transform.localPosition=anchor;
                 foreach(var piece in pieces) piece.enabled=false;
             }
@@ -50,17 +52,21 @@ namespace PetProto.ToyFactory
             for(int stage=0;stage<3;stage++)
                 art[(int)MaterialKind.Seal,stage]=MillCut(320*stage,768,320,648);
 
+            var crate=new Sprite[3];
+            for(int stage=0;stage<3;stage++) crate[stage]=BoardCut(1040+stage*332,296,332,304);
+            var sack=new[]{BoardCut(1040,624,332,320),BoardCut(1375,624,332,320)};
             Breakable Add(MaterialKind kind,float x,float floor,float left,float right,float width,float height)
             {
                 int row=(int)kind;
                 var item=new Breakable
                 {
                     kind=kind, floor=floor, left=left, right=right,
-                    stages=kind==MaterialKind.Yarn ? new[]{art[row,0]} :
-                        kind==MaterialKind.Seal ? new[]{art[row,0],art[row,1],art[row,2]} : new[]{art[row,0],art[row,1]},
+                    stages=kind==MaterialKind.Crate?crate:kind==MaterialKind.Sack?sack:
+                        kind==MaterialKind.Seal?new[]{art[row,0],art[row,1],art[row,2]}:new[]{art[row,0],art[row,0]},
                     pieces=new SpriteRenderer[7],
                     body=OnSurface(art[row,0],kind==MaterialKind.Seal?-1:-6,x,floor,width,height,new Color(.9f,.84f,.97f))
                 };
+                item.body.sprite=item.stages[0];
                 item.anchor=item.body.transform.localPosition;
                 item.pieces[0]=OnSurface(art[row,kind==MaterialKind.Yarn?1:kind==MaterialKind.Seal?3:2],
                     -5,x,floor,width,kind==MaterialKind.Yarn?.13f:.24f,RestingTint);
@@ -89,7 +95,7 @@ namespace PetProto.ToyFactory
             // Cropped silhouettes on the near plane never enter the hit list.
             void NearProp(MaterialKind kind,float x,float y,float width)
             {
-                Piece(art[(int)kind,0],1.18f,10,x,y,width,width,new Color(.19f,.16f,.32f));
+                Piece(kind==MaterialKind.Crate?crate[0]:kind==MaterialKind.Sack?sack[0]:art[(int)kind,0],1.18f,10,x,y,width,width,new Color(.19f,.16f,.32f));
             }
             NearProp(MaterialKind.Crate,-25.5f,-1.22f,2.54f);
             NearProp(MaterialKind.Yarn,-16.3f,-.82f,2.35f);
@@ -113,6 +119,11 @@ namespace PetProto.ToyFactory
             if(!item.Broken)
             {
                 item.body.sprite=item.stages[item.hits];
+                if(item.kind==MaterialKind.Yarn)
+                {
+                    item.body.color=new Color(1,.67f,.66f);
+                    item.body.transform.localRotation=Quaternion.Euler(0,0,-direction*52);
+                }
                 item.kick=HitRecoil;
                 return;
             }

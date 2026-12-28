@@ -11,8 +11,9 @@ namespace PetProto.ToyFactory
             // Three continuous spans and three floor profiles share the same 1200-unit drawing.
             var canopy=Cut(atlas,0,0,1,.25f);
             var trussArt=Cut(atlas,0,.25f,1,.25f);
-            plainEdge=MillCut(0,0,1024,384);
-            patchedEdge=MillCut(0,384,1024,384);
+            plainEdge=BoardCut(0,0,1024,420);
+            patchedEdge=BoardCut(0,420,1024,420);
+            splitEdge=BoardCut(0,840,1024,420);
             void Bank(float left,float right,float top,bool patch)
             {
                 float x=(left+right)*.5f, width=right-left;
@@ -36,7 +37,7 @@ namespace PetProto.ToyFactory
             Rail(-8.96f,7.94f,.033f,7.1f,new Color(.48f,.3f,.4f),-9);
             foreach(float y in new[]{4.58f,5.06f,7.5f,10.38f})
                 Piece(packingWheel,1,-8,-9.08f,y,.54f,.54f,new Color(.75f,.62f,.78f));
-            Shine(-15.13f,2.13f,Lilac,3.47f);
+
         }
     }
 }

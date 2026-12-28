@@ -72,7 +72,9 @@ namespace PetProto.ToyFactory
             sr.transform.localPosition = new Vector3(x,y,0);
             sr.transform.localRotation = Quaternion.Euler(0,0,angle);
             sr.transform.localScale = new Vector3(width/sprite.bounds.size.x,height/sprite.bounds.size.y,1);
-            if (rate>1) sr.sharedMaterial = haze;
+            if(paintingMill)
+                sr.sharedMaterial=rate>1?nearInk:order<=-30?farInk:floorInk;
+            else if (rate>1) sr.sharedMaterial = haze;
             return sr;
         }
 
@@ -105,7 +107,15 @@ namespace PetProto.ToyFactory
             var props = Resources.Load<Texture2D>("Cozy/SewingProps");
             cog=Cut(props,.077f,.076f,.365f,.378f);
             glint=Cut(Texture2D.whiteTexture,0,0,1,1);
+            var ink=Resources.Load<Shader>("Cozy/MillPaper");
+            floorInk=new Material(ink);
+            farInk=new Material(ink);
+            nearInk=new Material(ink);
+            farInk.SetFloat("_Depth",-1);
+            nearInk.SetFloat("_Depth",1);
+            paintingMill=true;
             PreparePackingArt();
+            paintingMill=false;
             var random = new System.Random(244);
             for(int j=0;j<14;j++)
             {
@@ -357,6 +367,9 @@ namespace PetProto.ToyFactory
             foreach(var sprite in cuts) if(sprite) Destroy(sprite);
             if(haze) Destroy(haze);
             if(plume) Destroy(plume);
+            if(floorInk) Destroy(floorInk);
+            if(farInk) Destroy(farInk);
+            if(nearInk) Destroy(nearInk);
 
 
         }

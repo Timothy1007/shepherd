@@ -159,6 +159,17 @@ namespace PetProto.ToyFactory
             preview = Mathf.Lerp(preview,lead,1-Mathf.Exp(-dt*5));
             if(Room==0 && !unwrapped) heightSpan*=.82f;
             else if(Room==0 && reveal>0) heightSpan*=Mathf.SmoothStep(.82f,1,1-reveal/RevealTime);
+            // Ease out across the approach, keeping the drop and the bench supports in view.
+            float vista=0;
+            if(Room==0 && unwrapped)
+            {
+                float approach=Mathf.SmoothStep(0,1,(pos.x+15.5f)/8);
+                float exit=Mathf.SmoothStep(0,1,(12.5f-pos.x)/7);
+                vista=approach*exit;
+                heightSpan=Mathf.Min(17.2f/Eye.aspect,heightSpan*(1+.34f*vista));
+                float upper=Mathf.SmoothStep(0,1,(level+6)/6);
+                lead+=vista*upper*1.74f*Mathf.SmoothStep(0,1,(5-pos.x)/7);
+            }
             float bound=17-heightSpan*.5f*Eye.aspect;
             float west=-24.9f+heightSpan*.5f*Eye.aspect;
             if(Room==0)
@@ -173,7 +184,7 @@ namespace PetProto.ToyFactory
             if (Wide) heightSpan = Mathf.Max(16.6f,40/Eye.aspect);
             Eye.orthographic = true;
             Eye.orthographicSize = heightSpan*.5f;
-            float centre = Wide ? -2.25f : CameraRise*heightSpan/SideHeight + level;
+            float centre = Wide ? -2.25f : CameraRise*heightSpan/SideHeight + level-.82f*vista;
             var focus = new Vector3(Wide ? -3 : trackingX, centre, -12);
             if(Room!=0) AnnexCamera(ref focus,dt,heightSpan*Eye.aspect*.5f);
             AnimateSide(dt,focus.x);

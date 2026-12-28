@@ -35,23 +35,9 @@ namespace PetProto.ToyFactory
                 sr.flipX=tufts.Count%2==0;
                 tufts.Add(sr);
             }
+            paintingMill=true;
             BuildBreakables();
-            var loose=Resources.Load<Texture2D>("Cozy/PackingLoose");
-            var tubes=Cut(loose,.06f,0,.37f,.54f);
-            var spools=Cut(loose,.48f,.02f,.51f,.52f);
-            var tissue=Cut(loose,.01f,.61f,.43f,.36f);
-            void Scatterable(Sprite art,float x,float y,float width,float height)
-            {
-                tufts.Add(OnSurface(art,-6,x,y,width,height,new Color(.86f,.8f,.94f)));
-            }
-            Scatterable(tubes,-17.24f,.55f,.47f,.64f);
-            Scatterable(spools,-12.34f,.54f,.65f,.56f);
-            Scatterable(tissue,-5.85f,0,.37f,.26f);
-            Scrap(-7.9f,0);
-            Scrap(-3.85f,0,true);
-            Scrap(-1.64f,ClothLevel,true);
-            Scrap(.43f,MillFloor,true);
-            Scrap(10.84f,0);
+            paintingMill=false;
             Scrap(34.1f,0,true);
             Scrap(39.76f,0);
             Scrap(66.55f,0);
@@ -117,7 +103,7 @@ namespace PetProto.ToyFactory
                 if(mouse.room==Room && mouse.shells>0 && Within(mouse.x,0)) HitMouse(mouse);
             if(Room==0)
             {
-                if(!repaired && Within(MotorX,Pit)) RepairMill();
+                if(!repaired && Within(KnotX,Pit)) LoosenDrive(foot.x);
                 foreach(var item in packingProps)
                 {
                     float hitY=item==seal?Mathf.Clamp(foot.y,item.floor,item.floor+SealHeight):item.floor;

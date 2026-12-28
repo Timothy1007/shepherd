@@ -7,7 +7,7 @@ namespace PetProto.ToyFactory
     {
         const float TinX=15.96f, TinTop=MillFloor+.65f;
         const float RevealTime=.87f;
-        Sprite rafters, quilt, bundles, archArt, packingWheel, tinArt, openArt, closedArt, taggedArt, lowerTrim;
+        Sprite archArt, packingWheel, tinArt, openArt, closedArt, taggedArt, lowerTrim;
         readonly Sprite[] parcels=new Sprite[4];
 
         // All prop rectangles are cropped to their ink. Placement uses the top of the supporting surface.
@@ -44,32 +44,9 @@ namespace PetProto.ToyFactory
             var keepsake=Resources.Load<Texture2D>("Cozy/KeepsakeBox");
             openArt=Cut(keepsake,.01f,.51f,.98f,.41f);
             closedArt=Cut(keepsake,.01f,.07f,.98f,.33f);
-            taggedArt=Region(treats,667,696,518,425);
+            taggedArt=BoardCut(1030,8,242,252);
         }
 
-        readonly List<Transform> fringe=new List<Transform>();
-
-        void BuildCurtains(Texture2D sheet)
-        {
-            var satin=Cut(sheet,.054f,0,.309f,.508f);
-            var bobbins=Cut(sheet,.38f,.017f,.62f,.47f);
-            var shadow=new Color(.36f,.34f,.53f);
-            void Swag(float x,float y,float length)
-            {
-                var pivot=Group("Loose ribbon",x,y);
-                if(y>10) pivot.SetParent(planes[1.18f],false);
-                Piece(satin,1,10,0,-length*.5f,length*.58f,length,shadow).transform.SetParent(pivot,false);
-                fringe.Add(pivot);
-            }
-            void Heap(float x,float baseY,float width,float height,bool flip)
-            {
-                var heap=Piece(bobbins,1.18f,11,x,baseY+height*.5f,width,height,shadow);
-
-                heap.flipX=flip;
-            }
-            Heap(-26.94f,-1.6f,4.7f,3.04f,false);
-            Swag(-15.81f,4.28f,1.57f);
-        }
 
         void PreparePackingArt()
         {
@@ -77,12 +54,6 @@ namespace PetProto.ToyFactory
             var wall=Resources.Load<Texture2D>("Cozy/ParcelLoft");
             var rig=Resources.Load<Texture2D>("Cozy/ParcelRig");
             LoadParcelArt();
-            var edges=Resources.Load<Texture2D>("Cozy/QuietShelves");
-            quilt=Cut(edges,.003f,.05f,.994f,.307f);
-            rafters=Cut(edges,.003f,.41f,.994f,.223f);
-            bundles=Cut(edges,.003f,.72f,.994f,.28f);
-            var scraps=Resources.Load<Texture2D>("Cozy/LoomFloss");
-
             archArt=Cut(rig,.517f,.508f,.469f,.458f);
             packingWheel=Cut(kit,.5f,0,.5f,.5f);
             var far=Cut(wall,0,0,1,1);
@@ -90,14 +61,14 @@ namespace PetProto.ToyFactory
 
             Rail(-26.4f,4,8,17,Ink,-30);
             var trims=Resources.Load<Texture2D>("Cozy/PackingFrame");
-            BuildCurtains(scraps);
+
             lowerTrim=Cut(trims,.006f,.688f,.988f,.298f);
         }
 
         void Board(float x,float y,float width)
         {
             packingBoards.Add(Solid("Shelf lip",x,y-.09f,width,.18f));
-            OnSurface(quilt,-19,x,y-.65f,width,.68f,Color.white);
+            PaintBench(x-width*.5f,x+width*.5f,y,true);
         }
 
         void BuildPacking()
@@ -105,11 +76,13 @@ namespace PetProto.ToyFactory
             // Expand only the embedded room. The separate movement test keeps its original walls.
             foreach(string label in new[]{"Ground","Wall left","Wall right","Maintenance deck","Dock","Exit","Hoist"})
                 Route.transform.Find(label).gameObject.SetActive(false);
+            paintingMill=true;
             BuildPassage();
             BuildPresent();
             BuildMill();
             BuildSeams();
             BuildPocket();
+            paintingMill=false;
             Shine(FirstX,2.12f,new Color(.49f,.61f,1),5.3f);
         }
 
@@ -200,8 +173,6 @@ namespace PetProto.ToyFactory
             localGlow.enabled=visible && unwrapped;
             if(!visible) return;
             TurnMill(dt);
-            for(int i=0;i<fringe.Count;i++)
-                fringe[i].localRotation=Quaternion.Euler(0,0,5*Mathf.Sin(clock*1.48f+i*3)+2*Mathf.Sin(clock*2.2f+i));
             MoveSeams(dt);
             AnimatePresent(dt);
             AnimatePocket();

@@ -67,6 +67,8 @@ namespace PetProto.ToyFactory
             carY=carTarget=bridgeReady?0:MillFloor;
             millRiding=false;
             springTime=bounceTime=driveTurn=0;
+            tiesCut=tailSide=0;
+            DrawTies();
             PlaceCar();
         }
 
@@ -88,6 +90,40 @@ namespace PetProto.ToyFactory
             Physics.SyncTransforms();
         }
 
+        Sprite tightKnot, looseKnot, finalLoop;
+        int tiesCut, tailSide;
+        const float TailOffset=.67f;
+        float KnotX=>MotorX+tailSide*TailOffset;
+
+        void LoosenDrive(float x)
+        {
+            if(tiesCut==2)
+            {
+                if((x-MotorX)*tailSide<.34f) return;
+                RepairMill();
+                return;
+            }
+            if(++tiesCut==2)
+            {
+                tailSide=x<MotorX?1:-1;
+                discovery=tailSide>0?"鬆線甩到了右邊！":"鬆線甩到了左邊！";
+                packingMessage=1.3f;
+            }
+            Scatter(MotorX,Pit+.48f);
+            DrawTies();
+        }
+
+        void DrawTies()
+        {
+            knot.sprite=tiesCut==0?tightKnot:tiesCut==1?looseKnot:finalLoop;
+            float width=tiesCut==2?.91f:1.88f;
+            float height=tiesCut==2?.8f:1.46f;
+            var size=knot.sprite.bounds.size;
+            knot.transform.localScale=new Vector3(width/size.x,height/size.y,1);
+            knot.transform.localPosition=new Vector3(KnotX,Pit+.66f,0);
+            knot.color=tiesCut==0?new Color(.81f,.72f,.82f):Color.white;
+        }
+
         void RepairMill()
         {
             repaired=true;
@@ -106,7 +142,8 @@ namespace PetProto.ToyFactory
         {
             if(OnSpring(LowerSpring,MillFloor) || OnSpring(UpperSpring,ClothLevel))
                 return "空白鍵　借布墊彈回左上方";
-            if(!repaired && Near(MotorX,Pit,1.36f)) return "J　打散卡住輪子的線團";
+            if(!repaired && Near(MotorX,Pit,1.36f))
+                return tiesCut==2?"繞到線頭那側　J　挑開最後一圈":"J　挑鬆卡住輪子的線結";
             if(millRiding || CarMoving || !Player.Grounded) return "";
             if(repaired && CanCallMill) return "E　叫回升降機";
             if(!OnMillCar) return "";
@@ -176,6 +213,13 @@ namespace PetProto.ToyFactory
 
         void TurnMill(float dt)
         {
+            var foot=character.transform.position;
+            var pal=companion.transform.position;
+            floorInk.SetVector("_Foot",new Vector4(foot.x,foot.y,0,unwrapped?1:0));
+            floorInk.SetVector("_Friend",new Vector4(pal.x,pal.y,0,reunited?1:0));
+            if(!repaired && tiesCut>0)
+                knot.transform.localRotation=Quaternion.Euler(0,0,tailSide*18+6*Mathf.Sin(clock*6));
+            else knot.transform.localRotation=Quaternion.identity;
             if(repaired) driveTurn=Mathf.Repeat(driveTurn+dt*(CarMoving?54:17),360);
             float turn=repaired?driveTurn:1.15f*Mathf.Sin(clock*1.8f);
             flywheel.localRotation=Quaternion.Euler(0,0,-turn);

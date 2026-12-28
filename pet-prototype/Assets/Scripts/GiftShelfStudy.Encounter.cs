@@ -23,7 +23,7 @@ namespace PetProto.ToyFactory
             public void Reset()
             {
                 x=(left+right)/2;
-                shells=2;
+                shells=room==0?3:2;
                 heading=-1;
                 phase=MousePhase.Patrol;
                 timer=0;
@@ -129,7 +129,8 @@ namespace PetProto.ToyFactory
                 sr.flipX=m.heading>0;
                 sr.transform.localPosition=new Vector3(m.x+wobble*.04f,h*.5f,0);
                 sr.transform.localScale=new Vector3(.51f/h,h,1)/mouseBody.bounds.size.x;
-                sr.color=m.shells==1?new Color(1,.75f,.68f):Color.white;
+                sr.color=m.shells==1?new Color(1,.62f,.59f):
+                    m.room==0 && m.shells==2?new Color(1,.84f,.74f):Color.white;
             }
             if(!Vitals) return;
             var life=Vitals.Life;

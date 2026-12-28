@@ -4,7 +4,16 @@ namespace PetProto.ToyFactory
 {
     public sealed partial class GiftShelfStudy
     {
-        Texture2D joinery;
+        bool paintingMill;
+        Material floorInk, farInk, nearInk;
+        Texture2D joinery, boards;
+        Sprite BoardCut(int x,int y,int w,int h)
+        {
+            if(!boards) boards=Resources.Load<Texture2D>("Cozy/MillBoards");
+            const float size=2048;
+            return Cut(boards,x/size,y/size,w/size,h/size);
+        }
+
         Sprite MillCut(int x,int y,int width,int height)
         {
             const float size=2048;
@@ -12,13 +21,14 @@ namespace PetProto.ToyFactory
             return Cut(joinery,x/size,y/size,width/size,height/size);
         }
 
-        Sprite plainEdge, patchedEdge;
+        Sprite plainEdge, patchedEdge, splitEdge;
         static readonly Color BenchTint=new Color(.78f,.73f,.89f);
         void PaintBench(float left,float right,float top,bool patched,bool reverse=false)
         {
             float width=right-left;
-            float depth=Mathf.Clamp(width*.4f,1.14f,2.15f);
-            Piece(patched?patchedEdge:plainEdge,1,-19,(left+right)/2,top-depth*.472f,
+            float depth=Mathf.Clamp(width*.43f,1.38f,3.24f);
+            var edge=reverse && !patched?splitEdge:patched?patchedEdge:plainEdge;
+            Piece(edge,1,-19,(left+right)/2,top-depth*.454f,
                 width+.045f,depth,BenchTint).flipX=reverse;
         }
 
@@ -39,20 +49,28 @@ namespace PetProto.ToyFactory
             var valance=MillCut(1024,0,1024,744);
             var spool=MillCut(1515,768,532,648);
             var pad=MillCut(978,771,500,240);
+            var fringe=BoardCut(1788,630,258,340);
             var fall=MillCut(1040,1450,1008,598);
             var ceilingTint=new Color(.54f,.51f,.73f);
-            Piece(valance,.97f,-11,-4.16f,4.92f,10.07f,3.32f,ceilingTint);
+            Piece(valance,.97f,-11,-4.16f,5.62f,10.07f,3.32f,ceilingTint);
             Piece(valance,.97f,-11,5.56f,5.41f,9.67f,3.56f,ceilingTint).flipX=true;
             Piece(valance,.97f,-11,13.88f,4.82f,7.42f,3.09f,ceilingTint);
-            Piece(valance,1,-36,3.48f,-2.74f,8.74f,2.49f,ceilingTint).flipX=true;
-            Piece(valance,1,-36,-4.93f,-2.47f,8.59f,2.93f,ceilingTint);
+            var windows=BoardCut(1296,4,752,272);
+            Piece(windows,.65f,-73,-.77f,-5.99f,14.86f,4.26f,distant);
+            Piece(windows,.65f,-73,14.04f,-5.99f,14.86f,4.26f,distant).flipX=true;
+            for(int i=-1;i<=1;i++)
+                Piece(windows,.63f,-74,-1.47f+i*10.37f,1.48f,10.4f,3.76f,distant);
+            Piece(BoardCut(0,1280,2048,768),.91f,-57,1.2f,-4.56f,12.92f,7.6f,distant);
             // Close silhouettes stay below the walkable edge and pass at different speeds.
             Piece(spool,1.12f,8,-7.46f,-1.87f,2.26f,2.99f,near,-19);
-            Piece(fall,1.12f,7,-7.55f,-3.32f,5.12f,2.06f,near);
+            Piece(spool,1.12f,8,-9.28f,-2.14f,2.29f,2.66f,near,24);
+            Piece(fringe,1.12f,9,-8.03f,-3.98f,5.5f,3.87f,near,5);
             Piece(spool,1.14f,8,6.58f,-9.86f,2.33f,3.12f,near,21);
-            Piece(fall,1.09f,7,3.86f,-9.55f,6.11f,2.37f,near,-4);
+            Piece(fringe,1.09f,9,4.52f,-10.27f,6.14f,3.38f,near,-4);
             // This swag hangs behind the lift. Its left edge starts beyond the guide rail.
-            Piece(fall,1,-24,13.78f,-.94f,6.68f,2.14f,near);
+            Piece(fall,1,-41,13.78f,-.94f,6.68f,2.14f,distant);
+            Rail(11.27f,-4.27f,.35f,7.75f,Ink,-40);
+            Rail(11.28f,-4.27f,.24f,7.75f,new Color(.26f,.17f,.28f),-39);
             Piece(spool,1.12f,8,16.85f,-9.61f,1.75f,2.74f,near,-16);
             lowerPad=Piece(pad,1,-9,LowerSpring,MillFloor+.09f,1.44f,.58f,Color.white).transform;
             upperPad=Piece(pad,1,-9,UpperSpring,ClothLevel+.09f,1.37f,.56f,Color.white).transform;
@@ -62,13 +80,13 @@ namespace PetProto.ToyFactory
             var joist=Cut(details,0,.5f,1,.5f);
             Piece(bolts,1,-35,-9.27f,.49f,2.65f,1.57f,distant);
             Piece(bolts,1,-44,-2.59f,-6.87f,4.62f,3.17f,distant);
-            Piece(basket,1,-42,-.54f,-7.41f,2.18f,1.55f,distant);
+
             Piece(bolts,1,-33,15.25f,-7.04f,3.5f,2.51f,distant);
             Piece(basket,1.18f,9,17.77f,-.88f,2.62f,2.16f,near,-12);
-            Piece(joist,.83f,-63,12.46f,-1.54f,11.7f,2.76f,distant);
+
             Piece(joist,.87f,-64,3.43f,5.95f,13,3.5f,distant);
             // The needle is recessed behind the walkable bench. Neither wheel has collision.
-            Piece(enamel,.94f,-58,-1.2f,2.67f,13.7f,5.4f,dim);
+            Piece(enamel,.94f,-58,-1.2f,2.67f,13.7f,5.4f,new Color(.9f,.85f,.98f));
             flywheel=Piece(drum,.94f,-54,4.12f,1.85f,4.55f,4.55f,dim).transform;
             foreach(float side in new[]{-1f,1f})
             {
@@ -83,16 +101,9 @@ namespace PetProto.ToyFactory
             }
 
             Piece(valance,.84f,-64,11,5.3f,11,2.7f,distant).flipX=true;
-            Piece(joist,.78f,-67,.4f,-2.73f,14.9f,3.34f,distant);
-            // Tie the shelf ends into the wall instead of leaving a cut-off plank in midair.
-            foreach(float stud in new[]{-.79f,7.81f})
-            {
-                Rail(stud,-2,.32f,3.28f,Ink,-35);
-                Rail(stud,-2,.23f,3.18f,new Color(.23f,.16f,.28f),-34);
-                Piece(drum,1,-33,stud,-2.67f,.49f,.49f,dim);
-            }
-            Piece(shears,1.11f,10,-9.44f,-1.91f,2.9f,4.38f,near,26);
-            Piece(drum,1.18f,9,-4.7f,-8.23f,4.1f,4.1f,near);
+
+            Piece(shears,1.11f,10,-10.07f,-1.63f,2.9f,4.38f,near,26);
+            Piece(drum,1.18f,9,-5.28f,-8.49f,4.85f,4.85f,near);
             Piece(silk,1.18f,9,-.66f,-9.49f,4.8f,2.12f,near,5);
             Piece(drum,1.18f,9,14.9f,5.2f,3.6f,3.6f,near);
             Piece(valance,1.18f,9,15,-9.68f,7,2.6f,near,180);
@@ -102,11 +113,11 @@ namespace PetProto.ToyFactory
                 Solid("Mill bench",(left+right)/2,y-.24f,right-left,.48f);
                 PaintBench(left,right,y,patch,reverse);
             }
-            Bench(-11.33f,TableEnd,0,true);
+            Bench(-11.33f,TableEnd,0,false);
             Bench(CarRight,17,0,false,true);
             Solid("Silk catch",(-4.16f+ClothEnd)/2,ClothLevel-.13f,4.56f,.26f);
             landingSilk=Group("Silk catch fringe",-1.88f,ClothLevel);
-            Piece(silk,1,-18,0,-1.02f,4.6f,2.28f,Color.white).transform.SetParent(landingSilk,false);
+            Piece(silk,1,-18,0,-.75f,4.6f,1.69f,new Color(1,.91f,.95f)).transform.SetParent(landingSilk,false);
             foreach(float x in new[]{-4.01f,.19f})
             {
                 Rail(x,-1.96f,.07f,3,Ink,-31);
@@ -114,15 +125,15 @@ namespace PetProto.ToyFactory
             }
             Solid("Inside left leg",-4.32f,-4.9f,.38f,9.5f);
             Piece(timber,1,-39,-6,-5.02f,8.02f,3.72f,distant,77);
-            Bench(-4.18f,2.5f,MillFloor,false);
+            Bench(-4.18f,2.5f,MillFloor,false,true);
             Bench(2.5f,5.5f,Pit,true,true);
             Bench(5.5f,CarRight,MillFloor,true,true);
             Bench(CarRight,17.2f,MillFloor,false,true);
             Rail(6.4f,-10.15f,22,2.4f,Ink,-35);
             Piece(joist,1,-32,8.52f,-9.61f,11.75f,2.24f,distant);
             Piece(joist,1,-33,-1.49f,-9.49f,8.69f,2.12f,distant);
-            Piece(basket,1,-33,12.88f,-3.19f,1.98f,1.57f,distant);
-            Piece(bolts,1,-34,15.09f,-2.99f,3.87f,2.39f,distant);
+
+
             Rail(18.95f,-2,4,25,Ink,-44);
             Solid("East wall",17.25f,-2,.5f,23);
             Piece(archArt,1,-32,16.2f,1.4f,2.79f,2.93f,dim);
@@ -130,6 +141,9 @@ namespace PetProto.ToyFactory
 
             motor=Piece(drum,1,-17,MotorX,Pit+.68f,1.48f,1.48f,dim).transform;
             knot=Piece(Cut(details,0,0,1f/3,.5f),1,-7,MotorX,Pit+.66f,1.88f,1.46f,Color.white);
+            tightKnot=knot.sprite;
+            looseKnot=BoardCut(1040,982,484,280);
+            finalLoop=BoardCut(1530,982,484,280);
             foreach(float x in new[]{CarLeft+.14f,CarRight-.14f})
             {
                 Rail(x,-1.6f,.12f,13.2f,Ink,-38);
