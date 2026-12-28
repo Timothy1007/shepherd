@@ -177,6 +177,7 @@ namespace PetProto.ToyFactory
 
         void EnterRoom(int index)
         {
+            int origin=Room;
             bool backward=index<Room;
             Room=index;
             trim.gameObject.SetActive(index!=0);
@@ -184,6 +185,14 @@ namespace PetProto.ToyFactory
             Wide=false;
             float x=index==0?0:index==1?(backward?41.42f:32.42f):64.42f;
             float y=index==0?7.5f:0;
+            if(index>=3 || (index==2 && origin>=3))
+            {
+                x=index*32+1.45f;
+                if(index==2) { x=origin==3?78.5f:80.75f; y=origin==3?0:.6f; }
+                if(index==3 && origin==4) { x=111.75f; y=2.52f; }
+                if(index==4 && origin==3) x=130.5f;
+                if(index==4 && origin==5) { x=144; y=2.52f; }
+            }
             Player.Teleport(new Vector3(x,y+.02f,Lane),0);
             facing=backward?-1:1;
             trackingX=trackingSpeed=preview=roomVelocity=0;
@@ -209,7 +218,7 @@ namespace PetProto.ToyFactory
                     EnterRoom(destination);
                     Player.Step(0.015f,Vector3.zero,false);
                 }
-                else if(Room!=0)
+                else if(Room!=0 && Room<3 && destination<3)
                 {
                     float direction=fade>FadeTime ? Mathf.Sign(destination-Room) : facing;
                     float pace=fade>FadeTime ? 1.55f : 2.4f;
@@ -246,9 +255,12 @@ namespace PetProto.ToyFactory
                     if(pushing) cartX=Mathf.Min(limit,cartX+dt*1.6f);
                     if(cartX>=Plate) opening=Mathf.Min(1,opening+dt/1.6f);
                     if(pushing || previousOpening!=opening) AdjustCart();
+                    if(previousOpening<1 && opening>=1) ProgressChanged("curtain");
                 }
+                if(Room>=2) StepDispatch(input,dt);
+                if(ridingCab) return;
                 Player.Step(dt,Vector3.right*input.X,input.Jump,pushing?1.6f:SideSpeed);
-                if(x<Room*32+.91f && input.X<0 && Player.Grounded) destination=Room-1;
+                if(Room<=2 && x<Room*32+.91f && input.X<0 && Player.Grounded) destination=Room-1;
                 if(Room==1 && opening>=1 && x>40.98f && x<43.35f && Player.Grounded && input.X>0) destination=2;
             }
             if(destination!=Room) fade=2*FadeTime;
@@ -260,22 +272,24 @@ namespace PetProto.ToyFactory
             float edge=Mathf.Min(half,(right-left)*.5f);
             float target=Mathf.Clamp(Player.transform.position.x+preview,left+edge,right-edge);
             roomX=Mathf.Clamp(Mathf.Lerp(roomX,target,1-Mathf.Exp(-13*dt)),left+edge,right-edge);
-            roomY=Mathf.SmoothDamp(roomY,Player.GroundLevel*(Room==1?.38f:.82f),ref roomVelocity,.19f,9,dt);
+            roomY=Mathf.SmoothDamp(roomY,Player.GroundLevel*(Room==1?.38f:Room==4?.26f:.82f),ref roomVelocity,.19f,9,dt);
             focus.x=roomX;
             focus.y=CameraRise+roomY;
-            trim.localPosition=new Vector3((Room==1?38:73)-(focus.x-(Room==1?38:73))*.32f,roomY*.92f,0);
+            float middle=Room==1?38:Room*32+9;
+            trim.localPosition=new Vector3(middle-(focus.x-middle)*.32f,(Room==4?0:roomY*.92f)-(Room>=3?.29f:0),0);
+            if(Room>=3) dispatchSky[Room-3].localPosition=new Vector3(middle+(focus.x-middle)*.5f,3,0);
             truss.localPosition=new Vector3(73+(focus.x-73)*.31f,0,0);
-            vista.localPosition=new Vector3(73+(focus.x-73)*.66f,2,0);
+            vista.localPosition=new Vector3(Room==2?73+(focus.x-73)*.66f:73,2,0);
         }
 
         void RoomHud()
         {
             if(fade>0) return;
-            string hint=caption>0 ? (Room==1?"配重房":Room==2?"王國外廊":"包裝間")
+            string hint=Room>=2 ? DispatchHint() : caption>0 ? (Room==1?"配重房":Room==2?"王國外廊":"包裝間")
                 : Room==1 && cartX>=Catch && !released ? (Player.transform.position.y>2.38f ? "E  鬆開棘輪" : "車輪卡住了，棘輪在上方")
                 : Room==1 && cartX<Plate ? "向右推車"
                 : Room==0 && returnedFromHall && Route.Position.y>7.45f && Mathf.Abs(Route.Position.x)<.83f ? "E  進入配重房" : "";
-            if(hint!="") GUI.Box(new Rect(Screen.width/2-110,30,220,30),hint);
+            if(hint!="") GUI.Box(new Rect(Screen.width/2-165,30,330,30),hint);
         }
     }
 }

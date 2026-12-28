@@ -68,9 +68,11 @@ namespace PetProto.ToyFactory
             character = Illustration("SidePillow",.92f,1);
             BuildLayers();
             BuildRooms();
+            BuildDispatch();
             Eye.nearClipPlane = .06f;
             Physics.SyncTransforms();
             ResetSide();
+            SaveReady();
             FrameSide(0);
         }
 
@@ -78,6 +80,7 @@ namespace PetProto.ToyFactory
         {
             Route.Restart();
             ResetRooms();
+            ResetDispatch();
             level = levelSpeed = landed = stride = 0;
             inAir = false;
             trackingX = previousX = FirstX;
@@ -93,6 +96,13 @@ namespace PetProto.ToyFactory
 
         void StepSide(float dt)
         {
+            if (Input.GetKeyDown(KeyCode.F6))
+            {
+                RestoreProgress(new System.Collections.Generic.HashSet<string>{"curtain"},false);
+                EnterRoom(2);
+                PlaceAt(76.8f,0,1);
+                return;
+            }
             if (Input.GetKeyDown(KeyCode.R)) { Wide = false; ResetSide(); }
 
             if (Room==0 && Input.GetKeyDown(KeyCode.V)) Wide = !Wide;

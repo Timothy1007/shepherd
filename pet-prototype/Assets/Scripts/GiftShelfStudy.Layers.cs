@@ -240,7 +240,7 @@ namespace PetProto.ToyFactory
         {
             float speed = Mathf.Abs(Player.Velocity.x);
             bool climbing = Route.Pose == SidePose.Climb;
-            bool supported = Route.Gripping || Route.Riding || Player.Grounded || dt == 0;
+            bool supported = ridingCab || Route.Gripping || Route.Riding || Player.Grounded || dt == 0;
             if (supported && inAir) landed=.085f;
             inAir = !supported;
             landed = Mathf.Max(0,landed-dt);
@@ -378,7 +378,7 @@ namespace PetProto.ToyFactory
             // Keep the hovering partner outside the ladder and lift hints. Cross over the ears on a turnaround.
             bool climb = Route.Pose == SidePose.Climb;
             if (climb || foot.x < (Room==0?-7.55f:Room*32+1.35f)) companionSide = 1;
-            else if (foot.x > (Room==0?7.55f:Room==1?42.8f:80.6f)) companionSide = -1;
+            else if (foot.x > (Room==0?7.55f:Room==1?42.8f:Room*32+16.6f)) companionSide = -1;
             else if (Mathf.Abs(Player.Velocity.x)>.55f && Player.Grounded) companionSide = -facing;
 
             float phase = clock*3.35f;
