@@ -62,7 +62,8 @@ namespace PetProto.ToyFactory
         private void Update()
         {
             if (Progress == null) return;
-            if (Input.GetKeyDown(KeyCode.R)) Restarted();
+            // R 從包裝間、F6 從岔路重開試玩，場景自己處理位置，這裡只補滿縫線
+            if (Input.GetKeyDown(KeyCode.R) || Input.GetKeyDown(KeyCode.F6)) Restarted();
 #if UNITY_EDITOR
             // 敵人還沒做好之前，用這個鍵試受傷和重生
             if (Input.GetKeyDown(KeyCode.F7)) Hurt();
