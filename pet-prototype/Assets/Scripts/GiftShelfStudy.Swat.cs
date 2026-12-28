@@ -41,25 +41,20 @@ namespace PetProto.ToyFactory
                 cut.flipX=tufts.Count%2==0;
                 tufts.Add(cut);
             }
+            BuildBreakables();
             var loose=Resources.Load<Texture2D>("Cozy/PackingLoose");
             var tubes=Cut(loose,.06f,0,.37f,.54f);
             var spools=Cut(loose,.48f,.02f,.51f,.52f);
             var tissue=Cut(loose,.01f,.61f,.43f,.36f);
-            var yarn=Cut(loose,.46f,.57f,.535f,.42f);
             void Scatterable(Sprite art,float x,float y,float width,float height)
             {
                 tufts.Add(OnSurface(art,-6,x,y,width,height,new Color(.86f,.8f,.94f)));
             }
-            Scatterable(tissue,-19.26f,0,.52f,.38f);
             Scatterable(tubes,-17.24f,.55f,.47f,.64f);
-            Scatterable(yarn,-14.35f,1.09f,.72f,.52f);
             Scatterable(spools,-12.34f,.54f,.65f,.56f);
             Scatterable(tissue,-5.85f,0,.37f,.26f);
-            Scatterable(yarn,-.94f,.58f,.64f,.46f);
-            Scatterable(tubes,3.11f,1.09f,.44f,.63f);
             Scatterable(spools,6.68f,7.5f,.71f,.58f);
             Scatterable(tissue,11.62f,7.5f,.57f,.39f);
-            Snip(-11.02f,0,.46f,false);
             Snip(-9.11f,0,.68f,true);
             Snip(-8.65f,0,.43f,false);
             Snip(-3.96f,0,.64f,true);
@@ -76,7 +71,6 @@ namespace PetProto.ToyFactory
             Scrap(-2.96f,0);
 
 
-            Scrap(6.27f,0);
             Scrap(34.1f,0,true);
             Scrap(39.76f,0);
             Scrap(66.55f,0);
@@ -101,6 +95,8 @@ namespace PetProto.ToyFactory
             swing=buffer=debris=rewardTime=tinKick=0;
             firstHits=secondHits=0;
             dropTime=DropSeconds;
+            foreach(var item in packingProps) item.Reset();
+            passageBlock.enabled=true;
             foreach(var item in tufts) item.enabled=true;
             foreach(var chip in chips) chip.enabled=false;
             prize.enabled=false;
@@ -109,6 +105,7 @@ namespace PetProto.ToyFactory
 
         void StepSwat(SideInput input,float dt,bool attack)
         {
+            StepBreakables(dt);
             debris=Mathf.Max(0,debris-dt);
             rewardTime=Mathf.Max(0,rewardTime-dt);
             tinKick=Mathf.Max(0,tinKick-dt);
@@ -137,6 +134,14 @@ namespace PetProto.ToyFactory
             }
             foreach(var mouse in mice)
                 if(mouse.room==Room && mouse.shells>0 && Within(mouse.x,0)) HitMouse(mouse);
+            if(Room==0)
+            {
+                foreach(var item in packingProps)
+                {
+                    float hitY=item==seal?Mathf.Clamp(foot.y,item.floor,item.floor+SealHeight):item.floor;
+                    if(!item.Broken && Within(item.anchor.x,hitY)) HitProp(item);
+                }
+            }
             foreach(var item in tufts)
             {
                 Vector3 at=item.transform.localPosition;
@@ -144,7 +149,7 @@ namespace PetProto.ToyFactory
                 item.enabled=false;
                 Scatter(at.x,at.y);
             }
-            if(Room==0 && !pantry && Within(TinX,TinTop)) KnockTin(true);
+            if(Room==0 && seal.Broken && !pantry && Within(TinX,TinTop)) KnockTin(true);
             if(Room==3 && !cookie && Within(106.5f,Landing)) KnockTin(false);
         }
 

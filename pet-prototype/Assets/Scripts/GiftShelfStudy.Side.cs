@@ -153,8 +153,10 @@ namespace PetProto.ToyFactory
             if(Room==0)
             {
                 float approach=Mathf.SmoothStep(0,1,(pos.x-11.6f)/3.6f);
-                bound+=7.6f*approach*Mathf.Clamp01((6-pos.y)/2);
-                pocketOpen=Mathf.SmoothStep(0,1,(pos.x-13.13f)/1.65f);
+                // Keep the covered room off centre until the last plank falls.
+                bound+=Mathf.Lerp(4.3f,7.6f,pocketOpen)*approach*Mathf.Clamp01((6-pos.y)/2);
+                const float curtainSeconds=.38f;
+                pocketOpen=Mathf.MoveTowards(pocketOpen,seal.Broken?1:0,dt/curtainSeconds);
             }
             float target = Mathf.Clamp(pos.x+preview,west,bound);
             trackingX = Mathf.Clamp(trackingX + motion*.72f,west,bound);

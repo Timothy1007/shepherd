@@ -83,13 +83,10 @@ namespace PetProto.ToyFactory
                 heap.flipX=flip;
             }
             Heap(-26.94f,-1.6f,4.7f,3.04f,false);
-            Heap(-20.45f,-1.53f,3.74f,2.42f,true);
-            Heap(-14.91f,-1.45f,4.15f,1.95f,false);
-            Heap(-10.56f,-1.45f,3.12f,1.84f,true);
             Heap(-3.46f,-1.53f,4.75f,2.17f,false);
             Heap(3.1f,-1.8f,5.1f,2.5f,true);
             Heap(12.44f,-1.65f,4.3f,2.06f,false);
-            Heap(21.66f,-.55f,5.27f,2.81f,true);
+            Heap(23.89f,-.75f,4.8f,2.63f,true);
             Swag(-15.81f,4.28f,1.57f);
             Swag(-6.06f,3.26f,1.58f);
             Swag(2.76f,4.57f,2.04f);
@@ -210,8 +207,9 @@ namespace PetProto.ToyFactory
         void RestorePacking(ISet<string> keys,bool atLamp)
         {
             pantry=keys.Contains("packingTin");
+            RestoreSeal(keys);
             letter=keys.Contains("undelivered");
-            if(!atLamp && !keys.Contains("curtain") && !keys.Contains("spool") && !pantry && !letter) return;
+            if(!atLamp && !keys.Contains("curtain") && !keys.Contains("spool") && !seal.Broken && !letter) return;
             unwrapped=reunited=true;
             Player.Teleport(new Vector3(-7.95f,.02f,Lane),90);
             previousX=trackingX=-7.95f;
@@ -266,7 +264,8 @@ namespace PetProto.ToyFactory
             if(!reunited) return Route.Position.x< -18.8f?"向右移動　J　揮袖":Route.Position.x< -15?"空白鍵　跳上布捲":"";
             if(Route.Hoist.AtTop && Route.Position.y>7 && Route.Position.x<3.6f && Player.Grounded)
                 return "往右助跑　空白鍵跳過缺口　E 下降";
-            if(Route.Position.x>12.94f && Route.Position.x<14.3f && !pantry) return "布簾底下有光……";
+            if(!seal.Broken && Near(SealX,AlcoveFloor,1.32f))
+                return seal.hits==0?"木板縫裡透著光……":"J　揮袖打破木板";
             if(!pantry && Near(TinX,TinTop,1)) return "J　敲開餅乾盒";
             if(!letter && Near(12.6f,1.8f)) return "E　查看寄送標籤";
             return null;

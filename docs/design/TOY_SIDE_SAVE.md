@@ -30,6 +30,10 @@ R 之後場景看起來是全新的，但存檔還在。這時再歸零或重開
 | 旗標 | 意思 | 放在 |
 |---|---|---|
 | `lamp` | 點亮美夢燈 | `respawn` |
+| `spool` | 已遇見毛球 | `progress` |
+| `undelivered` | 已讀寄送標籤 | `progress` |
+| `packingPassage` | 第三擊打通藏物間 | `progress` |
+| `packingTin` | 已領星形布章，舊檔也視為入口已通 | `progress` |
 | `curtain` | 配重房簾子打開 | `progress` |
 | `shortcut` | 維修捷徑打開 | `progress` |
 | `cookie` | 餅乾盒領過 | `progress` |

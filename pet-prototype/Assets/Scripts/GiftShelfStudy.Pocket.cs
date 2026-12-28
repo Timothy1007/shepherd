@@ -32,18 +32,19 @@ namespace PetProto.ToyFactory
             Shine(18.93f,3.16f,Lilac,2.64f);
             lining=Piece(glint,1,-3,17.62f,3.22f,7.28f,3.19f,Ink);
             drape=Piece(Cut(Resources.Load<Texture2D>("Cozy/LoomShaft"),.01f,.024f,.3f,.96f),
-                        1,4,14.56f,3.26f,1.37f,3.72f,Color.white);
+                        1,-2,14.56f,3.26f,1.37f,3.72f,Color.white);
             Piece(quilt,1,5,14.51f,5.35f,1.72f,1.31f,Color.white);
-            glimmer=Piece(glint,1,-2,13.98f,1.99f,1.12f,.6f,Lilac);
+            glimmer=Piece(glint,1,-1,13.98f,1.99f,1.12f,.6f,Lilac);
             glimmer.sharedMaterial=haze;
         }
 
         void AnimatePocket()
         {
             lining.color=new Color(Ink.r,Ink.g,Ink.b,1-pocketOpen);
-            drape.transform.localPosition=new Vector3(14.56f,3.77f+2.33f*pocketOpen+.045f*Mathf.Sin(clock*2),0);
+            drape.transform.localPosition=new Vector3(14.56f,3.77f+.16f*seal.hits+1.85f*pocketOpen+.045f*Mathf.Sin(clock*2),0);
             drape.transform.localRotation=Quaternion.Euler(0,0,2*Mathf.Sin(clock*1.6f)+8*pocketOpen);
             glimmer.color=new Color(.77f,.62f,1,(.67f+.18f*Mathf.Sin(clock*3))*(1-pocketOpen));
+            drape.enabled=pocketOpen<1;
             pantryTin.enabled=!pantry && pocketOpen>.05f;
         }
 
