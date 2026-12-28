@@ -112,8 +112,6 @@ namespace PetProto.ToyFactory
             {
                 Rail(x,1.6f,.24f,3.2f,Ink,-33);
                 Rail(x-.056f,1.6f,.04f,3.2f,Plank,-32);
-                Rail(x-.26f,2.82f,.125f,.81f,Ink,-33,null,45);
-                Rail(x+.26f,2.82f,.125f,.81f,Ink,-33,null,-45);
             }
             foreach(float x in new[]{-7.71f,-6.69f})
             {
@@ -130,28 +128,25 @@ namespace PetProto.ToyFactory
             }
             lift=new GameObject("Ribbon lift").transform;
             lift.SetParent(planes[1],false);
-            foreach(float x in new[]{-4.32f,-1.68f})
+            foreach(float x in new[]{-4.05f,-1.95f})
             {
-                Rail(x,8.3f,.05f,10,Ink,-29,lift);
-                Rail(x-.013f,8.3f,.012f,10,Rim,-28,lift);
-                Piece(packingWheel,1,-24,x,3.75f,.43f,.43f,Color.white).transform.SetParent(lift,false);
+                Rail(x,8.13f,.082f,10.4f,Ink,-29,lift);
+                Rail(x-.012f,8.13f,.03f,10.4f,Honey,-28,lift);
+                for(int k=0;k<15;k++)
+                    Rail(x,3.52f+k*.58f,.115f,.075f,Plank,-27,lift);
             }
-            Rail(-3,3.75f,2.64f,.065f,Plank,-27,lift);
-            for(int j=0;j<6;j++) Rail(-4.1f+.44f*j,3.53f,.048f,.625f,Ink,-29,lift,j%2==0?45:-45);
             const float left=SideTraversal.DeckLeft, right=SideTraversal.PackingDeckEnd;
             PackingDeck((left+right)*.5f,SideTraversal.DeckTop,right-left);
             PackingDeck(-3,3.3f,3,lift);
             // Receiving gallery starts beyond the lift's right edge.
             for(int i=0;i<3;i++) PackingDeck(6.45f+i*3.05f,7.5f,3.05f);
-            foreach(float x in new[]{5.25f,8.65f,12.25f})
+            foreach(float x in new[]{5.25f,8.65f})
             {
                 Rail(x,9.46f,.06f,3.92f,Plank,-34);
                 Piece(packingWheel,1,-30,x,7.68f,.29f,.29f,Honey);
             }
-            Rail(13.4f,8.8f,2.7f,2.6f,Ink,-35);
-            Rail(13.45f,10.2f,3.2f,.33f,Plank,-29);
-            Rail(13.96f,8.8f,.98f,2.74f,Ink,7);
-            Rail(13.48f,8.8f,.055f,2.74f,Rim,8);
+            Piece(archArt,1,-32,12.79f,8.9f,2.79f,2.93f,Color.white);
+            Shine(12.8f,9.97f,Lilac,2.25f);
             var random = new System.Random(244);
             for(int j=0;j<80;j++)
             {

@@ -7,7 +7,7 @@ namespace PetProto.ToyFactory
     {
         const float TinX=-12.7f, TinTop=4.58f;
         const float RevealTime=.66f;
-        Sprite packingWheel, boardArt, tinArt, openArt, closedArt, taggedArt, lowerTrim;
+        Sprite chuteArt, liftArt, archArt, packingWheel, boardArt, tinArt, openArt, closedArt, taggedArt, lowerTrim;
         readonly Sprite[] parcels=new Sprite[4];
 
         // All prop rectangles are cropped to their ink. Placement uses the top of the supporting surface.
@@ -38,10 +38,9 @@ namespace PetProto.ToyFactory
                 PackingDeck(x+width*.25f,top,width*.5f,parent);
                 return;
             }
-            float depth=Mathf.Clamp(width*.315f,.4f,.85f);
-            var ledge=Piece(boardArt,1,-19,x,top-depth*.459f,width*1.017f,depth,Color.white);
+            float depth=parent?.81f:Mathf.Clamp(width*.27f,.29f,.91f);
+            var ledge=Piece(parent?liftArt:boardArt,1,-19,x,top-depth*.475f,width*1.018f,depth,Color.white);
             if(parent) ledge.transform.SetParent(parent,false);
-            Rail(x,top-.015f,width,.03f,new Color(.96f,.79f,.96f,.85f),-18,parent);
         }
 
         void LoadParcelArt()
@@ -64,26 +63,25 @@ namespace PetProto.ToyFactory
         void PreparePackingArt()
         {
             var kit=Resources.Load<Texture2D>("Cozy/PackingKit");
-            var wall=Resources.Load<Texture2D>("Cozy/PackingWall");
+            var wall=Resources.Load<Texture2D>("Cozy/ParcelLoft");
+            var rig=Resources.Load<Texture2D>("Cozy/ParcelRig");
             LoadParcelArt();
-            boardArt=Cut(kit,.009f,.189f,.478f,.201f);
+            boardArt=Cut(rig,.011f,.701f,.478f,.137f);
+            liftArt=Cut(rig,.506f,.19f,.486f,.139f);
+            chuteArt=Cut(rig,.112f,.041f,.268f,.433f);
+            archArt=Cut(rig,.517f,.508f,.469f,.458f);
             packingWheel=Cut(kit,.5f,0,.5f,.5f);
-            Piece(Cut(wall,0,0,1,1),.32f,-80,0,5.2f,33,15,new Color(.77f,.76f,.96f));
-            var steel=new Color(.39f,.36f,.62f);
-            var wood=new Color(.24f,.19f,.37f);
-            foreach(float x in new[]{-12f,-5.5f,1.8f,9f,15.5f})
+            Piece(Cut(wall,0,0,1,1),.54f,-80,0,5.4f,21.7f,14.1f,new Color(.75f,.74f,.89f));
+            var steel=new Color(.47f,.39f,.62f);
+            // Recessed drive shafts turn with the carriage. Keep the centre of the light well open.
+            foreach(float x in new[]{-6.9f,6.8f})
             {
-                Piece(glint,.71f,-64,x,5,.31f,13,wood);
-                Piece(glint,.71f,-63,x-.12f,5,.04f,13,steel);
-                foreach(float y in new[]{3.91f,9.5f})
-                {
-                    Piece(glint,.71f,-64,x+3.25f,y,6.5f,.23f,wood);
-                    foreach(int sign in new[]{-1,1})
-                        Piece(glint,.71f,-64,x+sign*.71f,y-.71f,.18f,2,wood,sign*-45);
-                    Piece(packingWheel,.71f,-60,x,y,.66f,.66f,steel);
-                }
+                Piece(glint,.78f,-66,x,5,.35f,14,Ink);
+                Piece(glint,.78f,-65,x,5,.22f,14,Plank);
+                foreach(float y in new[]{2.7f,8.92f})
+                    Piece(packingWheel,.78f,-63,x,y,.81f,.81f,steel);
             }
-            wheel=Piece(packingWheel,.71f,-56,-5.5f,3.91f,3.4f,3.4f,steel).transform;
+            wheel=Piece(packingWheel,.78f,-56,-6.9f,5.4f,3.1f,3.1f,steel).transform;
             for(int sign=-1;sign<=1;sign+=2)
             {
                 Rail(sign*18.02f,5,8,17,Ink,-15);
@@ -97,19 +95,22 @@ namespace PetProto.ToyFactory
             for(int i=-3;i<=3;i++)
                 Piece(packingWheel,1,-9,i*4,11.49f,.72f,.72f,steel);
             Rail(0,-1.42f,30,2.65f,Ink,-25);
-            for(int j=-4;j<=4;j++) PackingDeck(j*3.2f,0,3.2f);
+            var timber=Cut(Resources.Load<Texture2D>("Cozy/ParcelMill"),.009f,.789f,.982f,.193f);
+            for(int j=-2;j<=2;j++) Piece(timber,1,-19,j*5.66f,-.55f,5.68f,1.12f,Color.white);
             var trims=Resources.Load<Texture2D>("Cozy/PackingFrame");
             foreground=Group("Spools near the lens",0,0);
             ceiling=Group("Overhead ribbons",0,0);
-            var upper=Cut(trims,.006f,.008f,.988f,.308f);
+            var wings=Resources.Load<Texture2D>("Cozy/ParcelWings");
+            var upper=Cut(wings,0,0,1,.38f);
+            var lower=Cut(wings,0,.62f,1,.38f);
             lowerTrim=Cut(trims,.006f,.688f,.988f,.298f);
             for(int j=-2;j<=2;j++)
             {
-                var near=new Color(.6f,.53f,.76f,.94f);
-                var bottom=Piece(lowerTrim,1,9,j*10.4f,0,10.42f,1.12f,near);
+
+                var bottom=Piece(lower,1,9,j*12.4f,0,12.42f,1.61f,Color.white);
                 bottom.transform.SetParent(foreground,false);
 
-                var top=Piece(upper,1,8,j*11.7f,-.44f,11.72f,1.24f,near);
+                var top=Piece(upper,1,8,j*12.8f,-.61f,12.82f,1.3f,Color.white);
                 top.transform.SetParent(ceiling,false);
                 top.flipX=(j&1)!=0;
 
@@ -129,7 +130,7 @@ namespace PetProto.ToyFactory
                 Route.transform.Find(label).gameObject.SetActive(false);
             Solid("Packing floor",0,-.5f,28,1);
             foreach(int sign in new[]{-1,1}) Solid("Shelf end",sign*14.2f,6,.4f,12);
-            var kit=Resources.Load<Texture2D>("Cozy/PackingKit");
+            var mill=Resources.Load<Texture2D>("Cozy/ParcelMill");
             var items=Resources.Load<Texture2D>("Cozy/ParcelWorks");
             for(int i=0;i<fluff.Length;i++)
             {
@@ -140,24 +141,10 @@ namespace PetProto.ToyFactory
             shutBox=OnSurface(closedArt,-11,FirstX,0,1.25f,1.02f,Color.white);
             openBox=OnSurface(openArt,-11,FirstX,0,1.35f,.8f,Color.white);
             // A parcel emerges from a dark chute bolted underneath the tin shelf.
-            Rail(FirstX,3.68f,1.9f,1.41f,Ink,-9);
-            Rail(FirstX,3.78f,1.66f,1.17f,Plank,-8);
-            for(int i=-2;i<=2;i++)
-                Rail(FirstX+i*.29f,3.78f,.16f,1.18f,Ink,-7);
-            foreach(int edge in new[]{-1,1})
-            {
-                Rail(FirstX+edge*.91f,3.78f,.13f,1.14f,Plank,-6);
-                Rail(FirstX+edge*.88f,3.78f,.024f,1.14f,Rim,-5);
-            }
-            Rail(FirstX,3.14f,2.02f,.25f,Plank,-6);
-            Rail(FirstX,3.22f,2.04f,.035f,Rim,-5);
-            foreach(int sign in new[]{-1,1})
-            {
-                Piece(packingWheel,1,-4,FirstX+.85f*sign,3.14f,.23f,.23f,Honey);
-                Rail(FirstX+.12f*sign,3.68f,.32f,.09f,Honey,-5,null,sign*34);
-            }
-            Piece(Cut(kit,.5f,.5f,.5f,.5f),1,-45,-9.72f,.88f,2,2,new Color(.62f,.54f,.76f));
+            Piece(chuteArt,1,-9,FirstX,3.46f,1.81f,2.13f,Color.white);
+            Piece(Cut(mill,.016f,.106f,.478f,.456f),1,-45,-9.99f,1.06f,2.29f,2.18f,new Color(.79f,.7f,.86f));
             packingBoards.Add(Solid("Outbound gallery",9.5f,7.41f,9.15f,.18f));
+            foreach(float pin in new[]{-10.93f,-10.31f}) Rail(pin,7.66f,.033f,7.46f,Plank,-36);
             Board(-10.62f,3.94f,.82f);
             Board(TinX,TinTop,1.64f);
             pantryTin=CookieTin(TinX,TinTop);
@@ -183,18 +170,11 @@ namespace PetProto.ToyFactory
             for(int i=0;i<2;i++)
             {
                 float x=-3.4f+6.65f*i;
-                Rail(x,.89f,4.3f,.18f,Plank,-58);
-                foreach(int end in new[]{-1,1})
-                {
-                    Rail(x+end*1.99f,.45f,.2f,.9f,Plank,-59);
-                    Rail(x+end*1.82f,.63f,.13f,.62f,Plank,-59,null,end*-43);
-                }
-                for(int n=0;n<12;n++)
-                    Piece(packingWheel,1,-57,x-1.95f+.35f*n,.89f,.42f,.42f,new Color(.48f,.45f,.64f));
+                Piece(Cut(mill,.495f,.327f,.503f,.224f),1,-57,x,.69f,3.44f,1.47f,new Color(.54f,.47f,.69f));
             }
-            foreach(float x in new[]{-7.2f,7.76f,12.12f})
+            foreach(float x in new[]{-7.2f,7.76f})
             {
-                float y=x>12?8.88f:x<0?3.7f:1.08f;
+                float y=x<0?3.91f:1.08f;
                 Shine(x,y,Lilac,1.46f);
                 if(x!=0)
                 {
@@ -284,8 +264,8 @@ namespace PetProto.ToyFactory
             character.enabled=pinkHalo.enabled=!visible || unwrapped;
             companion.enabled=aquaHalo.enabled=!visible || reunited;
             if(!visible) return;
-            foreground.localPosition=new Vector3(-focus.x*.29f,Mathf.Min(focus.y-Eye.orthographicSize-.12f,-1.2f),0);
-            ceiling.localPosition=new Vector3(-focus.x*.18f,focus.y+Eye.orthographicSize+.17f,0);
+            foreground.localPosition=new Vector3(-focus.x*.32f+3.8f,focus.y-Eye.orthographicSize-.12f,0);
+            ceiling.localPosition=new Vector3(-focus.x*.18f+4.45f,focus.y+Eye.orthographicSize+.17f,0);
             for(int i=0;i<fluff.Length;i++)
             {
                 float p=reveal>0?1-reveal/RevealTime:1-shake/.28f;

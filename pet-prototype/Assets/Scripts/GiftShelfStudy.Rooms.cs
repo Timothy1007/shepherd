@@ -94,9 +94,12 @@ namespace PetProto.ToyFactory
                 steps[i]=Solid("Hanging step",x,top-.09f,width,.18f);
                 PackingDeck(x,top,width);
                 foreach(float sign in new[]{-1f,1f})
-                    Rail(x+sign*(width*.5f-.12f),top+2.5f,.022f,5,Plank,-40);
+                    Rail(x+sign*(width*.5f-.12f),(top+4.64f)*.5f,.034f,4.64f-top,Plank,-40);
+                Piece(packingWheel,1,-38,x,4.64f,.37f,.37f,Rim);
             }
 
+            Rail(3.74f,4.64f,9.14f,.15f,Ink,-42);
+            foreach(float end in new[]{-.67f,8.15f}) Rail(end,8,.055f,6.74f,Plank,-42);
             var sky=Resources.Load<Texture2D>("Cozy/ShelfTown");
             var hall=Resources.Load<Texture2D>("Cozy/SortingHall");
             Piece(Cut(hall,0,0,1,1),1,-80,38,2.6f,22,12,new Color(.78f,.74f,.94f));
