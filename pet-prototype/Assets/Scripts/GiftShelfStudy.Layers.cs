@@ -11,7 +11,7 @@ namespace PetProto.ToyFactory
         readonly Dictionary<float,Transform> planes = new Dictionary<float,Transform>();
         GameObject theatre;
         Sprite cog, glint, idle;
-        readonly Sprite[] climbArt = new Sprite[6], flight = new Sprite[6];
+        readonly Sprite[] climbArt = new Sprite[6];
         SidePose lastPose;
         bool celebrated;
         float cheer, climbFinish;
@@ -152,13 +152,9 @@ namespace PetProto.ToyFactory
             idle=character.sprite;
             ReadCycles();
             var climb=Resources.Load<Texture2D>("Cozy/PillowClimb");
-            var fly=Resources.Load<Texture2D>("Cozy/MofuFlight");
-            float[] rows={0,.329f,.654f,1};
             for(int i=0;i<6;i++)
             {
                 climbArt[i]=Cut(climb,(i%3)/3f+.002f,(i/3)*.5f+.006f,.329f,.488f);
-                int row=i/2;
-                flight[i]=Cut(fly,(i%2)*.5f+.004f,rows[row]+.002f,.492f,rows[row+1]-rows[row]-.004f);
             }
             BuildCompanion();
 
@@ -267,7 +263,7 @@ namespace PetProto.ToyFactory
         bool cruising;
         readonly Sprite[] motionArt=new Sprite[12];
         bool snapCompanion;
-        const float CompanionWidth = .858f, HoverSpacing = .986f;
+        const float HoverSpacing = .986f;
 
         SpriteRenderer Halo(string label, Color tint, float diameter)
         {
@@ -289,13 +285,13 @@ namespace PetProto.ToyFactory
             companion.transform.SetParent(transform,false);
             companion.sortingOrder=0;
             plume=new Material(haze);
-            plume.SetTexture("_DiveAtlas",flight[4].texture);
             companion.sharedMaterial=plume;
-            var atlas=Resources.Load<Texture2D>("Cozy/MofuTurn");
+            var atlas=Resources.Load<Texture2D>("Cozy/MofuBody");
             for(int i=0;i<12;i++)
             {
                 motionArt[i]=Cut(atlas,(i%4)*.25f,(i/4)/3f,.25f,1f/3);
             }
+            BuildMofuTail();
             pinkHalo = Halo("Rose",new Color(1,.24f,.49f,.32f),1.84f);
             aquaHalo = Halo("Dream",new Color(.14f,.69f,1,.27f),1.204f);
         }
@@ -337,7 +333,7 @@ namespace PetProto.ToyFactory
             paddle=Mathf.Repeat(paddle+dt*(cruising?12:7),6);
             int beat=(int)paddle;
             if(beat>3) beat=6-beat;
-            var drawing=cruising?motionArt[4+beat]:motionArt[0];
+            var drawing=cruising?motionArt[4+beat]:hoverBody;
             float width=cruising?.884f:.845f;
             if(turnTime>0)
             {
@@ -349,24 +345,28 @@ namespace PetProto.ToyFactory
             }
             else if(cheer>0)
             {
-                drawing=flight[5];
-                width=CompanionWidth;
+                drawing=happyBody;
+                width=PoseWidth;
             }
-            // The eyelids and paws move independently so blinking cannot swap the body or reset the tail.
+            // Blink over the complete idle drawing without changing its silhouette.
             const float blinkPeriod=4.8f, closeSeconds=.072f, openSeconds=.095f, blinkSeconds=.20f;
             float blink=Mathf.Repeat(clock,blinkPeriod);
             float lid=Mathf.SmoothStep(0,1,blink/closeSeconds)*Mathf.SmoothStep(0,1,(blinkSeconds-blink)/openSeconds);
-            plume.SetFloat("_IdlePose",drawing==motionArt[0]?1:0);
+            plume.SetFloat("_IdlePose",drawing==hoverBody?1:0);
             plume.SetFloat("_Blink",lid);
-            plume.SetFloat("_Breath",phase);
-            plume.SetVector("_Grip",Vector4.zero);
             companion.sprite=drawing;
             float scale=width/drawing.bounds.size.x;
             companion.transform.localScale=new Vector3(plumeFacing*scale,scale*(1+.018f*Mathf.Sin(phase)),1);
-            // Bound the wave inside this cell so a turning tail never samples the next pose.
+            // The same head centre crosses over the pillow even when the atlas flips.
+            if(drawing!=hoverBody)
+            {
+                float centre=drawing==happyBody?-.13f:cruising && turnTime<=0?-.25f:-.17f;
+                at.x-=plumeFacing*width*centre;
+                at.x-=Mathf.Clamp(gap/HoverSpacing,-1,1)*.13f;
+                at.y-=drawing==happyBody?.12f:cruising && turnTime<=0?.05f:.075f;
+            }
             plume.SetVector("_PlumeHalfSize",new Vector4(drawing.rect.width*.5f,drawing.rect.height*.5f,0,0));
-            plume.SetFloat("_PlumePhase",clock*5.8f);
-            plume.SetFloat("_PlumeStrength",cruising?.13f:.19f);
+            plume.SetFloat("_PlumeStrength",.00001f);
             companion.transform.position=at;
             float slope=Mathf.Clamp(hoverVelocity.y*4,-21,21);
             bank=Mathf.Lerp(bank,-plumeFacing*slope-hoverVelocity.x*1.25f,1-Mathf.Exp(-dt*12));
@@ -382,6 +382,8 @@ namespace PetProto.ToyFactory
             foreach(var strip in softStrips) if(strip) Destroy(strip.texture);
             foreach(var sprite in cuts) if(sprite) Destroy(sprite);
             if(haze) Destroy(haze);
+            if(tailMesh) Destroy(tailMesh);
+            if(tailInk) Destroy(tailInk);
             if(plume) Destroy(plume);
             if(floorInk) Destroy(floorInk);
             if(farInk) Destroy(farInk);

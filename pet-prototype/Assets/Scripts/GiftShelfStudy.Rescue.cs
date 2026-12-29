@@ -94,7 +94,8 @@ namespace PetProto.ToyFactory
             Rescued=Flying=holdingJump=false;
             threadCut[0]=threadCut[1]=false;
             knotHits=0;
-            beatTime=0;
+            plumeDirection=tailSpeed=tailBeat=tailPhase=0;
+            yarnAge=YarnSeconds;
             for(int i=0;i<3;i++) cutAge[i]=0;
             freedTime=flightLean=threadTug=wellSpeed=wellHint=0;
             flightLeft=FlightSeconds;
@@ -203,7 +204,8 @@ namespace PetProto.ToyFactory
             mofuSpeed.x+=direction*2.4f;
             Flash(mofuKnot);
             bool last=knotHits>=KnotHits;
-            Scatter(mofuAt.x,mofuAt.y,FactorySound.Cloth);
+            TossYarn(mofuAt);
+            Route.Feedback(FactorySound.Cloth);
             Strike(mofuAt.x-direction*.2f,mofuAt.y,FactorySound.Cloth,last?BreakHold:HitHold);
             if(!last) return;
             Rescued=true;

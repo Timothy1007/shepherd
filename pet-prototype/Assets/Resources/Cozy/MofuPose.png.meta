@@ -1,5 +1,5 @@
 fileFormatVersion: 2
-guid: 0681dff4c65f4e7394e008e26c46bee7
+guid: 9c7b8803bfb04a9aadc8feb984f4b997
 TextureImporter:
   internalIDToNameTable: []
   externalObjects: {}
@@ -125,16 +125,16 @@ TextureImporter:
     outline: []
     physicsShape: []
     bones: []
-    spriteID:
+    spriteID: 
     internalID: 0
     vertices: []
-    indices:
+    indices: 
     edges: []
     weights: []
     secondaryTextures: []
     nameFileIdTable: {}
-  mipmapLimitGroupName:
+  mipmapLimitGroupName: 
   pSDRemoveMatte: 0
-  userData:
-  assetBundleName:
+  userData: 
+  assetBundleName: 
   assetBundleVariant:
