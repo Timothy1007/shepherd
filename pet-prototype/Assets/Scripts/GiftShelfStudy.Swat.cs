@@ -124,6 +124,7 @@ namespace PetProto.ToyFactory
                     if(!item.Broken && Within(item.anchor.x,hitY)) HitProp(item);
                 }
             }
+            if(Room==WellRoom) CutWellThreads(Within);
             foreach(var item in tufts)
             {
                 Vector3 at=item.transform.localPosition;

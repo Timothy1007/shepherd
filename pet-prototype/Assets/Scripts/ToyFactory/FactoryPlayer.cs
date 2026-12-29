@@ -220,6 +220,13 @@ namespace PetProto.ToyFactory
             sinceGround=sinceJumpKey=Never;
         }
 
+        // Eases the vertical speed towards rise while something carries the player. Call right before Step,
+        // which takes one step of gravity off again.
+        public void Lift(float rise, float grip, float dt)
+        {
+            fall = Mathf.MoveTowards(fall, rise, grip * dt) + Gravity * dt;
+        }
+
         public void Teleport(Vector3 at, float yaw)
         {
             body.enabled = false;

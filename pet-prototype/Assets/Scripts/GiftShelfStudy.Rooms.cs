@@ -229,6 +229,7 @@ namespace PetProto.ToyFactory
                 return;
             }
             StepSwat(input,dt,attack);
+            if(Room==WellRoom) { StepWell(input,dt); return; }
             StepEncounter(dt);
             destination=Room;
             if(Room==0)
@@ -297,7 +298,7 @@ namespace PetProto.ToyFactory
         void RoomHud()
         {
             if(fade>0) return;
-            string hint=Room==0 && PackingHint()!=null ? PackingHint() : Room>=2 ? DispatchHint() : caption>0 ? (Room==1?"配重房":Room==2?"王國外廊":"包裝間")
+            string hint=Room==WellRoom ? WellHint() : Room==0 && PackingHint()!=null ? PackingHint() : Room>=2 ? DispatchHint() : caption>0 ? (Room==1?"配重房":Room==2?"王國外廊":"包裝間")
                 : Room==1 && cartX>=Catch && !released ? (Player.transform.position.y>2.38f ? "E  鬆開棘輪" : "車輪卡住了，棘輪在上方")
                 : Room==1 && cartX<Plate ? "向右推車"
                 : "";

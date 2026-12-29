@@ -75,6 +75,7 @@ namespace PetProto.ToyFactory
             BuildPacking();
             BuildSwat();
             BuildEncounter();
+            BuildWell();
             Eye.nearClipPlane = .06f;
             Physics.SyncTransforms();
             ResetSide();
@@ -127,6 +128,8 @@ namespace PetProto.ToyFactory
                 PlaceAt(76.8f,0,1);
                 return;
             }
+            if (Input.GetKeyDown(KeyCode.F9)) { Vitals.Restarted(); EnterWell(); return; }
+            HoldJump(Input.GetKey(KeyCode.Space));
             if (Input.GetKeyDown(KeyCode.R)) { Wide = false; ResetSide(); }
 
             if (Room==0 && Input.GetKeyDown(KeyCode.V)) Wide = !Wide;
@@ -191,9 +194,11 @@ namespace PetProto.ToyFactory
             Eye.orthographicSize = heightSpan*.5f;
             float centre = Wide ? -2.25f : CameraRise*heightSpan/SideHeight + level-.82f*vista;
             var focus = new Vector3(Wide ? -3 : trackingX, centre, -12);
-            if(Room!=0) AnnexCamera(ref focus,dt,heightSpan*Eye.aspect*.5f);
+            if(Room==WellRoom) WellCamera(ref focus,dt);
+            else if(Room!=0) AnnexCamera(ref focus,dt,heightSpan*Eye.aspect*.5f);
             AnimateSide(dt,focus.x);
             AnimatePacking(dt,focus);
+            DrawWell(dt);
             DrawSwat();
             DrawEncounter(focus);
             DrawImpact(dt);
