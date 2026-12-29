@@ -25,6 +25,7 @@ namespace PetProto.ToyFactory
         readonly SpriteRenderer[] cotton=new SpriteRenderer[8];
         Material flashInk;
         SpriteRenderer sleeve, spark;
+        Sprite looseTuft;
         Sprite hurtPose;
         float hold, sparkTime, cottonTime, recoil, hurtFrom;
         int recoilDirection=1, knownStitches=SideLife.Full;
@@ -38,8 +39,8 @@ namespace PetProto.ToyFactory
             var art=Resources.Load<Texture2D>("Cozy/SleeveArc");
             sleeve=Piece(Cut(art,0,0,.5f,1),1,2,0,0,1,1,Color.white);
             spark=Piece(Cut(art,.5f,0,.5f,1),1,8,0,0,1,1,Color.white);
-            var tuft=Cut(Resources.Load<Texture2D>("Cozy/RibbonClippings"),.535f,.169f,.41f,.242f);
-            for(int i=0;i<cotton.Length;i++) cotton[i]=Piece(tuft,1,7,0,0,.3f,.2f,Color.white);
+            looseTuft=Cut(Resources.Load<Texture2D>("Cozy/RibbonClippings"),.535f,.169f,.41f,.242f);
+            for(int i=0;i<cotton.Length;i++) cotton[i]=Piece(looseTuft,1,7,0,0,.3f,.2f,Color.white);
             ResetImpact();
         }
 
@@ -216,16 +217,20 @@ namespace PetProto.ToyFactory
             {
                 float t=1-sparkTime/SparkSeconds;
                 spark.transform.localPosition=sparkAt;
-                spark.transform.localScale=Vector3.one*((.62f+.5f*t)/spark.sprite.bounds.size.x);
+                spark.transform.localScale=Vector3.one*((Room==0?.42f+.29f*t:.62f+.5f*t)/spark.sprite.bounds.size.x);
                 spark.color=new Color(1,1,1,1-t*t);
             }
             for(int i=0;i<cotton.Length;i++)
             {
                 var puff=cotton[i];
-                puff.enabled=cottonTime>0;
+                puff.enabled=cottonTime>0 && (Room!=0 || i<3);
                 if(!puff.enabled) continue;
                 float t=1-cottonTime/CottonSeconds;
-                float side=(i-(cotton.Length-1)*.5f)*.2f-recoilDirection*.3f;
+                puff.sprite=Room==0?millFlecks[0]:looseTuft;
+                float size=(.24f+i*.04f)/puff.sprite.bounds.size.x;
+                puff.transform.localScale=Room==0?Vector3.one*size:
+                    new Vector3(.3f/looseTuft.bounds.size.x,.2f/looseTuft.bounds.size.y,1);
+                float side=Room==0?(i-1)*.4f-recoilDirection*.18f:(i-(cotton.Length-1)*.5f)*.2f-recoilDirection*.3f;
                 puff.transform.localPosition=cottonAt+new Vector3(side*t*(2-t),1.5f*t*(1-t)*(.7f+i%3*.3f)-.3f*t*t,0);
                 puff.transform.localRotation=Quaternion.Euler(0,0,i*47+side*150*t);
                 puff.color=new Color(1,.93f,.95f,1-t*t*t);

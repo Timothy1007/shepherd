@@ -63,7 +63,7 @@ namespace PetProto.ToyFactory
                     kind=kind, floor=floor, left=left, right=right,
                     stages=kind==MaterialKind.Crate?crate:kind==MaterialKind.Sack?sack:
                         kind==MaterialKind.Seal?new[]{art[row,0],art[row,1],art[row,2]}:new[]{art[row,0],art[row,0]},
-                    pieces=new SpriteRenderer[7],
+                    pieces=new SpriteRenderer[3],
                     body=OnSurface(art[row,0],kind==MaterialKind.Seal?-1:-6,x,floor,width,height,new Color(.9f,.84f,.97f))
                 };
                 item.body.sprite=item.stages[0];
@@ -73,8 +73,8 @@ namespace PetProto.ToyFactory
                 for(int i=1;i<item.pieces.Length;i++)
                 {
                     bool wood=kind==MaterialKind.Crate || kind==MaterialKind.Seal;
-                    float size=i<=2?.26f:.12f;
-                    var sprite=wood?art[0,3]:art[row,kind==MaterialKind.Yarn && i==1?2:3];
+                    float size=wood?(i==1?.37f:.29f):.26f;
+                    var sprite=wood?art[0,3]:kind==MaterialKind.Yarn?art[row,i+1]:millFlecks[0];
                     item.pieces[i]=Piece(sprite,1,6,x,floor,size,wood?size*.42f:size,Color.white);
                 }
                 if(kind==MaterialKind.Seal) item.pieces[0].sortingOrder=-2;
@@ -174,29 +174,28 @@ namespace PetProto.ToyFactory
             {
                 var piece=item.pieces[i];
                 float t=Mathf.Clamp01(item.age/duration*(1+.07f*(i%3)));
-                bool keep=i<=2;
-                piece.enabled=keep || t<1;
-                if(!piece.enabled) continue;
+                piece.enabled=true;
                 float side=i%2==0?-1:1;
                 float range=(.28f+i*.13f)*(yarn?1.55f:1);
                 float travel=range*side*item.direction*t*(2-t);
                 if(soft) travel+=.09f*Mathf.Sin(10*t)*side;
                 float x=Mathf.Clamp(item.anchor.x+travel,item.left+.14f,item.right-.14f);
                 // The first arc ends at the surface. Only rigid scraps make a second bounce.
-                float flight=soft?1:.69f;
+                float flight=soft || yarn?1:.69f;
                 float u=Mathf.Min(1,t/flight);
                 float height=(item.anchor.y-item.floor)*(1-u)+4*u*(1-u)*(.26f+i*.055f);
+                // Let the ball drop to the plank early, then roll beneath the loose strand.
+                if(yarn) height=(i==1?.14f:.22f)*Mathf.Max(0,1-3*u)+(i==1?.03f:.13f)*4*u*(1-u);
                 if(t>flight)
                 {
                     float bounce=(t-flight)/(1-flight);
                     height=4*bounce*(1-bounce)*.105f;
                 }
-                float tilt=yarn?travel*435:side*(t*360+i*8);
+                float tilt=yarn?(i==1?travel*435:side*35*(1-t)):side*(t*360+i*8);
                 piece.transform.localRotation=Quaternion.Euler(0,0,tilt);
                 piece.transform.localPosition=new Vector3(x,item.floor+height+piece.bounds.extents.y*.86f,0);
-                piece.sortingOrder=t>=flight?(item.kind==MaterialKind.Seal?-2:-5):6;
-                piece.color=keep?Color.Lerp(Color.white,RestingTint,Mathf.SmoothStep(0,1,t)):
-                    new Color(1,1,1,1-t*t);
+                piece.sortingOrder=yarn || t>=flight?(item.kind==MaterialKind.Seal?-2:-5):6;
+                piece.color=Color.Lerp(Color.white,RestingTint,Mathf.SmoothStep(0,1,t));
             }
         }
     }

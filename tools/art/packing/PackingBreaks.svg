@@ -13,8 +13,8 @@
 </g>
 <g id="ball">
  <circle cx="95" cy="109" r="80" fill="url(#wool)"/>
- <path fill="none" stroke="#793853" stroke-width="5" d="M20 88Q81 80 107 31M18 109Q104 91 123 36M44 166Q47 94 151 55M62 181Q61 90 163 73M72 132Q116 130 171 91M64 151Q135 148 173 112M65 169Q141 165 168 137M30 68Q44 60 57 41"/>
- <path fill="none" stroke="#ffcfab" d="M34 92Q89 82 111 43M84 103Q109 77 134 68"/>
+ <path fill="none" stroke="#91445f" stroke-width="5" d="M20 88Q81 80 107 31M18 109Q104 91 123 36M44 166Q47 94 151 55M62 181Q61 90 163 73M72 132Q116 130 171 91M64 151Q135 148 173 112M65 169Q141 165 168 137M30 68Q44 60 57 41"/>
+ <path fill="none" stroke="#eaa697" d="M34 92Q89 82 111 43M84 103Q109 77 134 68"/>
 </g>
 <g id="sack">
  <path fill="url(#linen)" d="M71 48L54 15L84 21L118 10L116 36L141 24L125 52Q139 72 176 103Q201 154 168 179Q117 199 31 182Q-1 159 27 104Q37 83 71 48Z"/>
@@ -42,10 +42,10 @@
  <path fill="#bb596e" d="M63 92L134 85L133 107L73 117ZM74 83L118 115L111 134L59 99Z"/>
 </g>
 </defs>
-<g stroke="#2b1a39" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">
+<g stroke="#542d4d" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
 <use xlink:href="#crate"/>
 <g transform="translate(200)">
- <use xlink:href="#crate"/><path fill="#2b1a39" d="M121 20L92 66L114 72L60 151L129 70L110 59L144 20Z"/>
+ <use xlink:href="#crate"/><path fill="#542d4d" d="M121 20L92 66L114 72L60 151L129 70L110 59L144 20Z"/>
 </g>
 <g transform="translate(400)">
  <path fill="url(#oak)" d="M12 168L22 42L40 82L58 50L51 150L170 74L150 144L193 125L180 183H16Z"/>

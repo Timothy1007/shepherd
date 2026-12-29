@@ -10,6 +10,11 @@ namespace PetProto.ToyFactory
         readonly Sprite[] strikes=new Sprite[4];
         readonly List<SpriteRenderer> tufts=new List<SpriteRenderer>();
         readonly SpriteRenderer[] chips=new SpriteRenderer[12];
+        readonly Sprite[] millFlecks=new Sprite[4];
+        readonly SpriteRenderer[] millBits=new SpriteRenderer[2];
+        const float MillScatterTime=.43f;
+        int bitDirection;
+        bool brassBits;
         Sprite patch, button;
         SpriteRenderer prize;
         float dropTime, swing, buffer, debris, rewardTime, tinKick;
@@ -36,6 +41,9 @@ namespace PetProto.ToyFactory
                 tufts.Add(sr);
             }
             paintingMill=true;
+            var flecks=Resources.Load<Texture2D>("Cozy/MillFlecks");
+            for(int i=0;i<millFlecks.Length;i++) millFlecks[i]=Cut(flecks,i*.25f,0,.25f,1);
+            for(int i=0;i<millBits.Length;i++) millBits[i]=Piece(millFlecks[1],1,6,0,0,.26f,.26f,Color.white);
             BuildBreakables();
             BuildThreads();
             BuildDepth();
@@ -71,6 +79,7 @@ namespace PetProto.ToyFactory
             passageBlock.enabled=true;
             foreach(var item in tufts) item.enabled=true;
             foreach(var chip in chips) chip.enabled=false;
+            foreach(var bit in millBits) bit.enabled=false;
             prize.enabled=false;
         }
 
@@ -127,10 +136,38 @@ namespace PetProto.ToyFactory
             if(Room==3 && !cookie && Within(106.5f,Landing)) KnockTin(false);
         }
 
+        void MillScatter(Vector3 at,bool metal)
+        {
+            impact=at;
+            debris=MillScatterTime;
+            brassBits=metal;
+            bitDirection=direction;
+        }
+
+        void DrawMillScatter()
+        {
+            for(int i=0;i<millBits.Length;i++)
+            {
+                var bit=millBits[i];
+                bit.enabled=Room==0 && debris>0;
+                if(!bit.enabled) continue;
+                float t=1-debris/MillScatterTime;
+                float side=i==0?1:-1;
+                bit.sprite=millFlecks[brassBits?2+i:1];
+                float travel=side*(i==0?.68f:.36f)*bitDirection;
+                float rise=brassBits?2.1f:1.25f;
+                bit.transform.localPosition=impact+new Vector3(travel*t,t*(1-t)*rise-.24f*t,0);
+                bit.transform.localRotation=Quaternion.Euler(0,0,side*(30+t*(brassBits?270:90)));
+                bit.transform.localScale=Vector3.one*((brassBits?.16f:.32f)/bit.sprite.bounds.size.x);
+                bit.color=new Color(1,1,1,1-t*t);
+            }
+        }
+
         void Scatter(float x,float y,FactorySound sound=FactorySound.PutDown)
         {
-            impact=new Vector3(x,y,0);
-            debris=.43f;
+            var at=new Vector3(x,y,0);
+            if(Room==0) MillScatter(at,false);
+            else { impact=at; debris=.43f; }
             Route.Feedback(sound);
         }
 
@@ -139,8 +176,8 @@ namespace PetProto.ToyFactory
             var box=first?pantryTin:tin;
             var at=box.transform.localPosition;
             int hits=first?++firstHits:++secondHits;
-            impact=at;
-            debris=.43f;
+            if(Room==0) MillScatter(at,true);
+            else { impact=at; debris=.43f; }
             Strike(at.x,at.y,FactorySound.Metal,hits<TinStrength?HitHold:BreakHold);
             Flash(box);
             tinKick=.18f;
@@ -177,10 +214,11 @@ namespace PetProto.ToyFactory
                 character.transform.position=new Vector3(foot.x+direction*dx,foot.y+(pose==2?.31f:.365f),-12);
                 character.transform.localScale=Vector3.one*(pose==3?.157f:.184f);
             }
+            DrawMillScatter();
             for(int j=0;j<chips.Length;j++)
             {
                 var chip=chips[j];
-                chip.enabled=debris>0;
+                chip.enabled=Room!=0 && debris>0;
                 if(!chip.enabled) continue;
                 float t=1-debris/.43f;
                 chip.transform.localPosition=impact+new Vector3(((j%2==0?1:-1)*(.24f+j*.066f)+direction*.14f)*t,

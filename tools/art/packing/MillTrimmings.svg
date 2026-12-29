@@ -12,9 +12,9 @@
 <path id="tie" d="M314 163Q238 111 184 169C83 263 98 49 266 86C403 110 221 270 125 207C8 131 68 278 82 280M109 53Q231 63 265 176C287 243 356 259 391 221M45 173Q187 121 325 62M132 244Q176 94 237 22M181 258L316 114Q429 13 248 67M83 115L280 240Q367 305 364 163"/>
 </defs>
 <g stroke="#17132e" stroke-width="6" stroke-linejoin="round" stroke-linecap="round">
-<use xlink:href="#tie" fill="none" stroke="#381932" stroke-width="19"/>
-<use xlink:href="#tie" fill="none" stroke="#d66372" stroke-width="12"/>
-<use xlink:href="#tie" fill="none" stroke="#ffc09b" stroke-width="3"/>
+<use xlink:href="#tie" fill="none" stroke="#683551" stroke-width="16"/>
+<use xlink:href="#tie" fill="none" stroke="#cb687c" stroke-width="12"/>
+<use xlink:href="#tie" fill="none" stroke="#ea9990" stroke-width="3"/>
 <use xlink:href="#roll" x="400" y="130"/><use xlink:href="#roll" transform="translate(441 26) rotate(-4) scale(.86)"/>
 <g transform="translate(805 0)">
 <path fill="#43304a" d="M4 272L21 70L300 59L372 94L384 281Z"/>
