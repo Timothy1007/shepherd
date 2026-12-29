@@ -89,7 +89,7 @@ namespace PetProto.ToyFactory
             pocketOpen=0;
             enteringChute=true;
             passedSortingDesk=pantry=letter=false;
-            landingLint=packingMessage=0;
+            chuteAge=descentTime=landingLint=packingMessage=0;
             Player.Teleport(new Vector3(FirstX,ChuteHeight,Lane),90);
         }
 

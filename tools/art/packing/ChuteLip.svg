@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2048" height="512" stroke-linejoin="round" stroke-linecap="round" stroke-width="5" stroke="#211935">
+<defs>
+<linearGradient id="iron" x2=".1" y2="1"><stop stop-color="#94647e"/><stop offset=".26" stop-color="#5a4064"/><stop offset="1" stop-color="#241e39"/></linearGradient>
+<linearGradient id="cloth" x2=".23" y2="1"><stop stop-color="#956380"/><stop offset=".47" stop-color="#604462"/><stop offset="1" stop-color="#362445"/></linearGradient>
+</defs>
+<!-- An old return belt peeled off its spindle. -->
+<path d="M8 12H423L704 109L682 181L569 163L501 256L63 289Z" fill="#261f38"/>
+<path d="M13 57L736 118L690 153L589 165L618 185L21 146Z" fill="url(#iron)"/>
+<path d="M23 132L444 158M496 165L575 166" fill="none" stroke="#ae7b87"/>
+<path d="M48 150Q317 423 590 180L580 232Q275 474 35 198Z" fill="url(#cloth)"/>
+<path d="M620 139C705 212 657 310 746 363L729 394L715 358L708 375Q597 274 620 139Z" fill="#49334d"/>
+<path d="M635 163Q644 301 733 367" fill="none" stroke="#ab7180" stroke-width="3"/>
+<path d="M559 134C481 529 809 568 670 330M480 142Q543 365 598 151" fill="none" stroke="#32243d" stroke-width="9"/>
+<path d="M406 130L561 106L492 345L474 294L423 446L408 369L375 403Z" fill="url(#cloth)"/>
+<path d="M421 151L408 328M461 273L532 143" fill="none" stroke="#97617a" stroke-width="3"/>
+<circle cx="538" cy="128" r="24" fill="url(#iron)"/><path d="M525 135L550 122" stroke="#c38b87"/>
+<!-- East drive with a capped round end. -->
+<g transform="translate(768 0)">
+<path d="M114 115L606 63L1268 15V292L881 251L474 301L185 240Z" fill="#272039"/>
+<path d="M137 171Q321 479 596 214L548 327L499 321Q267 510 137 171Z" fill="url(#cloth)"/>
+<path d="M204 272Q354 443 564 260" fill="none" stroke="#a3718b" stroke-width="3"/>
+<path d="M444 112Q741 465 1219 141" fill="none" stroke="#201b32" stroke-width="12"/>
+<path d="M131 80L1264 34V142L720 154L644 179L683 158L137 237Q-40 212 131 80Z" fill="url(#iron)"/>
+<path d="M126 93L662 72M715 71L1189 57M217 200L465 172" fill="none" stroke="#aa788a" stroke-width="4"/>
+<path d="M685 75Q879 193 1120 60L1261 54Q1165 123 1128 322L1105 275L1072 371L1046 300Q813 388 607 230L588 266L561 84Z" fill="url(#cloth)"/>
+<path d="M642 126Q838 278 1094 114Q868 323 642 126M1043 231L1182 94L1103 210L1106 174Z" fill="#372b49" stroke="none"/>
+<path d="M649 249Q820 346 1005 283" fill="none" stroke="#b77e8e" stroke-width="3" stroke-dasharray="11 12"/>
+<path d="M570 57L674 49L640 190L619 175L581 370L600 482L562 428L534 466Q517 305 570 57Z" fill="url(#iron)"/>
+<circle cx="600" cy="112" r="22" fill="#a57785"/><path d="M587 118L610 107"/>
+<circle cx="130" cy="161" r="114" fill="url(#iron)"/>
+<circle cx="130" cy="161" r="91" fill="#2a233f" stroke="#b47d88" stroke-width="4"/>
+<circle cx="130" cy="161" r="70" fill="url(#iron)"/>
+<path d="M77 128Q118 77 166 113M159 210L178 193" stroke="#c28189" fill="none"/>
+<path d="M100 158L118 134L151 138L160 170L137 189L109 184Z" fill="#654664"/>
+<path d="M114 166L147 154" stroke="#bb8891"/>
+<path d="M71 255Q74 373 226 306Q290 276 314 217" fill="none" stroke-width="6"/>
+</g></svg>

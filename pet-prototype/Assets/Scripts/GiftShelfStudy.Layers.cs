@@ -177,7 +177,11 @@ namespace PetProto.ToyFactory
             if(lastPose==SidePose.Climb && !climbing && foot.y>3.23f) climbFinish=.17f;
             lastPose=Route.Pose;
             climbFinish=Mathf.Max(0,climbFinish-dt);
-            if (pushing || (climbing && foot.y<2.73f) || inAir || (landed>0 && !Route.Gripping))
+            bool falling=Room==0 && (enteringChute || (inAir && !climbing && !springAir && Player.Velocity.y< -1.7f));
+            descentTime=falling?descentTime+dt:0;
+            bool cushion=Room==0 && supported && landingLint>LintSeconds-.16f && speed<.14f;
+            if(falling || cushion) DrawDescent(foot,cushion);
+            else if (pushing || (climbing && foot.y<2.73f) || inAir || (landed>0 && !Route.Gripping))
             {
                 int drawing=pushing ? 4+(int)Mathf.PingPong(clock*9,3.99f)
                     : climbing ? 8+(int)Mathf.Repeat(foot.y/.155f,4)

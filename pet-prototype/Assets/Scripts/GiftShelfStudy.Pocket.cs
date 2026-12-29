@@ -32,9 +32,17 @@ namespace PetProto.ToyFactory
             pantryTin.enabled=!pantry && pocketOpen>.05f;
         }
 
+        // Only a vertical arrival gets a blind cut. Walking in through the east door uses the room fade.
+        const float ChuteBlack=.1f, ChuteFade=.2f, FallFrameSeconds=.083f;
+        float chuteAge, descentTime;
+        readonly Sprite[] fallDrawings=new Sprite[12];
+
         void BuildChute()
         {
             DressChute();
+            var cloth=Resources.Load<Texture2D>("Cozy/PillowFall");
+            for(int i=0;i<fallDrawings.Length;i++)
+                fallDrawings[i]=Cut(cloth,(i%4)*.25f,(i/4)/3f,.25f,1f/3);
             var cotton=Cut(Resources.Load<Texture2D>("Cozy/RibbonClippings"),.535f,.169f,.41f,.242f);
             for(int i=0;i<fluff.Length;i++)
             {
@@ -47,11 +55,27 @@ namespace PetProto.ToyFactory
 
         void DescendChute(float dt)
         {
+            chuteAge+=dt;
+            if(chuteAge<ChuteBlack) return;
             Player.Step(dt,Vector3.zero,false);
             if(!Player.Grounded) return;
             enteringChute=false;
             landingLint=LintSeconds;
             Route.Feedback(FactorySound.PutDown);
+        }
+
+        void DrawDescent(Vector3 foot,bool landing)
+        {
+            // The first three drawings open the sleeves. Then alternate the hem in the slipstream.
+            int index=(int)(descentTime/FallFrameSeconds);
+            if(index>=9) index=3+(index-3)%6;
+            if(enteringChute && foot.y<1.25f) index=9;
+            if(landing) index=landingLint>LintSeconds-.083f?10:11;
+            const float frameWidth=1.12f, soleOffset=.375f;
+            character.sprite=fallDrawings[index];
+            character.flipX=facing<0;
+            character.transform.localScale=Vector3.one*(frameWidth/character.sprite.bounds.size.x);
+            character.transform.position=foot+Vector3.up*(frameWidth*soleOffset);
         }
 
         void AnimateChute(float dt)

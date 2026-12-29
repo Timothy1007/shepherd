@@ -8,8 +8,9 @@ namespace PetProto.ToyFactory
         void BuildPassage()
         {
             var atlas=Resources.Load<Texture2D>("Cozy/Selvage");
-            // Three continuous spans and three floor profiles share the same 1200-unit drawing.
-            var canopy=Cut(atlas,0,0,1,.25f);
+            var lip=Resources.Load<Texture2D>("Cozy/ChuteLip");
+            var westBelt=Cut(lip,0,0,.375f,1);
+            var eastRoller=Cut(lip,.375f,0,.625f,1);
             var trussArt=Cut(atlas,0,.25f,1,.25f);
             plainEdge=BoardCut(0,0,1024,420);
             patchedEdge=BoardCut(0,420,1024,420);
@@ -30,12 +31,12 @@ namespace PetProto.ToyFactory
             Bank(-15.84f,-13.12f,1.09f,true);
             Bank(-13.12f,-11.33f,.54f,false);
             // Leave the drop shaft clear and lift the fabric above the two highest steps.
-            Piece(canopy,1,-12,-14.13f,4.12f,10.43f,2.76f,Color.white);
+            Piece(eastRoller,1,-12,-14.2f,3.97f,10.58f,3.45f,Color.white,3);
             // Back the closed workshop only. The open end exposes the rollers above the first step.
             Rail(-12.42f,8.67f,6.97f,6.55f,Ink,-36);
-            Piece(canopy,1,-12,-24.31f,4.12f,5.8f,2.76f,Color.white).flipX=true;
+            Piece(westBelt,1,-12,-23.85f,4.39f,5.15f,3.44f,Color.white,-9);
             // The folded cloth overlaps both the cut end of the canopy and its dark backing.
-            Piece(trussArt,1,-12,-13.91f,6.28f,9.9f,2.48f,new Color(.74f,.7f,.88f)).flipX=true;
+            Piece(trussArt,1,-12,-12.53f,6.28f,7.46f,2.48f,new Color(.74f,.7f,.88f)).flipX=true;
             Piece(Silhouette(1550,0,496,1024),1,-8,-9.02f,4.54f,1.66f,4.49f,Color.white);
 
         }
@@ -59,8 +60,7 @@ namespace PetProto.ToyFactory
             Layer(SalvagePanel(1,2),.72f,-52,-20.48f,12.86f,9.84f,4.9f,-9);
             Layer(belt,.89f,-29,-23.7f,8.26f,4.53f,14.13f,-3);
             Layer(rollers,.95f,-26,-16.85f,9.38f,4.1f,11.98f,3);
-            Layer(skirt,1,-10,-16.26f,5.18f,6.34f,2.53f);
-            Layer(SalvagePanel(1,3),1,-10,-23.33f,4.29f,3.66f,2.93f,-9);
+            Layer(skirt,1,-10,-15.83f,5.42f,5.52f,2.1f,4);
             Layer(SalvagePanel(1,2),1.24f,11,-23.86f,10.62f,5.55f,2.78f,21);
             Layer(Silhouette(0,768,768,768),1.27f,12,-13.92f,7.57f,4.56f,4.56f);
             Layer(SalvagePanel(1,0),1.19f,10,-23.82f,6.74f,4.98f,4.27f,-14);
