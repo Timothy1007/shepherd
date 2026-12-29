@@ -171,8 +171,9 @@ namespace PetProto.ToyFactory
             Rail(11.27f,-4.27f,.35f,7.75f,Ink,-40);
             Rail(11.28f,-4.27f,.24f,7.75f,new Color(.26f,.17f,.28f),-39);
             Piece(spool,1.12f,8,16.85f,-10.3f,1.75f,2.74f,near,-16);
-            lowerPad=Piece(pad,1,-9,LowerSpring,MillFloor+.09f,1.44f,.58f,Color.white).transform;
-            upperPad=Piece(pad,1,-9,UpperSpring,ClothLevel+.09f,1.37f,.56f,Color.white).transform;
+            padArtUnits=pad.bounds.size.y;
+            lowerPad=Piece(pad,1,-9,LowerSpring,MillFloor,PadArtWidth,PadArtHeight,Color.white).transform;
+            upperPad=Piece(pad,1,-9,UpperSpring,ClothLevel,PadArtWidth,PadArtHeight,Color.white).transform;
             var details=Resources.Load<Texture2D>("Cozy/MillTrimmings");
             var bolts=Cut(details,1f/3,0,1f/3,.5f);
             var basket=Cut(details,2f/3,0,1f/3,.5f);
@@ -218,6 +219,8 @@ namespace PetProto.ToyFactory
             upperBench=Bench(-11.33f,TableEnd,0,false);
             Bench(CarRight,17,0,false,true);
             silkDeck=Solid("Silk catch",(-4.16f+ClothEnd)/2,ClothLevel-.13f,4.56f,.26f);
+            lowerPadBody=PadBody(LowerSpring,MillFloor);
+            upperPadBody=PadBody(UpperSpring,ClothLevel);
             landingSilk=Group("Silk catch fringe",-1.88f,ClothLevel);
             Piece(silk,1,-18,0,-.75f,4.6f,1.69f,new Color(1,.91f,.95f)).transform.SetParent(landingSilk,false);
             // The old crossbeam hid the gap between each pulley and its support.

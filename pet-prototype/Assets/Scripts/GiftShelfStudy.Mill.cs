@@ -21,12 +21,11 @@ namespace PetProto.ToyFactory
 
         const float LowerSpring=1.32f, UpperSpring=-2.82f;
         // Leave time above the receiving ledge to steer even at 30 fps.
-        const float SpringClearance=1.28f, PadPulseSeconds=.25f, PadInset=.19f;
+        const float SpringClearance=1.28f, PadPulseSeconds=.25f;
         Transform lowerPad, upperPad;
         BoxCollider silkDeck, upperBench;
         bool springAir;
         float springFloor, padPulse, liftRequest;
-        bool OnSpring(float x,float y)=>Player.Grounded && Near(x,y,.68f);
 
         void PreviewMill()
         {
@@ -50,14 +49,16 @@ namespace PetProto.ToyFactory
                 springFloor=lower?MillFloor:ClothLevel;
                 padPulse=PadPulseSeconds;
                 springAir=true;
-                Player.SpringLaunch((lower?ClothLevel:0)-springFloor+SpringClearance);
-                Scatter(Route.Position.x,springFloor+.12f);
+                // Measured from the feet, so standing on the pad does not raise the peak.
+                Player.SpringLaunch((lower?ClothLevel:0)-Route.Position.y+SpringClearance);
+                Scatter(Route.Position.x,springFloor+PadSeat+.08f);
             }
             if(springAir)
             {
                 // Let the player cross the lip from below. Restore contact before descending.
                 float feet=Route.Position.y;
                 silkDeck.enabled=feet>=ClothLevel;
+                OpenUpperPad(AboveUpperPad(Route.Position));
                 upperBench.enabled=feet>=0;
                 clothBridge.enabled=bridgeAmount>=1 && feet>=0;
             }
@@ -65,11 +66,12 @@ namespace PetProto.ToyFactory
             if(!launch) StepFlight(input,dt);
             Player.Step(dt,Vector3.right*input.X,input.Jump && !launch && !Flying,SideSpeed);
             if(airborne && Player.Grounded && Mathf.Abs(Route.Position.y-ClothLevel)<.08f) bounceTime=.55f;
-            if(Route.Position.y<Pit-1) Player.Teleport(new Vector3(1,MillFloor+.05f,Lane),90);
+            if(Route.Position.y<Pit-1) Player.Teleport(new Vector3(0,MillFloor+.05f,Lane),90);
             if(springAir && (Player.Grounded || Route.Position.y<springFloor-.1f))
             {
                 springAir=false;
                 silkDeck.enabled=upperBench.enabled=true;
+                OpenUpperPad(true);
                 clothBridge.enabled=bridgeAmount>=1;
             }
         }
@@ -82,6 +84,7 @@ namespace PetProto.ToyFactory
             carY=carTarget=bridgeReady?0:MillFloor;
             millRiding=false;
             silkDeck.enabled=upperBench.enabled=true;
+            OpenUpperPad(true);
             springAir=false;
             liftRequest=padPulse=bounceTime=driveTurn=shaftSpeed=0;
             tiesCut=tailSide=0;
@@ -228,7 +231,7 @@ namespace PetProto.ToyFactory
             var p=Route.Position;
             // Lower the gaze before the edge. During a fall track the feet instead of the last grounded level.
             if(springAir) return p.y;
-            float y=Mathf.Min(Player.GroundLevel,p.y);
+            float y=FloorUnderPad(p.x,Mathf.Min(Player.GroundLevel,p.y));
             if(facing<0 && (Mathf.Abs(y-ClothLevel)<.1f || y>-.15f)) return y;
             if(p.x<UpperSpring+.73f && Mathf.Abs(y-ClothLevel)<.1f) return y;
             if(!bridgeReady && y>-.15f && p.x<1)
@@ -265,18 +268,8 @@ namespace PetProto.ToyFactory
                 beltTabs[i].localPosition=new Vector3(MotorX+side*(1.32f+(y+2.89f)*.135f),y,0);
             }
             padPulse=Mathf.Max(0,padPulse-dt);
-            AnimatePad(lowerPad);
-            AnimatePad(upperPad);
-            void AnimatePad(Transform pad)
-            {
-                float floor=pad==lowerPad?MillFloor:ClothLevel;
-                // Sunk into the floor: feet stand at floor level, so only the soft top may show above it.
-                float pulse=.012f*Mathf.Sin(clock*4)-PadInset;
-                // It swells upward as it throws the pillow.
-                if(Mathf.Abs(floor-springFloor)<.1f && padPulse>0)
-                    pulse+=.2f*Mathf.Sin(padPulse/PadPulseSeconds*Mathf.PI);
-                pad.localPosition=new Vector3(pad.localPosition.x,floor+pulse,0);
-            }
+            AnimatePad(lowerPad,LowerSpring,MillFloor);
+            AnimatePad(upperPad,UpperSpring,ClothLevel);
             motor.localRotation=Quaternion.Euler(0,0,-turn*3);
             bounceTime=Mathf.Max(0,bounceTime-dt);
             landingSilk.localScale=new Vector3(1,1+.15f*bounceTime*Mathf.Sin(30*bounceTime),1);
