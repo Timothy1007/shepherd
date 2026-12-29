@@ -15,7 +15,7 @@
   <use xlink:href="#stud" y="22"/>
  </g>
 </defs>
-<g stroke="#100d24" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+<g stroke="#211933" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
 <!-- The low passage. Cloth caught on three hooks, pulled back over the well. -->
 <path fill="#110f25" d="M0 3H1200V105L1027 85Q864 164 726 99L477 129L163 170L0 250Z"/>
 <path fill="#312340" d="M0 34L1200 15V69L0 104Z"/>

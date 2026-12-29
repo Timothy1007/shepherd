@@ -31,10 +31,12 @@ namespace PetProto.ToyFactory
         void PreviewMill()
         {
             ResetSide();
-            unwrapped=reunited=true;
+            enteringChute=false;
+            passedSortingDesk=true;
+            level=levelSpeed=0;
             previousX=trackingX=-7.95f;
             Player.Teleport(new Vector3(trackingX,.02f,Lane),90);
-            discovery="F5　重試斷桌　　R　從禮盒開始　　F8　讀取存檔";
+            discovery="F5　重試斷桌　　R　從輸送通道開始　　F8　讀取存檔";
             packingMessage=3;
         }
 
@@ -242,8 +244,8 @@ namespace PetProto.ToyFactory
         {
             var foot=character.transform.position;
             var pal=companion.transform.position;
-            floorInk.SetVector("_Foot",new Vector4(foot.x,foot.y,0,unwrapped?1:0));
-            floorInk.SetVector("_Friend",new Vector4(pal.x,pal.y,0,reunited?1:0));
+            floorInk.SetVector("_Foot",new Vector4(foot.x,foot.y,0,1));
+            floorInk.SetVector("_Friend",new Vector4(pal.x,pal.y,0,1));
             if(!repaired && tiesCut>0)
                 knot.transform.localRotation=Quaternion.Euler(0,0,tailSide*18+6*Mathf.Sin(clock*6));
             else knot.transform.localRotation=Quaternion.identity;
@@ -276,7 +278,7 @@ namespace PetProto.ToyFactory
             bounceTime=Mathf.Max(0,bounceTime-dt);
             landingSilk.localScale=new Vector3(1,1+.15f*bounceTime*Mathf.Sin(30*bounceTime),1);
             localGlow.transform.position=character.transform.position+Vector3.down*.26f;
-            localGlow.enabled=unwrapped;
+            localGlow.enabled=true;
         }
     }
 }

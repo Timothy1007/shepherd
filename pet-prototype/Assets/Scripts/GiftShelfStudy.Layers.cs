@@ -291,7 +291,9 @@ namespace PetProto.ToyFactory
                 cruising=false;
                 snapCompanion = false;
             }
-            hover = Vector2.SmoothDamp(hover,target,ref hoverVelocity,.16f,12,dt);
+            // Stay inside the chute while falling at terminal velocity.
+            bool descending=Room==0 && enteringChute;
+            hover = Vector2.SmoothDamp(hover,target,ref hoverVelocity,descending ? .08f : .16f,descending ? 22 : 12,dt);
             float gap = hover.x-foot.x;
             float arch = 1-Mathf.SmoothStep(0,1,Mathf.Abs(gap)/HoverSpacing);
             float y = Mathf.Max(foot.y+.62f,hover.y) + arch*.69f;

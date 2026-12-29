@@ -6,8 +6,9 @@ namespace PetProto.ToyFactory
     public sealed partial class GiftShelfStudy
     {
         const float TinX=15.96f, TinTop=MillFloor+.65f;
-        const float RevealTime=.87f;
-        Sprite tinArt, openArt, closedArt, taggedArt, lowerTrim;
+        // A clear fall through the broken rollers before control passes to the player.
+        const float ChuteHeight=10.4f;
+        Sprite tinArt, closedArt, taggedArt, lowerTrim;
         readonly Sprite[] parcels=new Sprite[4];
 
         // All prop rectangles are cropped to their ink. Placement uses the top of the supporting surface.
@@ -20,13 +21,12 @@ namespace PetProto.ToyFactory
         {
             return OnSurface(tinArt,-11,x,surface,.58f,.275f,Color.white);
         }
-        SpriteRenderer shutBox, openBox, pantryTin;
-        readonly Transform[] fluff=new Transform[14];
+        SpriteRenderer pantryTin;
+        readonly Transform[] fluff=new Transform[6];
 
         readonly List<BoxCollider> packingBoards=new List<BoxCollider>();
-        int knocks;
-        bool unwrapped, reunited, pantry, letter;
-        float shake, reveal, packingMessage;
+        bool enteringChute, passedSortingDesk, pantry, letter;
+        float landingLint, packingMessage;
         string discovery;
 
         void LoadParcelArt()
@@ -42,7 +42,6 @@ namespace PetProto.ToyFactory
             parcels[3]=Region(wraps,672,696,527,515);
             tinArt=Region(treats,54,302,518,223);
             var keepsake=Resources.Load<Texture2D>("Cozy/KeepsakeBox");
-            openArt=StudioCut(0,0,516,244);
             closedArt=Cut(keepsake,.01f,.07f,.98f,.33f);
             taggedArt=BoardCut(1030,8,242,252);
         }
@@ -77,23 +76,21 @@ namespace PetProto.ToyFactory
                 Route.transform.Find(label).gameObject.SetActive(false);
             paintingMill=true;
             BuildPassage();
-            BuildPresent();
+            BuildChute();
             BuildMill();
             BuildSeams();
             BuildPocket();
             paintingMill=false;
-            // Narrow end starts in the gap between the gathered curtains.
-            Piece(Silhouette(0,1540,1536,508),1,-30,FirstX-.86f,1.96f,5.48f,5.16f,Color.white);
         }
 
         void ResetPacking()
         {
             ResetMill();
             pocketOpen=0;
-            knocks=0;
-            unwrapped=reunited=pantry=letter=false;
-            reveal=shake=packingMessage=0;
-            Player.Teleport(new Vector3(FirstX,.02f,Lane),90);
+            enteringChute=true;
+            passedSortingDesk=pantry=letter=false;
+            landingLint=packingMessage=0;
+            Player.Teleport(new Vector3(FirstX,ChuteHeight,Lane),90);
         }
 
         void RestorePacking(ISet<string> keys,bool atLamp)
@@ -103,61 +100,43 @@ namespace PetProto.ToyFactory
             ResetMill(keys);
             letter=keys.Contains("undelivered");
             if(!atLamp && !keys.Contains("curtain") && !keys.Contains("spool") && !repaired && !seal.Broken && !letter) return;
-            unwrapped=reunited=true;
+            enteringChute=false;
+            level=levelSpeed=0;
+            passedSortingDesk=true;
             Player.Teleport(new Vector3(-7.95f,.02f,Lane),90);
             previousX=trackingX=-7.95f;
         }
 
-        bool PackingInput(ref SideInput input,float dt)
+        void PackingInput(ref SideInput input,float dt)
         {
             packingMessage=Mathf.Max(0,packingMessage-dt);
-            if(!unwrapped)
+            // Keep the existing checkpoint key compatible with visits from the gift-box opening.
+            if(!passedSortingDesk && Route.Position.x>=-12.3f)
             {
-                if(input.Use && dropTime<=0)
-                {
-                    shake=KnockTime;
-                    Route.Feedback(FactorySound.PutDown);
-                    if(++knocks>=3)
-                    {
-                        unwrapped=true;
-                        reveal=RevealTime;
-                    }
-                }
-                return true;
-            }
-            if(reveal>0) return true;
-            if(!reunited && Route.Position.x>=-12.3f)
-            {
-                reunited=snapCompanion=true;
+                passedSortingDesk=true;
                 ProgressChanged("spool");
-                discovery="毛球跟上來了！";
-                packingMessage=1.1f;
             }
             foreach(var platform in packingBoards)
                 platform.enabled=Route.Position.y+.035f>=platform.transform.position.y+.09f;
-            if(!input.Use || !Player.Grounded) return false;
+            if(!input.Use || !Player.Grounded) return;
             if(!letter && Near(TagX,MillFloor))
             {
                 letter=true;
                 ProgressChanged("undelivered");
                 discovery="寄送標籤上寫著「等你回家」";
             }
-            else return false;
+            else return;
             input.Use=false;
             packingMessage=2.15f;
-            return false;
         }
 
         string PackingHint()
         {
             if(Room!=0) return null;
-#if UNITY_EDITOR
-            if(!unwrapped && knocks==0 && dropTime<=0) return "J　搖晃禮盒　　F5　斷桌　　F8　讀檔";
-#endif
-            if(!unwrapped) return dropTime>0?"":knocks<2?"J 或 1　搖晃禮物盒":"J 或 1　頂開盒蓋";
-            if(reveal>0) return "";
+            if(enteringChute) return "";
             if(packingMessage>0) return discovery;
-            if(!reunited) return Route.Position.x< -18.8f?"向右移動　J　揮袖":Route.Position.x< -15?"空白鍵　跳上布捲":"";
+            if(!passedSortingDesk && Route.Position.x< -15)
+                return Route.Position.x< -18.8f?"向右移動　J　揮袖":"空白鍵　跳上工作桌";
             if(!seal.Broken && Near(SealX,AlcoveFloor,1.32f))
                 return seal.hits==0?"木板縫裡透著光……":"J　揮袖打破木板";
             if(!pantry && Near(TinX,TinTop,1)) return "J　敲開餅乾盒";
@@ -168,15 +147,14 @@ namespace PetProto.ToyFactory
         void AnimatePacking(float dt,Vector3 focus)
         {
             bool visible=Room==0;
-            character.enabled=pinkHalo.enabled=!visible || unwrapped;
-            companion.enabled=aquaHalo.enabled=!visible || reunited;
-            localGlow.enabled=visible && unwrapped;
+            character.enabled=pinkHalo.enabled=companion.enabled=aquaHalo.enabled=true;
+            localGlow.enabled=visible;
             if(!visible) return;
             TurnMill(dt);
             AnimateLoft(dt);
             MoveSeams(dt);
             MoveThreads(dt,focus);
-            AnimatePresent(dt);
+            AnimateChute(dt);
             AnimatePocket();
         }
     }

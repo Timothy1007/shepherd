@@ -4,9 +4,8 @@ namespace PetProto.ToyFactory
 {
     public sealed partial class GiftShelfStudy
     {
-        const float KnockTime=.39f, ImpactAt=.68f;
         float pocketOpen;
-        SpriteRenderer lining, foldedCover, glimmer, contactShadow;
+        SpriteRenderer lining, foldedCover, glimmer;
 
         void BuildPocket()
         {
@@ -33,70 +32,41 @@ namespace PetProto.ToyFactory
             pantryTin.enabled=!pantry && pocketOpen>.05f;
         }
 
-        void BuildPresent()
+        void BuildChute()
         {
+            DressChute();
             var cotton=Cut(Resources.Load<Texture2D>("Cozy/RibbonClippings"),.535f,.169f,.41f,.242f);
             for(int i=0;i<fluff.Length;i++)
             {
-                float size=.063f+.026f*(i%5);
+                float size=.12f+.032f*(i%3);
                 fluff[i]=Piece(cotton,1,3,FirstX,0,size,size*.73f,Color.white).transform;
             }
-            contactShadow=Piece(glint,1,-13,FirstX,.014f,1.53f,.18f,Ink);
-            contactShadow.sharedMaterial=haze;
-            openBox=OnSurface(openArt,-11,FirstX,0,1.34f,.64f,Color.white);
-            shutBox=OnSurface(StudioCut(0,248,516,192),-10,FirstX,0,1.4f,.51f,Color.white);
-            openBox.color=new Color(1,.94f,.97f);
         }
 
-        void AnimatePresent(float dt)
+        const float LintSeconds=.55f;
+
+        void DescendChute(float dt)
         {
-            float last=DropSeconds-dropTime;
-            dropTime=Mathf.Max(0,dropTime-dt);
-            shake=Mathf.Max(0,shake-dt);
-            reveal=Mathf.Max(0,reveal-dt);
-            float age=unwrapped?DropSeconds:DropSeconds-dropTime;
-            if(last<ImpactAt && age>=ImpactAt && !unwrapped) Route.Feedback(FactorySound.PutDown);
-            float fall=Mathf.Clamp01(age/ImpactAt);
-            float bounce=Mathf.Clamp01((age-ImpactAt)/.36f);
-            float height=4.4f*(1-fall*fall)+.14f*Mathf.Max(0,Mathf.Sin((bounce-.18f)*4.6f));
-            float compression=.17f*Mathf.Sin(bounce*2*Mathf.PI)*(1-bounce);
-            float spring=1-shake/KnockTime;
-            float push=unwrapped?0:Mathf.Pow(Mathf.Sin(spring*Mathf.PI),2);
-            int side=knocks%2==0?-1:1;
-            float angle=-7*(1-fall)+side*push*(3+knocks);
-            var basePoint=new Vector3(FirstX-.21f*(1-fall),height+.01f*Mathf.Abs(angle),0);
-            var turn=Quaternion.Euler(0,0,angle);
-            openBox.transform.localPosition=basePoint+turn*Vector3.up*(.296f-compression*.31f);
-            openBox.transform.localRotation=turn;
-            openBox.transform.localScale=new Vector3(1.34f*(1+compression*.48f)/openArt.bounds.size.x,
-                .64f*(1-compression)/openArt.bounds.size.y,1);
-            contactShadow.color=new Color(.1f,.04f,.13f,.7f/(1+height*3));
-            float t=unwrapped?1-reveal/RevealTime:0;
-            float lid=Mathf.Clamp01(t*1.46f);
-            shutBox.enabled=lid<1;
-            shutBox.transform.localPosition=basePoint+turn*Vector3.up*(.508f-compression*.56f+push*.16f)
-                +new Vector3(-lid*1.27f,1.32f*4*lid*(1-lid)-lid*.38f,0);
-            shutBox.transform.localRotation=Quaternion.Euler(0,0,angle+side*push*9+lid*153);
-            shutBox.color=new Color(1,1,1,Mathf.Clamp01((1-lid)*4));
-            if(reveal>0)
-            {
-                float jump=Mathf.Clamp01((t-.075f)/.925f);
-                character.enabled=pinkHalo.enabled=jump>0;
-                character.transform.position+=new Vector3(.53f*Mathf.Sin(jump*Mathf.PI),.36f*(1-jump)+4*jump*(1-jump),0);
-                character.transform.localScale*=Mathf.SmoothStep(.45f,1,jump*3);
-                character.transform.Rotate(0,0,-14*Mathf.Sin(jump*6.28f));
-                pinkHalo.transform.position=character.transform.position;
-            }
+            Player.Step(dt,Vector3.zero,false);
+            if(!Player.Grounded) return;
+            enteringChute=false;
+            landingLint=LintSeconds;
+            Route.Feedback(FactorySound.PutDown);
+        }
+
+        void AnimateChute(float dt)
+        {
+            landingLint=Mathf.Max(0,landingLint-dt);
+            float t=1-landingLint/LintSeconds;
             for(int i=0;i<fluff.Length;i++)
             {
-                float p=(t-i%4*.037f)*1.21f;
                 var tuft=fluff[i];
-                tuft.gameObject.SetActive(unwrapped && p>0 && p<1);
-                if(p<=0 || p>=1) continue;
-                tuft.localPosition=new Vector3(FirstX+(i%2==0?-1:1)*p*(.68f+i*.087f),
-                    .54f*(1-p)+4*p*(1-p)*(.47f+i%5*.24f),0);
-                tuft.localRotation=Quaternion.Euler(0,0,i*31+210*p);
-                tuft.GetComponent<SpriteRenderer>().color=new Color(1,1,1,Mathf.Clamp01((1-p)*5));
+                tuft.gameObject.SetActive(t<1);
+                if(t>=1) continue;
+                float arc=4*t*(1-t);
+                tuft.localPosition=new Vector3(FirstX+(i%2==0?-1:1)*(.21f+t*(.57f+i*.145f)),
+                    .04f+arc*(.22f+.12f*(i%3)),0);
+                tuft.localRotation=Quaternion.Euler(0,0,i*42+t*100);
             }
         }
     }

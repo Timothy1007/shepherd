@@ -223,16 +223,17 @@ namespace PetProto.ToyFactory
                 return;
             }
             if(HoldImpact(ref input,dt,ref attack)) return;
-            if(Room==0 && !unwrapped) input.Use|=attack;
-            else
+            if(Room==0 && enteringChute)
             {
-                StepSwat(input,dt,attack);
-                StepEncounter(dt);
+                DescendChute(dt);
+                return;
             }
+            StepSwat(input,dt,attack);
+            StepEncounter(dt);
             destination=Room;
             if(Room==0)
             {
-                if(PackingInput(ref input,dt)) return;
+                PackingInput(ref input,dt);
                 StepMill(input,dt);
                 if(Route.Position.y>-.06f && Route.Position.x>MillExit && Player.Grounded && input.X>0) destination=1;
             }

@@ -78,7 +78,7 @@ namespace PetProto.ToyFactory
             var p=Player.transform.position;
             foreach(var m in mice)
             {
-                if(Room!=m.room || m.shells==0 || (Room==0 && !reunited)) continue;
+                if(Room!=m.room || m.shells==0) continue;
                 m.timer=Mathf.Max(0,m.timer-dt);
                 SlideMouse(m,dt);
                 float dx=p.x-m.x;
@@ -157,7 +157,7 @@ namespace PetProto.ToyFactory
             for(int i=0;i<hearts.Length;i++)
             {
                 var heart=hearts[i];
-                heart.enabled=Room!=0 || (unwrapped && reveal<=0);
+                heart.enabled=Room!=0 || !enteringChute;
                 heart.sprite=i<life.Stitches?sewn:torn;
                 float pulse=i==life.Stitches?hitPulse:0;
                 heart.transform.localPosition=new Vector3(focus.x-height*Eye.aspect+size*(1.02f+i*1.03f),

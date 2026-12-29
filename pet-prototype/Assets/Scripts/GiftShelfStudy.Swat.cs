@@ -5,7 +5,7 @@ namespace PetProto.ToyFactory
 {
     public sealed partial class GiftShelfStudy
     {
-        const float DropSeconds=1.04f, SwingSeconds=.32f, HitDelay=.073f, RewardSeconds=.85f;
+        const float SwingSeconds=.32f, HitDelay=.073f, RewardSeconds=.85f;
         const int TinStrength=3;
         readonly Sprite[] strikes=new Sprite[4];
         readonly List<SpriteRenderer> tufts=new List<SpriteRenderer>();
@@ -17,7 +17,7 @@ namespace PetProto.ToyFactory
         bool brassBits;
         Sprite patch, button;
         SpriteRenderer prize;
-        float dropTime, swing, buffer, debris, rewardTime, tinKick;
+        float swing, buffer, debris, rewardTime, tinKick;
         int direction, firstHits, secondHits;
         Vector3 impact, rewardStart;
         bool struck;
@@ -73,7 +73,6 @@ namespace PetProto.ToyFactory
             ResetImpact();
             swing=buffer=debris=rewardTime=tinKick=0;
             firstHits=secondHits=0;
-            dropTime=DropSeconds;
             foreach(var item in packingProps) item.Reset();
             RegrowThreads();
             passageBlock.enabled=true;
@@ -90,7 +89,7 @@ namespace PetProto.ToyFactory
             debris=Mathf.Max(0,debris-dt);
             rewardTime=Mathf.Max(0,rewardTime-dt);
             tinKick=Mathf.Max(0,tinKick-dt);
-            if(millRiding || Route.Gripping || ridingCab || (Room==0 && reveal>0))
+            if(millRiding || Route.Gripping || ridingCab)
             {
                 buffer=swing=0;
                 return;

@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="2048" height="2048" stroke-linejoin="round" stroke-linecap="round">
+<defs>
+<radialGradient id="well" cy=".42" r=".62"><stop stop-color="#6971a2"/><stop offset=".55" stop-color="#353962"/><stop offset="1" stop-color="#181730"/></radialGradient>
+<linearGradient id="iron" x2=".1" y2="1"><stop stop-color="#86617c"/><stop offset=".32" stop-color="#483859"/><stop offset="1" stop-color="#261e3c"/></linearGradient>
+<linearGradient id="felt" x2=".14" y2="1"><stop stop-color="#c88f99"/><stop offset=".26" stop-color="#905c7b"/><stop offset="1" stop-color="#412f56"/></linearGradient>
+<g id="roller" stroke="#211933" stroke-width="5">
+<circle r="97" fill="#382b48"/><circle r="84" fill="url(#iron)" stroke="#ab7583" stroke-width="4"/>
+<circle r="66" fill="#201b36"/>
+<path d="M-60 0H61M0 59V-60M-43 -43L43 43M-43 43L43 -43" stroke="#815772" stroke-width="12"/>
+<circle r="28" fill="url(#iron)"/><path d="M-13 0L-6 -12H7L14 0L6 12H-7Z" fill="#c78781"/>
+</g>
+<g id="rivet" fill="#ac7887" stroke="#30213c" stroke-width="4"><circle r="12"/><path d="M-5 5L6 -5"/></g>
+</defs>
+<!-- Recessed glazing, distant freight rails and an empty hanging carrier. -->
+<g stroke="#24203e" stroke-width="14">
+<path fill="url(#well)" stroke="none" d="M0 0H1024V1536H0Z"/>
+<path fill="none" d="M176 1502V450C183 9 831 0 845 454V1460M523 1497V122M192 424H839M173 856H844M349 174V1470M686 170V1490"/>
+<path fill="#282340" d="M10 158L1000 8L998 70L24 229ZM17 1015L1012 923L1007 989L22 1061Z"/>
+<path fill="none" d="M64 1083Q321 1149 356 1491M951 1005Q689 1089 692 1492M608 79V403M785 62V396"/>
+<path fill="#342b50" d="M548 381L853 350L837 539L588 562ZM7 1000V856H140V993ZM141 986V915H285V974Z"/>
+<path fill="none" d="M603 417L806 396M633 545L641 419M756 529L750 413M316 143Q465 484 922 61"/>
+</g>
+<!-- West belt and the snapped return rail -->
+<g transform="translate(1024 0)" stroke="#201931" stroke-width="6">
+<path fill="#201c35" d="M8 5H235L249 1517H12Z"/>
+<path fill="url(#iron)" d="M83 9L154 8L171 1480L92 1510ZM9 129L381 104L381 217L13 243ZM11 1167L307 1117L300 1233L16 1281Z"/>
+<path fill="#30233f" d="M10 457L354 197L357 284L13 610ZM13 1350L277 1175L323 1218L16 1483Z"/>
+<path fill="#38263e" d="M245 183C250 24 482 29 473 206L423 1153C422 1313 190 1322 196 1152Z"/>
+<path fill="#19152c" d="M279 195L438 193L389 1147L229 1147Z"/>
+<path fill="url(#iron)" d="M233 293l225 10 -3 30 -223 -11Z"/>
+<path fill="url(#iron)" d="M229 368l225 10 -3 30 -223 -11Z"/>
+<path fill="url(#iron)" d="M225 443l225 10 -3 30 -223 -11Z"/>
+<path fill="url(#iron)" d="M221 518l225 10 -3 30 -223 -11Z"/>
+<path fill="url(#iron)" d="M217 593l225 10 -3 30 -223 -11Z"/>
+<path fill="url(#iron)" d="M213 668l225 10 -3 30 -223 -11Z"/>
+<path fill="url(#iron)" d="M209 743l225 10 -3 30 -223 -11Z"/>
+<path fill="url(#iron)" d="M205 818l225 10 -3 30 -223 -11Z"/>
+<path fill="url(#iron)" d="M201 893l225 10 -3 30 -223 -11Z"/>
+<path fill="url(#iron)" d="M197 968l225 10 -3 30 -223 -11Z"/>
+<path fill="url(#iron)" d="M193 1043l225 10 -3 30 -223 -11Z"/>
+<use xlink:href="#roller" x="357" y="181"/><use xlink:href="#roller" x="310" y="1151"/>
+<path fill="none" stroke="#b48190" stroke-width="4" d="M461 248L442 621M434 770L418 1056M149 90L151 337"/>
+<path fill="none" stroke="#17142d" stroke-width="13" d="M106 39C98 839 392 1644 478 926M184 16Q132 661 398 799"/>
+<path fill="url(#felt)" d="M39 651L194 608L283 724L258 970L213 904L207 1040L143 971L101 1096Z"/>
+<path fill="none" stroke="#ad7490" stroke-width="4" d="M68 666Q249 802 137 969M152 657Q247 747 230 862"/>
+<use xlink:href="#rivet" x="81" y="157"/><use xlink:href="#rivet" x="88" y="1199"/>
+</g>
+<!-- East conveyor pouring into the shaft -->
+<g transform="translate(1536 0)" stroke="#211830" stroke-width="6">
+<path fill="#241e38" d="M490 8L307 7L282 1507H491Z"/>
+<path fill="url(#iron)" d="M364 10L439 9L455 1494H347ZM25 492L501 369V521L37 604ZM134 1109L490 1052L492 1157L132 1269Z"/>
+<path fill="#533651" d="M176 535L375 789L370 896L90 554ZM218 1167L368 955L388 1015L271 1208Z"/>
+<path fill="#30233f" d="M143 522Q45 519 28 434Q18 333 107 301L492 201V402Z"/>
+<path fill="none" stroke="#bc8490" stroke-width="5" d="M51 373Q67 331 132 310L487 218M169 492L477 402M379 629L365 930"/>
+<use xlink:href="#roller" x="139" y="410"/>
+<use xlink:href="#roller" transform="translate(335 349) scale(.71)"/>
+<path fill="#8a5c75" d="M222 270L181 115L392 59L436 216Z"/>
+<path fill="#594060" d="M179 136L165 93L398 28L408 76ZM259 77L295 68L346 234L307 245Z"/>
+<path fill="none" stroke-width="10" d="M77 533Q5 1291 387 502M191 510Q265 1472 449 784"/>
+<path fill="url(#felt)" d="M202 521L331 489L279 811L241 738L214 874L196 736L162 797Z"/>
+<path fill="none" stroke="#c78890" stroke-width="4" d="M232 548L205 693M282 556L244 704M166 1164L461 1105"/>
+<use xlink:href="#rivet" x="102" y="543"/><use xlink:href="#rivet" x="386" y="1114"/>
+</g>
+<g transform="translate(0 1536)" stroke="#33203c" stroke-width="6">
+<path fill="url(#iron)" d="M63 87L957 82L922 488L130 475Z"/>
+<path fill="url(#felt)" d="M38 43Q96 13 239 22Q413 38 561 24Q748 15 962 35C1023 68 1005 189 937 196L91 217Q-7 200 38 43Z"/>
+<path fill="none" stroke="#dda396" stroke-width="5" d="M62 49Q162 36 303 50M344 52Q624 38 851 47M903 49Q996 37 963 125"/>
+<path fill="none" stroke="#e0a292" stroke-width="4" stroke-dasharray="17 14" d="M57 152Q544 170 948 137"/>
+<path fill="#653c59" d="M9 218L999 181L988 327L821 314L849 336L33 363Z"/>
+<path fill="none" stroke="#be8490" stroke-width="6" d="M29 231L950 198M107 304L246 289L203 276L372 273M605 274L765 267"/>
+<path fill="url(#iron)" d="M66 199L143 200L158 483L95 494ZM845 182L933 178L901 446L838 457Z"/>
+<path fill="#88607c" d="M549 83L712 69L733 135L564 138Z"/>
+<path fill="none" stroke="#c68d8d" d="M562 76L570 94M588 78L594 90M674 126L678 141M696 124L702 139"/>
+<use xlink:href="#rivet" x="111" y="259"/><use xlink:href="#rivet" x="890" y="241"/>
+</g>
+<g transform="translate(1024 1536)" stroke="#231a35" stroke-width="5">
+<path fill="#17132a" d="M12 6H1011V142L713 170L130 190L23 142Z"/>
+<path fill="url(#iron)" d="M17 62L1004 15L997 134L591 156L624 135L341 179L33 195Z"/>
+<path fill="none" stroke="#93697d" d="M57 166L301 153M453 141L771 113M837 111L972 103"/>
+<path fill="none" stroke-width="10" d="M98 119Q268 573 580 115M540 107Q689 403 979 81M630 115Q748 331 920 118"/>
+<path fill="url(#felt)" d="M77 106L241 86Q470 278 809 65L932 57L826 263L799 212L769 335L724 250Q478 389 211 235L223 319L170 284L137 459Z"/>
+<path fill="#443052" stroke="none" d="M214 134Q378 379 722 174Q382 314 214 134M152 345L177 176L201 245L169 226Z"/>
+<path fill="none" stroke="#bc8393" stroke-width="4" d="M289 152Q477 249 691 148M127 139L151 269M760 205L867 98"/>
+<path fill="none" stroke="#b07f94" stroke-width="4" stroke-dasharray="13 11" d="M249 227Q464 344 710 237"/>
+<use xlink:href="#rivet" x="130" y="129"/><use xlink:href="#rivet" x="858" y="94"/>
+</g>
+</svg>

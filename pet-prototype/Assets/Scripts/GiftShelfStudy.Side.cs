@@ -96,7 +96,8 @@ namespace PetProto.ToyFactory
             ResetSwat();
             hitPulse=wakePulse=0;
             foreach(var mouse in mice) mouse.Reset();
-            level = levelSpeed = landed = stride = 0;
+            level = ChuteHeight-CameraRise;
+            levelSpeed = landed = stride = 0;
             inAir = false;
             trackingX = previousX = FirstX;
             preview = 0;
@@ -134,8 +135,7 @@ namespace PetProto.ToyFactory
             float y = (Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.UpArrow) ? 1 : 0)
                     - (Input.GetKey(KeyCode.S) || Input.GetKey(KeyCode.DownArrow) ? 1 : 0);
             bool attack=Input.GetKeyDown(KeyCode.J) || Input.GetMouseButtonDown(0);
-            bool knock=Room==0 && !unwrapped && (Input.GetKeyDown(KeyCode.Alpha1) || Input.GetKeyDown(KeyCode.Keypad1));
-            Travel(new SideInput(x,y,Input.GetKeyDown(KeyCode.Space),Input.GetKeyDown(KeyCode.E) || knock),dt,attack);
+            Travel(new SideInput(x,y,Input.GetKeyDown(KeyCode.Space),Input.GetKeyDown(KeyCode.E)),dt,attack);
 
         }
 
@@ -146,7 +146,13 @@ namespace PetProto.ToyFactory
             Player.transform.rotation = Quaternion.Euler(0,142*facing,0);
             var pos = Player.transform.position;
             float desired=Room==0?MillCameraLevel():Route.CameraLevel;
-            level=Mathf.SmoothDamp(level,desired,ref levelSpeed,.16f,17,dt);
+            if(Room==0 && enteringChute)
+            {
+                // See the landing before contact, then ease into normal horizontal tracking.
+                desired=Mathf.Max(0,pos.y-CameraRise);
+                level=Mathf.SmoothDamp(level,desired,ref levelSpeed,.09f,22,dt);
+            }
+            else level=Mathf.SmoothDamp(level,desired,ref levelSpeed,.16f,17,dt);
             if(Room==0) level=Mathf.Clamp(level,pos.y-4.06f,pos.y+.73f);
             character.flipX = facing<0;
             character.transform.position = new Vector3(pos.x,pos.y,-12);
@@ -159,11 +165,8 @@ namespace PetProto.ToyFactory
             previousX = pos.x;
             float lead = dt>0 ? LookAhead*Mathf.Clamp(motion/(dt*SideSpeed),-1,1) : 0;
             preview = Mathf.Lerp(preview,lead,1-Mathf.Exp(-dt*5));
-            if(Room==0 && !unwrapped) heightSpan*=.82f;
-            else if(Room==0 && reveal>0) heightSpan*=Mathf.SmoothStep(.82f,1,1-reveal/RevealTime);
-            // Ease out across the approach, keeping the drop and the bench supports in view.
             float vista=0;
-            if(Room==0 && unwrapped)
+            if(Room==0)
             {
                 float approach=Mathf.SmoothStep(0,1,(pos.x+15.5f)/8);
                 float exit=Mathf.SmoothStep(0,1,(12.5f-pos.x)/7);
