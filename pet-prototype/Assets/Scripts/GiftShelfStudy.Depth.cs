@@ -52,6 +52,7 @@ namespace PetProto.ToyFactory
                 var piece=Piece(art,rate,order,x*rate,y-Rise(rate,cameraY),width,height,
                     rate>1?new Color(.36f*light,.3f*light,.52f*light):rate<.8f?far:middle,angle);
                 if(close) piece.sharedMaterial=closeInk;
+                if(art==post) liftSilhouette=piece;
                 if(art==glint) piece.color=new Color(.24f,.19f,.35f);
             }
             const float high=2, low=-6;
@@ -81,7 +82,8 @@ namespace PetProto.ToyFactory
             Echo(glint,.82f,-59,7.1f,1.7f,low,.06f,11.8f);
             Echo(drum,.82f,-58,7.1f,-4.2f,low,2.3f,2.3f);
             Echo(drum,1.32f,14,1.6f,5.9f,high,5.6f,5.6f);
-            Echo(drum,1.32f,14,4.9f,-10.9f,low,5.2f,5.2f);
+            Echo(drum,1.32f,14,2.19f,-11.42f,low,4.34f,4.34f);
+            Echo(LoftCut(1440,1100,608,620),1.3f,14,7.87f,-10.28f,low,2.94f,3.02f,-13,1.4f);
             Echo(rolls,1.3f,14,-6.6f,-9.5f,low,6.8f,5.6f);
             Echo(rolls,.68f,-62,-.9f,-7.6f,low,3,2.5f,0);
             Echo(loop,1.3f,14,-.7f,-9.6f,low,1.5f,3,8);
@@ -89,7 +91,6 @@ namespace PetProto.ToyFactory
 
             // Lift: one post of the far shaft stands in front and crosses the whole view for a moment.
             Echo(post,1.4f,16,11,-1.6f,high,.76f,19.5f,0,2.3f);
-            Echo(spool,1.3f,14,8,-10.4f,low,3,3.8f,-15);
             Echo(spool,.84f,-41,11.6f,-6.9f,low,1.2f,1.5f,7);
             Echo(loop,1.3f,14,13.2f,-1.5f,high,1.4f,2.8f,6);
             Echo(rolls,1.3f,14,15.2f,-2.9f,high,5.6f,4.6f);

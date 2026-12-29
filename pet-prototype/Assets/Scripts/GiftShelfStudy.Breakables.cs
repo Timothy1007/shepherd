@@ -50,7 +50,7 @@ namespace PetProto.ToyFactory
                     art[row,column]=Cut(atlas,column*.25f,row*.25f,.25f,.25f);
 
             for(int stage=0;stage<3;stage++)
-                art[(int)MaterialKind.Seal,stage]=MillCut(320*stage,768,320,648);
+                art[(int)MaterialKind.Seal,stage]=LoftCut(1440+stage*200,0,200,500);
 
             var crate=new Sprite[3];
             for(int stage=0;stage<3;stage++) crate[stage]=BoardCut(1040+stage*332,296,332,304);

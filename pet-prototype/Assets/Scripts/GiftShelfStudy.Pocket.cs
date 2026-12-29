@@ -20,16 +20,16 @@ namespace PetProto.ToyFactory
             OnSurface(taggedArt,-13,TagX,MillFloor,.63f,.78f,Color.white);
             Shine(TinX,MillFloor+1.35f,Lilac,2.08f);
             lining=Piece(glint,1,-3,14.92f,MillFloor+1.32f,4.65f,2.82f,Ink);
-            foldedCover=Piece(folded,1,-2,15.08f,MillFloor+1.35f,4.63f,2.92f,Color.white);
-            glimmer=Piece(glint,1,-1,SealX-.41f,MillFloor+.23f,1.1f,.59f,Lilac);
+            foldedCover=Piece(LoftCut(1440,1728,608,320),1,-2,15.08f,MillFloor+1.35f,4.63f,2.92f,Color.white);
+            glimmer=Piece(glint,1,-1,SealX-.17f,MillFloor+1.26f,1.17f,2.54f,Lilac);
             glimmer.sharedMaterial=haze;
         }
 
         void AnimatePocket()
         {
             lining.color=new Color(Ink.r,Ink.g,Ink.b,1-pocketOpen);
-            foldedCover.color=new Color(.46f,.4f,.6f,1-pocketOpen);
-            glimmer.color=new Color(.77f,.62f,1,(.67f+.18f*Mathf.Sin(clock*3))*(1-pocketOpen));
+            foldedCover.color=new Color(.71f,.64f,.83f,1-pocketOpen);
+            glimmer.color=new Color(1,.56f,.29f,(.38f+.08f*Mathf.Sin(clock*2))*(1-pocketOpen));
             pantryTin.enabled=!pantry && pocketOpen>.05f;
         }
 

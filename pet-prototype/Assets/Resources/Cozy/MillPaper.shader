@@ -4,6 +4,7 @@ Shader "PetProto/MillPaper"
     {
         [PerRendererData] _MainTex("Art",2D)="white"{}
         _Depth("Plane",Float)=0
+        _Drive("Running motor",Float)=0
         _Foot("Pillow",Vector)=(0,0,0,0)
         _Friend("Companion",Vector)=(0,0,0,0)
     }
@@ -19,7 +20,7 @@ Shader "PetProto/MillPaper"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             sampler2D _MainTex;
             float4 _Foot, _Friend;
-            float _Depth;
+            float _Depth, _Drive;
             struct Input {float3 vertex:POSITION; float2 uv:TEXCOORD0; half4 color:COLOR;};
             struct Varyings {float4 pos:SV_POSITION; float2 uv:TEXCOORD0; float2 world:TEXCOORD1; half4 color:COLOR;};
             Varyings Vert(Input v)
@@ -48,7 +49,9 @@ Shader "PetProto/MillPaper"
                 half upper=smoothstep(-3.36,1.05,i.world.y);
                 half shaft=slit*smoothstep(-1.52,.27,i.world.y);
                 float2 bounce=(i.world.xy-float2(4.24,-7.85))*float2(.41,.77);
-                half reflection=exp2(-dot(bounce,bounce));
+                half reflection=exp2(-dot(bounce,bounce))*(.43+.57*_Drive);
+                float2 exitDelta=(i.world-float2(16.03,2.48))*float2(.66,.56);
+                half lilac=exp2(-dot(exitDelta,exitDelta));
                 half3 cool=half3(.053,.084,.164);
                 if(_Depth<-2.5)
                 {
@@ -60,7 +63,8 @@ Shader "PetProto/MillPaper"
                     half farPlane=step(_Depth,-1.5);
                     half centre=1-smoothstep(3,12,abs(i.world.x+2));
                     half3 air=half3(.004,.004,.019)+upper*half3(.008,.011,.033)*(1+centre*1.8);
-                    air+=cool*(shaft+reflection*1.24);
+                    air+=cool*(shaft+reflection*1.24)+half3(.035,.018,.058)*lilac;
+                    air*=1-.34*smoothstep(0,2,-i.world.y)*smoothstep(-7,-4,i.world.y);
                     half3 fade=lerp(half3(.44,.45,.62),half3(.21,.25,.35),farPlane);
                     paper.rgb=paper.rgb*fade+air*lerp(.38,1,farPlane);
                 }
@@ -70,6 +74,8 @@ Shader "PetProto/MillPaper"
                     half3 fill=half3(.39,.38,.54)+pink*half3(.94,.61,.53)+blue*half3(.24,.36,.48);
                     fill+=half3(.46,.40,.33)*exp2(-dot(i.world.xy-float2(-20.5,.55),i.world.xy-float2(-20.5,.55))*1.6);
                     fill+=cool*(shaft*4.6+reflection*3.6);
+                    fill+=half3(.49,.24,.66)*lilac;
+                    fill+=half3(.08,.18,.15)*_Drive*reflection;
                     paper.rgb=paper.rgb*fill+pool*(half3(.08,.022,.017)+paper.rgb*half3(.93,.61,.42));
                 }
                 return paper;

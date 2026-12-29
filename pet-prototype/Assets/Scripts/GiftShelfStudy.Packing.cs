@@ -173,6 +173,7 @@ namespace PetProto.ToyFactory
             localGlow.enabled=visible && unwrapped;
             if(!visible) return;
             TurnMill(dt);
+            AnimateLoft(dt);
             MoveSeams(dt);
             MoveThreads(dt,focus);
             AnimatePresent(dt);

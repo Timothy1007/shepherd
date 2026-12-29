@@ -173,17 +173,12 @@ namespace PetProto.ToyFactory
                     .flipX=packed++%2==1;
             }
             Pack(-22.3f,-18.1f,0,2.2f);
-            Pack(-18,-15.9f,.55f,2.17f);
-            Pack(-15.8f,-13.15f,1.09f,2.17f);
-            Pack(-13.1f,-11.35f,.54f,2.17f);
-            Pack(-11.13f,-6.93f,0,2.6f);
-            Pack(-8.25f,-4.75f,0,2.5f,-25);
-            Pack(10.6f,14.6f,0,1.9f);
-            Pack(13.4f,16.9f,0,1.8f,-25);
+            Pack(-15.8f,-13.15f,1.09f,1.38f);
+            Pack(-11.13f,-9.14f,0,1.38f);
+            Pack(13.4f,16.9f,0,1.84f,-25);
             Pack(-4.1f,-1.4f,NookLow,2.17f);
-            Pack(-1.8f,2.4f,MillFloor,2);
             Pack(2.5f,5.5f,Pit,2.17f);
-            Pack(5.6f,10.3f,MillFloor,2.1f);
+            Pack(6.35f,8.1f,MillFloor,1.84f);
             Pack(10.4f,14.4f,MillFloor,2);
             Pack(13.6f,17.1f,MillFloor,2,-25);
         }

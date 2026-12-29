@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace PetProto.ToyFactory
@@ -23,6 +24,47 @@ namespace PetProto.ToyFactory
             return Cut(studio,x/size,y/size,w/size,h/size);
         }
 
+        Texture2D loft;
+        Sprite LoftCut(float x,float y,float width,float height)
+        {
+            if(!loft) loft=Resources.Load<Texture2D>("Cozy/LoftWorks");
+            const float size=2048;
+            return Cut(loft,x/size,y/size,width/size,height/size);
+        }
+
+        readonly List<Transform> overheadTies=new List<Transform>();
+        SpriteRenderer liftSilhouette;
+        float motorLight;
+
+        void SuspendTrim(Sprite art,float rate,int order,float x,float y,float width,float height)
+        {
+            var pin=new GameObject("Suspension").transform;
+            var strip=Piece(art,rate,order,x*rate,y,width,height,new Color(.74f,.65f,.8f));
+            pin.SetParent(strip.transform.parent,false);
+            pin.localPosition=strip.transform.localPosition;
+            strip.transform.SetParent(pin,false);
+            strip.transform.localPosition=Vector3.down*(height*.5f);
+            overheadTies.Add(pin);
+        }
+
+        void AnimateLoft(float dt)
+        {
+            for(int i=0;i<overheadTies.Count;i++)
+            {
+                float angle=Mathf.Sin(clock*(1.12f+.13f*i)+2.1f*i)*3.1f+Mathf.Sin(clock*.72f+i)*1.7f;
+                overheadTies[i].localRotation=Quaternion.Euler(0,0,angle);
+            }
+            // Keep the post solid away from the rider. Ease out as it passes the tag and the rider.
+            float gap=Mathf.Abs(liftSilhouette.transform.position.x-character.transform.position.x);
+            var tint=liftSilhouette.color;
+            tint.a=Mathf.Lerp(.25f,1,Mathf.SmoothStep(0,1,Mathf.InverseLerp(.16f,.95f,gap)));
+            liftSilhouette.color=tint;
+            motorLight=Mathf.MoveTowards(motorLight,repaired?1:0,dt*2);
+            floorInk.SetFloat("_Drive",motorLight);
+            farInk.SetFloat("_Drive",motorLight);
+            distanceInk.SetFloat("_Drive",motorLight);
+        }
+
         void DressMillWalls()
         {
             var rolls=StudioCut(0,646,1024,846);
@@ -46,7 +88,11 @@ namespace PetProto.ToyFactory
             Wall(rolls,.84f,-43,-24.35f,-2.35f,5.41f,3.98f);
             // Only the mill bay has arched recesses. The far backing extends past both camera extremes.
             Wall(BoardCut(1296,4,752,272),.54f,-72,-1.55f,1.36f,9.2f,4.05f);
-            Wall(BoardCut(0,1280,2048,768),.78f,-59,1.14f,-4.93f,11.38f,8.22f);
+            // Keep the horizon above the landing. The two belts pass in front of the window.
+            Wall(LoftCut(0,0,1440,1096),.54f,-74,.25f,-2.56f,14.5f,11.1f);
+            Wall(LoftCut(0,1740,1440,306),.78f,-69,.8f,-1.58f,12.3f,2.24f);
+            SuspendTrim(LoftCut(1440,508,256,576),.78f,-57,-4.84f,-.41f,1.09f,2.8f);
+            SuspendTrim(LoftCut(1710,510,200,574),.78f,-57,4.28f,-.56f,.56f,2.6f);
             // Let the drive belts read against a dim row of bobbins behind the flywheels.
             const float rackRate=.54f;
             Piece(DetailCut(0,1024,1024,1024),rackRate,-76,3.2f*rackRate,-4.84f,10.2f,8.6f,Color.white);
@@ -103,9 +149,13 @@ namespace PetProto.ToyFactory
             Piece(valance,.97f,-11,5.56f,5.41f,9.67f,3.56f,ceilingTint).flipX=true;
             Piece(valance,.97f,-11,13.88f,4.82f,7.42f,3.09f,ceilingTint);
             DressMillWalls();
+            var pennant=LoftCut(1440,508,256,576);
+            SuspendTrim(pennant,.97f,-10,-12.4f,5.04f,.82f,1.89f);
+            SuspendTrim(pennant,.97f,-10,-10.46f,5.32f,1.07f,2.06f);
+            SuspendTrim(LoftCut(1710,510,200,574),.97f,-10,-10.92f,4.59f,.45f,1.7f);
+            SuspendTrim(pennant,.97f,-10,14.35f,5.25f,.79f,1.94f);
             // Close silhouettes stay below the walkable edge and pass at different speeds.
             Piece(spool,1.12f,8,-7.46f,-2.72f,2.26f,2.99f,near,-19);
-            Piece(spool,1.12f,8,-9.28f,-2.86f,2.29f,2.66f,near,24);
             Piece(fringe,1.12f,9,-8.03f,-3.98f,5.5f,3.87f,near,5);
             Piece(spool,1.14f,8,6.58f,-11.15f,2.33f,3.12f,near,21);
             Piece(fringe,1.09f,9,4.52f,-11.1f,6.14f,3.38f,near,-4);
@@ -163,9 +213,15 @@ namespace PetProto.ToyFactory
             silkDeck=Solid("Silk catch",(-4.16f+ClothEnd)/2,ClothLevel-.13f,4.56f,.26f);
             landingSilk=Group("Silk catch fringe",-1.88f,ClothLevel);
             Piece(silk,1,-18,0,-.75f,4.6f,1.69f,new Color(1,.91f,.95f)).transform.SetParent(landingSilk,false);
+            // The old crossbeam hid the gap between each pulley and its support.
+            var hanger=LoftCut(1920,510,124,346);
+            var clasp=LoftCut(1920,862,124,150);
             foreach(float x in new[]{-4.01f,.19f})
             {
+                Piece(hanger,1,-32,x,-.29f,.28f,.82f,BenchTint);
                 Rail(x,-1.96f,.07f,3,Ink,-31);
+                Rail(x+.016f,-1.96f,.02f,2.79f,new Color(.63f,.47f,.55f),-30);
+                Piece(clasp,1,-16,x,ClothLevel-.075f,.26f,.36f,BenchTint);
                 Piece(drum,1,-29,x,-.61f,.43f,.43f,dim);
             }
             Solid("Inside left leg",-4.32f,-4.9f,.38f,9.5f);
@@ -175,6 +231,12 @@ namespace PetProto.ToyFactory
             Bench(5.5f,CarRight,MillFloor,true,true);
             Bench(CarRight,17.2f,MillFloor,false,true);
             RaiseLowerBenches((left,right,y,patch,reverse)=>Bench(left,right,y,patch,reverse));
+            var drawers=LoftCut(0,1100,1440,620);
+            // A continuous cabinet binds the staggered worktops together.
+            Piece(drawers,1,-22,-14.7f,-.94f,7f,2.51f,BenchTint);
+            Piece(drawers,1,-22,-7.62f,-1.7f,7.1f,2.79f,BenchTint).flipX=true;
+            Piece(drawers,1,-22,13.78f,-1.57f,6.23f,2.53f,BenchTint);
+            Piece(drawers,1,-22,.14f,-9.41f,4.52f,2.22f,BenchTint).flipX=true;
             var brace=DetailCut(1160,0,840,1024);
             void Support(float x,float top,float width,float height,bool reverse)
             {
