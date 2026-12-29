@@ -1,5 +1,4 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="512" stroke-linejoin="round" stroke-linecap="round">
 <defs><linearGradient id="silk" x2="0" y2="1"><stop stop-color="#f99bb3"/><stop offset=".65" stop-color="#e76694"/><stop offset="1" stop-color="#de699e"/></linearGradient></defs>
 <path d="M37 255Q187 366 303 238L380 149L405 194L464 147L448 217L480 211C475 337 343 404 220 388Q112 375 37 255Z" fill="url(#silk)" stroke="#a7487b" stroke-width="10"/>
-<path d="M420 208Q467 205 473 131M432 246Q499 208 486 186" fill="none" stroke="#eb8ca9" stroke-width="9"/>
 </svg>
