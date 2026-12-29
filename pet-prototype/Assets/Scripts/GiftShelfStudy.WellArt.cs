@@ -6,7 +6,7 @@ namespace PetProto.ToyFactory
     {
         const float WellFrameWidth=1.16f, PixelsToMetres=WellFrameWidth/400;
         const float PullbackTime=.36f, TailSettle=.48f;
-        readonly Sprite[] caughtArt=new Sprite[4], escapeArt=new Sprite[4], carriedArt=new Sprite[4];
+        readonly Sprite[] caughtArt=new Sprite[4], escapeArt=new Sprite[4], liftArt=new Sprite[4], carriedArt=new Sprite[4];
         readonly Sprite[] knotArt=new Sprite[3];
         readonly float[] cutAge=new float[3];
         readonly Vector3[] lastEnd=new Vector3[3];
@@ -31,6 +31,7 @@ namespace PetProto.ToyFactory
             }
             Frames("MofuBound",caughtArt);
             Frames("MofuFree",escapeArt);
+            Frames("MofuCarry",liftArt);
             Frames("PillowCarried",carriedArt);
             var wool=Resources.Load<Texture2D>("Cozy/WellYarn");
             for(int i=0;i<3;i++) knotArt[i]=Cut(wool,i/3f,0,1f/3,2f/3);
@@ -223,23 +224,21 @@ namespace PetProto.ToyFactory
 
         void DrawCarry(float dt)
         {
-            if(flightLean<=0) { beatTime=0; return; }
-            beatTime+=dt;
+            beatTime=Flying?beatTime+dt:0;
+            if(flightLean<=0) return;
             var foot=Player.transform.position;
             float ease=Mathf.SmoothStep(0,1,flightLean);
-            int beat=(int)(beatTime*14)%8;
-            int pose=beat/2;
-            // Seat the fingers over the ear seam, below the tip. Both atlases use 400-unit cells.
-            const float earY=36, pawY=288, soleY=360;
-            float sway=.021f*Mathf.Sin(beatTime*11);
+            int pose=Flying?(int)(beatTime*13)%4:3;
+            // Both 400px sheets use x=132 and 272 for the ears and forepaws.
+            const float earY=23, pawY=288, soleY=360;
+            float sway=.017f*Mathf.Sin(beatTime*20);
             float bodyY=foot.y+(soleY-200)*PixelsToMetres+sway;
             var held=new Vector2(foot.x,bodyY+(pawY-earY)*PixelsToMetres);
             var at=Vector2.Lerp(companion.transform.position,held,ease);
-            if(flightLean<1 || swing>0)
+            hover=Vector2.Lerp(hover,held,ease);
+            if(ease<.35f || swing>0)
             {
-                int reach=Mathf.Min(3,(int)(flightLean*4));
-                int phase=Flying?reach:7-reach;
-                PoseMofu(motionArt[32+phase],facing,at,0);
+                PutMofu(at,0);
                 return;
             }
             float scale=WellFrameWidth/carriedArt[pose].bounds.size.x;
@@ -248,7 +247,7 @@ namespace PetProto.ToyFactory
             character.transform.localScale=new Vector3(scale,scale,1);
             character.transform.position=new Vector3(foot.x,bodyY,-12);
             companion.sortingOrder=2;
-            PoseMofu(motionArt[40+beat],facing,held,0);
+            PoseMofu(liftArt[pose],facing,held,0);
         }
 
         void DrawWell(float dt)
@@ -267,7 +266,7 @@ namespace PetProto.ToyFactory
                 MoveFreight(dt);
                 DrawRescueRopes(dt);
             }
-            flightLean=Mathf.MoveTowards(flightLean,Flying?1:0,dt*(Flying?6.5f:4.8f));
+            flightLean=Mathf.MoveTowards(flightLean,Flying?1:0,dt*(Flying?9:6));
             DrawCarry(dt);
             const float spentGlow=.29f, caughtGlow=1.8f;
             aquaHalo.transform.localScale=haloSize*(Rescued?Mathf.Lerp(spentGlow,1,flightLeft/FlightSeconds):caughtGlow);
