@@ -210,6 +210,16 @@ namespace PetProto.ToyFactory
             return at;
         }
 
+        // Spring pads supply only vertical speed. Step still handles steering, gravity and contacts.
+        public void SpringLaunch(float rise)
+        {
+            slide=Vector3.zero;
+            fall=Mathf.Sqrt(2f*Gravity*rise);
+            Grounded=false;
+            airSpeed=RunSpeed;
+            sinceGround=sinceJumpKey=Never;
+        }
+
         public void Teleport(Vector3 at, float yaw)
         {
             body.enabled = false;

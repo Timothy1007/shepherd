@@ -141,14 +141,15 @@ namespace PetProto.ToyFactory
             Piece(drum,1.18f,9,14.9f,5.2f,3.6f,3.6f,near);
             Piece(valance,1.18f,9,15,-10.5f,7,2.6f,near,180);
 
-            void Bench(float left,float right,float y,bool patch,bool reverse=false)
+            BoxCollider Bench(float left,float right,float y,bool patch,bool reverse=false)
             {
-                Solid("Mill bench",(left+right)/2,y-.24f,right-left,.48f);
+                var surface=Solid("Mill bench",(left+right)/2,y-.24f,right-left,.48f);
                 PaintBench(left,right,y,patch,reverse);
+                return surface;
             }
-            Bench(-11.33f,TableEnd,0,false);
+            upperBench=Bench(-11.33f,TableEnd,0,false);
             Bench(CarRight,17,0,false,true);
-            Solid("Silk catch",(-4.16f+ClothEnd)/2,ClothLevel-.13f,4.56f,.26f);
+            silkDeck=Solid("Silk catch",(-4.16f+ClothEnd)/2,ClothLevel-.13f,4.56f,.26f);
             landingSilk=Group("Silk catch fringe",-1.88f,ClothLevel);
             Piece(silk,1,-18,0,-.75f,4.6f,1.69f,new Color(1,.91f,.95f)).transform.SetParent(landingSilk,false);
             foreach(float x in new[]{-4.01f,.19f})
@@ -162,7 +163,7 @@ namespace PetProto.ToyFactory
             Bench(2.5f,5.5f,Pit,true,true);
             Bench(5.5f,CarRight,MillFloor,true,true);
             Bench(CarRight,17.2f,MillFloor,false,true);
-            RaiseLowerBenches(Bench);
+            RaiseLowerBenches((left,right,y,patch,reverse)=>Bench(left,right,y,patch,reverse));
             Rail(6.4f,-10.15f,22,2.4f,Ink,-35);
             Piece(joist,1,-32,8.52f,-9.61f,11.75f,2.24f,distant);
             Piece(joist,1,-33,-1.49f,-9.49f,8.69f,2.12f,distant);

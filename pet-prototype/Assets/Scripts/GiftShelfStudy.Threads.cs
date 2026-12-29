@@ -48,9 +48,9 @@ namespace PetProto.ToyFactory
             var shapes=new Sprite[8];
             for(int i=0;i<shapes.Length;i++) shapes[i]=ThreadCut(i*ThreadCell,0,ThreadCell,ThreadCell*2);
             const int loop=0, tangle=1, lying=2, tag=3, needle=4, hatpin=5, ruler=6;
-            var cream=new Color(1,.95f,.93f);
+            var cream=new Color(.88f,.81f,.9f);
             // Same dye as the knot on the drive wheel: thread this colour can always be cut.
-            var coral=new Color(1,.62f,.62f);
+            var coral=new Color(.96f,.63f,.67f);
 
             // Each strand is shape, offset, height, lean, dye. A negative height hangs over the plank.
             void Sew(float x,float floor,params (int shape,float offset,float height,float lean,Color dye)[] plan)
@@ -62,7 +62,9 @@ namespace PetProto.ToyFactory
                     bool hangs=p.height<0;
                     float height=Mathf.Abs(p.height);
                     var root=Group("Loose thread",x+p.offset,floor-(hangs?.05f:.02f));
-                    var art=Piece(shapes[p.shape],1,hangs?-18:-9,0,(hangs?-.5f:.5f)*height,height*.5f,height,p.dye);
+                    // Loose ends underneath the plank sit in its shadow.
+                    var dye=hangs?p.dye*new Color(.74f,.72f,.82f):p.dye;
+                    var art=Piece(shapes[p.shape],1,hangs?-18:-9,0,(hangs?-.5f:.5f)*height,height*.5f,height,dye);
                     art.transform.SetParent(root,false);
                     art.flipY=hangs;
                     art.flipX=(clumps.Count+i)%2==1;

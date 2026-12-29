@@ -19,11 +19,13 @@ namespace PetProto.ToyFactory
         SpriteRenderer knot, indicator, localGlow;
         bool CarMoving => carY!=carTarget;
 
-        // Jump from either padded seam to the preceding ledge, even with the drive jammed.
-        const float LowerSpring=1.32f, UpperSpring=-2.82f, SpringSeconds=.78f;
+        const float LowerSpring=1.32f, UpperSpring=-2.82f;
+        // Leave time above the receiving ledge to steer even at 30 fps.
+        const float SpringClearance=1.28f, PadPulseSeconds=.25f;
         Transform lowerPad, upperPad;
-        Vector3 springFrom, springTo;
-        float springTime;
+        BoxCollider silkDeck, upperBench;
+        bool springAir;
+        float springFloor, padPulse, liftRequest;
         bool OnSpring(float x,float y)=>Player.Grounded && Near(x,y,.68f);
 
         void PreviewMill()
@@ -36,27 +38,37 @@ namespace PetProto.ToyFactory
             packingMessage=3;
         }
 
-        bool SpringJump(SideInput input,float dt)
+        void SpringStep(SideInput input,float dt)
         {
-            if(springTime<=0)
+            if(input.X!=0) facing=input.X>0?1:-1;
+            bool lower=OnSpring(LowerSpring,MillFloor);
+            bool launch=input.Jump && (lower || OnSpring(UpperSpring,ClothLevel));
+            if(launch)
             {
-                if(!input.Jump || input.X>0) return false;
-                bool lower=OnSpring(LowerSpring,MillFloor);
-                if(!lower && !OnSpring(UpperSpring,ClothLevel)) return false;
-                springFrom=Route.Position;
-                springTo=lower?new Vector3(-1.52f,ClothLevel+.03f,Lane):new Vector3(TableEnd-1.14f,.03f,Lane);
-                springTime=SpringSeconds;
-                facing=-1;
-                Scatter(springFrom.x,springFrom.y+.12f);
+                springFloor=lower?MillFloor:ClothLevel;
+                padPulse=PadPulseSeconds;
+                springAir=true;
+                Player.SpringLaunch((lower?ClothLevel:0)-springFloor+SpringClearance);
+                Scatter(Route.Position.x,springFloor+.12f);
             }
-            springTime=Mathf.Max(0,springTime-dt);
-            float t=1-springTime/SpringSeconds;
-            // Rise clear of the receiving lip before drifting over it.
-            var point=Vector3.Lerp(springFrom,springTo,Mathf.SmoothStep(0,1,(t-.31f)/.66f));
-            point.y=Mathf.Lerp(springFrom.y,springTo.y,t)+10.3f*t*(1-t);
-            Player.Teleport(point,-90);
-            if(springTime==0) bounceTime=.55f;
-            return true;
+            if(springAir)
+            {
+                // Let the player cross the lip from below. Restore contact before descending.
+                float feet=Route.Position.y;
+                silkDeck.enabled=feet>=ClothLevel;
+                upperBench.enabled=feet>=0;
+                clothBridge.enabled=bridgeAmount>=1 && feet>=0;
+            }
+            bool airborne=!Player.Grounded;
+            Player.Step(dt,Vector3.right*input.X,input.Jump && !launch,SideSpeed);
+            if(airborne && Player.Grounded && Mathf.Abs(Route.Position.y-ClothLevel)<.08f) bounceTime=.55f;
+            if(Route.Position.y<Pit-1) Player.Teleport(new Vector3(1,MillFloor+.05f,Lane),90);
+            if(springAir && (Player.Grounded || Route.Position.y<springFloor-.1f))
+            {
+                springAir=false;
+                silkDeck.enabled=upperBench.enabled=true;
+                clothBridge.enabled=bridgeAmount>=1;
+            }
         }
 
         void ResetMill(ISet<string> keys=null)
@@ -66,7 +78,9 @@ namespace PetProto.ToyFactory
             bridgeAmount=bridgeReady?1:0;
             carY=carTarget=bridgeReady?0:MillFloor;
             millRiding=false;
-            springTime=bounceTime=driveTurn=0;
+            silkDeck.enabled=upperBench.enabled=true;
+            springAir=false;
+            liftRequest=padPulse=bounceTime=driveTurn=0;
             tiesCut=tailSide=0;
             DrawTies();
             PlaceCar();
@@ -139,20 +153,24 @@ namespace PetProto.ToyFactory
             packingMessage=1.65f;
         }
 
-        bool OnMillCar => Mathf.Abs(Route.Position.x-CarCentre)<1.08f && Mathf.Abs(Route.Position.y-carY)<.12f;
+        // Include the station lamp on the lower landing and both visible deck edges.
+        const float BoardingMargin=.16f, LampApproach=.5f, UseBuffer=.22f;
+        bool OnMillCar => Mathf.Abs(Route.Position.y-carY)<.16f &&
+            Route.Position.x>=CarLeft-(carY==MillFloor?LampApproach:BoardingMargin) &&
+            Route.Position.x<=CarRight+BoardingMargin;
         bool CanCallMill => carY==0 ? Near(CarCentre,MillFloor,1.85f) :
             Near(CarRight,0,1.38f) || Near(CarLeft,0,1.38f);
 
         string MillHint()
         {
             if(OnSpring(LowerSpring,MillFloor) || OnSpring(UpperSpring,ClothLevel))
-                return "空白鍵　借布墊彈回左上方";
+                return "空白鍵　彈跳　　← →　空中移動";
             if(!repaired && Near(MotorX,Pit,1.36f))
                 return tiesCut==2?"繞到線頭那側　J　挑開最後一圈":"J　挑鬆卡住輪子的線結";
             if(millRiding || CarMoving || !Player.Grounded) return "";
             if(repaired && CanCallMill) return "E　叫回升降機";
             if(!OnMillCar) return "";
-            if(!repaired) return "左邊的傳動輪卡住了";
+            if(!repaired) return "左邊傳動輪還有線　J　挑鬆後換邊解開";
             return carY==0?"E　下降":"E　搭升降機";
         }
 
@@ -163,8 +181,12 @@ namespace PetProto.ToyFactory
                 bridgeAmount=Mathf.MoveTowards(bridgeAmount,1,dt/UnrollSeconds);
                 PlaceCar();
             }
-            if(input.Use && repaired && Player.Grounded && !CarMoving && (OnMillCar || CanCallMill))
+            liftRequest=Mathf.Max(0,liftRequest-dt);
+            if(input.Use && repaired && !CarMoving && Mathf.Abs(Route.Position.x-CarCentre)<2.6f)
+                liftRequest=UseBuffer;
+            if(liftRequest>0 && Player.Grounded && !CarMoving && (OnMillCar || CanCallMill))
             {
+                liftRequest=0;
                 millRiding=OnMillCar;
                 carTarget=carY==0?MillFloor:0;
                 Route.Feedback(FactorySound.PutDown);
@@ -190,19 +212,14 @@ namespace PetProto.ToyFactory
                 PlaceCar();
                 if(millRiding) return;
             }
-            if(SpringJump(input,dt)) return;
-            if(input.X!=0) facing=input.X>0?1:-1;
-            bool airborne=!Player.Grounded;
-            Player.Step(dt,Vector3.right*input.X,input.Jump,SideSpeed);
-            if(airborne && Player.Grounded && Mathf.Abs(Route.Position.y-ClothLevel)<.08f) bounceTime=.55f;
-            if(Route.Position.y<Pit-1) Player.Teleport(new Vector3(1,MillFloor+.05f,Lane),90);
+            SpringStep(input,dt);
         }
 
         float MillCameraLevel()
         {
             var p=Route.Position;
             // Lower the gaze before the edge. During a fall track the feet instead of the last grounded level.
-            if(springTime>0) return p.y;
+            if(springAir) return p.y;
             float y=Mathf.Min(Player.GroundLevel,p.y);
             if(facing<0 && (Mathf.Abs(y-ClothLevel)<.1f || y>-.15f)) return y;
             if(p.x<UpperSpring+.73f && Mathf.Abs(y-ClothLevel)<.1f) return y;
@@ -236,14 +253,15 @@ namespace PetProto.ToyFactory
                 float y=1.81f-distance*1.22f;
                 beltTabs[i].localPosition=new Vector3(MotorX+side*(1.32f+(y+2.89f)*.135f),y,0);
             }
+            padPulse=Mathf.Max(0,padPulse-dt);
             AnimatePad(lowerPad);
             AnimatePad(upperPad);
             void AnimatePad(Transform pad)
             {
                 float floor=pad==lowerPad?MillFloor:ClothLevel;
                 float pulse=.026f*Mathf.Sin(clock*4)+.09f;
-                if(Mathf.Abs(floor-springFrom.y)<.1f && springTime>0)
-                    pulse-=.17f*Mathf.Sin(Mathf.Min(1,(SpringSeconds-springTime)*4)*Mathf.PI);
+                if(Mathf.Abs(floor-springFloor)<.1f && padPulse>0)
+                    pulse-=.17f*Mathf.Sin(padPulse/PadPulseSeconds*Mathf.PI);
                 pad.localPosition=new Vector3(pad.localPosition.x,floor+pulse,0);
             }
             motor.localRotation=Quaternion.Euler(0,0,-turn*3);
