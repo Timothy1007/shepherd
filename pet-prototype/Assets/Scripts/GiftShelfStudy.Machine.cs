@@ -11,7 +11,6 @@ namespace PetProto.ToyFactory
         float shaftSpeed;
         Transform needleBar, takeUp, crank, tension, relay, threadRun, eyeThread, farPulley, eastPulley;
         Sprite highSpeedWheel;
-        SpriteRenderer lampBulb, taskBeam;
         readonly SpriteRenderer[] lint=new SpriteRenderer[13];
         readonly SpriteRenderer[] stitchGlints=new SpriteRenderer[3];
 
@@ -29,6 +28,15 @@ namespace PetProto.ToyFactory
             // The base spans the open shaft even with the return ribbon completely rolled up.
             var stand=Metal(Part(0,0,1040,1580),-60,2.82f,-4.27f,6.05f,8.85f);
             stand.color=new Color(.83f,.8f,.9f);
+            // Keep the far parcel line above the drive, leaving clear space around the mechanism.
+            const float lowerView=-6.57f, galleryRate=.52f, stockRate=.76f;
+            Piece(Part(1060,610,848,439),galleryRate,-72,3.2f*galleryRate,-5.34f-Rise(galleryRate,lowerView),
+                11.6f,5.98f,new Color(.85f,.88f,1,.68f));
+            var stock=Part(1625,0,418,352);
+            Piece(stock,stockRate,-65,1.62f*stockRate,-7.19f-Rise(stockRate,lowerView),
+                3.24f,2.72f,new Color(.82f,.8f,.97f,.86f));
+            Piece(stock,stockRate,-65,8.9f*stockRate,-6.63f-Rise(stockRate,lowerView),
+                4.22f,3.55f,new Color(.73f,.69f,.86f)).flipX=true;
             var farCloth=Part(1050,1080,990,953);
             Piece(farCloth,.61f,-71,-2.25f,-4.18f,4.65f,5.34f,new Color(.7f,.63f,.81f));
             Piece(farCloth,.71f,-69,5.64f,-2.59f,2.88f,4.23f,new Color(.6f,.55f,.74f)).flipX=true;
@@ -57,9 +65,6 @@ namespace PetProto.ToyFactory
             eyeThread=Piece(glint,MachineRate,-51,0,0,1,.021f,new Color(.99f,.61f,.62f)).transform;
             needleBar=Metal(Part(1058,0,156,554),-59,NeedleX,1.13f,.57f,2.25f).transform;
             Metal(Part(0,1600,1022,442),-52,NeedleX,.31f,1.53f,.65f);
-            lampBulb=Metal(Part(1625,0,418,352),-50,-5.55f,1.92f,1.18f,1);
-            taskBeam=Piece(Part(1060,610,848,439),MachineRate,-53,-5.94f,.87f,2.55f,1.62f,Color.clear);
-            taskBeam.transform.localRotation=Quaternion.Euler(0,0,-18);
             var mote=Part(1650,390,125,125);
             for(int i=0;i<stitchGlints.Length;i++)
                 stitchGlints[i]=Piece(mote,MachineRate,-47,0,0,.15f,.15f,Color.clear);
@@ -89,9 +94,6 @@ namespace PetProto.ToyFactory
             Span(takeUp,pivot,pin,.40f);
             Span(threadRun,new Vector3(-4.42f,4.75f,0),pin,0);
 
-            float beat=.5f-.5f*Mathf.Cos(phase);
-            lampBulb.color=Color.Lerp(new Color(.48f,.45f,.64f),Color.white,power);
-            taskBeam.color=new Color(1,.93f,.91f,power*(.8f+.17f*beat));
             enamelInk.SetFloat("_Drive",power);
             for(int i=0;i<stitchGlints.Length;i++)
             {
