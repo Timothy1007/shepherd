@@ -143,7 +143,7 @@ namespace PetProto.ToyFactory
         public void HoldJump(bool held) => holdingJump=held;
 
         // Call right before Player.Step while the hero moves freely.
-        void StepFlight(SideInput input,float dt)
+        void StepFlight(SideInput input,float dt,float rise=FlightRise)
         {
             if(Player.Grounded) flightLeft=FlightSeconds;
             bool wants=Rescued && holdingJump && !Player.Grounded && recoil<=0 && flightLeft>0;
@@ -152,7 +152,7 @@ namespace PetProto.ToyFactory
             Flying=wants && (Flying || (!input.Jump && Player.Velocity.y<TakeOverSpeed));
             if(!Flying) return;
             flightLeft=Mathf.Max(0,flightLeft-dt);
-            Player.Lift(FlightRise,FlightGrip,dt);
+            Player.Lift(rise,FlightGrip,dt);
         }
 
         void StepWell(SideInput input,float dt)

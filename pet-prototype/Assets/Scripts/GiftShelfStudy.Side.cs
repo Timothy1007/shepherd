@@ -76,6 +76,7 @@ namespace PetProto.ToyFactory
             BuildSwat();
             BuildEncounter();
             BuildWell();
+            BuildStuffRoom();
             Eye.nearClipPlane = .06f;
             Physics.SyncTransforms();
             ResetSide();
@@ -96,6 +97,7 @@ namespace PetProto.ToyFactory
             ResetPacking();
             ResetSwat();
             ResetWell();
+            ResetStuffRoom();
             hitPulse=wakePulse=0;
             foreach(var mouse in mice) mouse.Reset();
             level = ChuteHeight-CameraRise;
@@ -130,7 +132,9 @@ namespace PetProto.ToyFactory
                 return;
             }
             if (Input.GetKeyDown(KeyCode.F9)) { Vitals.Restarted(); EnterWell(); return; }
+            if (Input.GetKeyDown(KeyCode.F4)) { Vitals.Restarted(); EnterStuffRoom(); return; }
             HoldJump(Input.GetKey(KeyCode.Space));
+            if (Input.GetKeyDown(KeyCode.K)) SwapStuffing();
             if (Input.GetKeyDown(KeyCode.R)) { Wide = false; ResetSide(); }
 
             if (Room==0 && Input.GetKeyDown(KeyCode.V)) Wide = !Wide;
@@ -191,16 +195,21 @@ namespace PetProto.ToyFactory
             trackingX = Mathf.Clamp(Mathf.SmoothDamp(trackingX,target,ref trackingSpeed,Ease,8,dt),west,bound);
             // 全景只用來比較構圖，不因角色移動而切換或追焦。
             if (Wide) heightSpan = Mathf.Max(16.6f,40/Eye.aspect);
+            if (Room==StuffRoom) heightSpan = Mathf.Min(StuffView,17.2f/Eye.aspect);
             Eye.orthographic = true;
             Eye.orthographicSize = heightSpan*.5f;
             float centre = Wide ? -2.25f : CameraRise*heightSpan/SideHeight + level-.82f*vista;
             var focus = new Vector3(Wide ? -3 : trackingX, centre, -12);
             if(Room==WellRoom) WellCamera(ref focus,dt);
+            else if(Room==StuffRoom) StuffCamera(ref focus,dt,heightSpan*Eye.aspect*.5f);
             else if(Room!=0) AnnexCamera(ref focus,dt,heightSpan*Eye.aspect*.5f);
             AnimateSide(dt,focus.x);
             AnimatePacking(dt,focus);
+            ShapeBody(false);
             DrawWell(dt);
             DrawSwat();
+            ShapeBody(true);
+            DrawStuffRoom();
             DrawEncounter(focus);
             DrawImpact(dt);
             if(fade>0 && transitTube)
