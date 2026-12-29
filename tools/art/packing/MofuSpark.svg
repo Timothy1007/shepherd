@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256">
+<defs>
+<radialGradient id="mist">
+<stop stop-color="#ffffff"/><stop offset=".32" stop-color="#bafff4"/>
+<stop offset=".42" stop-color="#40f6ec"/><stop offset=".53" stop-color="#28cbfa" stop-opacity=".52"/>
+<stop offset="1" stop-color="#2a99ff" stop-opacity="0"/>
+</radialGradient>
+</defs>
+<circle cx="128" cy="128" r="126" fill="url(#mist)"/>
+<circle cx="128" cy="128" r="47" fill="#91ffef" stroke="#4de8ff" stroke-width="4"/>
+<path d="M124 86Q128 125 166 128Q130 133 128 169Q125 131 90 129Q120 125 124 86" fill="#ffffee"/>
+<circle cx="106" cy="103" r="9" fill="white"/>
+</svg>
