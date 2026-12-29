@@ -96,13 +96,13 @@ namespace PetProto.ToyFactory
             Piece(spool,1.12f,8,-7.46f,-2.72f,2.26f,2.99f,near,-19);
             Piece(spool,1.12f,8,-9.28f,-2.86f,2.29f,2.66f,near,24);
             Piece(fringe,1.12f,9,-8.03f,-3.98f,5.5f,3.87f,near,5);
-            Piece(spool,1.14f,8,6.58f,-9.86f,2.33f,3.12f,near,21);
-            Piece(fringe,1.09f,9,4.52f,-10.27f,6.14f,3.38f,near,-4);
+            Piece(spool,1.14f,8,6.58f,-11.15f,2.33f,3.12f,near,21);
+            Piece(fringe,1.09f,9,4.52f,-11.1f,6.14f,3.38f,near,-4);
             // This swag hangs behind the lift. Its left edge starts beyond the guide rail.
             Piece(fall,1,-41,13.78f,-.94f,6.68f,2.14f,distant);
             Rail(11.27f,-4.27f,.35f,7.75f,Ink,-40);
             Rail(11.28f,-4.27f,.24f,7.75f,new Color(.26f,.17f,.28f),-39);
-            Piece(spool,1.12f,8,16.85f,-9.61f,1.75f,2.74f,near,-16);
+            Piece(spool,1.12f,8,16.85f,-10.3f,1.75f,2.74f,near,-16);
             lowerPad=Piece(pad,1,-9,LowerSpring,MillFloor+.09f,1.44f,.58f,Color.white).transform;
             upperPad=Piece(pad,1,-9,UpperSpring,ClothLevel+.09f,1.37f,.56f,Color.white).transform;
             var details=Resources.Load<Texture2D>("Cozy/MillTrimmings");
@@ -113,7 +113,7 @@ namespace PetProto.ToyFactory
             Piece(bolts,1,-44,-2.59f,-6.87f,4.62f,3.17f,distant);
 
             Piece(bolts,1,-33,15.25f,-7.04f,3.5f,2.51f,distant);
-            Piece(basket,1.18f,9,17.77f,-.88f,2.62f,2.16f,near,-12);
+            Piece(basket,1.18f,9,17.77f,-1.72f,2.62f,2.16f,near,-12);
 
             Piece(joist,.87f,-64,3.43f,5.95f,13,3.5f,distant);
             // The needle is recessed behind the walkable bench. Neither wheel has collision.
@@ -136,10 +136,10 @@ namespace PetProto.ToyFactory
             Piece(valance,.84f,-64,11,5.3f,11,2.7f,distant).flipX=true;
 
             Piece(shears,1.11f,10,-10.07f,-3.25f,2.9f,4.38f,near,26);
-            Piece(drum,1.18f,9,-5.28f,-8.49f,4.85f,4.85f,near);
-            Piece(silk,1.18f,9,-.66f,-9.49f,4.8f,2.12f,near,5);
+            Piece(drum,1.18f,9,-9.4f,-9.4f,4.85f,4.85f,near);
+            Piece(silk,1.18f,9,-.66f,-10.55f,4.8f,2.12f,near,5);
             Piece(drum,1.18f,9,14.9f,5.2f,3.6f,3.6f,near);
-            Piece(valance,1.18f,9,15,-9.68f,7,2.6f,near,180);
+            Piece(valance,1.18f,9,15,-10.5f,7,2.6f,near,180);
 
             void Bench(float left,float right,float y,bool patch,bool reverse=false)
             {
@@ -162,6 +162,7 @@ namespace PetProto.ToyFactory
             Bench(2.5f,5.5f,Pit,true,true);
             Bench(5.5f,CarRight,MillFloor,true,true);
             Bench(CarRight,17.2f,MillFloor,false,true);
+            RaiseLowerBenches(Bench);
             Rail(6.4f,-10.15f,22,2.4f,Ink,-35);
             Piece(joist,1,-32,8.52f,-9.61f,11.75f,2.24f,distant);
             Piece(joist,1,-33,-1.49f,-9.49f,8.69f,2.12f,distant);
@@ -185,7 +186,7 @@ namespace PetProto.ToyFactory
             }
             cage=Group("Mill cage",0,0);
             Piece(cab,1,-14,CarCentre,.69f,2.48f,2.4f,Color.white).transform.SetParent(cage,false);
-            indicator=Piece(lamp,1,-14,7.44f,MillFloor+.49f,.62f,1.04f,Color.white);
+            indicator=Piece(lamp,1,-14,7.78f,MillFloor+.49f,.62f,1.04f,Color.white);
             carDeck=Solid("Mill lift",CarCentre,-.1f,CarRight-CarLeft,.2f);
             leftGate=Solid("Bridge gate",CarLeft-.06f,.92f,.12f,1.88f);
             rightGate=Solid("Exit gate",CarRight+.06f,.92f,.12f,1.88f);

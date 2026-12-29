@@ -88,7 +88,7 @@ namespace PetProto.ToyFactory
             Add(MaterialKind.Sack,-10.85f,0,-11.33f,-7.9f,.78f,.78f);
             Add(MaterialKind.Yarn,-.94f,ClothLevel,-4.16f,ClothEnd,.64f,.51f);
             Add(MaterialKind.Crate,-.22f,MillFloor,-.66f,2.5f,.82f,.73f);
-            Add(MaterialKind.Sack,6.36f,MillFloor,5.5f,CarLeft,.74f,.77f);
+            Add(MaterialKind.Sack,6.72f,HumpTop,6.35f,7.5f,.74f,.77f);
             seal=Add(MaterialKind.Seal,SealX,AlcoveFloor,11.8f,14.1f,1.09f,SealHeight);
             passageBlock=Solid("Tied planks",SealX,AlcoveFloor+SealHeight*.5f,.62f,SealHeight);
 

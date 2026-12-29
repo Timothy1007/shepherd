@@ -4,14 +4,16 @@ using UnityEngine;
 
 namespace PetProto.ToyFactory
 {
-    // Broken table sample: loose threads that sway and can be cut, hard props that cannot,
-    // the packed underside, the near heap and the dark frame. See docs/design/TOY_SIDE_PACKING_REVIEW.md.
+    // Packing room dressing: loose sewing thread that can be cut, hard props that cannot, the packed
+    // undersides, near heaps, cold air and the dark frame. See docs/design/TOY_SIDE_PACKING_REVIEW.md.
     public sealed partial class GiftShelfStudy
     {
         const float ThreadCell=256, ThreadReach=.5f;
         const float CutSeconds=.8f;
-        // The frame only belongs to the sample. It fades out before the gift box and past the drop.
-        const float FrameWest=-15.5f, FrameEast=.5f, FrameFade=3;
+        // Planes also trail the camera vertically, at under half of the horizontal ratio to stay comfortable.
+        const float RiseShare=.45f, RiseOrigin=2;
+        // Lower room steps. Each is below the .92 m standing jump.
+        const float NookLow=MillFloor+.6f, NookHigh=MillFloor+1.2f, HumpTop=MillFloor+.6f;
 
         sealed class Strand
         {
@@ -19,6 +21,7 @@ namespace PetProto.ToyFactory
             public SpriteRenderer art;
             public float lean, bend, velocity, phase, height;
             public Vector3 rest;
+            public bool hangs;
         }
 
         sealed class Clump
@@ -44,65 +47,106 @@ namespace PetProto.ToyFactory
         {
             var shapes=new Sprite[8];
             for(int i=0;i<shapes.Length;i++) shapes[i]=ThreadCut(i*ThreadCell,0,ThreadCell,ThreadCell*2);
-            const int tall=0, middle=1, low=2, ribbon=3, needle=4, hatpin=5, ruler=6;
+            const int loop=0, tangle=1, lying=2, tag=3, needle=4, hatpin=5, ruler=6;
+            var cream=new Color(1,.95f,.93f);
+            // Same dye as the knot on the drive wheel: thread this colour can always be cut.
+            var coral=new Color(1,.62f,.62f);
 
-            // Each strand is shape, offset, height, lean, in front. A negative height mirrors the drawing.
-            void Grow(float x,float floor,params (int shape,float offset,float height,float lean,bool front)[] plan)
+            // Each strand is shape, offset, height, lean, dye. A negative height hangs over the plank.
+            void Sew(float x,float floor,params (int shape,float offset,float height,float lean,Color dye)[] plan)
             {
                 var clump=new Clump { x=x, floor=floor, strands=new Strand[plan.Length] };
                 for(int i=0;i<plan.Length;i++)
                 {
                     var p=plan[i];
+                    bool hangs=p.height<0;
                     float height=Mathf.Abs(p.height);
-                    var root=Group("Loose thread",x+p.offset,floor-.02f);
-                    // Pale thread reads against the dark bench. Only short strands may stand in front of the hero.
-                    var art=Piece(shapes[p.shape],1,p.front?3:-9,0,height*.5f,height*.5f,height,
-                        p.front?new Color(.92f,.86f,.98f):Color.white);
+                    var root=Group("Loose thread",x+p.offset,floor-(hangs?.05f:.02f));
+                    var art=Piece(shapes[p.shape],1,hangs?-18:-9,0,(hangs?-.5f:.5f)*height,height*.5f,height,p.dye);
                     art.transform.SetParent(root,false);
-                    art.flipX=p.height<0;
+                    art.flipY=hangs;
+                    art.flipX=(clumps.Count+i)%2==1;
                     clump.strands[i]=new Strand
                     {
-                        root=root, art=art, lean=p.lean, height=height,
+                        root=root, art=art, lean=p.lean, height=height, hangs=hangs,
                         phase=(clumps.Count*5+i)*1.73f, rest=root.localPosition
                     };
                 }
-                clump.stub=Piece(shapes[7],1,-9,x,floor+.23f,.25f,.5f,new Color(.86f,.8f,.94f));
+                clump.stub=Piece(shapes[7],1,-9,x,floor+.23f,.25f,.5f,cream);
                 clumps.Add(clump);
             }
 
-            void Stand(int shape,float x,float floor,float height,float angle,int order)
+            // One dye per knot of thread. The part over the edge shows that it is stitched through the wood.
+            void Large(float x,float floor,Color dye) => Sew(x,floor,(loop,-.2f,.92f,9,dye),(tangle,.12f,.74f,-4,dye),
+                (lying,.3f,.86f,0,cream),(loop,-.05f,-.86f,3,dye),(tangle,.26f,-.6f,-5,dye));
+            void Medium(float x,float floor,Color dye) => Sew(x,floor,(tangle,-.04f,.64f,5,dye),(lying,.22f,.74f,0,dye),
+                (loop,.08f,-.66f,-4,dye));
+            void Small(float x,float floor,Color dye) => Sew(x,floor,(lying,0,.78f,0,dye),(tangle,.05f,-.42f,4,dye));
+            void Torn(float x,float floor,Color dye) => Sew(x,floor,(tag,0,.62f,-6,cream),(tangle,.24f,.5f,-9,dye),
+                (loop,-.1f,-.6f,5,dye));
+
+            void Stand(int shape,float x,float floor,float height,float angle)
             {
-                Piece(shapes[shape],1,order,x,floor+height*.47f,height*.5f,height,new Color(.8f,.76f,.93f),angle);
+                Piece(shapes[shape],1,-13,x,floor+height*.47f,height*.5f,height,new Color(.8f,.76f,.93f),angle);
             }
 
-            // The steps before the table stay sparse so the table reads as the overgrown spot.
-            Grow(-15.36f,1.09f,(middle,0,.66f,6,false),(low,.14f,.5f,-4,false));
-            Grow(-12.05f,.54f,(low,-.08f,.56f,5,false),(tall,.05f,.74f,-3,false),(low,.2f,-.46f,-9,true));
-            // Uneven rhythm: dense, rest, small, dense, then a clear lip for the jump.
-            Grow(-9.72f,0,(tall,-.2f,1.16f,5,false),(ribbon,.02f,1.02f,2,false),(middle,.17f,-.82f,-7,false),
-                (tall,-.42f,-.8f,13,false),(middle,.4f,.64f,-13,false),
-                (low,-.34f,.52f,12,true),(low,.33f,-.44f,-12,false));
-            Grow(-9.06f,0,(low,0,-.42f,-6,true),(middle,.08f,.5f,3,false));
-            Grow(-7.18f,0,(middle,-.12f,.78f,8,false),(low,.1f,-.56f,-8,false),(low,-.26f,.42f,15,true));
-            Grow(-5.3f,0,(ribbon,-.16f,-1.06f,6,false),(tall,.08f,1.0f,-2,false),(tall,.28f,-.76f,-9,false),
-                (middle,-.42f,.68f,13,false),
-                (low,-.32f,.46f,10,false),(low,.4f,-.4f,-14,true));
-            Grow(-4.42f,0,(low,0,-.38f,-10,false));
-            Grow(-3.74f,ClothLevel,(middle,0,.56f,7,false),(low,.16f,-.42f,-6,false));
+            // Uneven rhythm throughout: dense, rest, small, dense. Lips, pads, the knot and the lift stay clear.
+            Small(-21.75f,0,cream);
+            Medium(-18.55f,0,coral);
+            Small(-16.8f,.55f,cream);
+            Medium(-15.36f,1.09f,cream);
+            Torn(-13.62f,1.09f,coral);
+            Small(-12.1f,.54f,coral);
+            Large(-9.72f,0,coral);
+            Small(-8.95f,0,cream);
+            Medium(-7.2f,0,cream);
+            Torn(-5.35f,0,coral);
+            Small(-4.5f,0,cream);
+            Small(-3.74f,ClothLevel,coral);
+            Large(-3.5f,NookHigh,cream);
+            Small(-2.1f,NookLow,coral);
+            Torn(.42f,MillFloor,coral);
+            Small(2.22f,MillFloor,cream);
+            Small(5.9f,MillFloor,cream);
+            Medium(7.02f,HumpTop,coral);
+            Small(10.75f,MillFloor,cream);
+            Medium(14.15f,MillFloor,coral);
+            Medium(10.95f,0,cream);
+            Small(12.35f,0,coral);
+            Large(13.85f,0,cream);
 
-            Stand(needle,-10.12f,0,1.5f,4,-13);
-            Stand(hatpin,-9.36f,0,.92f,-3,-13);
-            Stand(ruler,-6.6f,0,1.28f,5,-13);
-            Stand(hatpin,-4.86f,0,.78f,13,-13);
-            Stand(needle,-13.34f,1.09f,1.02f,-14,-13);
+            Stand(needle,-21.98f,0,1.34f,7);
+            Stand(hatpin,-18.2f,0,.82f,-8);
+            Stand(needle,-13.34f,1.09f,1.02f,-14);
+            Stand(needle,-10.12f,0,1.5f,4);
+            Stand(hatpin,-9.36f,0,.92f,-3);
+            Stand(ruler,-6.6f,0,1.28f,5);
+            Stand(hatpin,-4.86f,0,.78f,13);
+            Stand(needle,-3.86f,NookHigh,1.42f,6);
+            Stand(hatpin,-.72f,MillFloor,.86f,-9);
+            Stand(ruler,5.72f,MillFloor,1.2f,-4);
+            Stand(needle,11.95f,MillFloor,1.24f,-9);
+            Stand(needle,11.35f,0,1.3f,8);
+            Stand(ruler,14.42f,0,1.36f,-5);
 
             DressUnderside();
-            // Cold air behind the machine, so the table and the threads stand against something bright.
+            BuildNearHeap();
+            // Cold air behind the machine and the exits, so benches and threads stand against something bright.
             Air(-7.2f,1.25f,13,6.4f,new Color(.33f,.47f,.82f,.44f));
             Air(-2.2f,.4f,7.5f,5.4f,new Color(.4f,.56f,.88f,.32f));
-            BuildNearHeap();
+            Air(-15.6f,1.9f,8,4.6f,new Color(.33f,.43f,.78f,.26f));
+            Air(13.2f,1.35f,9,5,new Color(.36f,.42f,.8f,.34f));
+            Air(-1.4f,-5.9f,7.6f,4.2f,new Color(.3f,.38f,.74f,.3f));
+            Air(4.24f,-6.7f,9.5f,4.8f,new Color(.36f,.5f,.84f,.36f));
         }
 
+        // Called with the other mill benches. The planks below stay continuous, so nothing can fall between.
+        void RaiseLowerBenches(Action<float,float,float,bool,bool> bench)
+        {
+            bench(-4.18f,-2.75f,NookHigh,true,false);
+            bench(-2.75f,-1.35f,NookLow,false,true);
+            bench(6.35f,7.5f,HumpTop,true,false);
+        }
         void Air(float x,float y,float width,float height,Color color)
         {
             const float rate=.87f;
@@ -111,31 +155,69 @@ namespace PetProto.ToyFactory
 
         void DressUnderside()
         {
-            var heap=ThreadCut(0,528,1024,496);
+            const float pixelsPerMetre=228;
             var shade=new Color(.95f,.9f,1);
-            // Tucked behind the planks and the table legs. It sinks to black before the lower room.
-            Piece(heap,1,-24,-9.03f,-1.72f,4.2f,2.6f,shade);
-            Piece(heap,1,-25,-6.5f,-1.66f,3.5f,2.5f,shade).flipX=true;
+            int packed=0;
+            // Tucked behind the planks. Narrow steps show a slice, so buttons keep one size and stay round.
+            void Pack(float left,float right,float top,float height,int order=-24)
+            {
+                float width=right-left;
+                float across=Mathf.Min(1024,width*pixelsPerMetre), down=Mathf.Min(496,height*pixelsPerMetre);
+                float start=(1024-across)*(packed%3)*.5f;
+                Piece(ThreadCut(start,528,across,down),1,order,(left+right)*.5f,top-.42f-height*.5f,width,height,shade)
+                    .flipX=packed++%2==1;
+            }
+            Pack(-22.3f,-18.1f,0,2.2f);
+            Pack(-18,-15.9f,.55f,2.17f);
+            Pack(-15.8f,-13.15f,1.09f,2.17f);
+            Pack(-13.1f,-11.35f,.54f,2.17f);
+            Pack(-11.13f,-6.93f,0,2.6f);
+            Pack(-8.25f,-4.75f,0,2.5f,-25);
+            Pack(10.6f,14.6f,0,1.9f);
+            Pack(13.4f,16.9f,0,1.8f,-25);
+            Pack(-4.1f,-1.4f,NookLow,2.17f);
+            Pack(-1.8f,2.4f,MillFloor,2);
+            Pack(2.5f,5.5f,Pit,2.17f);
+            Pack(5.6f,10.3f,MillFloor,2.1f);
+            Pack(10.4f,14.4f,MillFloor,2);
+            Pack(13.6f,17.1f,MillFloor,2,-25);
         }
 
         void BuildNearHeap()
         {
             var heap=ThreadCut(1024,528,1024,496);
-            // X is the position seen when the camera is centred on the prop.
-            void Near(float rate,int order,float x,float y,float width,float height,bool flip,float tint)
+            // X and Y are what is seen when the camera is centred on the prop at that height.
+            void Near(float rate,int order,float x,float y,float cameraY,float width,float height,bool flip,float tint)
             {
-                Piece(heap,rate,order,x*rate,y,width,height,new Color(tint,tint*.9f,tint*1.2f)).flipX=flip;
+                Piece(heap,rate,order,x*rate,y-Rise(rate,cameraY),width,height,
+                    new Color(tint,tint*.9f,tint*1.2f)).flipX=flip;
             }
-            Near(1.16f,7,-12.4f,-2.6f,5.6f,3.2f,false,.7f);
-            Near(1.24f,11,-7.9f,-3.55f,6.2f,3.3f,true,.46f);
+            Near(1.2f,7,-18.4f,-2.0f,2.1f,5.4f,2.6f,true,.4f);
+            Near(1.16f,7,-12.4f,-2.6f,1.9f,5.6f,3.2f,false,.5f);
+            Near(1.24f,11,-7.9f,-3.55f,-.8f,6.2f,3.3f,true,.4f);
+            Near(1.18f,7,-2.6f,-10.35f,-6,6,2.9f,false,.44f);
+            Near(1.22f,7,4.6f,-10.6f,-6,6.4f,2.8f,true,.42f);
+            Near(1.18f,7,10.9f,-10.2f,-6,5.8f,2.8f,false,.44f);
             var drape=StudioCut(0,1498,1024,536);
             Piece(drape,1.2f,11,-8.1f*1.2f,5.86f,7.6f,2.1f,new Color(.3f,.25f,.42f));
 
             var soft=Cut(Resources.Load<Texture2D>("Cozy/TableFrame"),0,0,1,1);
-            tableFrame=Piece(soft,1,12,0,0,1,1,Color.white);
+            // Behind the actors, so nobody dims when the camera stops at a wall.
+            tableFrame=Piece(soft,1,-3,0,0,1,1,Color.white);
             tableFrame.sharedMaterial=haze;
         }
 
+        static float Rise(float rate,float cameraY) => (cameraY-RiseOrigin)*(1-rate)*RiseShare;
+
+        void RaisePlanes(float cameraY)
+        {
+            foreach(var pair in planes)
+            {
+                var at=pair.Value.localPosition;
+                at.y=Rise(pair.Key,cameraY);
+                pair.Value.localPosition=at;
+            }
+        }
         void RegrowThreads()
         {
             foreach(var clump in clumps)
@@ -183,19 +265,20 @@ namespace PetProto.ToyFactory
                         continue;
                     }
                     float wind=Mathf.Sin(clock*1.5f+strand.phase*.37f)+.45f*Mathf.Sin(clock*2.7f+strand.phase);
-                    float target=strand.lean+wind*2.6f;
+                    float target=strand.lean+wind*(strand.hangs?3:1.6f);
                     float dx=foot.x-strand.rest.x;
                     if(Mathf.Abs(dx)<ThreadReach && foot.y-clump.floor>-.2f && foot.y-clump.floor<strand.height)
                     {
-                        // Threads lie down in the walking direction and spring back afterwards.
+                        // Loops give way in the walking direction and spring back afterwards.
                         float speed=Mathf.Clamp(Player.Velocity.x/SideSpeed,-1,1);
-                        target-=(1-Mathf.Abs(dx)/ThreadReach)*speed*46;
+                        target-=(1-Mathf.Abs(dx)/ThreadReach)*speed*(strand.hangs?-12:26);
                     }
                     strand.velocity+=((target-strand.bend)*120-9*strand.velocity)*step;
                     strand.bend+=strand.velocity*step;
                     strand.root.localRotation=Quaternion.Euler(0,0,strand.bend);
                 }
             }
+            RaisePlanes(focus.y);
             FrameTable(focus);
         }
 
@@ -216,16 +299,11 @@ namespace PetProto.ToyFactory
 
         void FrameTable(Vector3 focus)
         {
-            float amount=Mathf.SmoothStep(0,1,(focus.x-FrameWest)/FrameFade)
-                *Mathf.SmoothStep(0,1,(FrameEast-focus.x)/FrameFade);
-            if(focus.y<ClothLevel) amount*=Mathf.SmoothStep(1,0,(ClothLevel-focus.y)/1.5f);
-            tableFrame.enabled=amount>.01f;
-            if(!tableFrame.enabled) return;
             float height=Eye.orthographicSize*2.02f;
             var size=tableFrame.sprite.bounds.size;
+            tableFrame.enabled=!Wide;
             tableFrame.transform.localPosition=new Vector3(focus.x,focus.y,0);
             tableFrame.transform.localScale=new Vector3(height*Eye.aspect/size.x,height/size.y,1);
-            tableFrame.color=new Color(1,1,1,amount);
         }
     }
 }
