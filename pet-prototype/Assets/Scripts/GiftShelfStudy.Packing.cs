@@ -99,7 +99,7 @@ namespace PetProto.ToyFactory
             RestoreSeal(keys);
             ResetMill(keys);
             letter=keys.Contains("undelivered");
-            if(!atLamp && !keys.Contains("curtain") && !keys.Contains("spool") && !repaired && !seal.Broken && !letter) return;
+            if(!atLamp && !Rescued && !keys.Contains("spool") && !repaired && !seal.Broken && !letter) return;
             enteringChute=false;
             level=levelSpeed=0;
             passedSortingDesk=true;
@@ -147,7 +147,8 @@ namespace PetProto.ToyFactory
         void AnimatePacking(float dt,Vector3 focus)
         {
             bool visible=Room==0;
-            character.enabled=pinkHalo.enabled=companion.enabled=aquaHalo.enabled=true;
+            character.enabled=pinkHalo.enabled=true;
+            companion.enabled=aquaHalo.enabled=MofuPresent;
             localGlow.enabled=visible;
             if(!visible) return;
             TurnMill(dt);

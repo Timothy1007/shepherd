@@ -3,13 +3,17 @@ using UnityEngine;
 
 namespace PetProto.ToyFactory
 {
-    // Greybox of the stopped lift shaft: free Mofu from the threads, then leave with a short flight.
-    // Opened with F9 only. It is not linked to the other rooms and never writes to the save.
+    // 01-C, the stopped lift shaft between the packing room and the counterweight room. Still a greybox.
+    // The hero arrives alone, frees Mofu from the threads and leaves with a short flight.
+    // From then on Mofu follows and the flight works in every room. F9 starts here directly.
     // Design: docs/design/TOY_SIDE_RESCUE.md
     public sealed partial class GiftShelfStudy
     {
         public const int WellRoom=6;
         public const float WellLeft=WellRoom*32, WellWidth=9, WellMiddle=WellLeft+WellWidth*.5f, WellExit=11;
+        const string RescueKey="mofu";
+        // Doorways, measured from the left wall. The upper one opens on the counterweight room.
+        const float LowerDoor=.45f, LowerArrival=.9f, UpperDoor=WellWidth+3.2f, UpperArrival=WellWidth+2.4f;
 
         // Flight. One full charge carries the hero about two hero heights above a normal jump.
         public const float FlightSeconds=.9f;
@@ -40,16 +44,21 @@ namespace PetProto.ToyFactory
         readonly List<BoxCollider> wellBoards=new List<BoxCollider>();
         readonly Transform[] boundThreads=new Transform[3];   // left wall, right wall, overhead
         readonly bool[] threadCut=new bool[2];
-        SpriteRenderer mofuKnot, wellArrow;
+        SpriteRenderer mofuKnot;
         Transform wellLift;
         int knotHits;
         float freedTime, flightLeft, flightLean, threadTug, wellHint, wellSpeed;
         Vector2 mofuAt, mofuSpeed;
-        bool holdingJump, wellDone, wellShown;
+        bool holdingJump;
         Vector3 haloSize;
 
         public bool Rescued { get; private set; }
         public bool Flying { get; private set; }
+        /// <summary>Whether Mofu is on stage at all: caught in the shaft, or following after the rescue.</summary>
+        public bool MofuPresent => Rescued || Room==WellRoom;
+
+        // Where a room lies on the way through the kingdom. The shaft was added later, between 0 and 1.
+        static float Stage(int room) => room==WellRoom ? .5f : room;
 
         void BuildWell()
         {
@@ -79,7 +88,8 @@ namespace PetProto.ToyFactory
             // Way out: the right wall stops here.
             Floor(WellLeft+WellWidth,WellLeft+WellWidth+5,WellExit);
             Solid("Shaft end",WellLeft+WellWidth+5,WellExit+2,.4f,6);
-            Piece(glint,1,-20,WellLeft+WellWidth+2.3f,WellExit+1.2f,2.6f,2.6f,new Color(1,.73f,.36f,.6f)).sharedMaterial=haze;
+            Doorway(WellLeft-.52f,0,new Color(.42f,.3f,.5f));
+            Doorway(WellLeft+WellWidth+3.5f,WellExit,new Color(1,.73f,.36f));
 
             // The broken lift lies tilted on the floor. Only a picture, so it never blocks the last cut.
             wellLift=Group("Fallen lift",WellMiddle+.2f,.12f);
@@ -91,7 +101,19 @@ namespace PetProto.ToyFactory
             for(int i=0;i<boundThreads.Length;i++)
                 boundThreads[i]=Piece(SoftStrip(false),1,-3,0,0,1,.11f,ThreadColour).transform;
             mofuKnot=Piece(tightKnot,1,1,0,0,1.5f,1.16f,Color.white);
-            wellArrow=Piece(glint,1,-6,0,0,.12f,.12f,ThreadColour);
+            haloSize=aquaHalo.transform.localScale;
+            // The flight reaches over the walls of the first two rooms, so close the space above them.
+            foreach(float x in new[]{31.8f,44.6f,63.8f,82.2f}) Solid("Upper wall",x,9,.4f,8);
+
+            void Doorway(float x,float y,Color light)
+            {
+                Rail(x,y+.68f,.94f,1.36f,Ink,-22);
+                // Faint, or the middle of the glow burns out to a white spot.
+                light.a=.3f;
+                Piece(glint,1,-21,x,y+.6f,1.5f,1.7f,light).sharedMaterial=haze;
+                foreach(float side in new[]{-1f,1f}) Rail(x+side*.5f,y+.7f,.09f,1.4f,Plank,-20);
+                Rail(x,y+1.42f,1.2f,.12f,Plank,-20);
+            }
 
             void Shaft(float x,float bottom,float top)
             {
@@ -103,6 +125,24 @@ namespace PetProto.ToyFactory
 
         static readonly Color ThreadColour=new Color(.96f,.55f,.62f);
 
+        void ResetWell()
+        {
+            Rescued=Flying=holdingJump=false;
+            threadCut[0]=threadCut[1]=false;
+            knotHits=0;
+            freedTime=flightLean=threadTug=wellSpeed=wellHint=0;
+            flightLeft=FlightSeconds;
+            mofuAt=new Vector2(WellMiddle,BoundHeight);
+            mofuSpeed=Vector2.zero;
+        }
+
+        // Saves from before the shaft existed have no key of their own, but anything beyond it implies the rescue.
+        void RestoreRescue(ISet<string> keys)
+        {
+            foreach(string key in new[]{RescueKey,"curtain","lamp","sorter","shortcut","cookie"})
+                Rescued|=keys.Contains(key);
+        }
+
         /// <summary>Test entry: a fresh shaft with Mofu still caught.</summary>
         public void EnterWell()
         {
@@ -111,22 +151,41 @@ namespace PetProto.ToyFactory
             enteringChute=false;
             passedSortingDesk=true;
             EnterRoom(WellRoom);
-            trim.gameObject.SetActive(false);
-            Rescued=Flying=holdingJump=wellDone=false;
-            threadCut[0]=threadCut[1]=false;
-            knotHits=0;
-            freedTime=flightLean=threadTug=wellSpeed=0;
-            flightLeft=FlightSeconds;
-            wellHint=0;
-            mofuAt=new Vector2(WellMiddle,BoundHeight);
-            mofuSpeed=Vector2.zero;
-            PlaceAt(WellLeft+3.6f,0,1);
-            roomY=0;
-            foreach(var board in wellBoards) board.enabled=true;
+        }
+
+        // The lower door comes from the packing room, the upper one from the counterweight room.
+        Vector2 WellArrival(bool upper) => upper
+            ? new Vector2(WellLeft+UpperArrival,WellExit) : new Vector2(WellLeft+LowerArrival,0);
+
+        void SettleWell()
+        {
+            float feet=Player.transform.position.y;
+            roomY=feet;
+            wellSpeed=0;
+            roomX=WellCentre(feet);
+            OpenWellBoards(feet);
+        }
+
+        void OpenWellBoards(float feet)
+        {
+            for(int i=0;i<wellBoards.Count;i++) wellBoards[i].enabled=feet+.035f>=wellLedges[i].top;
         }
 
         /// <summary>The jump key as held, not just pressed. Only the flight reads it.</summary>
         public void HoldJump(bool held) => holdingJump=held;
+
+        // Call right before Player.Step while the hero moves freely.
+        void StepFlight(SideInput input,float dt)
+        {
+            if(Player.Grounded) flightLeft=FlightSeconds;
+            bool wants=Rescued && holdingJump && !Player.Grounded && recoil<=0 && flightLeft>0;
+            // Once it has started it runs on; otherwise wait until the jump itself has nearly run out.
+            // A fresh key press is left to the jump, which still counts just after leaving an edge.
+            Flying=wants && (Flying || (!input.Jump && Player.Velocity.y<TakeOverSpeed));
+            if(!Flying) return;
+            flightLeft=Mathf.Max(0,flightLeft-dt);
+            Player.Lift(FlightRise,FlightGrip,dt);
+        }
 
         void StepWell(SideInput input,float dt)
         {
@@ -134,25 +193,25 @@ namespace PetProto.ToyFactory
             freedTime=Mathf.Max(0,freedTime-dt);
             threadTug=Mathf.Max(0,threadTug-dt);
             if(input.X!=0) facing=input.X>0?1:-1;
-            float feet=Player.transform.position.y;
-            for(int i=0;i<wellBoards.Count;i++)
-                wellBoards[i].enabled=feet+.035f>=wellLedges[i].top;
-
-            if(Player.Grounded) flightLeft=FlightSeconds;
-            bool wants=Rescued && holdingJump && !Player.Grounded && recoil<=0 && flightLeft>0;
-            // Once it has started it runs on; otherwise wait until the jump itself has nearly run out.
-            Flying=wants && (Flying || Player.Velocity.y<TakeOverSpeed);
-            if(Flying)
-            {
-                flightLeft=Mathf.Max(0,flightLeft-dt);
-                Player.Lift(FlightRise,FlightGrip,dt);
-            }
+            if(!Rescued) SwingMofu(dt);
+            OpenWellBoards(Player.transform.position.y);
+            StepFlight(input,dt);
             Player.Step(dt,Vector3.right*input.X,input.Jump && !Flying,SideSpeed);
-            if(!wellDone && Player.Grounded && Player.transform.position.y>WellExit-.1f && Player.transform.position.x>WellLeft+WellWidth+.6f)
-            {
-                wellDone=true;
-                Route.Feedback(FactorySound.Success);
-            }
+            var foot=Player.transform.position;
+            if(!Player.Grounded) return;
+            if(input.X<0 && foot.y<.2f && foot.x<WellLeft+LowerDoor) destination=0;
+            if(input.X>0 && foot.y>WellExit-.1f && foot.x>WellLeft+UpperDoor) destination=1;
+        }
+
+        // A loose spring, so each cut makes Mofu drop and sway instead of sliding.
+        void SwingMofu(float dt)
+        {
+            int cut=(threadCut[0]?1:0)+(threadCut[1]?1:0);
+            float side=cut==1?(threadCut[0]?.75f:-.75f):0;
+            var rest=new Vector2(WellMiddle+side,cut==0?BoundHeight:cut==1?HalfFreeHeight:LowHeight);
+            float step=Mathf.Min(dt,.033f);
+            mofuSpeed+=((rest-mofuAt)*34-mofuSpeed*4.2f)*step;
+            mofuAt+=mofuSpeed*step;
         }
 
         // Called at the moment the sleeve connects.
@@ -181,6 +240,7 @@ namespace PetProto.ToyFactory
             Strike(mofuAt.x-direction*.2f,mofuAt.y,FactorySound.Cloth,last?BreakHold:HitHold);
             if(!last) return;
             Rescued=true;
+            ProgressChanged(RescueKey);
             freedTime=FreedSeconds;
             wellHint=WellHintSeconds;
             hover=mofuAt;
@@ -194,17 +254,9 @@ namespace PetProto.ToyFactory
             bool here=Room==WellRoom;
             foreach(var thread in boundThreads) thread.gameObject.SetActive(here && !Rescued);
             mofuKnot.enabled=here && !Rescued;
-            wellArrow.enabled=false;
-            if(!here)
-            {
-                if(wellShown) aquaHalo.transform.localScale=haloSize;
-                wellShown=false;
-                return;
-            }
-            if(!wellShown) haloSize=aquaHalo.transform.localScale;
-            wellShown=true;
+            if(!MofuPresent) return;
             var foot=Player.transform.position;
-            if(!Rescued) DrawBoundMofu(dt);
+            if(!Rescued) DrawBoundMofu();
             else if(freedTime>0)
             {
                 // One happy loop from where it was caught to the usual place beside the hero.
@@ -226,8 +278,9 @@ namespace PetProto.ToyFactory
                 character.transform.RotateAround(new Vector3(foot.x,foot.y+.8f,-12),Vector3.forward,-swingBack);
             }
             // The blue glow doubles as the charge: it shrinks as the flight runs out.
-            float charge=Rescued?flightLeft/FlightSeconds:1;
-            aquaHalo.transform.localScale=Vector3.one*(Mathf.Lerp(.35f,Rescued?1.5f:2.2f,charge)/glint.bounds.size.x);
+            // While caught it is wider, so it catches the eye from the entrance.
+            const float spentGlow=.29f, caughtGlow=1.8f;
+            aquaHalo.transform.localScale=haloSize*(Rescued?Mathf.Lerp(spentGlow,1,flightLeft/FlightSeconds):caughtGlow);
         }
 
         void PutMofu(Vector2 at,float angle)
@@ -237,15 +290,8 @@ namespace PetProto.ToyFactory
             aquaHalo.transform.position=companion.transform.position;
         }
 
-        void DrawBoundMofu(float dt)
+        void DrawBoundMofu()
         {
-            int cut=(threadCut[0]?1:0)+(threadCut[1]?1:0);
-            float side=cut==1?(threadCut[0]?.75f:-.75f):0;
-            var rest=new Vector2(WellMiddle+side,cut==0?BoundHeight:cut==1?HalfFreeHeight:LowHeight);
-            // A loose spring, so each cut makes it drop and sway instead of sliding.
-            float step=Mathf.Min(dt,.033f);
-            mofuSpeed+=((rest-mofuAt)*34-mofuSpeed*4.2f)*step;
-            mofuAt+=mofuSpeed*step;
             // It struggles now and then to show that it is alive and stuck.
             float struggle=Mathf.Repeat(clock,2.6f)<.5f || threadTug>0 ? Mathf.Sin(clock*38)*.035f : 0;
             var at=mofuAt+Vector2.right*struggle;
@@ -267,6 +313,9 @@ namespace PetProto.ToyFactory
             Span(boundThreads[2],new Vector3(WellMiddle,13,0),new Vector3(at.x,at.y+.2f,0),0);
         }
 
+        float WellCentre(float feet) => WellMiddle+
+            (feet>WellExit-1.5f?Mathf.Clamp(Player.transform.position.x-(WellLeft+WellWidth-1),0,3):0);
+
         void WellCamera(ref Vector3 focus,float dt)
         {
             // The shaft is narrower than the picture, so the view only travels up and down until the way out.
@@ -275,8 +324,7 @@ namespace PetProto.ToyFactory
             // Before the rescue Mofu must stay in the picture, also when it drops to the floor.
             if(!Rescued) target=Mathf.Min(target,.3f);
             roomY=Mathf.SmoothDamp(roomY,target,ref wellSpeed,.2f,14,dt);
-            float beyond=feet>WellExit-1.5f?Mathf.Clamp(Player.transform.position.x-(WellLeft+WellWidth-1),0,3):0;
-            roomX=Mathf.Lerp(roomX,WellMiddle+beyond,1-Mathf.Exp(-6*dt));
+            roomX=Mathf.Lerp(roomX,WellCentre(feet),1-Mathf.Exp(-6*dt));
             if(roomX<WellMiddle) roomX=WellMiddle;
             focus.x=roomX;
             focus.y=CameraRise+roomY;
@@ -284,7 +332,7 @@ namespace PetProto.ToyFactory
 
         string WellHint()
         {
-            if(wellDone) return "灰盒到這裡結束　　F9　重來";
+            if(caption>0) return "停擺的升降井";
             if(!Rescued)
             {
                 if(!threadCut[0] || !threadCut[1]) return "J　打斷拉住毛球的線";

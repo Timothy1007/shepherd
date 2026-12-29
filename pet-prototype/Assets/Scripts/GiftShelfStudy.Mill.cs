@@ -62,7 +62,8 @@ namespace PetProto.ToyFactory
                 clothBridge.enabled=bridgeAmount>=1 && feet>=0;
             }
             bool airborne=!Player.Grounded;
-            Player.Step(dt,Vector3.right*input.X,input.Jump && !launch,SideSpeed);
+            if(!launch) StepFlight(input,dt);
+            Player.Step(dt,Vector3.right*input.X,input.Jump && !launch && !Flying,SideSpeed);
             if(airborne && Player.Grounded && Mathf.Abs(Route.Position.y-ClothLevel)<.08f) bounceTime=.55f;
             if(Route.Position.y<Pit-1) Player.Teleport(new Vector3(1,MillFloor+.05f,Lane),90);
             if(springAir && (Player.Grounded || Route.Position.y<springFloor-.1f))
@@ -217,7 +218,7 @@ namespace PetProto.ToyFactory
                     }
                 }
                 PlaceCar();
-                if(millRiding) return;
+                if(millRiding) { Flying=false; return; }
             }
             SpringStep(input,dt);
         }
@@ -245,7 +246,7 @@ namespace PetProto.ToyFactory
             var foot=character.transform.position;
             var pal=companion.transform.position;
             floorInk.SetVector("_Foot",new Vector4(foot.x,foot.y,0,1));
-            floorInk.SetVector("_Friend",new Vector4(pal.x,pal.y,0,1));
+            floorInk.SetVector("_Friend",new Vector4(pal.x,pal.y,0,MofuPresent?1:0));
             if(!repaired && tiesCut>0)
                 knot.transform.localRotation=Quaternion.Euler(0,0,tailSide*18+6*Mathf.Sin(clock*6));
             else knot.transform.localRotation=Quaternion.identity;

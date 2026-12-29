@@ -167,14 +167,20 @@ namespace PetProto.ToyFactory
         void EnterRoom(int index)
         {
             int origin=Room;
-            bool backward=index<Room;
+            bool backward=Stage(index)<Stage(Room);
             Room=index;
-            trim.gameObject.SetActive(index!=0);
+            trim.gameObject.SetActive(index!=0 && index!=WellRoom);
             truss.gameObject.SetActive(index==2);
             Wide=false;
             float x=index==0?16.1f:index==1?(backward?41.42f:32.42f):64.42f;
             float y=0;
-            if(index>=3 || (index==2 && origin>=3))
+            if(index==WellRoom)
+            {
+                var arrival=WellArrival(backward);
+                x=arrival.x;
+                y=arrival.y;
+            }
+            else if(index>=3 || (index==2 && origin>=3))
             {
                 x=index*32+1.45f;
                 if(index==2) { x=origin==3?78.5f:80.75f; y=origin==3?0:.6f; }
@@ -188,6 +194,7 @@ namespace PetProto.ToyFactory
             roomX=previousX=x;
             roomY=level=y;
             snapCompanion=true;
+            if(index==WellRoom) SettleWell();
             if(index==0)
             {
                 trackingX=x;
@@ -214,9 +221,9 @@ namespace PetProto.ToyFactory
                     EnterRoom(destination);
                     Player.Step(0.015f,Vector3.zero,false);
                 }
-                else if(!transitTube && Room<3 && destination<3)
+                else if(!transitTube)
                 {
-                    float direction=fade>FadeTime ? Mathf.Sign(destination-Room) : facing;
+                    float direction=fade>FadeTime ? Mathf.Sign(Stage(destination)-Stage(Room)) : facing;
                     float pace=fade>FadeTime ? 1.55f : 2.4f;
                     Player.Step(dt,Vector3.right*direction,false,pace);
                 }
@@ -229,14 +236,14 @@ namespace PetProto.ToyFactory
                 return;
             }
             StepSwat(input,dt,attack);
-            if(Room==WellRoom) { StepWell(input,dt); return; }
             StepEncounter(dt);
             destination=Room;
-            if(Room==0)
+            if(Room==WellRoom) StepWell(input,dt);
+            else if(Room==0)
             {
                 PackingInput(ref input,dt);
                 StepMill(input,dt);
-                if(Route.Position.y>-.06f && Route.Position.x>MillExit && Player.Grounded && input.X>0) destination=1;
+                if(Route.Position.y>-.06f && Route.Position.x>MillExit && Player.Grounded && input.X>0) destination=WellRoom;
             }
             else
             {
@@ -262,15 +269,16 @@ namespace PetProto.ToyFactory
                     if(previousOpening<1 && opening>=1) ProgressChanged("curtain");
                 }
                 if(Room>=2) StepDispatch(input,dt);
-                if(ridingCab) return;
-                Player.Step(dt,Vector3.right*input.X,input.Jump,pushing?1.6f:SideSpeed);
-                if(Room<=2 && x<Room*32+.91f && input.X<0 && Player.Grounded) destination=Room-1;
+                if(ridingCab) { Flying=false; return; }
+                StepFlight(input,dt);
+                Player.Step(dt,Vector3.right*input.X,input.Jump && !Flying,pushing?1.6f:SideSpeed);
+                if(Room<=2 && x<Room*32+.91f && input.X<0 && Player.Grounded) destination=Room==1?WellRoom:Room-1;
                 if(Room==1 && opening>=1 && x>40.98f && x<43.35f && Player.Grounded && input.X>0) destination=2;
             }
             if(recoil>0) destination=Room;
             if(destination!=Room)
             {
-                transitTube=Room>=3 || destination>=3;
+                transitTube=Stage(Room)>=3 || Stage(destination)>=3;
                 mouthX=Room==2 ? (destination==3?78.05f:80.78f)
                     : Room==3 ? (destination==2?97:112)
                     : Room==4 ? (destination==2?129:destination==3?130.75f:144.8f) : 161;

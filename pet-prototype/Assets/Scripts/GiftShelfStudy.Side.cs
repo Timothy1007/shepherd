@@ -95,6 +95,7 @@ namespace PetProto.ToyFactory
             ResetDispatch();
             ResetPacking();
             ResetSwat();
+            ResetWell();
             hitPulse=wakePulse=0;
             foreach(var mouse in mice) mouse.Reset();
             level = ChuteHeight-CameraRise;

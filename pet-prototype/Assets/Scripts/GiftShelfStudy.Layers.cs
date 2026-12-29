@@ -304,7 +304,7 @@ namespace PetProto.ToyFactory
             // Keep the hovering partner outside the ladder and lift hints. Cross over the ears on a turnaround.
             bool climb = Route.Pose == SidePose.Climb;
             if (climb || foot.x < (Room==0?-12.9f:Room*32+1.35f)) companionSide = 1;
-            else if (foot.x > (Room==0?15.5f:Room==1?42.8f:Room*32+16.6f)) companionSide = -1;
+            else if (foot.x > (Room==0?15.5f:Room==1?42.8f:Room==WellRoom && foot.y<WellExit-.5f?WellLeft+7.7f:Room*32+16.6f)) companionSide = -1;
             else if (Mathf.Abs(Player.Velocity.x)>.55f && Player.Grounded) companionSide = -facing;
 
             float phase = clock*3.35f;
