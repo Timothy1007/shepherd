@@ -52,6 +52,7 @@ namespace PetProto.ToyFactory
             for(int i=0;i<overheadTies.Count;i++)
             {
                 float angle=Mathf.Sin(clock*(1.12f+.13f*i)+2.1f*i)*3.1f+Mathf.Sin(clock*.72f+i)*1.7f;
+                angle+=motorLight*Mathf.Sin(driveTurn*Mathf.Deg2Rad+i)*1.3f;
                 overheadTies[i].localRotation=Quaternion.Euler(0,0,angle);
             }
             // Keep the post solid away from the rider. Ease out as it passes the tag and the rider.
@@ -178,8 +179,9 @@ namespace PetProto.ToyFactory
 
             Piece(joist,.87f,-64,3.43f,5.95f,13,3.5f,distant);
             // The needle is recessed behind the walkable bench. Neither wheel has collision.
-            Piece(enamel,.94f,-58,-1.2f,2.67f,13.7f,5.4f,new Color(.9f,.85f,.98f)).sharedMaterial=enamelInk;
-            var wheel=Piece(drum,.94f,-54,4.12f,1.85f,4.55f,4.55f,dim);
+            AssembleMachine();
+            Piece(enamel,MachineRate,-58,-1.2f,2.67f,13.7f,5.4f,new Color(.9f,.85f,.98f)).sharedMaterial=enamelInk;
+            var wheel=Piece(drum,MachineRate,-54,4.12f,1.85f,4.55f,4.55f,dim);
             wheel.sharedMaterial=enamelInk;
             flywheel=wheel.transform;
             foreach(float side in new[]{-1f,1f})
@@ -255,7 +257,7 @@ namespace PetProto.ToyFactory
             Piece(StudioCut(522,0,528,625),1,-28,16.03f,1.41f,2.03f,2.97f,Color.white);
             Shine(16.03f,2.48f,Lilac,1.37f).sortingOrder=-27;
 
-            motor=Piece(drum,1,-17,MotorX,Pit+.68f,1.48f,1.48f,dim).transform;
+            motor=Piece(highSpeedWheel,1,-17,MotorX,Pit+.68f,1.48f,1.48f,dim).transform;
             knot=Piece(Cut(details,0,0,1f/3,.5f),1,-7,MotorX,Pit+.66f,1.88f,1.46f,Color.white);
             tightKnot=knot.sprite;
             looseKnot=BoardCut(1040,982,484,280);

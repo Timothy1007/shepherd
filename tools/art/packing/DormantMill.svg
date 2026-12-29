@@ -17,9 +17,9 @@
 <path fill="url(#iron)" d="M103 124Q148 58 291 120C478 196 822 132 1067 119Q1342 89 1373 230L1440 252V335L1376 358L1462 646H1048Q1145 432 1022 368Q961 342 412 369Q348 374 335 482L122 478Z"/>
 <path fill="none" stroke="#ad7380" stroke-width="4" d="M137 451L127 135Q154 90 273 136Q466 224 1068 141Q1342 108 1348 262L1360 340L1422 612H1099Q1170 380 1031 350Q973 320 406 347Q333 349 310 451Z"/>
 <path fill="#302740" d="M120 198Q203 156 226 217L223 465H118Z"/>
-<path fill="url(#rim)" d="M142 215H165V458H142ZM150 475H204V523H150ZM143 526H210V548H143Z"/>
-<path stroke="#eaa89c" stroke-width="6" d="M177 551V688M103 691H274"/>
-<path stroke="#c0758b" stroke-width="3" fill="none" d="M922 53Q666 129 424 80Q234 43 144 179L127 450L174 586"/>
+<path fill="url(#rim)" d="M142 215H165V458H142Z"/>
+
+<path stroke="#c0758b" stroke-width="3" fill="none" d="M922 53Q666 129 424 80Q234 43 144 179L127 450L151 498"/>
 <use xlink:href="#bolt" x="424" y="80"/><use xlink:href="#bolt" x="192" y="246"/>
 <use xlink:href="#rosette" transform="translate(705 252) scale(1.36)"/>
 <use xlink:href="#rosette" transform="translate(683 252) scale(-1.36 1.36)"/>
@@ -28,6 +28,14 @@
 <path fill="none" stroke="#836281" d="M970 672H1557M285 162Q420 213 577 192M204 106L251 119M1291 591Q1353 565 1332 508"/>
 <path fill="url(#rim)" d="M1180 412H1250V543H1180Z"/>
 <use xlink:href="#bolt" x="1215" y="446"/><use xlink:href="#bolt" x="1215" y="508"/>
+<!-- Recessed side panel, worn brass and oil ports -->
+<path fill="url(#iron)" d="M252 192L300 211L285 388L247 424Z"/>
+<path stroke="#a7737d" stroke-width="4" fill="none" d="M265 221L283 228L270 362M360 274Q612 311 990 275M281 145L311 154M324 159L379 173"/>
+<path fill="#b5777b" stroke="none" d="M145 115L185 104L161 124L132 139ZM328 190L399 201L359 203ZM829 309L904 304L862 313ZM965 651L1116 647L1052 657Z"/>
+<path fill="none" stroke="#1f182e" stroke-width="4" d="M523 191L503 209L513 216L489 243M798 337L813 316L806 306L834 281"/>
+<path fill="none" stroke="url(#rim)" stroke-width="5" d="M346 247Q408 220 445 251Q456 268 432 268Q422 263 436 252M1037 227Q992 198 957 226Q933 251 962 244"/>
+<use xlink:href="#bolt" x="268" y="384"/><use xlink:href="#bolt" x="424" y="293"/>
+<use xlink:href="#bolt" x="946" y="299"/><use xlink:href="#bolt" x="1270" y="655"/>
 <!-- drive wheel -->
 <g transform="translate(220 920)">
 <use xlink:href="#spoke" transform="rotate(0)"/>

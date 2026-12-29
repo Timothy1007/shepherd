@@ -80,7 +80,7 @@ namespace PetProto.ToyFactory
             millRiding=false;
             silkDeck.enabled=upperBench.enabled=true;
             springAir=false;
-            liftRequest=padPulse=bounceTime=driveTurn=0;
+            liftRequest=padPulse=bounceTime=driveTurn=shaftSpeed=0;
             tiesCut=tailSide=0;
             DrawTies();
             PlaceCar();
@@ -247,8 +247,11 @@ namespace PetProto.ToyFactory
             if(!repaired && tiesCut>0)
                 knot.transform.localRotation=Quaternion.Euler(0,0,tailSide*18+6*Mathf.Sin(clock*6));
             else knot.transform.localRotation=Quaternion.identity;
-            if(repaired) driveTurn=Mathf.Repeat(driveTurn+dt*(CarMoving?54:17),360);
-            float turn=repaired?driveTurn:1.15f*Mathf.Sin(clock*1.8f);
+            float speed=repaired?(CarMoving?LiftSpeed:SewingSpeed):0;
+            shaftSpeed=Mathf.MoveTowards(shaftSpeed,speed,dt*StartAcceleration);
+            driveTurn=Mathf.Repeat(driveTurn+dt*shaftSpeed,360);
+            float turn=driveTurn;
+            RunStitches(turn);
             flywheel.localRotation=Quaternion.Euler(0,0,-turn);
             // Match a full revolution to twelve belt pitches to avoid a jump at the wrap.
             for(int i=0;i<beltTabs.Count;i++)

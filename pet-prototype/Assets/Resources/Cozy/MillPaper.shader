@@ -55,8 +55,12 @@ Shader "PetProto/MillPaper"
                 half3 cool=half3(.053,.084,.164);
                 if(_Depth<-2.5)
                 {
-                    // Preserve deep enamel and only catch the edge of the casting.
+                    float2 work=(i.world-float2(-6.05,.99))*float2(.85,.93);
+                    half lamp=_Drive*exp2(-dot(work,work));
+                    float2 axle=(i.world-float2(4.12,1.85))*float2(.51,.51);
+                    half rim=_Drive*exp2(-dot(axle,axle));
                     paper.rgb=paper.rgb*(half3(.75,.77,1.02)+shaft*.85)+cool*shaft*.16+half3(.002,.002,.006);
+                    paper.rgb+=half3(.48,.22,.09)*lamp+paper.rgb*half3(.62,.39,.19)*rim;
                 }
                 else if(_Depth<0)
                 {

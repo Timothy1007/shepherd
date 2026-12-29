@@ -39,7 +39,7 @@ namespace PetProto.ToyFactory
             var middle=new Color(.6f,.56f,.76f);
 
             // X and Y are what is seen when the camera is centred on the prop at that height.
-            void Echo(Sprite art,float rate,int order,float x,float y,float cameraY,float width,float height,float angle=0,float light=1)
+            Transform Echo(Sprite art,float rate,int order,float x,float y,float cameraY,float width,float height,float angle=0,float light=1)
             {
                 bool close=rate>=CloseRate;
                 if(close)
@@ -54,6 +54,7 @@ namespace PetProto.ToyFactory
                 if(close) piece.sharedMaterial=closeInk;
                 if(art==post) liftSilhouette=piece;
                 if(art==glint) piece.color=new Color(.24f,.19f,.35f);
+                return piece.transform;
             }
             const float high=2, low=-6;
 
@@ -78,10 +79,10 @@ namespace PetProto.ToyFactory
 
             // Drive shaft: the same wheel hangs behind, turns in the mill and passes close to the lens.
             Echo(glint,.66f,-71,-.4f,1.4f,low,.05f,11.8f);
-            Echo(drum,.66f,-70,-.4f,-4.5f,low,1.9f,1.9f);
+            farPulley=Echo(drum,.66f,-70,-.4f,-4.5f,low,1.9f,1.9f);
             Echo(glint,.82f,-59,7.1f,1.7f,low,.06f,11.8f);
-            Echo(drum,.82f,-58,7.1f,-4.2f,low,2.3f,2.3f);
-            Echo(drum,1.32f,14,1.6f,5.9f,high,5.6f,5.6f);
+            eastPulley=Echo(drum,.82f,-58,7.1f,-4.2f,low,2.3f,2.3f);
+            Echo(drum,1.32f,14,1.6f,6.8f,high,5.6f,5.6f);
             Echo(drum,1.32f,14,2.19f,-11.42f,low,4.34f,4.34f);
             Echo(LoftCut(1440,1100,608,620),1.3f,14,7.87f,-10.28f,low,2.94f,3.02f,-13,1.4f);
             Echo(rolls,1.3f,14,-6.6f,-9.5f,low,6.8f,5.6f);
