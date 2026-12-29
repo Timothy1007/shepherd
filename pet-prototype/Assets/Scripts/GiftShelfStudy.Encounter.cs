@@ -60,7 +60,13 @@ namespace PetProto.ToyFactory
             m.shells--;
             m.phase=MousePhase.Recover;
             m.timer=Stagger;
-            Strike(m.x,.36f,FactorySound.Metal,m.shells==0?BreakHold:HitHold);
+            if(m.room!=0)
+            {
+                impact=new Vector3(m.x,.31f,0);
+                debris=.43f;
+            }
+            else if(m.shells==0) MillScatter(new Vector3(m.x,.31f,0),true);
+            Strike(m.x-direction*.12f,.38f,FactorySound.Metal,m.shells==0?BreakHold:HitHold);
             PushMouse(m);
             if(m.shells==0) Route.Feedback(FactorySound.Success);
         }
