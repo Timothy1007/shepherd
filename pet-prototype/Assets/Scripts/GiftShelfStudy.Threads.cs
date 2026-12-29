@@ -89,7 +89,9 @@ namespace PetProto.ToyFactory
 
             void Stand(int shape,float x,float floor,float height,float angle)
             {
-                Piece(shapes[shape],1,-13,x,floor+height*.47f,height*.5f,height,new Color(.8f,.76f,.93f),angle);
+                bool behind=shape==ruler;
+                Color tint=behind?new Color(.61f,.56f,.73f):new Color(.8f,.76f,.93f);
+                Piece(shapes[shape],1,behind?-21:-13,x,floor+height*.47f,height*.5f,height,tint,angle);
             }
 
             // Uneven rhythm throughout: dense, rest, small, dense. Lips, pads, the knot and the lift stay clear.
@@ -165,8 +167,9 @@ namespace PetProto.ToyFactory
             {
                 float width=right-left;
                 float across=Mathf.Min(1024,width*pixelsPerMetre), down=Mathf.Min(496,height*pixelsPerMetre);
-                float start=(1024-across)*(packed%3)*.5f;
-                Piece(ThreadCut(start,528,across,down),1,order,(left+right)*.5f,top-.42f-height*.5f,width,height,shade)
+                float start=(1024-across)*(packed/3%3)*.5f;
+                Sprite pile=packed%3==0?ThreadCut(start,528,across,down):DetailCut(start,packed%3==1?0:512,across,down);
+                Piece(pile,1,order,(left+right)*.5f,top-.42f-height*.5f,width,height,shade)
                     .flipX=packed++%2==1;
             }
             Pack(-22.3f,-18.1f,0,2.2f);

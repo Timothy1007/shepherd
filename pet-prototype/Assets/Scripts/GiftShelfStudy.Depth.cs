@@ -30,7 +30,7 @@ namespace PetProto.ToyFactory
             var closeWheel=Silhouette(0,768,768,768);
             var closeRolls=Silhouette(768,768,768,768);
             var curtain=StudioCut(1060,0,420,600);
-            var post=StudioCut(1062,640,104,1400);
+            var post=DetailCut(1040,0,96,2000);
             var loop=ThreadCut(0,0,ThreadCell,ThreadCell*2);
             var tangle=ThreadCut(ThreadCell,0,ThreadCell,ThreadCell*2);
             var needle=ThreadCut(ThreadCell*4,0,ThreadCell,ThreadCell*2);

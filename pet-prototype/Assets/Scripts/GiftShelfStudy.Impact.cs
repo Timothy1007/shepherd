@@ -123,6 +123,7 @@ namespace PetProto.ToyFactory
 
         void PushMouse(ClockMouse mouse)
         {
+            mouse.impactSide=direction;
             mouse.push=direction*MousePush;
             mouse.squash=SquashSeconds;
             if(mouse.shells==0) mouse.tumble=TumbleSeconds;
@@ -136,6 +137,37 @@ namespace PetProto.ToyFactory
         }
 
         // Called after the usual pose has been set for this frame.
+        // The first room uses drawn poses on a fixed wheel baseline. Keep the original impact clocks.
+        void DrawBobbinMouse(ClockMouse mouse)
+        {
+            var body=mouse.art;
+            bool wind=mouse.phase==MousePhase.Wind;
+            int pose=wind?1:mouse.phase==MousePhase.Dash?2:0;
+            float x=mouse.x+(wind?.04f*Mathf.Sin(mouse.timer*62):0);
+            float y=.36f;
+            body.flipX=mouse.heading>0;
+            body.color=mouse.shells==1?new Color(1,.81f,.8f):mouse.shells==2?new Color(1,.91f,.9f):Color.white;
+            if(mouse.shells==0)
+            {
+                float t=1-mouse.tumble/TumbleSeconds;
+                float flight=Mathf.Min(1,t/.69f);
+                x+=mouse.impactSide*1.3f*t;
+                y+=3.4f*flight*(1-flight);
+                pose=t<.12f?3:t<.29f?6:t<.49f?7:t<.69f?8:t<.77f?9:t<.88f?10:11;
+                body.flipX=mouse.impactSide<0;
+                body.color=new Color(1,1,1,Mathf.Clamp01((1-t)*8));
+            }
+            else if(mouse.squash>0)
+            {
+                float t=1-mouse.squash/SquashSeconds;
+                pose=t<.42f?3:t<.8f?4:5;
+                body.flipX=mouse.impactSide<0;
+            }
+            body.sprite=bobbinPoses[pose];
+            body.transform.localScale=Vector3.one*.25f;
+            body.transform.localPosition=new Vector3(x,y,0);
+        }
+
         void DrawMouseHit(ClockMouse mouse)
         {
             var body=mouse.art.transform;

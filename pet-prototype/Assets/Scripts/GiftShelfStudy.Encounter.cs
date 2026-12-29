@@ -12,7 +12,7 @@ namespace PetProto.ToyFactory
             public SpriteRenderer art;
             public MousePhase phase;
             public float x, timer, push, squash, tumble;
-            public int shells, heading;
+            public int shells, heading, impactSide;
             public ClockMouse(int room,float left,float right)
             {
                 this.room=room;
@@ -37,8 +37,13 @@ namespace PetProto.ToyFactory
         float hitPulse, wakePulse;
         const float WindTime=.56f, DashSpeed=4.8f, Stagger=.72f;
 
+        readonly Sprite[] bobbinPoses=new Sprite[12];
+
         void BuildEncounter()
         {
+            var atlas=Resources.Load<Texture2D>("Cozy/BobbinMouse");
+            for(int i=0;i<bobbinPoses.Length;i++)
+                bobbinPoses[i]=Cut(atlas,i%4*.25f,(i/4)/3f,.25f,1f/3);
             var art=Resources.Load<Texture2D>("Cozy/StitchMouse");
             sewn=Cut(art,0,0,.5f,.5f);
             torn=Cut(art,.5f,0,.5f,.5f);
@@ -125,6 +130,11 @@ namespace PetProto.ToyFactory
                 var sr=m.art;
                 sr.enabled=m.room==Room && (m.shells>0 || m.tumble>0);
                 if(!sr.enabled) continue;
+                if(m.room==0)
+                {
+                    DrawBobbinMouse(m);
+                    continue;
+                }
                 bool wind=m.phase==MousePhase.Wind;
                 bool dash=m.phase==MousePhase.Dash;
                 float wobble=wind?Mathf.Sin(m.timer*62):0;
@@ -133,8 +143,7 @@ namespace PetProto.ToyFactory
                 sr.flipX=m.heading>0;
                 sr.transform.localPosition=new Vector3(m.x+wobble*.04f,h*.5f,0);
                 sr.transform.localScale=new Vector3(.51f/h,h,1)/mouseBody.bounds.size.x;
-                sr.color=m.shells==1?new Color(1,.62f,.59f):
-                    m.room==0 && m.shells==2?new Color(1,.84f,.74f):Color.white;
+                sr.color=m.shells==1?new Color(1,.62f,.59f):Color.white;
                 DrawMouseHit(m);
             }
             if(!Vitals) return;

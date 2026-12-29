@@ -174,6 +174,9 @@ namespace PetProto.ToyFactory
             return carY==0?"E　下降":"E　搭升降機";
         }
 
+        const float RailInset=.29f; // Keep both feet inside the rails, without centring the rider.
+        float carWalk;
+
         void StepMill(SideInput input,float dt)
         {
             if(bridgeReady && bridgeAmount<1)
@@ -188,6 +191,7 @@ namespace PetProto.ToyFactory
             {
                 liftRequest=0;
                 millRiding=OnMillCar;
+                carWalk=0;
                 carTarget=carY==0?MillFloor:0;
                 Route.Feedback(FactorySound.PutDown);
             }
@@ -196,7 +200,10 @@ namespace PetProto.ToyFactory
                 carY=Mathf.MoveTowards(carY,carTarget,dt*(-MillFloor/RideSeconds));
                 if(millRiding)
                 {
-                    float x=Mathf.MoveTowards(Route.Position.x,CarCentre,dt*2);
+                    if(input.X!=0) facing=input.X>0?1:-1;
+                    float step=input.X*SideSpeed*dt;
+                    float x=Mathf.Clamp(Route.Position.x+step,CarLeft+RailInset,CarRight-RailInset);
+                    carWalk=dt>0?(x-Route.Position.x)/dt:0;
                     Player.Teleport(new Vector3(x,carY+.015f,Lane),90*facing);
                 }
                 if(!CarMoving)

@@ -162,7 +162,7 @@ namespace PetProto.ToyFactory
         void AnimatePillow(float dt)
         {
             float speed = Mathf.Abs(Player.Velocity.x);
-            if(millRiding) speed=0;
+            if(millRiding) speed=Mathf.Abs(carWalk);
             bool climbing = Route.Pose == SidePose.Climb;
             bool supported = millRiding || ridingCab || Route.Gripping || Route.Riding || Player.Grounded || dt == 0;
             if (supported && inAir) landed=.085f;

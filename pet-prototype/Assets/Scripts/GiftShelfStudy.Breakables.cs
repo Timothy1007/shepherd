@@ -84,9 +84,9 @@ namespace PetProto.ToyFactory
 
             // Bounds are on the supporting surface so fragments never hang over a step.
             Add(MaterialKind.Crate,-19.19f,0,-20,-18.05f,.77f,.69f);
-            Add(MaterialKind.Yarn,-14.35f,1.09f,-15.84f,-13.12f,.72f,.58f);
+            Add(MaterialKind.Yarn,-14.35f,1.09f,-15.84f,-13.12f,.58f,.58f);
             Add(MaterialKind.Sack,-10.85f,0,-11.33f,-7.9f,.78f,.78f);
-            Add(MaterialKind.Yarn,-.94f,ClothLevel,-4.16f,ClothEnd,.64f,.51f);
+            Add(MaterialKind.Yarn,-.94f,ClothLevel,-4.16f,ClothEnd,.51f,.51f);
             Add(MaterialKind.Crate,-.22f,MillFloor,-.66f,2.5f,.82f,.73f);
             Add(MaterialKind.Sack,6.72f,HumpTop,6.35f,7.5f,.74f,.77f);
             seal=Add(MaterialKind.Seal,SealX,AlcoveFloor,11.8f,14.1f,1.09f,SealHeight);

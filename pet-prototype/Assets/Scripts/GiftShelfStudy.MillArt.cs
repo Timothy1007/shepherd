@@ -8,6 +8,14 @@ namespace PetProto.ToyFactory
         Material floorInk, farInk, nearInk;
         Texture2D joinery, boards, studio;
         Material distanceInk, enamelInk;
+        Texture2D millDetails;
+        Sprite DetailCut(float x,float y,float w,float h)
+        {
+            if(!millDetails) millDetails=Resources.Load<Texture2D>("Cozy/MillDetails");
+            const float size=2048;
+            return Cut(millDetails,x/size,y/size,w/size,h/size);
+        }
+
         Sprite StudioCut(int x,int y,int w,int h)
         {
             if(!studio) studio=Resources.Load<Texture2D>("Cozy/MillStudio");
@@ -39,6 +47,9 @@ namespace PetProto.ToyFactory
             // Only the mill bay has arched recesses. The far backing extends past both camera extremes.
             Wall(BoardCut(1296,4,752,272),.54f,-72,-1.55f,1.36f,9.2f,4.05f);
             Wall(BoardCut(0,1280,2048,768),.78f,-59,1.14f,-4.93f,11.38f,8.22f);
+            // Let the drive belts read against a dim row of bobbins behind the flywheels.
+            const float rackRate=.54f;
+            Piece(DetailCut(0,1024,1024,1024),rackRate,-76,3.2f*rackRate,-4.84f,10.2f,8.6f,Color.white);
             Wall(shaft,.61f,-75,14.65f,-1.95f,6.18f,25.6f);
             Wall(shaft,.81f,-64,12.77f,-1.91f,5.42f,25.86f,true);
         }
@@ -164,6 +175,14 @@ namespace PetProto.ToyFactory
             Bench(5.5f,CarRight,MillFloor,true,true);
             Bench(CarRight,17.2f,MillFloor,false,true);
             RaiseLowerBenches((left,right,y,patch,reverse)=>Bench(left,right,y,patch,reverse));
+            var brace=DetailCut(1160,0,840,1024);
+            void Support(float x,float top,float width,float height,bool reverse)
+            {
+                Piece(brace,1,-21,x,top-.085f-height*.5f,width,height,Color.white).flipX=reverse;
+            }
+            Support(-3.465f,NookHigh,1.43f,1.78f,false);
+            Support(-2.05f,NookLow,1.4f,.8f,true);
+            Support(6.925f,HumpTop,1.15f,.8f,false);
             Rail(6.4f,-10.15f,22,2.4f,Ink,-35);
             Piece(joist,1,-32,8.52f,-9.61f,11.75f,2.24f,distant);
             Piece(joist,1,-33,-1.49f,-9.49f,8.69f,2.12f,distant);
