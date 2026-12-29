@@ -15,6 +15,7 @@ namespace PetProto.ToyFactory
         Sprite tautCord, looseCord;
         SpriteRenderer wellWindow, wellGuides, wellCables;
         float beatTime;
+        int gripDirection;
 
         void PaintWell()
         {
@@ -147,6 +148,7 @@ namespace PetProto.ToyFactory
 
         void PoseMofu(Sprite pose,int sign,Vector2 at,float tilt)
         {
+            plume.SetFloat("_IdlePose",0);
             companion.sprite=pose;
             // Select the sharp character pass without bending the hand-drawn poses.
             plume.SetFloat("_PlumeStrength",.00001f);
@@ -224,30 +226,45 @@ namespace PetProto.ToyFactory
 
         void DrawCarry(float dt)
         {
-            beatTime=Flying?beatTime+dt:0;
-            if(flightLean<=0) return;
+            // Approach before lift takes over. Keep all visual anticipation outside the movement controller.
+            const float catchSeconds=.14f, releaseSeconds=.22f;
+            bool reaching=Rescued && holdingJump && !Player.Grounded && flightLeft>0 && recoil<=0 && Player.Velocity.y>0;
+            float target=Flying?1:reaching?.58f:0;
+            // Tiny steering corrections near a landing should not flip the plume across both ears.
+            if(flightLean<.28f && target>0) gripDirection=facing;
+            flightLean=Mathf.MoveTowards(flightLean,target,dt/(target>flightLean?catchSeconds:releaseSeconds));
+            if(flightLean<=0) { beatTime=0; return; }
+            if(Flying) beatTime+=dt;
+            float reach=Mathf.SmoothStep(0,1,flightLean);
             var foot=Player.transform.position;
-            float ease=Mathf.SmoothStep(0,1,flightLean);
-            int pose=Flying?(int)(beatTime*13)%4:3;
-            // Both 400px sheets use x=132 and 272 for the ears and forepaws.
-            const float earY=23, pawY=288, soleY=360;
-            float sway=.017f*Mathf.Sin(beatTime*20);
-            float bodyY=foot.y+(soleY-200)*PixelsToMetres+sway;
-            var held=new Vector2(foot.x,bodyY+(pawY-earY)*PixelsToMetres);
-            var at=Vector2.Lerp(companion.transform.position,held,ease);
-            hover=Vector2.Lerp(hover,held,ease);
-            if(ease<.35f || swing>0)
+            const float earY=35, pawY=288, soleY=360;
+            const float carryWidth=1.02f, unit=carryWidth/400;
+            float pulse=Mathf.Sin(beatTime*11);
+            float extension=7+6*pulse;
+            float bodyY=foot.y+(soleY-200)*PixelsToMetres+.013f*pulse;
+            // The paws overlap the ear fabric. Move Mofu by the exact amount the arms stretch.
+            var held=new Vector2(foot.x,bodyY+(200-earY)*PixelsToMetres+(pawY+extension-200)*unit);
+            var at=Vector2.Lerp(companion.transform.position,held,reach);
+            if(swing>0 || flightLean<.28f)
             {
                 PutMofu(at,0);
                 return;
             }
-            float scale=WellFrameWidth/carriedArt[pose].bounds.size.x;
-            character.sprite=carriedArt[pose];
-            character.flipX=facing<0;
-            character.transform.localScale=new Vector3(scale,scale,1);
-            character.transform.position=new Vector3(foot.x,bodyY,-12);
+            if(Flying || flightLean>.85f)
+            {
+                int pose=(int)(beatTime*8)%4;
+                float scale=WellFrameWidth/carriedArt[pose].bounds.size.x;
+                character.sprite=carriedArt[pose];
+                character.flipX=gripDirection<0;
+                character.transform.localScale=new Vector3(scale,scale,1);
+                character.transform.position=new Vector3(foot.x,bodyY,-12);
+            }
             companion.sortingOrder=2;
-            PoseMofu(liftArt[pose],facing,held,0);
+            var grip=liftArt[1];
+            PoseMofu(grip,gripDirection,at,0);
+            companion.transform.localScale*=carryWidth/WellFrameWidth;
+            plume.SetVector("_PlumeHalfSize",new Vector4(grip.rect.width*.5f,grip.rect.height*.5f,0,0));
+            plume.SetVector("_Grip",new Vector4(1,reach,extension,clock*7));
         }
 
         void DrawWell(float dt)
@@ -266,7 +283,6 @@ namespace PetProto.ToyFactory
                 MoveFreight(dt);
                 DrawRescueRopes(dt);
             }
-            flightLean=Mathf.MoveTowards(flightLean,Flying?1:0,dt*(Flying?9:6));
             DrawCarry(dt);
             const float spentGlow=.29f, caughtGlow=1.8f;
             aquaHalo.transform.localScale=haloSize*(Rescued?Mathf.Lerp(spentGlow,1,flightLeft/FlightSeconds):caughtGlow);

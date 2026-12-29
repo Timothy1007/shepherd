@@ -289,6 +289,7 @@ namespace PetProto.ToyFactory
             companion.transform.SetParent(transform,false);
             companion.sortingOrder=0;
             plume=new Material(haze);
+            plume.SetTexture("_DiveAtlas",flight[4].texture);
             companion.sharedMaterial=plume;
             var atlas=Resources.Load<Texture2D>("Cozy/MofuTurn");
             for(int i=0;i<12;i++)
@@ -336,7 +337,7 @@ namespace PetProto.ToyFactory
             paddle=Mathf.Repeat(paddle+dt*(cruising?12:7),6);
             int beat=(int)paddle;
             if(beat>3) beat=6-beat;
-            var drawing=motionArt[(cruising?4:0)+beat];
+            var drawing=cruising?motionArt[4+beat]:motionArt[0];
             float width=cruising?.884f:.845f;
             if(turnTime>0)
             {
@@ -346,11 +347,19 @@ namespace PetProto.ToyFactory
                 turnTime=remaining;
                 drawing=motionArt[8+Mathf.Clamp((int)(4*(1-Mathf.Abs(turnTime/half-1))),0,3)];
             }
-            else if(cheer>0 || (!cruising && Mathf.Repeat(clock,4.8f)<.13f))
+            else if(cheer>0)
             {
-                drawing=flight[cheer>0?5:1];
+                drawing=flight[5];
                 width=CompanionWidth;
             }
+            // The eyelids and paws move independently so blinking cannot swap the body or reset the tail.
+            const float blinkPeriod=4.8f, closeSeconds=.072f, openSeconds=.095f, blinkSeconds=.20f;
+            float blink=Mathf.Repeat(clock,blinkPeriod);
+            float lid=Mathf.SmoothStep(0,1,blink/closeSeconds)*Mathf.SmoothStep(0,1,(blinkSeconds-blink)/openSeconds);
+            plume.SetFloat("_IdlePose",drawing==motionArt[0]?1:0);
+            plume.SetFloat("_Blink",lid);
+            plume.SetFloat("_Breath",phase);
+            plume.SetVector("_Grip",Vector4.zero);
             companion.sprite=drawing;
             float scale=width/drawing.bounds.size.x;
             companion.transform.localScale=new Vector3(plumeFacing*scale,scale*(1+.018f*Mathf.Sin(phase)),1);
