@@ -14,7 +14,6 @@ namespace PetProto.ToyFactory
         readonly SpriteRenderer[] millBits=new SpriteRenderer[2];
         const float MillScatterTime=.43f;
         int bitDirection;
-        bool brassBits;
         Sprite patch, button;
         SpriteRenderer prize;
         float swing, buffer, debris, rewardTime, tinKick;
@@ -136,11 +135,10 @@ namespace PetProto.ToyFactory
             if(Room==3 && !cookie && Within(106.5f,Landing)) KnockTin(false);
         }
 
-        void MillScatter(Vector3 at,bool metal)
+        void MillScatter(Vector3 at)
         {
             impact=at;
             debris=MillScatterTime;
-            brassBits=metal;
             bitDirection=direction;
         }
 
@@ -153,12 +151,12 @@ namespace PetProto.ToyFactory
                 if(!bit.enabled) continue;
                 float t=1-debris/MillScatterTime;
                 float side=i==0?1:-1;
-                bit.sprite=millFlecks[brassBits?2+i:1];
-                float travel=side*(i==0?.68f:.36f)*bitDirection;
-                float rise=brassBits?2.1f:1.25f;
+                bit.sprite=millFlecks[1];
+                float travel=(i==0?.72f:.34f)*bitDirection;
+                const float rise=1.25f;
                 bit.transform.localPosition=impact+new Vector3(travel*t,t*(1-t)*rise-.24f*t,0);
-                bit.transform.localRotation=Quaternion.Euler(0,0,side*(30+t*(brassBits?270:90)));
-                bit.transform.localScale=Vector3.one*((brassBits?.16f:.32f)/bit.sprite.bounds.size.x);
+                bit.transform.localRotation=Quaternion.Euler(0,0,side*(30+t*90));
+                bit.transform.localScale=Vector3.one*(.32f/bit.sprite.bounds.size.x);
                 bit.color=new Color(1,1,1,1-t*t);
             }
         }
@@ -166,7 +164,7 @@ namespace PetProto.ToyFactory
         void Scatter(float x,float y,FactorySound sound=FactorySound.PutDown)
         {
             var at=new Vector3(x,y,0);
-            if(Room==0) MillScatter(at,false);
+            if(Room==0) MillScatter(at);
             else { impact=at; debris=.43f; }
             Route.Feedback(sound);
         }
@@ -176,8 +174,6 @@ namespace PetProto.ToyFactory
             var box=first?pantryTin:tin;
             var at=box.transform.localPosition;
             int hits=first?++firstHits:++secondHits;
-            if(Room==0) MillScatter(at,true);
-            else { impact=at; debris=.43f; }
             Strike(at.x,at.y,FactorySound.Metal,hits<TinStrength?HitHold:BreakHold);
             Flash(box);
             tinKick=.18f;
@@ -221,7 +217,7 @@ namespace PetProto.ToyFactory
                 chip.enabled=Room!=0 && debris>0;
                 if(!chip.enabled) continue;
                 float t=1-debris/.43f;
-                chip.transform.localPosition=impact+new Vector3(((j%2==0?1:-1)*(.24f+j*.066f)+direction*.14f)*t,
+                chip.transform.localPosition=impact+new Vector3(direction*(.12f+j*.085f)*t,
                     t*(1-t)*(1.7f+j%5*.7f)-.12f*t,0);
                 chip.transform.localRotation=Quaternion.Euler(0,0,j*65+t*360);
                 chip.color=new Color(1,1,1,1-t*t);

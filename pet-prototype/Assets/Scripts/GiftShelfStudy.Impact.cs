@@ -9,7 +9,8 @@ namespace PetProto.ToyFactory
     {
         // Seconds. Long enough to read as contact, short enough not to feel like lag.
         const float HitHold=.055f, BreakHold=.085f, HurtHold=.1f;
-        const float FlashSeconds=.075f, SparkSeconds=.15f, CottonSeconds=.75f;
+        const float FlashSeconds=.075f, CottonSeconds=.75f;
+        const float ClawEnd=.215f, ClawAlpha=.68f;
         // Walking speed for this long carries the hero clear of the mouse, roughly .8 m.
         const float RecoilSeconds=.26f;
         const float MousePush=3.4f, MousePushDrag=16, SquashSeconds=.24f, TumbleSeconds=.55f;
@@ -40,7 +41,8 @@ namespace PetProto.ToyFactory
             for(int i=0;i<hurtPoses.Length;i++) hurtPoses[i]=Cut(hurt,i/3f,0,1f/3,1);
             var art=Resources.Load<Texture2D>("Cozy/SleeveArc");
             sleeve=Piece(Cut(art,0,0,.5f,1),1,2,0,0,1,1,Color.white);
-            spark=Piece(Cut(art,.5f,0,.5f,1),1,8,0,0,1,1,Color.white);
+            spark=Piece(Cut(art,.5f,.5f,.25f,.5f),1,8,0,0,1,1,Color.white);
+            BuildShards(art);
             looseTuft=Cut(Resources.Load<Texture2D>("Cozy/RibbonClippings"),.535f,.169f,.41f,.242f);
             for(int i=0;i<cotton.Length;i++) cotton[i]=Piece(looseTuft,1,7,0,0,.3f,.2f,Color.white);
             ResetImpact();
@@ -49,6 +51,7 @@ namespace PetProto.ToyFactory
         void ResetImpact()
         {
             hold=sparkTime=cottonTime=recoil=0;
+            ResetShards();
             heldJump=heldUse=heldAttack=hurtKnown=recoilStep=false;
             knownStitches=Vitals?Vitals.Life.Stitches:SideLife.Full;
             foreach(var glow in glows) glow.body.sharedMaterial=glow.paint;
@@ -58,8 +61,10 @@ namespace PetProto.ToyFactory
         void Strike(float x,float y,FactorySound sound,float freeze)
         {
             hold=Mathf.Max(hold,freeze);
-            sparkAt=new Vector3(x,y,0);
-            sparkTime=SparkSeconds;
+            bool landed=sound!=FactorySound.Hurt;
+            sparkAt=new Vector3(landed?ContactX(x):x,y,0);
+            sparkTime=GlintSeconds;
+            if(landed) ThrowShards(sound,freeze>=BreakHold);
             Route.Feedback(sound);
         }
 
@@ -72,6 +77,7 @@ namespace PetProto.ToyFactory
                 glows.Add(glow);
             }
             glow.left=FlashSeconds;
+            DentOn(body);
             body.sharedMaterial=flashInk;
         }
 
@@ -99,6 +105,7 @@ namespace PetProto.ToyFactory
             attack|=heldAttack;
             heldJump=heldUse=heldAttack=false;
             sparkTime=Mathf.Max(0,sparkTime-dt);
+            shardTime=Mathf.Max(0,shardTime-dt);
             cottonTime=Mathf.Max(0,cottonTime-dt);
             foreach(var mouse in mice)
             {
@@ -206,24 +213,26 @@ namespace PetProto.ToyFactory
             }
             var foot=Player.transform.position;
             float age=SwingSeconds-swing;
-            sleeve.enabled=swing>0 && age>.04f && age<.2f && !Route.Gripping && !ridingCab;
+            // Starts with the stretched arm. Any earlier and the claw flies ahead of a hand still behind the back.
+            sleeve.enabled=swing>0 && age>=HitDelay && age<ClawEnd && !Route.Gripping && !ridingCab;
             if(sleeve.enabled)
             {
-                float t=(age-.04f)/.16f;
+                float t=(age-HitDelay)/(ClawEnd-HitDelay);
                 sleeve.flipX=direction<0;
                 sleeve.transform.localPosition=new Vector3(foot.x+direction*(.5f+.16f*t),foot.y+.42f,0);
-                sleeve.transform.localRotation=Quaternion.Euler(0,0,direction*(20-34*t));
+                sleeve.transform.localRotation=Quaternion.Euler(0,0,direction*(22-44*t));
                 sleeve.transform.localScale=Vector3.one*((1.06f+.2f*t)/sleeve.sprite.bounds.size.x);
-                sleeve.color=new Color(1,1,1,.9f*(1-t*t));
+                sleeve.color=new Color(1,1,1,ClawAlpha*(1-t*t));
             }
             spark.enabled=sparkTime>0;
             if(spark.enabled)
             {
-                float t=1-sparkTime/SparkSeconds;
+                float t=1-sparkTime/GlintSeconds;
                 spark.transform.localPosition=sparkAt;
-                spark.transform.localScale=Vector3.one*((Room==0?.42f+.29f*t:.62f+.5f*t)/spark.sprite.bounds.size.x);
+                spark.transform.localScale=Vector3.one*(.42f*(1-.5f*t)/spark.sprite.bounds.size.x);
                 spark.color=new Color(1,1,1,1-t*t);
             }
+            DrawShards();
             for(int i=0;i<cotton.Length;i++)
             {
                 var puff=cotton[i];

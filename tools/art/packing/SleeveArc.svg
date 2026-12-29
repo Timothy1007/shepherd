@@ -1,47 +1,26 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="512" stroke-linejoin="round" stroke-linecap="round">
-<defs><linearGradient id="silk" x2="0" y2="1"><stop stop-color="#f99bb3"/><stop offset=".65" stop-color="#e76694"/><stop offset="1" stop-color="#de699e"/></linearGradient></defs>
-<path d="M37 255Q187 366 303 238L380 149L405 194L464 147L448 217L480 211C475 337 343 404 220 388Q112 375 37 255Z" fill="url(#silk)" stroke="#a7487b" stroke-width="10"/>
-<path d="M257 335Q374 290 400 195L442 225Q406 340 297 368Z" fill="#fda4bc" stroke="#ca5c86" stroke-width="6"/>
-<path d="M275 347Q400 300 421 213" fill="none" stroke="#f593ac" stroke-width="10"/>
-<path d="M297 324l16 16" fill="none" stroke="#b75481" stroke-width="5"/>
-<path d="M330 306l16 16" fill="none" stroke="#b75481" stroke-width="5"/>
-<path d="M358 284l16 16" fill="none" stroke="#b75481" stroke-width="5"/>
-<path d="M386 249l16 16" fill="none" stroke="#b75481" stroke-width="5"/>
-<path d="M400 220l16 16" fill="none" stroke="#b75481" stroke-width="5"/>
-<path d="M420 208Q467 205 473 131M432 246Q499 208 486 186" fill="none" stroke="#eb8ca9" stroke-width="9"/>
-<g transform="translate(768 256) rotate(0)">
-<g transform="translate(0 0) rotate(12)">
-<path d="M58 0Q96 -22 200 2Q107 20 58 0Z" fill="#fff6d7" stroke="#ffc5a4" stroke-width="5"/>
-<path d="M214 0l15 2" fill="none" stroke="#fff4c9" stroke-width="10"/>
+<!-- Left 512x512: torn-cloth claw trailing a swing to the right. No hem or evenly spaced stitches: they read as a ruler. -->
+<defs>
+<linearGradient id="silk" gradientUnits="userSpaceOnUse" x1="37" y1="255" x2="470" y2="190"><stop stop-color="#e76694" stop-opacity="0"/><stop offset=".45" stop-color="#ea6c98" stop-opacity=".75"/><stop offset="1" stop-color="#ffa6bd"/></linearGradient>
+<linearGradient id="edge" gradientUnits="userSpaceOnUse" x1="37" y1="255" x2="470" y2="190"><stop stop-color="#a7487b" stop-opacity="0"/><stop offset=".5" stop-color="#a7487b" stop-opacity=".7"/><stop offset="1" stop-color="#a7487b"/></linearGradient>
+</defs>
+<path d="M37 255Q187 366 303 238L380 149L405 194L464 147L448 217L480 211C475 337 343 404 220 388Q112 375 37 255Z" fill="url(#silk)" stroke="url(#edge)" stroke-width="8"/>
+<path d="M150 326Q315 322 405 194" fill="none" stroke="url(#edge)" stroke-width="7"/>
+<path d="M190 358Q370 345 448 217" fill="none" stroke="url(#edge)" stroke-width="7"/>
+<path d="M240 306Q325 270 377 186M285 330Q385 285 436 192M300 366Q420 330 462 243" fill="none" stroke="#ffd3dc" stroke-opacity=".75" stroke-width="7"/>
+<path d="M380 149Q397 130 391 106M464 147Q485 124 474 92M480 211Q503 191 494 163" fill="none" stroke="#eb8ca9" stroke-width="7"/>
+
+<!-- Right half: 128 px cells. Row 1 cotton, thread, brass chip, brass curl. Row 2 splinter, wood chip, cloth scrap, dent. -->
+<g stroke="#563048" stroke-width="7">
+<g transform="translate(576 64)"><path d="M-44 14Q-48 -14 -22 -16Q-14 -44 12 -32Q42 -34 40 -6Q54 18 28 28Q8 42 -10 30Q-36 38 -44 14Z" fill="#f7dfd0" stroke="#a96f7f"/></g>
+<g transform="translate(704 64)" fill="none"><path d="M-46 22Q-20 -30 2 0T46 -20" stroke="#8d3f68" stroke-width="19"/><path d="M-46 22Q-20 -30 2 0T46 -20" stroke="#f493a9" stroke-width="9"/></g>
+<g transform="translate(832 64)"><path d="M-42 8L-14 -32L40 -18L24 30Z" fill="#d98a52"/><path d="M-26 2L-8 -21L25 -12" fill="none" stroke="#ffd58d" stroke-width="7"/></g>
+<g transform="translate(960 64)"><path d="M-38 26Q-34 -34 32 -30L38 -8Q-4 -14 -12 32Z" fill="#c97848"/><path d="M-24 12Q-16 -14 18 -19" fill="none" stroke="#ffd58d" stroke-width="6"/></g>
+<g transform="translate(576 192)"><path d="M-54 10L-16 -14L54 -8L10 16Z" fill="#c98563"/></g>
+<g transform="translate(704 192)"><path d="M-34 -20L22 -28L38 12L-4 30L-30 16Z" fill="#a8627a"/><path d="M-18 -7L16 -12" fill="none" stroke="#e7a77f" stroke-width="7"/></g>
+<g transform="translate(832 192)"><path d="M-40 -14L-12 -30L2 -20L38 -26L30 24L8 18L-28 32Z" fill="#c4809f" stroke="#7a4168"/></g>
+<g transform="translate(960 192)" fill="none" stroke="#fff0cf" stroke-width="10"><path d="M-14 -36Q8 -2 -8 38M22 -20Q34 2 24 24"/></g>
 </g>
-<g transform="translate(0 0) rotate(57)">
-<path d="M58 0Q96 -22 143 2Q107 20 58 0Z" fill="#fff6d7" stroke="#ffc5a4" stroke-width="5"/>
-<path d="M157 0l15 2" fill="none" stroke="#fff4c9" stroke-width="10"/>
-</g>
-<g transform="translate(0 0) rotate(101)">
-<path d="M58 0Q96 -22 183 2Q107 20 58 0Z" fill="#fff6d7" stroke="#ffc5a4" stroke-width="5"/>
-<path d="M197 0l15 2" fill="none" stroke="#fff4c9" stroke-width="10"/>
-</g>
-<g transform="translate(0 0) rotate(139)">
-<path d="M58 0Q96 -22 210 2Q107 20 58 0Z" fill="#fff6d7" stroke="#ffc5a4" stroke-width="5"/>
-<path d="M224 0l15 2" fill="none" stroke="#fff4c9" stroke-width="10"/>
-</g>
-<g transform="translate(0 0) rotate(192)">
-<path d="M58 0Q96 -22 153 2Q107 20 58 0Z" fill="#fff6d7" stroke="#ffc5a4" stroke-width="5"/>
-<path d="M167 0l15 2" fill="none" stroke="#fff4c9" stroke-width="10"/>
-</g>
-<g transform="translate(0 0) rotate(233)">
-<path d="M58 0Q96 -22 192 2Q107 20 58 0Z" fill="#fff6d7" stroke="#ffc5a4" stroke-width="5"/>
-<path d="M206 0l15 2" fill="none" stroke="#fff4c9" stroke-width="10"/>
-</g>
-<g transform="translate(0 0) rotate(274)">
-<path d="M58 0Q96 -22 134 2Q107 20 58 0Z" fill="#fff6d7" stroke="#ffc5a4" stroke-width="5"/>
-<path d="M148 0l15 2" fill="none" stroke="#fff4c9" stroke-width="10"/>
-</g>
-<g transform="translate(0 0) rotate(320)">
-<path d="M58 0Q96 -22 208 2Q107 20 58 0Z" fill="#fff6d7" stroke="#ffc5a4" stroke-width="5"/>
-<path d="M222 0l15 2" fill="none" stroke="#fff4c9" stroke-width="10"/>
-</g>
-<path d="M-43 -24Q0 -23 22 -53Q20 -13 56 5Q9 4 -10 48Q-9 1 -43 -24Z" fill="#fffceb" stroke="none" stroke-width="6"/>
-</g>
+<!-- 256 px cell below: one narrow glint across the swing, never rays, so it cannot read as a sun. -->
+<g transform="translate(640 384)"><path d="M10 -112Q34 0 -10 112Q-30 0 10 -112Z" fill="#fff6df"/></g>
 </svg>
