@@ -1,0 +1,115 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1200" height="2048" stroke="#151227" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+<defs>
+<linearGradient id="steel"><stop stop-color="#2e2649"/><stop offset=".26" stop-color="#72658a"/><stop offset=".35" stop-color="#42375c"/><stop offset=".88" stop-color="#2a2344"/></linearGradient>
+<linearGradient id="twilight" x2="0" y2="1"><stop stop-color="#392f55"/><stop offset=".35" stop-color="#514568"/><stop offset="1" stop-color="#231e37"/></linearGradient>
+<g id="bolt"><circle r="6" fill="#916e82" stroke-width="3"/><path d="M-3 2L3 -2" stroke-width="2"/></g>
+<g id="wheel">
+<circle r="119" fill="#2a2442"/><circle r="108" fill="#171832" stroke="#867399" stroke-width="7"/><circle r="91" fill="#363354"/>
+<g transform="rotate(0)"><path fill="url(#twilight)" d="M-11 -92H11L7 90H-7Z"/><use xlink:href="#bolt" y="-75"/><use xlink:href="#bolt" y="75"/></g>
+<g transform="rotate(45)"><path fill="url(#twilight)" d="M-11 -92H11L7 90H-7Z"/><use xlink:href="#bolt" y="-75"/><use xlink:href="#bolt" y="75"/></g>
+<g transform="rotate(90)"><path fill="url(#twilight)" d="M-11 -92H11L7 90H-7Z"/><use xlink:href="#bolt" y="-75"/><use xlink:href="#bolt" y="75"/></g>
+<g transform="rotate(135)"><path fill="url(#twilight)" d="M-11 -92H11L7 90H-7Z"/><use xlink:href="#bolt" y="-75"/><use xlink:href="#bolt" y="75"/></g>
+<circle r="39" fill="#605073"/><circle r="29" fill="#25223f"/><path fill="#92738a" d="M-17 -8L-4 -18L15 -10L18 7L3 17L-15 12Z"/>
+<path fill="none" stroke="#b2aed9" stroke-width="4" d="M-107 -30Q-89 -95 -22 -110M43 99L74 82"/>
+</g>
+</defs>
+<g transform="translate(0 0)">
+<path fill="#221e3b" d="M146 0H225L209 2029H140Z"/>
+<path fill="url(#steel)" d="M274 0H319V2040H278Z"/>
+<path stroke="#1b162b" stroke-width="9" d="M302 0V2046M255 0V2038"/>
+<g transform="translate(0 240)">
+<path fill="url(#twilight)" d="M148 -56L284 -16L310 34L145 6ZM153 130L249 7L285 24L158 205Z"/>
+<path fill="url(#twilight)" d="M256 -28L332 -22L327 32L262 29Z"/>
+<use xlink:href="#bolt" x="276"/><use xlink:href="#bolt" x="313"/>
+<path stroke="#967f9f" stroke-width="3" d="M265 -20L321 -16M172 127L242 38"/>
+</g>
+<g transform="translate(0 541)">
+<path fill="url(#twilight)" d="M148 -56L284 -16L310 34L145 6ZM153 130L249 7L285 24L158 205Z"/>
+<path fill="url(#twilight)" d="M256 -28L332 -22L327 32L262 29Z"/>
+<use xlink:href="#bolt" x="276"/><use xlink:href="#bolt" x="313"/>
+<path stroke="#967f9f" stroke-width="3" d="M265 -20L321 -16M172 127L242 38"/>
+</g>
+<g transform="translate(0 887)">
+<path fill="url(#twilight)" d="M148 -56L284 -16L310 34L145 6ZM153 130L249 7L285 24L158 205Z"/>
+<path fill="url(#twilight)" d="M256 -28L332 -22L327 32L262 29Z"/>
+<use xlink:href="#bolt" x="276"/><use xlink:href="#bolt" x="313"/>
+<path stroke="#967f9f" stroke-width="3" d="M265 -20L321 -16M172 127L242 38"/>
+</g>
+<g transform="translate(0 1250)">
+<path fill="url(#twilight)" d="M148 -56L284 -16L310 34L145 6ZM153 130L249 7L285 24L158 205Z"/>
+<path fill="url(#twilight)" d="M256 -28L332 -22L327 32L262 29Z"/>
+<use xlink:href="#bolt" x="276"/><use xlink:href="#bolt" x="313"/>
+<path stroke="#967f9f" stroke-width="3" d="M265 -20L321 -16M172 127L242 38"/>
+</g>
+<g transform="translate(0 1615)">
+<path fill="url(#twilight)" d="M148 -56L284 -16L310 34L145 6ZM153 130L249 7L285 24L158 205Z"/>
+<path fill="url(#twilight)" d="M256 -28L332 -22L327 32L262 29Z"/>
+<use xlink:href="#bolt" x="276"/><use xlink:href="#bolt" x="313"/>
+<path stroke="#967f9f" stroke-width="3" d="M265 -20L321 -16M172 127L242 38"/>
+</g>
+<g transform="translate(0 1930)">
+<path fill="url(#twilight)" d="M148 -56L284 -16L310 34L145 6ZM153 130L249 7L285 24L158 205Z"/>
+<path fill="url(#twilight)" d="M256 -28L332 -22L327 32L262 29Z"/>
+<use xlink:href="#bolt" x="276"/><use xlink:href="#bolt" x="313"/>
+<path stroke="#967f9f" stroke-width="3" d="M265 -20L321 -16M172 127L242 38"/>
+</g>
+<path fill="none" stroke-width="11" d="M208 0Q199 335 363 363L444 344L458 1591L442 1634L451 1619L452 1664M407 0Q192 438 252 742T185 1390M166 740Q350 1132 195 1598"/>
+<path fill="none" stroke="#554567" stroke-width="3" d="M445 445L456 1507M182 740Q363 1130 193 1598"/>
+<path fill="none" stroke="#261b38" stroke-width="8" d="M165 1173C251 1192 425 1169 299 1123S256 1356 175 1493M195 1168Q247 1491 301 1223M165 1579Q418 1707 277 1566T172 1755"/>
+<path fill="none" stroke="#554262" stroke-width="4" d="M235 1160Q278 1352 315 1171M169 1581Q389 1689 307 1564"/>
+<use xlink:href="#wheel" transform="translate(347 359) rotate(-8)"/>
+<path fill="url(#twilight)" d="M135 314L338 342L340 383L135 373Z"/>
+</g>
+<g transform="translate(1200 0) scale(-1 1)">
+<path fill="#221e3b" d="M146 0H225L209 2029H140Z"/>
+<path fill="url(#steel)" d="M274 0H319V2040H278Z"/>
+<path stroke="#1b162b" stroke-width="9" d="M302 0V2046M255 0V2038"/>
+<g transform="translate(0 252)">
+<path fill="url(#twilight)" d="M148 -56L284 -16L310 34L145 6ZM153 130L249 7L285 24L158 205Z"/>
+<path fill="url(#twilight)" d="M256 -28L332 -22L327 32L262 29Z"/>
+<use xlink:href="#bolt" x="276"/><use xlink:href="#bolt" x="313"/>
+<path stroke="#967f9f" stroke-width="3" d="M265 -20L321 -16M172 127L242 38"/>
+</g>
+<g transform="translate(0 553)">
+<path fill="url(#twilight)" d="M148 -56L284 -16L310 34L145 6ZM153 130L249 7L285 24L158 205Z"/>
+<path fill="url(#twilight)" d="M256 -28L332 -22L327 32L262 29Z"/>
+<use xlink:href="#bolt" x="276"/><use xlink:href="#bolt" x="313"/>
+<path stroke="#967f9f" stroke-width="3" d="M265 -20L321 -16M172 127L242 38"/>
+</g>
+<g transform="translate(0 899)">
+<path fill="url(#twilight)" d="M148 -56L284 -16L310 34L145 6ZM153 130L249 7L285 24L158 205Z"/>
+<path fill="url(#twilight)" d="M256 -28L332 -22L327 32L262 29Z"/>
+<use xlink:href="#bolt" x="276"/><use xlink:href="#bolt" x="313"/>
+<path stroke="#967f9f" stroke-width="3" d="M265 -20L321 -16M172 127L242 38"/>
+</g>
+<g transform="translate(0 1262)">
+<path fill="url(#twilight)" d="M148 -56L284 -16L310 34L145 6ZM153 130L249 7L285 24L158 205Z"/>
+<path fill="url(#twilight)" d="M256 -28L332 -22L327 32L262 29Z"/>
+<use xlink:href="#bolt" x="276"/><use xlink:href="#bolt" x="313"/>
+<path stroke="#967f9f" stroke-width="3" d="M265 -20L321 -16M172 127L242 38"/>
+</g>
+<g transform="translate(0 1627)">
+<path fill="url(#twilight)" d="M148 -56L284 -16L310 34L145 6ZM153 130L249 7L285 24L158 205Z"/>
+<path fill="url(#twilight)" d="M256 -28L332 -22L327 32L262 29Z"/>
+<use xlink:href="#bolt" x="276"/><use xlink:href="#bolt" x="313"/>
+<path stroke="#967f9f" stroke-width="3" d="M265 -20L321 -16M172 127L242 38"/>
+</g>
+<g transform="translate(0 1942)">
+<path fill="url(#twilight)" d="M148 -56L284 -16L310 34L145 6ZM153 130L249 7L285 24L158 205Z"/>
+<path fill="url(#twilight)" d="M256 -28L332 -22L327 32L262 29Z"/>
+<use xlink:href="#bolt" x="276"/><use xlink:href="#bolt" x="313"/>
+<path stroke="#967f9f" stroke-width="3" d="M265 -20L321 -16M172 127L242 38"/>
+</g>
+<path fill="none" stroke-width="11" d="M208 0Q199 335 363 363L438 348L461 1796M407 0Q192 438 252 742T185 1390M166 740Q350 1132 195 1598"/>
+<path fill="none" stroke="#554567" stroke-width="3" d="M458 401V1527M182 740Q363 1130 193 1598"/>
+<path fill="none" stroke="#261b38" stroke-width="8" d="M165 1173C251 1192 425 1169 299 1123S256 1356 175 1493M195 1168Q247 1491 301 1223M165 1579Q418 1707 277 1566T172 1755"/>
+<path fill="none" stroke="#554262" stroke-width="4" d="M235 1160Q278 1352 315 1171M169 1581Q389 1689 307 1564"/>
+<use xlink:href="#wheel" transform="translate(347 402) rotate(16)"/>
+<path fill="url(#twilight)" d="M135 314L338 385L340 428L135 373Z"/>
+</g>
+<path d="M238 386Q657 950 1024 347M211 333Q655 857 1032 294" fill="none" stroke-width="9"/>
+<path d="M445 399L440 751L450 740L461 762L461 399Z" fill="#25203a"/>
+<g fill="none" stroke="#352947" stroke-width="8">
+<path d="M155 810Q196 1021 361 902T287 863Q419 931 154 939M945 786Q810 989 1042 875M1047 1470C929 1240 781 1632 979 1488Q1074 1406 854 1426"/>
+<path stroke="#554160" stroke-width="4" d="M183 884Q415 1018 318 828Q207 877 297 993M991 1438Q925 1410 866 1502L926 1593"/>
+</g></svg>

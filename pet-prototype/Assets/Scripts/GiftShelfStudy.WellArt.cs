@@ -1,0 +1,196 @@
+using UnityEngine;
+
+namespace PetProto.ToyFactory
+{
+    public sealed partial class GiftShelfStudy
+    {
+        const float WellFrameWidth=1.16f, PixelsToMetres=WellFrameWidth/400;
+        const float PullbackTime=.36f, TailSettle=.48f;
+        readonly Sprite[] caughtArt=new Sprite[4], escapeArt=new Sprite[4], liftArt=new Sprite[4], carriedArt=new Sprite[4];
+        readonly Sprite[] knotArt=new Sprite[3];
+        readonly float[] cutAge=new float[3];
+        readonly Vector3[] lastEnd=new Vector3[3];
+        readonly SpriteRenderer[] ropes=new SpriteRenderer[3];
+        readonly SpriteRenderer[] unravelling=new SpriteRenderer[2];
+        Sprite tautCord, looseCord;
+        SpriteRenderer wellWindow, wellGuides, wellCables;
+        float beatTime;
+
+        void PaintWell()
+        {
+            Sprite Sheet(string name) => Cut(Resources.Load<Texture2D>("Cozy/"+name),0,0,1,1);
+            wellWindow=Piece(Sheet("WellWindow"),1,-58,WellMiddle,6.6f,16.5f,22,Color.white);
+            wellGuides=Piece(Sheet("WellGuides"),1,-48,WellMiddle,6.6f,12,20.48f,Color.white);
+            wellCables=Piece(Sheet("WellCables"),1,9,WellMiddle,7,12,20.48f,Color.white);
+            wellWindow.sharedMaterial=wellCables.sharedMaterial=haze;
+
+            void Frames(string name,Sprite[] frames)
+            {
+                var atlas=Resources.Load<Texture2D>("Cozy/"+name);
+                for(int i=0;i<4;i++) frames[i]=Cut(atlas,i*.25f,0,.25f,1);
+            }
+            Frames("MofuBound",caughtArt);
+            Frames("MofuFree",escapeArt);
+            Frames("MofuCarry",liftArt);
+            Frames("PillowCarried",carriedArt);
+            var wool=Resources.Load<Texture2D>("Cozy/WellYarn");
+            for(int i=0;i<3;i++) knotArt[i]=Cut(wool,i/3f,0,1f/3,2f/3);
+            tautCord=Cut(wool,0,2f/3,1,1f/3);
+            var rig=Resources.Load<Texture2D>("Cozy/WellRigging");
+            looseCord=Cut(rig,0,.5f,1,.5f);
+            var lug=Cut(rig,.59375f,0,.1875f,.5f);
+            var loops=Cut(rig,.78125f,0,.21875f,.5f);
+            // The crossmember runs behind both hubs even at the upper door's parallax limit.
+            Piece(Cut(rig,0,0,.58594f,.5f),1,-49,WellMiddle,13.41f,5.24f,1.30f,Color.white);
+            for(int i=0;i<2;i++)
+            {
+                float x=i==0?WellLeft:WellLeft+WellWidth;
+                Piece(lug,1,-10,x,SideThreadY+.45f,.55f,.73f,Color.white).flipX=i==1;
+                unravelling[i]=Piece(loops,1,2,WellMiddle,0,.45f,.52f,Color.white);
+            }
+            for(int i=0;i<3;i++)
+            {
+                ropes[i]=Piece(tautCord,1,-3,WellMiddle,0,1,.56f,Color.white);
+                boundThreads[i]=ropes[i].transform;
+            }
+            mofuKnot=Piece(knotArt[0],1,2,WellMiddle,0,WellFrameWidth,WellFrameWidth,Color.white);
+        }
+
+        void ScrollWell()
+        {
+            float travel=roomY-5.5f, pan=roomX-WellMiddle;
+            wellWindow.transform.localPosition=new Vector3(WellMiddle+.28f*pan,6.45f+travel*.18f,0);
+            wellGuides.transform.localPosition=new Vector3(WellMiddle+.06f*pan,6.48f+travel*.04f,0);
+            wellCables.transform.localPosition=new Vector3(WellMiddle-.08f*pan,7-travel*.11f,0);
+            // The frame at the top right is open to the counterweight room.
+            wellCables.color=new Color(1,1,1,1-Mathf.SmoothStep(0,1,pan));
+            wellGuides.color=Color.Lerp(new Color(.49f,.43f,.66f),new Color(.92f,.92f,1),roomY/WellExit);
+        }
+
+        void PoseMofu(Sprite pose,int sign,Vector2 at,float tilt)
+        {
+            companion.sprite=pose;
+            // Select the sharp character pass without bending the hand-drawn poses.
+            plume.SetFloat("_PlumeStrength",.00001f);
+            float scale=WellFrameWidth/pose.bounds.size.x;
+            companion.transform.localScale=new Vector3(scale*sign,scale,1);
+            PutMofu(at,tilt);
+        }
+
+        void DrawRescueRopes(float dt)
+        {
+            for(int i=0;i<3;i++)
+            {
+                bool overhead=i==2;
+                bool cut=Rescued || (!overhead && threadCut[i]);
+                float side=i==0?1:-1;
+                var anchor=overhead?new Vector3(WellMiddle,13,0)
+                    :new Vector3(i==0?WellLeft:WellLeft+WellWidth,SideThreadY+.45f,0);
+                Vector3 end;
+                if(!cut)
+                {
+                    var at=companion.transform.position;
+                    lastEnd[i]=end=new Vector3(at.x-.27f,at.y+(overhead?.12f:-.09f),0);
+                }
+                else
+                {
+                    float age=cutAge[i]=Mathf.Min(PullbackTime+TailSettle,cutAge[i]+dt);
+                    float pull=Mathf.Clamp01(age/PullbackTime);
+                    float swing=Mathf.Sin(age*15)*Mathf.Exp(-4*age);
+                    Vector3 rest=overhead?new Vector3(swing,-1.54f,0):new Vector3(side*(.21f+swing),-.66f,0);
+                    end=Vector3.Lerp(lastEnd[i],anchor+rest,1-Mathf.Pow(1-pull,3));
+                }
+                ropes[i].sprite=cut && cutAge[i]>.18f?looseCord:tautCord;
+                ropes[i].color=cut?Color.Lerp(Color.white,new Color(.37f,.36f,.58f),cutAge[i]/PullbackTime):Color.white;
+                Span(boundThreads[i],anchor,end,.02f);
+            }
+        }
+
+        void DrawBoundMofu()
+        {
+            float time=Mathf.Repeat(clock,2.6f);
+            bool struggling=time<.56f || threadTug>0;
+            float twitch=struggling?Mathf.Sin(clock*38)*.035f:0;
+            int frame=struggling?1+(int)(clock*11)%3:0;
+            var at=mofuAt+Vector2.right*twitch;
+            float tilt=mofuSpeed.x*7+twitch*160;
+            PoseMofu(caughtArt[frame],1,at,tilt);
+            hover=at;
+            hoverVelocity=Vector2.zero;
+            mofuKnot.sprite=knotArt[Mathf.Min(knotHits,2)];
+            mofuKnot.transform.localPosition=new Vector3(at.x,at.y,0);
+            mofuKnot.transform.localRotation=Quaternion.Euler(0,0,tilt);
+        }
+
+        void DrawFreed()
+        {
+            float t=1-freedTime/FreedSeconds;
+            // The last two coils spring apart from the knot, independently of the overhead line.
+            float uncoil=Mathf.Clamp01(t*4.5f);
+            for(int i=0;i<2;i++)
+            {
+                float side=i==0?-1:1;
+                var loop=unravelling[i];
+                loop.enabled=uncoil<1;
+                loop.color=new Color(1,1,1,1-uncoil*uncoil);
+                loop.transform.localPosition=new Vector3(mofuAt.x-.16f+side*.88f*uncoil,
+                    mofuAt.y+uncoil*(2.05f-2.29f*uncoil),0);
+                loop.transform.localRotation=Quaternion.Euler(0,0,side*uncoil*173);
+            }
+            float ease=Mathf.SmoothStep(0,1,t);
+            float shake=Mathf.Sin(51*t)*Mathf.Sin(Mathf.PI*Mathf.Clamp01(t*2));
+            var lift=new Vector2(Mathf.Sin(t*Mathf.PI*2)*.84f+.047f*shake,Mathf.Sin(t*Mathf.PI)*1.5f);
+            int pose=t<.12f?0:t<.41f?1:t<.63f?2:3;
+            PoseMofu(escapeArt[pose],1,Vector2.Lerp(mofuAt,hover,ease)+lift,shake*14-12*Mathf.Sin(t*Mathf.PI*2));
+        }
+
+        void DrawCarry(float dt)
+        {
+            beatTime=Flying?beatTime+dt:0;
+            if(flightLean<=0) return;
+            var foot=Player.transform.position;
+            float ease=Mathf.SmoothStep(0,1,flightLean);
+            int pose=Flying?(int)(beatTime*13)%4:3;
+            // Both 400px sheets use x=132 and 272 for the ears and forepaws.
+            const float earY=23, pawY=288, soleY=360;
+            float sway=.017f*Mathf.Sin(beatTime*20);
+            float bodyY=foot.y+(soleY-200)*PixelsToMetres+sway;
+            var held=new Vector2(foot.x,bodyY+(pawY-earY)*PixelsToMetres);
+            var at=Vector2.Lerp(companion.transform.position,held,ease);
+            hover=Vector2.Lerp(hover,held,ease);
+            if(ease<.35f || swing>0)
+            {
+                PutMofu(at,0);
+                return;
+            }
+            float scale=WellFrameWidth/carriedArt[pose].bounds.size.x;
+            character.sprite=carriedArt[pose];
+            character.flipX=facing<0;
+            character.transform.localScale=new Vector3(scale,scale,1);
+            character.transform.position=new Vector3(foot.x,bodyY,-12);
+            companion.sortingOrder=2;
+            PoseMofu(liftArt[pose],facing,held,0);
+        }
+
+        void DrawWell(float dt)
+        {
+            bool here=Room==WellRoom;
+            foreach(var loop in unravelling) loop.enabled=false;
+            companion.sortingOrder=0;
+            foreach(var thread in boundThreads) thread.gameObject.SetActive(here);
+            mofuKnot.enabled=here && !Rescued;
+            if(!MofuPresent) return;
+            if(!Rescued) DrawBoundMofu();
+            else if(freedTime>0 && here) DrawFreed();
+            if(here)
+            {
+                ScrollWell();
+                DrawRescueRopes(dt);
+            }
+            flightLean=Mathf.MoveTowards(flightLean,Flying?1:0,dt*(Flying?9:6));
+            DrawCarry(dt);
+            const float spentGlow=.29f, caughtGlow=1.8f;
+            aquaHalo.transform.localScale=haloSize*(Rescued?Mathf.Lerp(spentGlow,1,flightLeft/FlightSeconds):caughtGlow);
+        }
+    }
+}

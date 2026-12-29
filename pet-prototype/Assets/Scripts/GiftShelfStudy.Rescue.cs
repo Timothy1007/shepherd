@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace PetProto.ToyFactory
 {
-    // 01-C, the stopped lift shaft between the packing room and the counterweight room. Still a greybox.
+    // 01-C, the stopped lift shaft between the packing room and the counterweight room.
     // The hero arrives alone, frees Mofu from the threads and leaves with a short flight.
     // From then on Mofu follows and the flight works in every room. F9 starts here directly.
     // Design: docs/design/TOY_SIDE_RESCUE.md
@@ -62,19 +62,8 @@ namespace PetProto.ToyFactory
 
         void BuildWell()
         {
-            var back=new Color(.105f,.085f,.19f);
             Rail(WellMiddle,6,WellWidth+14,24,Ink,-60);
-            Rail(WellMiddle,6,WellWidth,24,back,-59);
-            // Guide rails make height readable while flying.
-            foreach(float x in new[]{3.2f,5.8f})
-            {
-                Rail(WellLeft+x,6.4f,.13f,14,Plank,-50);
-                for(int i=0;i<7;i++) Rail(WellLeft+x,.9f+i*2,.4f,.1f,Plank,-49);
-            }
-            for(int i=0;i<2;i++) Piece(cog,1,-48,WellLeft+3.2f+2.6f*i,13.1f,1.5f,1.5f,Rim);
-            // The light of the high window is the goal seen from below.
-            Piece(glint,1,-55,WellMiddle,13.2f,3.4f,3.6f,new Color(.33f,.43f,.72f));
-            Piece(glint,1,-54,WellMiddle,11.6f,9,9,new Color(.35f,.5f,1,.28f)).sharedMaterial=haze;
+            PaintWell();
 
             Floor(WellLeft-1,WellLeft+WellWidth+1,0);
             Shaft(WellLeft-1.5f,-1,15);
@@ -98,9 +87,6 @@ namespace PetProto.ToyFactory
             foreach(float side in new[]{-1f,1f}) Rail(side*1.15f,.75f,.1f,1.4f,Plank,-31,wellLift);
             Rail(0,1.45f,2.4f,.1f,Plank,-31,wellLift);
 
-            for(int i=0;i<boundThreads.Length;i++)
-                boundThreads[i]=Piece(SoftStrip(false),1,-3,0,0,1,.11f,ThreadColour).transform;
-            mofuKnot=Piece(tightKnot,1,1,0,0,1.5f,1.16f,Color.white);
             haloSize=aquaHalo.transform.localScale;
             // The flight reaches over the walls of the first two rooms, so close the space above them.
             foreach(float x in new[]{31.8f,44.6f,63.8f,82.2f}) Solid("Upper wall",x,9,.4f,8);
@@ -123,13 +109,13 @@ namespace PetProto.ToyFactory
             }
         }
 
-        static readonly Color ThreadColour=new Color(.96f,.55f,.62f);
-
         void ResetWell()
         {
             Rescued=Flying=holdingJump=false;
             threadCut[0]=threadCut[1]=false;
             knotHits=0;
+            beatTime=0;
+            for(int i=0;i<3;i++) cutAge[i]=0;
             freedTime=flightLean=threadTug=wellSpeed=wellHint=0;
             flightLeft=FlightSeconds;
             mofuAt=new Vector2(WellMiddle,BoundHeight);
@@ -141,6 +127,7 @@ namespace PetProto.ToyFactory
         {
             foreach(string key in new[]{RescueKey,"curtain","lamp","sorter","shortcut","cookie"})
                 Rescued|=keys.Contains(key);
+            if(Rescued) for(int i=0;i<3;i++) cutAge[i]=PullbackTime+TailSettle;
         }
 
         /// <summary>Test entry: a fresh shaft with Mofu still caught.</summary>
@@ -248,69 +235,11 @@ namespace PetProto.ToyFactory
             Route.Feedback(FactorySound.Success);
         }
 
-        // Runs after the usual companion pose, and moves it where this room needs it.
-        void DrawWell(float dt)
-        {
-            bool here=Room==WellRoom;
-            foreach(var thread in boundThreads) thread.gameObject.SetActive(here && !Rescued);
-            mofuKnot.enabled=here && !Rescued;
-            if(!MofuPresent) return;
-            var foot=Player.transform.position;
-            if(!Rescued) DrawBoundMofu();
-            else if(freedTime>0)
-            {
-                // One happy loop from where it was caught to the usual place beside the hero.
-                float t=1-freedTime/FreedSeconds;
-                float ease=Mathf.SmoothStep(0,1,t);
-                var loop=new Vector2(Mathf.Sin(t*Mathf.PI*2)*1.1f,Mathf.Sin(t*Mathf.PI)*1.5f);
-                var at=Vector2.Lerp(mofuAt,hover,ease)+loop;
-                PutMofu(at,-Mathf.Sin(t*Mathf.PI*2)*24);
-            }
-            flightLean=Mathf.MoveTowards(flightLean,Flying?1:0,dt*(Flying?9:6));
-            if(flightLean>0)
-            {
-                // Mofu holds the ears from above and the pillow dangles below it.
-                float ease=Mathf.SmoothStep(0,1,flightLean);
-                var held=new Vector2(foot.x+facing*.06f,foot.y+1.08f+.05f*Mathf.Sin(clock*26));
-                PutMofu(Vector2.Lerp(companion.transform.position,held,ease),-facing*6*ease);
-                hover=Vector2.Lerp(hover,held,ease);
-                float swingBack=Mathf.Clamp(Player.Velocity.x/SideSpeed,-1,1)*13*ease;
-                character.transform.RotateAround(new Vector3(foot.x,foot.y+.8f,-12),Vector3.forward,-swingBack);
-            }
-            // The blue glow doubles as the charge: it shrinks as the flight runs out.
-            // While caught it is wider, so it catches the eye from the entrance.
-            const float spentGlow=.29f, caughtGlow=1.8f;
-            aquaHalo.transform.localScale=haloSize*(Rescued?Mathf.Lerp(spentGlow,1,flightLeft/FlightSeconds):caughtGlow);
-        }
-
         void PutMofu(Vector2 at,float angle)
         {
             companion.transform.position=new Vector3(at.x,at.y,companion.transform.position.z);
             companion.transform.rotation=Quaternion.Euler(0,0,angle);
             aquaHalo.transform.position=companion.transform.position;
-        }
-
-        void DrawBoundMofu()
-        {
-            // It struggles now and then to show that it is alive and stuck.
-            float struggle=Mathf.Repeat(clock,2.6f)<.5f || threadTug>0 ? Mathf.Sin(clock*38)*.035f : 0;
-            var at=mofuAt+Vector2.right*struggle;
-            PutMofu(at,mofuSpeed.x*7+struggle*160);
-            hover=at;
-            hoverVelocity=Vector2.zero;
-            mofuKnot.transform.localPosition=new Vector3(at.x,at.y-.04f,0);
-            mofuKnot.transform.localRotation=Quaternion.Euler(0,0,mofuSpeed.x*7+knotHits*24);
-            float size=1-.13f*knotHits;
-            mofuKnot.transform.localScale=new Vector3(1.5f*size/tightKnot.bounds.size.x,1.16f*size/tightKnot.bounds.size.y,1);
-            for(int i=0;i<2;i++)
-            {
-                float wall=i==0?WellLeft:WellLeft+WellWidth;
-                var anchor=new Vector3(wall,SideThreadY+.45f,0);
-                // Once cut, a short end stays on the wall.
-                var end=threadCut[i]?anchor+new Vector3(i==0?.3f:-.3f,-.5f,0):new Vector3(at.x,at.y,0);
-                Span(boundThreads[i],anchor,end,0);
-            }
-            Span(boundThreads[2],new Vector3(WellMiddle,13,0),new Vector3(at.x,at.y+.2f,0),0);
         }
 
         float WellCentre(float feet) => WellMiddle+
