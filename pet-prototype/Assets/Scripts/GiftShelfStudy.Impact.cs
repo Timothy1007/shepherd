@@ -25,6 +25,7 @@ namespace PetProto.ToyFactory
         readonly SpriteRenderer[] cotton=new SpriteRenderer[8];
         Material flashInk;
         SpriteRenderer sleeve, spark;
+        Sprite hurtPose;
         float hold, sparkTime, cottonTime, recoil, hurtFrom;
         int recoilDirection=1, knownStitches=SideLife.Full;
         bool heldJump, heldUse, heldAttack, hurtKnown;
@@ -33,6 +34,7 @@ namespace PetProto.ToyFactory
         void BuildImpact()
         {
             flashInk=new Material(Resources.Load<Shader>("Cozy/HitFlash"));
+            hurtPose=Cut(Resources.Load<Texture2D>("Cozy/PillowHurt"),0,0,1,1);
             var art=Resources.Load<Texture2D>("Cozy/SleeveArc");
             sleeve=Piece(Cut(art,0,0,.5f,1),1,2,0,0,1,1,Color.white);
             spark=Piece(Cut(art,.5f,0,.5f,1),1,8,0,0,1,1,Color.white);
@@ -197,13 +199,14 @@ namespace PetProto.ToyFactory
                 puff.color=new Color(1,.93f,.95f,1-t*t*t);
             }
             if(recoil<=0) return;
-            // Placeholder hurt pose: the landing crouch, thrown back from the feet.
+            // The painted pose already leans back. Pivot the small remaining tilt at the hem.
+            const float height=.69f;
             float lean=recoil/RecoilSeconds;
-            character.sprite=acts[3];
+            character.sprite=hurtPose;
             character.flipX=recoilDirection>0;
-            float height=Mathf.Lerp(.78f,acts[3].bounds.size.y*.28f,.65f);
-            character.transform.localScale=new Vector3(.28f,height/acts[3].bounds.size.y,1);
-            var tilt=Quaternion.Euler(0,0,-recoilDirection*20*lean);
+            float scale=height/hurtPose.bounds.size.y;
+            character.transform.localScale=new Vector3(scale,scale,1);
+            var tilt=Quaternion.Euler(0,0,-recoilDirection*5*lean);
             character.transform.position=new Vector3(foot.x,foot.y,-12)+tilt*Vector3.up*(height*.48f)+
                 Vector3.up*(.12f*Mathf.Sin(lean*Mathf.PI));
             character.transform.rotation=tilt;

@@ -33,13 +33,9 @@ namespace PetProto.ToyFactory
             var cuff=StudioCut(1064,0,435,610);
             Piece(cuff,1,-9,-21.67f,4.07f,1.29f,3.36f,Color.white);
             Piece(cuff,1,-9,-19.07f,4.1f,1.34f,3.43f,Color.white).flipX=true;
-            // A bound post closes the cut end of the fabric at the passage exit.
+            // The folded cloth overlaps both the cut end of the canopy and its dark backing.
             Piece(trussArt,1,-12,-13.91f,6.28f,9.9f,2.48f,new Color(.74f,.7f,.88f)).flipX=true;
-            Rail(-9.08f,7.92f,.42f,7.29f,Ink,-11);
-            Rail(-9.08f,7.95f,.33f,7.18f,new Color(.24f,.16f,.29f),-10);
-            Rail(-8.96f,7.94f,.033f,7.1f,new Color(.48f,.3f,.4f),-9);
-            foreach(float y in new[]{4.58f,5.06f,7.5f,10.38f})
-                Piece(packingWheel,1,-8,-9.08f,y,.54f,.54f,new Color(.75f,.62f,.78f));
+            Piece(Silhouette(1550,0,496,1024),1,-8,-9.02f,4.54f,1.66f,4.49f,Color.white);
 
         }
     }

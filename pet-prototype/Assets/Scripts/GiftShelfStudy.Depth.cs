@@ -2,12 +2,20 @@ using UnityEngine;
 
 namespace PetProto.ToyFactory
 {
-    // Depth by repetition: each area picks a few props and shows the same drawing far, middle and near.
+    // Depth by repetition: each area picks a few props and echoes each prop far, middle and near.
     // Far copies are small, pale and soft. Near copies are large, dark and soft, and may cross the hero briefly.
     public sealed partial class GiftShelfStudy
     {
         const float CloseRate=1.25f;
         Material closeInk;
+
+        Texture2D silhouettes;
+        Sprite Silhouette(int x,int y,int w,int h)
+        {
+            if(!silhouettes) silhouettes=Resources.Load<Texture2D>("Cozy/BenchSilhouettes");
+            const float pixels=2048;
+            return Cut(silhouettes,x/pixels,y/pixels,w/pixels,h/pixels);
+        }
 
         void BuildDepth()
         {
@@ -17,6 +25,10 @@ namespace PetProto.ToyFactory
             var drum=Cut(mill,0,700/1600f,440/1600f,440/1600f);
             var spool=MillCut(1515,768,532,648);
             var rolls=StudioCut(0,646,1024,846);
+            var closeSpool=Silhouette(0,0,768,768);
+            var closeNeedle=Silhouette(768,0,768,768);
+            var closeWheel=Silhouette(0,768,768,768);
+            var closeRolls=Silhouette(768,768,768,768);
             var curtain=StudioCut(1060,0,420,600);
             var post=StudioCut(1062,640,104,1400);
             var loop=ThreadCut(0,0,ThreadCell,ThreadCell*2);
@@ -30,6 +42,13 @@ namespace PetProto.ToyFactory
             void Echo(Sprite art,float rate,int order,float x,float y,float cameraY,float width,float height,float angle=0,float light=1)
             {
                 bool close=rate>=CloseRate;
+                if(close)
+                {
+                    if(art==spool) art=closeSpool;
+                    else if(art==needle) art=closeNeedle;
+                    else if(art==drum) art=closeWheel;
+                    else if(art==rolls) art=closeRolls;
+                }
                 var piece=Piece(art,rate,order,x*rate,y-Rise(rate,cameraY),width,height,
                     rate>1?new Color(.36f*light,.3f*light,.52f*light):rate<.8f?far:middle,angle);
                 if(close) piece.sharedMaterial=closeInk;

@@ -7,7 +7,7 @@ namespace PetProto.ToyFactory
     {
         const float TinX=15.96f, TinTop=MillFloor+.65f;
         const float RevealTime=.87f;
-        Sprite packingWheel, tinArt, openArt, closedArt, taggedArt, lowerTrim;
+        Sprite tinArt, openArt, closedArt, taggedArt, lowerTrim;
         readonly Sprite[] parcels=new Sprite[4];
 
         // All prop rectangles are cropped to their ink. Placement uses the top of the supporting surface.
@@ -50,7 +50,6 @@ namespace PetProto.ToyFactory
 
         void PreparePackingArt()
         {
-            var kit=Resources.Load<Texture2D>("Cozy/PackingKit");
             var wall=Resources.Load<Texture2D>("Cozy/ParcelLoft");
             distanceInk=new Material(farInk);
             distanceInk.SetFloat("_Depth",-2);
@@ -58,7 +57,6 @@ namespace PetProto.ToyFactory
             enamelInk.SetFloat("_Depth",-3);
             LoadParcelArt();
 
-            packingWheel=Cut(kit,.5f,0,.5f,.5f);
             var far=Cut(wall,0,0,1,1);
             Piece(far,.44f,-80,-1,-1.84f,38,28,new Color(.31f,.30f,.45f)).sharedMaterial=distanceInk;
             var trims=Resources.Load<Texture2D>("Cozy/PackingFrame");
@@ -84,7 +82,8 @@ namespace PetProto.ToyFactory
             BuildSeams();
             BuildPocket();
             paintingMill=false;
-            Shine(FirstX,2.12f,new Color(.39f,.51f,.93f),4.64f);
+            // Narrow end starts in the gap between the gathered curtains.
+            Piece(Silhouette(0,1540,1536,508),1,-30,FirstX-.86f,1.96f,5.48f,5.16f,Color.white);
         }
 
         void ResetPacking()
