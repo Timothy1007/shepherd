@@ -246,6 +246,7 @@ namespace PetProto.ToyFactory
                 clump.age=0;
                 clump.direction=direction;
                 clump.stub.enabled=true;
+                Route.Feedback(FactorySound.Cloth);
             }
         }
 

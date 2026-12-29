@@ -1,0 +1,80 @@
+using UnityEngine;
+
+namespace PetProto.ToyFactory
+{
+    // Depth by repetition: each area picks a few props and shows the same drawing far, middle and near.
+    // Far copies are small, pale and soft. Near copies are large, dark and soft, and may cross the hero briefly.
+    public sealed partial class GiftShelfStudy
+    {
+        const float CloseRate=1.25f;
+        Material closeInk;
+
+        void BuildDepth()
+        {
+            closeInk=new Material(nearInk);
+            closeInk.SetFloat("_Depth",2);
+            var mill=Resources.Load<Texture2D>("Cozy/DormantMill");
+            var drum=Cut(mill,0,700/1600f,440/1600f,440/1600f);
+            var spool=MillCut(1515,768,532,648);
+            var rolls=StudioCut(0,646,1024,846);
+            var curtain=StudioCut(1060,0,420,600);
+            var post=StudioCut(1062,640,104,1400);
+            var loop=ThreadCut(0,0,ThreadCell,ThreadCell*2);
+            var tangle=ThreadCut(ThreadCell,0,ThreadCell,ThreadCell*2);
+            var needle=ThreadCut(ThreadCell*4,0,ThreadCell,ThreadCell*2);
+            var hatpin=ThreadCut(ThreadCell*5,0,ThreadCell,ThreadCell*2);
+            var far=new Color(.72f,.7f,.92f);
+            var middle=new Color(.6f,.56f,.76f);
+
+            // X and Y are what is seen when the camera is centred on the prop at that height.
+            void Echo(Sprite art,float rate,int order,float x,float y,float cameraY,float width,float height,float angle=0,float light=1)
+            {
+                bool close=rate>=CloseRate;
+                var piece=Piece(art,rate,order,x*rate,y-Rise(rate,cameraY),width,height,
+                    rate>1?new Color(.36f*light,.3f*light,.52f*light):rate<.8f?far:middle,angle);
+                if(close) piece.sharedMaterial=closeInk;
+                if(art==glint) piece.color=new Color(.24f,.19f,.35f);
+            }
+            const float high=2, low=-6;
+
+            // Packing corner: cloth rolls and curtains. The far rolls are already in DressMillWalls.
+            Echo(rolls,1.3f,14,-22.6f,-2.5f,high,6.6f,5.5f);
+            Echo(rolls,1.2f,8,-14.7f,-3.25f,high,5.2f,4.3f,-3);
+            Echo(curtain,1.36f,15,-23.6f,4.3f,high,3.3f,4.7f);
+            Echo(curtain,1.28f,14,-12.9f,5.2f,high,2.9f,4.3f,4);
+            Echo(curtain,.72f,-61,-13.2f,3.7f,high,1.9f,2.8f);
+
+            // Broken table: spools, needles and loose thread, from the wall behind to the lens.
+            Echo(spool,.68f,-60,-10.9f,.5f,high,1.05f,1.35f,-5);
+            Echo(spool,.68f,-60,-9.7f,.32f,high,.9f,1.15f,9);
+            Echo(spool,.86f,-40,-5.9f,.64f,high,1.3f,1.65f,6);
+            Echo(spool,1.36f,15,-6.3f,-3.5f,high,3.5f,4.4f,13);
+            Echo(needle,.72f,-59,-8.2f,1,high,1.05f,2.1f,-9);
+            Echo(needle,.86f,-39,-11.4f,1.05f,high,1.3f,2.6f,7);
+            Echo(needle,1.38f,15,-10.9f,-.2f,high,3.2f,6.4f,16);
+            Echo(hatpin,1.3f,14,-6.5f,-1.5f,high,1.7f,3.4f,-11);
+            Echo(loop,1.3f,14,-8.9f,-1.45f,high,1.45f,2.9f,-7);
+            Echo(tangle,1.3f,14,-8.1f,-1.7f,high,1.3f,2.6f,9);
+
+            // Drive shaft: the same wheel hangs behind, turns in the mill and passes close to the lens.
+            Echo(glint,.66f,-71,-.4f,1.4f,low,.05f,11.8f);
+            Echo(drum,.66f,-70,-.4f,-4.5f,low,1.9f,1.9f);
+            Echo(glint,.82f,-59,7.1f,1.7f,low,.06f,11.8f);
+            Echo(drum,.82f,-58,7.1f,-4.2f,low,2.3f,2.3f);
+            Echo(drum,1.32f,14,1.6f,5.9f,high,5.6f,5.6f);
+            Echo(drum,1.32f,14,4.9f,-10.9f,low,5.2f,5.2f);
+            Echo(rolls,1.3f,14,-6.6f,-9.5f,low,6.8f,5.6f);
+            Echo(rolls,.68f,-62,-.9f,-7.6f,low,3,2.5f,0);
+            Echo(loop,1.3f,14,-.7f,-9.6f,low,1.5f,3,8);
+            Echo(tangle,1.3f,14,.2f,-9.9f,low,1.4f,2.8f,-6);
+
+            // Lift: one post of the far shaft stands in front and crosses the whole view for a moment.
+            Echo(post,1.4f,16,11,-1.6f,high,.76f,19.5f,0,2.3f);
+            Echo(spool,1.3f,14,8,-10.4f,low,3,3.8f,-15);
+            Echo(spool,.84f,-41,11.6f,-6.9f,low,1.2f,1.5f,7);
+            Echo(loop,1.3f,14,13.2f,-1.5f,high,1.4f,2.8f,6);
+            Echo(rolls,1.3f,14,15.2f,-2.9f,high,5.6f,4.6f);
+            Echo(rolls,.74f,-61,14.3f,.55f,high,2.7f,2.25f);
+        }
+    }
+}

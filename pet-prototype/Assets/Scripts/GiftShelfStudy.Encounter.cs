@@ -11,7 +11,7 @@ namespace PetProto.ToyFactory
             public readonly float left, right;
             public SpriteRenderer art;
             public MousePhase phase;
-            public float x, timer;
+            public float x, timer, push, squash, tumble;
             public int shells, heading;
             public ClockMouse(int room,float left,float right)
             {
@@ -26,7 +26,7 @@ namespace PetProto.ToyFactory
                 shells=room==0?3:2;
                 heading=-1;
                 phase=MousePhase.Patrol;
-                timer=0;
+                timer=push=squash=tumble=0;
             }
         }
 
@@ -55,8 +55,10 @@ namespace PetProto.ToyFactory
             m.shells--;
             m.phase=MousePhase.Recover;
             m.timer=Stagger;
-            m.x=Mathf.Clamp(m.x+direction*.22f,m.left,m.right);
-            Scatter(m.x,.31f);
+            impact=new Vector3(m.x,.31f,0);
+            debris=.43f;
+            Strike(m.x-direction*.12f,.38f,FactorySound.Metal,m.shells==0?BreakHold:HitHold);
+            PushMouse(m);
             if(m.shells==0) Route.Feedback(FactorySound.Success);
         }
 
@@ -69,6 +71,7 @@ namespace PetProto.ToyFactory
             {
                 if(Room!=m.room || m.shells==0 || (Room==0 && !reunited)) continue;
                 m.timer=Mathf.Max(0,m.timer-dt);
+                SlideMouse(m,dt);
                 float dx=p.x-m.x;
                 bool level=p.y>-.3f && p.y<.51f;
                 switch(m.phase)
@@ -98,7 +101,8 @@ namespace PetProto.ToyFactory
                         if(level && contact && !Route.Gripping && Hurt())
                         {
                             hitPulse=.44f;
-                            Route.Feedback(FactorySound.PutDown);
+                            hurtFrom=m.x;
+                            hurtKnown=true;
                         }
                         if(m.x==edge || (level && contact))
                         {
@@ -119,7 +123,7 @@ namespace PetProto.ToyFactory
             foreach(var m in mice)
             {
                 var sr=m.art;
-                sr.enabled=m.room==Room && m.shells>0;
+                sr.enabled=m.room==Room && (m.shells>0 || m.tumble>0);
                 if(!sr.enabled) continue;
                 bool wind=m.phase==MousePhase.Wind;
                 bool dash=m.phase==MousePhase.Dash;
@@ -131,6 +135,7 @@ namespace PetProto.ToyFactory
                 sr.transform.localScale=new Vector3(.51f/h,h,1)/mouseBody.bounds.size.x;
                 sr.color=m.shells==1?new Color(1,.62f,.59f):
                     m.room==0 && m.shells==2?new Color(1,.84f,.74f):Color.white;
+                DrawMouseHit(m);
             }
             if(!Vitals) return;
             var life=Vitals.Life;

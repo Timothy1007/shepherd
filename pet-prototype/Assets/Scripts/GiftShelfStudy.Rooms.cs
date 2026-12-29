@@ -222,6 +222,7 @@ namespace PetProto.ToyFactory
                 }
                 return;
             }
+            if(HoldImpact(ref input,dt,ref attack)) return;
             if(Room==0 && !unwrapped) input.Use|=attack;
             else
             {
@@ -264,6 +265,7 @@ namespace PetProto.ToyFactory
                 if(Room<=2 && x<Room*32+.91f && input.X<0 && Player.Grounded) destination=Room-1;
                 if(Room==1 && opening>=1 && x>40.98f && x<43.35f && Player.Grounded && input.X>0) destination=2;
             }
+            if(recoil>0) destination=Room;
             if(destination!=Room)
             {
                 transitTube=Room>=3 || destination>=3;

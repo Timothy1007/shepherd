@@ -141,6 +141,8 @@ namespace PetProto.ToyFactory
 
         void FrameSide(float dt)
         {
+            // Being thrown back must not turn the hero around.
+            if(recoil>0) facing=-recoilDirection;
             Player.transform.rotation = Quaternion.Euler(0,142*facing,0);
             var pos = Player.transform.position;
             float desired=Room==0?MillCameraLevel():Route.CameraLevel;
@@ -191,6 +193,7 @@ namespace PetProto.ToyFactory
             AnimatePacking(dt,focus);
             DrawSwat();
             DrawEncounter(focus);
+            DrawImpact(dt);
             if(fade>0 && transitTube)
             {
                 float phase=1-fade/(2*FadeTime);

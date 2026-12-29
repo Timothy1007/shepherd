@@ -372,6 +372,7 @@ namespace PetProto.ToyFactory
             if(distanceInk) Destroy(distanceInk);
             if(enamelInk) Destroy(enamelInk);
             if(nearInk) Destroy(nearInk);
+            ReleaseImpact();
 
 
         }

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="512" viewBox="0 0 1024 512">
+<!-- Left: sleeve sweep, opening to the left. Right: contact mark made of loose stitches. Greybox art. -->
+<defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd3df" stop-opacity=".1"/><stop offset=".45" stop-color="#fff1f3"/><stop offset="1" stop-color="#ff9db8" stop-opacity=".85"/></linearGradient></defs>
+<path d="M112 38C330 26 488 140 474 284C462 400 330 478 150 474C286 440 372 372 374 284C376 178 262 78 112 38Z" fill="url(#s)"/>
+<path d="M214 82C350 122 428 200 422 290C416 366 344 424 248 450" fill="none" stroke="#e5668c" stroke-width="7" stroke-linecap="round" stroke-dasharray="26 20" opacity=".75"/>
+<g transform="translate(768 256)" stroke="#fff4ea" stroke-width="20" stroke-linecap="round"><path d="M78 -34L212 -96"/><path d="M34 -84L66 -186"/><path d="M-52 -70L-128 -164"/><path d="M-92 6L-204 20"/><path d="M-58 66L-116 142"/><path d="M26 92L48 204"/><path d="M84 40L168 86"/></g>
+</svg>

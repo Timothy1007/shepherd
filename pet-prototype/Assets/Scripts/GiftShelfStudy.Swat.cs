@@ -38,6 +38,7 @@ namespace PetProto.ToyFactory
             paintingMill=true;
             BuildBreakables();
             BuildThreads();
+            BuildDepth();
             paintingMill=false;
             Scrap(34.1f,0,true);
             Scrap(39.76f,0);
@@ -56,10 +57,12 @@ namespace PetProto.ToyFactory
             }
             prize=Piece(patch,1,7,0,0,.59f,.59f,Color.white);
             prize.enabled=false;
+            BuildImpact();
         }
 
         void ResetSwat()
         {
+            ResetImpact();
             swing=buffer=debris=rewardTime=tinKick=0;
             firstHits=secondHits=0;
             dropTime=DropSeconds;
@@ -118,26 +121,29 @@ namespace PetProto.ToyFactory
                 Vector3 at=item.transform.localPosition;
                 if(!item.enabled || !Within(at.x,at.y-.26f)) continue;
                 item.enabled=false;
-                Scatter(at.x,at.y);
+                Scatter(at.x,at.y,FactorySound.Cloth);
             }
             if(Room==0 && seal.Broken && !pantry && Within(TinX,TinTop)) KnockTin(true);
             if(Room==3 && !cookie && Within(106.5f,Landing)) KnockTin(false);
         }
 
-        void Scatter(float x,float y)
+        void Scatter(float x,float y,FactorySound sound=FactorySound.PutDown)
         {
             impact=new Vector3(x,y,0);
             debris=.43f;
-            Route.Feedback(FactorySound.PutDown);
+            Route.Feedback(sound);
         }
 
         void KnockTin(bool first)
         {
             var box=first?pantryTin:tin;
             var at=box.transform.localPosition;
-            Scatter(at.x,at.y);
-            tinKick=.18f;
             int hits=first?++firstHits:++secondHits;
+            impact=at;
+            debris=.43f;
+            Strike(at.x,at.y,FactorySound.Metal,hits<TinStrength?HitHold:BreakHold);
+            Flash(box);
+            tinKick=.18f;
             if(hits<TinStrength) return;
             box.enabled=false;
             if(first)

@@ -109,7 +109,10 @@ namespace PetProto.ToyFactory
                 discovery=tailSide>0?"鬆線甩到了右邊！":"鬆線甩到了左邊！";
                 packingMessage=1.3f;
             }
-            Scatter(MotorX,Pit+.48f);
+            impact=new Vector3(MotorX,Pit+.48f,0);
+            debris=.43f;
+            Strike(MotorX,Pit+.62f,FactorySound.Cloth,HitHold);
+            Flash(knot);
             DrawTies();
         }
 
@@ -128,7 +131,9 @@ namespace PetProto.ToyFactory
         {
             repaired=true;
             PlaceCar();
-            Scatter(MotorX,Pit+.47f);
+            impact=new Vector3(MotorX,Pit+.47f,0);
+            debris=.43f;
+            Strike(KnotX,Pit+.62f,FactorySound.Cloth,BreakHold);
             ProgressChanged(RepairKey);
             discovery="皮帶轉起來了，右邊的升降機能用了";
             packingMessage=1.65f;

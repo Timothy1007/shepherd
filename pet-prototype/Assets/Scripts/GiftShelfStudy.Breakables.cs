@@ -115,7 +115,8 @@ namespace PetProto.ToyFactory
         {
             item.hits++;
             item.direction=direction;
-            Route.Feedback(FactorySound.PutDown);
+            Strike(item.anchor.x,Mathf.Max(item.floor+.36f,Player.transform.position.y+.36f),SoundOf(item.kind),item.Broken?BreakHold:HitHold);
+            Flash(item.body);
             if(!item.Broken)
             {
                 item.body.sprite=item.stages[item.hits];

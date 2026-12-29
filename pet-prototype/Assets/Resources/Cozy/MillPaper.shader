@@ -34,7 +34,7 @@ Shader "PetProto/MillPaper"
             half4 Frag(Varyings i):SV_Target
             {
                 // Distance loses its ink line. The enamel (-3) and the walkable plane stay sharp.
-                float blur=_Depth<-2.5?0:_Depth<-1.5?3.4:_Depth<0?1.7:0;
+                float blur=_Depth<-2.5?0:_Depth<-1.5?3.4:_Depth<0?1.7:_Depth>1.5?2.8:0;
                 half4 paper=tex2Dbias(_MainTex,float4(i.uv,0,blur))*i.color;
                 float2 d=i.world-_Foot.xy;
                 float2 m=i.world-_Friend.xy;
@@ -64,7 +64,7 @@ Shader "PetProto/MillPaper"
                     half3 fade=lerp(half3(.44,.45,.62),half3(.21,.25,.35),farPlane);
                     paper.rgb=paper.rgb*fade+air*lerp(.38,1,farPlane);
                 }
-                else if(_Depth>0) paper.rgb*=half3(.29,.27,.42);
+                else if(_Depth>0) paper.rgb*=_Depth>1.5?half3(.27,.25,.42):half3(.29,.27,.42);
                 else
                 {
                     half3 fill=half3(.39,.38,.54)+pink*half3(.94,.61,.53)+blue*half3(.24,.36,.48);
