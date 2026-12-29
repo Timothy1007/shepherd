@@ -60,7 +60,18 @@ namespace PetProto.ToyFactory
 
             // Packing corner: cloth rolls and curtains. The far rolls are already in DressMillWalls.
             Echo(rolls,1.3f,14,-22.6f,-2.5f,high,6.6f,5.5f);
-            Echo(rolls,1.2f,8,-14.7f,-3.25f,high,5.2f,4.3f,-3);
+            // These plates already carry their own dark ink. Keep the cut edges legible in motion.
+            void NearPanel(Sprite art,float x,float y,float cameraY,float width,float angle)
+            {
+                const float rate=1.28f;
+                var panel=Piece(art,rate,13,x*rate,y-Rise(rate,cameraY),width,width*.5f,Color.white,angle);
+                panel.sharedMaterial=closeInk;
+            }
+            var shears=SalvagePanel(0,2);
+            var belts=SalvagePanel(1,2);
+            NearPanel(shears,-12.75f,-1.12f,high,6.9f,-5);
+            NearPanel(belts,-1.32f,6.19f,high,7.15f,-8);
+            NearPanel(belts,5.89f,-11.38f,low,8.2f,171);
             Echo(curtain,1.36f,15,-23.6f,4.3f,high,3.3f,4.7f);
             Echo(curtain,1.28f,14,-12.9f,5.2f,high,2.9f,4.3f,4);
             Echo(curtain,.72f,-61,-13.2f,3.7f,high,1.9f,2.8f);
@@ -69,10 +80,14 @@ namespace PetProto.ToyFactory
             Echo(spool,.68f,-60,-10.9f,.5f,high,1.05f,1.35f,-5);
             Echo(spool,.68f,-60,-9.7f,.32f,high,.9f,1.15f,9);
             Echo(spool,.86f,-40,-5.9f,.64f,high,1.3f,1.65f,6);
-            Echo(spool,1.36f,15,-6.3f,-3.5f,high,3.5f,4.4f,13);
+            const float spoolRate=1.36f;
+            var shelf=Piece(SalvagePanel(0,3),spoolRate,12,-8.34f*spoolRate,-7.27f-Rise(spoolRate,high),
+                8.75f,4.38f,Color.white);
+            shelf.sharedMaterial=closeInk;
+            Echo(spool,spoolRate,15,-6.3f,-3.5f,high,3.5f,4.4f,7);
             Echo(needle,.72f,-59,-8.2f,1,high,1.05f,2.1f,-9);
             Echo(needle,.86f,-39,-11.4f,1.05f,high,1.3f,2.6f,7);
-            Echo(needle,1.38f,15,-10.9f,-.2f,high,3.2f,6.4f,16);
+            Echo(needle,1.28f,15,-10.9f,-1.13f,high,2.43f,4.86f,26);
             Echo(hatpin,1.3f,14,-6.5f,-1.5f,high,1.7f,3.4f,-11);
             Echo(loop,1.3f,14,-8.9f,-1.45f,high,1.45f,2.9f,-7);
             Echo(tangle,1.3f,14,-8.1f,-1.7f,high,1.3f,2.6f,9);
@@ -94,7 +109,8 @@ namespace PetProto.ToyFactory
             Echo(post,1.4f,16,11,-1.6f,high,.76f,19.5f,0,2.3f);
             Echo(spool,.84f,-41,11.6f,-6.9f,low,1.2f,1.5f,7);
             Echo(loop,1.3f,14,13.2f,-1.5f,high,1.4f,2.8f,6);
-            Echo(rolls,1.3f,14,15.2f,-2.9f,high,5.6f,4.6f);
+            Echo(spool,1.3f,14,14.72f,-1.84f,high,3.1f,3.94f,-24);
+            Echo(hatpin,1.3f,14,15.18f,-1.74f,high,1.86f,3.72f,17);
             Echo(rolls,.74f,-61,14.3f,.55f,high,2.7f,2.25f);
         }
     }

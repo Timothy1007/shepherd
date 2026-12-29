@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2048" height="2048" stroke="#211830" stroke-width="10" stroke-linejoin="round" stroke-linecap="round">
+<defs>
+<linearGradient id="wood" x2=".1" y2="1"><stop stop-color="#96617a"/><stop offset="1" stop-color="#392843"/></linearGradient>
+<linearGradient id="silk" x2=".3" y2="1"><stop stop-color="#a87691"/><stop offset=".44" stop-color="#644368"/><stop offset="1" stop-color="#332642"/></linearGradient>
+</defs>
+<!-- Broken apron and exposed mortise -->
+<g fill="url(#wood)">
+<path d="M41 31L932 24L924 101L809 128L834 138L734 141L774 160L236 192L56 158Z"/>
+<path d="M60 60L372 488L444 460L157 48ZM913 53L578 356L536 310L775 58Z"/>
+<path d="M60 26L183 20L176 332L143 299L129 358L107 332L72 409ZM804 53L939 30L918 432L885 402L859 479L835 411L799 436Z"/>
+<path d="M25 15L983 18L943 67L991 78L742 93L692 77L729 99L36 115Z"/>
+<path fill="#302039" d="M825 133L896 126L896 193L823 205ZM78 133H153L145 193L82 191Z"/>
+<path fill="none" stroke="#cb8b8c" stroke-width="6" d="M54 28L715 31M783 33L941 34M812 113L803 350M191 207L364 457M779 122L605 276M73 125L80 281"/>
+<path fill="none" stroke="#482d48" stroke-width="6" d="M387 96L483 60L562 59L523 47M870 395L858 295L878 250M117 228L104 273L109 306"/>
+<path fill="#694557" d="M740 13H801L798 115L738 122ZM208 24L270 21L276 139L211 140Z"/>
+<circle cx="766" cy="62" r="16" fill="#d28c83"/><circle cx="239" cy="81" r="15" fill="#d28c83"/>
+</g>
+<!-- Fabric snagged on the bench, with a fraying stitched hem -->
+<g transform="translate(1024 0)">
+<path fill="url(#silk)" d="M24 20Q291 64 541 26L977 15Q824 76 769 293L739 245L727 342L699 303L643 453L631 381L598 422L588 377Q479 369 367 263L356 311L338 238Q124 218 24 20Z"/>
+<path fill="#382748" stroke="none" d="M76 52Q294 224 596 54Q265 321 76 52M559 325Q619 125 819 53Q694 129 637 272L632 205Z"/>
+<path fill="none" stroke="#c88f9a" stroke-width="6" d="M119 66Q309 169 529 62M396 222Q559 328 657 124M759 64Q610 112 553 228"/>
+<path fill="none" stroke="#c89292" stroke-width="5" stroke-dasharray="15 14" d="M85 78Q176 182 338 210M392 250Q464 319 578 346"/>
+<path fill="none" stroke="#996479" stroke-width="5" d="M623 382C618 553 703 516 688 389Q685 350 704 316M370 262Q451 486 508 335M746 247Q758 321 734 376"/>
+<path fill="#322340" d="M477 273L491 262L501 276L484 286ZM689 210L721 162L709 209L694 225Z"/>
+</g>
+<!-- Service rack with belt offcuts -->
+<g transform="translate(0 512)" fill="url(#wood)">
+<path d="M51 55L904 29L975 135L37 172ZM141 119L225 122L169 486L99 476ZM741 105L856 95L945 474L833 474Z"/>
+<path fill="#36263e" d="M24 334L989 311L985 408L41 424Z"/>
+<g transform="translate(286 176) rotate(-14)"><path fill="#634061" d="M-47 0H47L42 157H-46Z"/><path d="M-61 -15H60V14H-61ZM-57 143H60V172H-57Z"/><path stroke="#ad7582" stroke-width="6" d="M-41 41L42 83M-41 108L42 57"/></g>
+<g transform="translate(413 134) rotate(-5)"><path fill="#634061" d="M-47 0H47L42 157H-46Z"/><path d="M-61 -15H60V14H-61ZM-57 143H60V172H-57Z"/><path stroke="#ad7582" stroke-width="6" d="M-41 41L42 83M-41 108L42 57"/></g>
+<g transform="translate(530 176) rotate(4)"><path fill="#634061" d="M-47 0H47L42 157H-46Z"/><path d="M-61 -15H60V14H-61ZM-57 143H60V172H-57Z"/><path stroke="#ad7582" stroke-width="6" d="M-41 41L42 83M-41 108L42 57"/></g>
+<g transform="translate(647 134) rotate(13)"><path fill="#634061" d="M-47 0H47L42 157H-46Z"/><path d="M-61 -15H60V14H-61ZM-57 143H60V172H-57Z"/><path stroke="#ad7582" stroke-width="6" d="M-41 41L42 83M-41 108L42 57"/></g>
+<path d="M21 30L997 10L975 102L574 119L555 97L539 116L31 129ZM81 423L687 51L760 81L170 476Z"/>
+<path stroke="#c08287" stroke-width="6" d="M37 47L806 28M180 385L592 129M829 123L896 407"/>
+<path fill="none" stroke="#231a32" stroke-width="21" d="M608 57C697 440 928 458 926 55M664 54Q729 377 884 53"/>
+<path fill="none" stroke="#865972" stroke-width="5" d="M606 58C695 436 925 456 924 55"/>
+</g>
+<!-- A broken length of moulding, bound in twine -->
+<g transform="translate(1024 512)" fill="url(#wood)">
+<path d="M19 56L984 13L952 134L856 145L894 158L649 157L711 176L27 219Z"/>
+<path d="M53 33L734 14L671 53L717 67L94 130Z"/>
+<path fill="none" stroke="#c78a90" stroke-width="7" d="M89 47L549 29M785 44L949 32M117 150L318 141"/>
+<path fill="none" stroke="#39223b" stroke-width="14" d="M235 130Q523 532 907 111M147 96Q439 475 618 114"/>
+<path fill="none" stroke="#ac6b7b" stroke-width="5" d="M236 125Q523 527 907 106M147 91Q439 470 618 109M255 173C298 483 520 554 432 288"/>
+<path fill="none" stroke="#b17b86" stroke-width="20" d="M195 43L239 207M220 42L256 201M248 44L208 210"/>
+</g>
+<!-- Scissors caught in folded cloth -->
+<g transform="translate(0 1024)" stroke="#0a0819" fill="#201933">
+<path d="M27 473L546 235L854 13Q871 52 601 282L981 210Q897 283 594 318L221 484Z"/>
+<path fill="none" stroke-width="48" d="M520 284C461 240 423 40 297 78C159 119 290 302 469 280C267 297 68 406 153 461Q253 524 520 284"/>
+<path fill="none" stroke="#453350" stroke-width="9" d="M475 264C379 6 177 76 286 200M581 256L816 61M648 285L913 231"/>
+<circle cx="540" cy="285" r="31" fill="#573850"/>
+<path fill="#181329" d="M9 488Q205 328 307 366Q472 301 622 413Q767 344 874 412L1009 490Z"/>
+<path fill="none" stroke="#412c47" stroke-width="14" d="M121 453Q277 331 449 403M479 375Q622 403 649 472M669 414Q785 378 853 426"/>
+<path fill="none" stroke="#543554" stroke-width="8" d="M153 398C525 303 241 76 309 199S394 466 739 437M287 251Q402 326 382 211"/>
+</g>
+<!-- Slack leather belts over a riveted beam -->
+<g transform="translate(1024 1024)">
+<path fill="none" stroke="#100d22" stroke-width="54" d="M78 74Q319 699 678 94M424 122Q748 793 953 48"/>
+<path fill="none" stroke="#422d4c" stroke-width="8" d="M78 55Q319 680 678 75M433 104Q757 775 962 30"/>
+<path fill="#20182e" stroke="#0d0920" stroke-width="21" d="M19 21L998 48L995 159L754 143L782 317L666 275L617 151L25 128Z"/>
+<path fill="none" stroke="#48314d" stroke-width="12" d="M54 98L570 118M748 117L960 132M653 131L686 241"/>
+<circle cx="694" cy="90" r="36" fill="#372742" stroke="#0a0719"/>
+</g>
+<!-- The spool rests on a cantilever attached to the post below the shears. -->
+<g transform="translate(0 1536)" fill="#21182f" stroke="#09081b" stroke-width="15">
+<path d="M30 43L953 32L986 147L844 157L879 167L459 200L161 172L24 207Z"/>
+<path d="M145 20L303 18L292 482L123 493ZM282 407L712 131L873 145L347 486Z"/>
+<path fill="#392846" d="M847 52L896 42L921 164L867 176ZM137 267L306 254L310 304L130 319Z"/>
+<path fill="none" stroke="#563854" stroke-width="9" d="M322 67L823 53M166 53L161 214M327 398L639 206"/>
+<path fill="none" stroke-width="17" d="M578 127Q741 521 891 131M509 118Q719 368 817 133"/>
+<circle cx="225" cy="145" r="42" fill="#4f3650"/>
+</g>
+<!-- Folded packing sash still pinned under the exit bench -->
+<g transform="translate(1024 1536)">
+<path fill="url(#silk)" d="M21 40L261 23Q456 134 808 15L992 42Q927 128 887 255L844 226L799 329L771 313L717 475L558 405L599 365L525 391L589 215Q294 345 84 164Z"/>
+<path fill="#352640" stroke="none" d="M97 78Q396 240 747 66Q262 337 97 78M595 363Q637 174 884 51L717 209L717 173Z"/>
+<path fill="none" stroke="#b67c8d" stroke-width="7" d="M237 74Q442 161 641 87M664 343Q734 175 835 114M133 176Q281 254 463 217"/>
+<path fill="none" stroke="#d79a89" stroke-width="5" stroke-dasharray="13 15" d="M612 406L705 445Q734 353 807 227"/>
+<path fill="url(#wood)" d="M138 19L191 26L207 107L160 117ZM887 26L942 35L916 121L869 105Z"/>
+<circle cx="177" cy="70" r="14" fill="#d39184"/><circle cx="903" cy="72" r="14" fill="#d39184"/>
+</g>
+</svg>

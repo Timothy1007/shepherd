@@ -117,6 +117,13 @@ namespace PetProto.ToyFactory
 
         Sprite plainEdge, patchedEdge, splitEdge;
         static readonly Color BenchTint=new Color(.78f,.73f,.89f);
+        Texture2D benchSalvage;
+        Sprite SalvagePanel(int column,int row)
+        {
+            if(!benchSalvage) benchSalvage=Resources.Load<Texture2D>("Cozy/BenchSalvage");
+            return Cut(benchSalvage,column*.5f,row*.25f,.5f,.25f);
+        }
+
         void PaintBench(float left,float right,float top,bool patched,bool reverse=false)
         {
             float width=right-left;
@@ -132,7 +139,6 @@ namespace PetProto.ToyFactory
             Sprite Region(float x,float y,float w,float h)=>Cut(atlas,x/1600,y/1600,w/1600,h/1600);
             var enamel=Region(0,0,1600,699);
             var drum=Region(0,700,440,440);
-            var shears=Region(450,700,284,440);
             var timber=Region(735,700,865,440);
             var silk=Region(0,1145,798,455);
             var cab=Region(800,1145,450,455);
@@ -198,7 +204,6 @@ namespace PetProto.ToyFactory
 
             Piece(valance,.84f,-64,11,5.3f,11,2.7f,distant).flipX=true;
 
-            Piece(shears,1.11f,10,-10.07f,-3.25f,2.9f,4.38f,near,26);
             Piece(drum,1.18f,9,-9.4f,-9.4f,4.85f,4.85f,near);
             Piece(silk,1.18f,9,-.66f,-10.55f,4.8f,2.12f,near,5);
             Piece(drum,1.18f,9,14.9f,5.2f,3.6f,3.6f,near);
@@ -234,11 +239,21 @@ namespace PetProto.ToyFactory
             Bench(CarRight,17.2f,MillFloor,false,true);
             RaiseLowerBenches((left,right,y,patch,reverse)=>Bench(left,right,y,patch,reverse));
             var drawers=LoftCut(0,1100,1440,620);
-            // A continuous cabinet binds the staggered worktops together.
+            // Only the packing station has drawers. Keep the broken apron clear of the return pulley.
             Piece(drawers,1,-22,-14.7f,-.94f,7f,2.51f,BenchTint);
-            Piece(drawers,1,-22,-7.62f,-1.7f,7.1f,2.79f,BenchTint).flipX=true;
-            Piece(drawers,1,-22,13.78f,-1.57f,6.23f,2.53f,BenchTint);
-            Piece(drawers,1,-22,.14f,-9.41f,4.52f,2.22f,BenchTint).flipX=true;
+            var apron=SalvagePanel(0,0);
+            var hem=SalvagePanel(1,0);
+            var serviceRack=SalvagePanel(0,1);
+            var binding=SalvagePanel(1,1);
+            Piece(binding,1,-18,-19.99f,-1.24f,4.09f,1.98f,BenchTint,-4);
+            Piece(hem,1,-17,-15.36f,-.41f,3.31f,2.54f,BenchTint,5);
+            Piece(apron,1,-20,-7.56f,-2.06f,7.35f,3.13f,BenchTint);
+            Piece(binding,1,-18,-6.11f,-1.48f,4.34f,2.21f,BenchTint,7);
+            Piece(hem,1,-17,-9.43f,-1.65f,3.44f,2.89f,BenchTint).flipX=true;
+            Piece(serviceRack,1,-20,-.64f,-9.7f,5.83f,2.87f,BenchTint);
+            Piece(binding,1,-18,6.79f,-9.28f,2.63f,2.06f,BenchTint,-6).flipX=true;
+            Piece(apron,1,-21,13.98f,-1.76f,6.41f,2.94f,BenchTint).flipX=true;
+            Piece(SalvagePanel(1,3),1,-18,14.01f,-1.85f,5.28f,3.22f,BenchTint,-3);
             var brace=DetailCut(1160,0,840,1024);
             void Support(float x,float top,float width,float height,bool reverse)
             {

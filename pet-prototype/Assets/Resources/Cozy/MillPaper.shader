@@ -35,7 +35,7 @@ Shader "PetProto/MillPaper"
             half4 Frag(Varyings i):SV_Target
             {
                 // Distance loses its ink line. The enamel (-3) and the walkable plane stay sharp.
-                float blur=_Depth<-2.5?0:_Depth<-1.5?3.4:_Depth<0?1.7:_Depth>1.5?2.8:0;
+                float blur=_Depth<-2.5?0:_Depth<-1.5?3.4:_Depth<0?1.7:_Depth>1.5?1.45:0;
                 half4 paper=tex2Dbias(_MainTex,float4(i.uv,0,blur))*i.color;
                 float2 d=i.world-_Foot.xy;
                 float2 m=i.world-_Friend.xy;
@@ -57,8 +57,9 @@ Shader "PetProto/MillPaper"
                 {
                     float2 axle=(i.world-float2(4.12,1.85))*float2(.51,.51);
                     half rim=_Drive*exp2(-dot(axle,axle));
-                    paper.rgb=paper.rgb*(half3(.75,.77,1.02)+shaft*.85)+cool*shaft*.16+half3(.002,.002,.006);
-                    paper.rgb+=paper.rgb*half3(.62,.39,.19)*rim;
+                    half canopy=1-.28*smoothstep(2.95,5.24,i.world.y);
+                    paper.rgb=paper.rgb*(half3(.58,.61,.85)*canopy+shaft*.69)+cool*(.055+shaft*.16);
+                    paper.rgb+=paper.rgb*half3(.38,.25,.15)*rim;
                 }
                 else if(_Depth<0)
                 {
@@ -67,13 +68,16 @@ Shader "PetProto/MillPaper"
                     half3 air=half3(.004,.004,.019)+upper*half3(.008,.011,.033)*(1+centre*1.8);
                     air+=cool*(shaft+reflection*1.24)+half3(.035,.018,.058)*lilac;
                     air*=1-.34*smoothstep(0,2,-i.world.y)*smoothstep(-7,-4,i.world.y);
+                    air*=1-.36*smoothstep(2.25,5.5,i.world.y);
                     half3 fade=lerp(half3(.44,.45,.62),half3(.21,.25,.35),farPlane);
                     paper.rgb=paper.rgb*fade+air*lerp(.38,1,farPlane);
                 }
                 else if(_Depth>0) paper.rgb*=_Depth>1.5?half3(.27,.25,.42):half3(.29,.27,.42);
                 else
                 {
-                    half3 fill=half3(.39,.38,.54)+pink*half3(.94,.61,.53)+blue*half3(.24,.36,.48);
+                    half recess=smoothstep(.25,2.1,-i.world.y)*smoothstep(-7.4,-4.7,i.world.y);
+                    recess+=smoothstep(8.35,10.3,-i.world.y);
+                    half3 fill=half3(.39,.38,.54)*(1-.31*recess)+pink*half3(.94,.61,.53)+blue*half3(.24,.36,.48);
                     fill+=half3(.46,.40,.33)*exp2(-dot(i.world.xy-float2(-20.5,.55),i.world.xy-float2(-20.5,.55))*1.6);
                     fill+=cool*(shaft*4.6+reflection*3.6);
                     fill+=half3(.49,.24,.66)*lilac;
