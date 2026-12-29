@@ -175,6 +175,7 @@ namespace PetProto.ToyFactory
             if(!visible) return;
             TurnMill(dt);
             MoveSeams(dt);
+            MoveThreads(dt,focus);
             AnimatePresent(dt);
             AnimatePocket();
         }

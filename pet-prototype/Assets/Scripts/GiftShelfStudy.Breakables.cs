@@ -99,7 +99,7 @@ namespace PetProto.ToyFactory
             }
             NearProp(MaterialKind.Crate,-25.5f,-1.22f,2.54f);
             NearProp(MaterialKind.Yarn,-16.3f,-.82f,2.35f);
-            NearProp(MaterialKind.Sack,-12.08f,-1.25f,2.44f);
+            NearProp(MaterialKind.Sack,-12.08f,-1.95f,2.44f);
         }
 
         void RestoreSeal(ISet<string> keys)

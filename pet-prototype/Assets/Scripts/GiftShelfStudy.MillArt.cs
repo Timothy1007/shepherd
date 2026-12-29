@@ -93,8 +93,8 @@ namespace PetProto.ToyFactory
             Piece(valance,.97f,-11,13.88f,4.82f,7.42f,3.09f,ceilingTint);
             DressMillWalls();
             // Close silhouettes stay below the walkable edge and pass at different speeds.
-            Piece(spool,1.12f,8,-7.46f,-1.87f,2.26f,2.99f,near,-19);
-            Piece(spool,1.12f,8,-9.28f,-2.14f,2.29f,2.66f,near,24);
+            Piece(spool,1.12f,8,-7.46f,-2.72f,2.26f,2.99f,near,-19);
+            Piece(spool,1.12f,8,-9.28f,-2.86f,2.29f,2.66f,near,24);
             Piece(fringe,1.12f,9,-8.03f,-3.98f,5.5f,3.87f,near,5);
             Piece(spool,1.14f,8,6.58f,-9.86f,2.33f,3.12f,near,21);
             Piece(fringe,1.09f,9,4.52f,-10.27f,6.14f,3.38f,near,-4);
@@ -135,7 +135,7 @@ namespace PetProto.ToyFactory
 
             Piece(valance,.84f,-64,11,5.3f,11,2.7f,distant).flipX=true;
 
-            Piece(shears,1.11f,10,-10.07f,-2.53f,2.9f,4.38f,near,26);
+            Piece(shears,1.11f,10,-10.07f,-3.25f,2.9f,4.38f,near,26);
             Piece(drum,1.18f,9,-5.28f,-8.49f,4.85f,4.85f,near);
             Piece(silk,1.18f,9,-.66f,-9.49f,4.8f,2.12f,near,5);
             Piece(drum,1.18f,9,14.9f,5.2f,3.6f,3.6f,near);

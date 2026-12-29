@@ -59,6 +59,8 @@
 - **GPT（橫向畫面對照）**：SideBySide.unity、GiftShelfStudy.Side.cs、GiftShelfStudy.Layers.cs、NearPaper.shader、SideDispatch、SidePillow、PillowMotion、DispatchDistance 和 DispatchProps。負責畫面、動畫和後續整合。
 - **Claude（橫向玩法試作）**：依[試玩交接](docs/design/SIDE_PLAY_HANDOFF.md)新增 SideTraversal 場景、ToyFactory/SideTrial/ 及對應測試。保留原 3D 場景。
 
+- **Claude（包裝間路面與近景樣板）**：`GiftShelfStudy.Threads.cs`。圖集 `tools/art/packing/TableThreads.svg`、`TableFrame.svg` 是灰盒，GPT 之後可重畫，規則見[包裝間修改單](docs/design/TOY_SIDE_PACKING_REVIEW.md)。
+
 - **GPT（獨立美術試看）**：[禮物貨架](docs/design/GIFT_SHELF_STUDY.md)使用 GiftShelfStudy 場景、同名腳本、GiftShelf.fbx、GiftPaper.shader 和 tools/blender/gift_shelf/。原灰盒仍由 Claude 維護。
 
 **大家共用的檔案**：要改的話，改小、在 commit 訊息寫清楚「動了共用的什麼、為什麼」，對方 pull 後會看到。

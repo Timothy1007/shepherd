@@ -37,6 +37,7 @@ namespace PetProto.ToyFactory
             }
             paintingMill=true;
             BuildBreakables();
+            BuildThreads();
             paintingMill=false;
             Scrap(34.1f,0,true);
             Scrap(39.76f,0);
@@ -63,6 +64,7 @@ namespace PetProto.ToyFactory
             firstHits=secondHits=0;
             dropTime=DropSeconds;
             foreach(var item in packingProps) item.Reset();
+            RegrowThreads();
             passageBlock.enabled=true;
             foreach(var item in tufts) item.enabled=true;
             foreach(var chip in chips) chip.enabled=false;
@@ -103,6 +105,7 @@ namespace PetProto.ToyFactory
                 if(mouse.room==Room && mouse.shells>0 && Within(mouse.x,0)) HitMouse(mouse);
             if(Room==0)
             {
+                CutThreads(Within);
                 if(!repaired && Within(KnotX,Pit)) LoosenDrive(foot.x);
                 foreach(var item in packingProps)
                 {
