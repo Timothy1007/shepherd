@@ -84,8 +84,32 @@ namespace PetProto.ToyFactory
 
         void Rail(float x,float y,float w,float h,Color color,int order,Transform parent=null,float angle=0)
         {
-            var part = Piece(glint,1,order,x,y,w,h,color,angle);
+            // A slanted strip needs soft sides; the plain white quad leaves stair steps.
+            var part = angle==0 ? Piece(glint,1,order,x,y,w,h,color)
+                : Piece(SoftStrip(true),1,order,x,y,w*2,h,color,angle);
             if(parent) part.transform.SetParent(parent,false);
+        }
+
+        readonly Sprite[] softStrips=new Sprite[2];
+
+        // White core with a clear margin on both long sides. The core is half the drawn thickness,
+        // so callers pass twice the width they want. Mip levels keep hair-thin threads smooth.
+        Sprite SoftStrip(bool upright)
+        {
+            int kind=upright?0:1;
+            if(softStrips[kind]) return softStrips[kind];
+            const int across=64, along=4;
+            var art=new Texture2D(upright?across:along,upright?along:across,TextureFormat.RGBA32,true)
+                {name="Soft strip",wrapMode=TextureWrapMode.Clamp,filterMode=FilterMode.Trilinear};
+            var pixels=new Color[across*along];
+            for(int p=0;p<pixels.Length;p++)
+            {
+                int side=upright?p%across:p/along;
+                pixels[p]=new Color(1,1,1,side>=across/4 && side<across*3/4?1:0);
+            }
+            art.SetPixels(pixels);
+            art.Apply();
+            return softStrips[kind]=Cut(art,0,0,1,1);
         }
 
         void Deck(float x,float top,float width,Transform parent=null)
@@ -346,6 +370,7 @@ namespace PetProto.ToyFactory
         void ReleaseLayers()
         {
             if(character && idle) character.sprite=idle;
+            foreach(var strip in softStrips) if(strip) Destroy(strip.texture);
             foreach(var sprite in cuts) if(sprite) Destroy(sprite);
             if(haze) Destroy(haze);
             if(plume) Destroy(plume);

@@ -57,12 +57,12 @@ namespace PetProto.ToyFactory
             for(int side=-1;side<=1;side+=2)
             {
                 var tangent=normal*(side*Mathf.Sqrt(1-slope*slope))-axis*slope;
-                var band=Piece(glint,MachineRate,-58,0,0,1,.055f,new Color(.28f,.21f,.32f));
+                var band=Piece(SoftStrip(false),MachineRate,-58,0,0,1,.11f,new Color(.28f,.21f,.32f));
                 Span(band.transform,lower+smallRadius*tangent,upper+largeRadius*tangent,0);
             }
             takeUp=Metal(Part(1226,420,388,176),-49,-5.78f,3.44f,1.49f,.64f).transform;
-            threadRun=Piece(glint,MachineRate,-48,-6,4,1,.021f,new Color(.96f,.58f,.64f)).transform;
-            eyeThread=Piece(glint,MachineRate,-51,0,0,1,.021f,new Color(.99f,.61f,.62f)).transform;
+            threadRun=Piece(SoftStrip(false),MachineRate,-48,-6,4,1,.042f,new Color(.96f,.58f,.64f)).transform;
+            eyeThread=Piece(SoftStrip(false),MachineRate,-51,0,0,1,.042f,new Color(.99f,.61f,.62f)).transform;
             needleBar=Metal(Part(1058,0,156,554),-59,NeedleX,1.13f,.57f,2.25f).transform;
             Metal(Part(0,1600,1022,442),-52,NeedleX,.31f,1.53f,.65f);
             var mote=Part(1650,390,125,125);

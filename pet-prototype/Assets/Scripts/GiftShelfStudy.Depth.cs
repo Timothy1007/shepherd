@@ -109,8 +109,9 @@ namespace PetProto.ToyFactory
             Echo(post,1.4f,16,11,-1.6f,high,.76f,19.5f,0,2.3f);
             Echo(spool,.84f,-41,11.6f,-6.9f,low,1.2f,1.5f,7);
             Echo(loop,1.3f,14,13.2f,-1.5f,high,1.4f,2.8f,6);
-            Echo(spool,1.3f,14,14.72f,-1.84f,high,3.1f,3.94f,-24);
-            Echo(hatpin,1.3f,14,15.18f,-1.74f,high,1.86f,3.72f,17);
+            // Below the plank line: the clockwork mouse is fought right here.
+            Echo(spool,1.3f,14,14.9f,-2.75f,high,3.1f,3.94f,-24);
+            Echo(hatpin,1.3f,14,15.36f,-2.65f,high,1.86f,3.72f,17);
             Echo(rolls,.74f,-61,14.3f,.55f,high,2.7f,2.25f);
         }
     }

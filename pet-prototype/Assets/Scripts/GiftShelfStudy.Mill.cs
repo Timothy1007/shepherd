@@ -21,7 +21,7 @@ namespace PetProto.ToyFactory
 
         const float LowerSpring=1.32f, UpperSpring=-2.82f;
         // Leave time above the receiving ledge to steer even at 30 fps.
-        const float SpringClearance=1.28f, PadPulseSeconds=.25f;
+        const float SpringClearance=1.28f, PadPulseSeconds=.25f, PadInset=.19f;
         Transform lowerPad, upperPad;
         BoxCollider silkDeck, upperBench;
         bool springAir;
@@ -269,9 +269,11 @@ namespace PetProto.ToyFactory
             void AnimatePad(Transform pad)
             {
                 float floor=pad==lowerPad?MillFloor:ClothLevel;
-                float pulse=.026f*Mathf.Sin(clock*4)+.09f;
+                // Sunk into the floor: feet stand at floor level, so only the soft top may show above it.
+                float pulse=.012f*Mathf.Sin(clock*4)-PadInset;
+                // It swells upward as it throws the pillow.
                 if(Mathf.Abs(floor-springFloor)<.1f && padPulse>0)
-                    pulse-=.17f*Mathf.Sin(padPulse/PadPulseSeconds*Mathf.PI);
+                    pulse+=.2f*Mathf.Sin(padPulse/PadPulseSeconds*Mathf.PI);
                 pad.localPosition=new Vector3(pad.localPosition.x,floor+pulse,0);
             }
             motor.localRotation=Quaternion.Euler(0,0,-turn*3);
