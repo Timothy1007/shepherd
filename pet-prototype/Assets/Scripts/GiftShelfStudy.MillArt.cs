@@ -71,7 +71,6 @@ namespace PetProto.ToyFactory
         void DressMillWalls()
         {
             var rolls=StudioCut(0,646,1024,846);
-            var drape=StudioCut(0,1498,1024,536);
             var shaft=StudioCut(1050,640,722,1400);
             // X is the projected position when the camera centres on the prop.
             // Horizontal parallax moves the plane by (1-rate)*cameraX.
@@ -86,7 +85,6 @@ namespace PetProto.ToyFactory
             Wall(rolls,.58f,-74,-21.3f,-.7f,8.4f,6.1f);
             Wall(rolls,.71f,-64,-15.45f,-.22f,6.13f,5.12f,true);
             Wall(rolls,.71f,-65,-16.12f,-4.84f,6.68f,5.31f);
-            Wall(drape,.77f,-62,-12.1f,3.95f,5.6f,2.66f);
             Wall(rolls,.84f,-42,-24.29f,1.12f,4.98f,4.44f);
             Wall(rolls,.84f,-43,-24.35f,-2.35f,5.41f,3.98f);
             // Only the mill bay has arched recesses. The far backing extends past both camera extremes.

@@ -88,6 +88,8 @@ namespace PetProto.ToyFactory
             ResetMill();
             pocketOpen=0;
             enteringChute=true;
+            clothPassed=false;
+            clothAge=SettleSeconds;
             passedSortingDesk=pantry=letter=false;
             chuteAge=descentTime=landingLint=packingMessage=0;
             Player.Teleport(new Vector3(FirstX,ChuteHeight,Lane),90);
@@ -156,6 +158,7 @@ namespace PetProto.ToyFactory
             MoveSeams(dt);
             MoveThreads(dt,focus);
             AnimateChute(dt);
+            StirCanvas(dt);
             AnimatePocket();
         }
     }
