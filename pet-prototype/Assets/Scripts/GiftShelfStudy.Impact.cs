@@ -26,7 +26,8 @@ namespace PetProto.ToyFactory
         Material flashInk;
         SpriteRenderer sleeve, spark;
         Sprite looseTuft;
-        Sprite hurtPose;
+        readonly Sprite[] hurtPoses=new Sprite[3];
+        bool recoilStep;
         float hold, sparkTime, cottonTime, recoil, hurtFrom;
         int recoilDirection=1, knownStitches=SideLife.Full;
         bool heldJump, heldUse, heldAttack, hurtKnown;
@@ -35,7 +36,8 @@ namespace PetProto.ToyFactory
         void BuildImpact()
         {
             flashInk=new Material(Resources.Load<Shader>("Cozy/HitFlash"));
-            hurtPose=Cut(Resources.Load<Texture2D>("Cozy/PillowHurt"),0,0,1,1);
+            var hurt=Resources.Load<Texture2D>("Cozy/PillowHurt");
+            for(int i=0;i<hurtPoses.Length;i++) hurtPoses[i]=Cut(hurt,i/3f,0,1f/3,1);
             var art=Resources.Load<Texture2D>("Cozy/SleeveArc");
             sleeve=Piece(Cut(art,0,0,.5f,1),1,2,0,0,1,1,Color.white);
             spark=Piece(Cut(art,.5f,0,.5f,1),1,8,0,0,1,1,Color.white);
@@ -47,7 +49,7 @@ namespace PetProto.ToyFactory
         void ResetImpact()
         {
             hold=sparkTime=cottonTime=recoil=0;
-            heldJump=heldUse=heldAttack=hurtKnown=false;
+            heldJump=heldUse=heldAttack=hurtKnown=recoilStep=false;
             knownStitches=Vitals?Vitals.Life.Stitches:SideLife.Full;
             foreach(var glow in glows) glow.body.sharedMaterial=glow.paint;
             glows.Clear();
@@ -78,6 +80,7 @@ namespace PetProto.ToyFactory
         /// <summary>True while everything is frozen. Keys pressed meanwhile are kept for the next step.</summary>
         bool HoldImpact(ref SideInput input,float dt,ref bool attack)
         {
+            recoilStep=false;
             // Watching the count covers every source of damage, including the F7 test key.
             int stitches=Vitals?Vitals.Life.Stitches:SideLife.Full;
             if(stitches<knownStitches) TakeHit();
@@ -103,6 +106,7 @@ namespace PetProto.ToyFactory
                 mouse.tumble=Mathf.Max(0,mouse.tumble-dt);
             }
             if(recoil<=0) return false;
+            recoilStep=true;
             recoil=Mathf.Max(0,recoil-dt);
             input=new SideInput(recoilDirection,0,false,false);
             attack=false;
@@ -226,26 +230,29 @@ namespace PetProto.ToyFactory
                 puff.enabled=cottonTime>0 && (Room!=0 || i<3);
                 if(!puff.enabled) continue;
                 float t=1-cottonTime/CottonSeconds;
+                puff.sortingOrder=Room==0?0:7;
                 puff.sprite=Room==0?millFlecks[0]:looseTuft;
                 float size=(.24f+i*.04f)/puff.sprite.bounds.size.x;
                 puff.transform.localScale=Room==0?Vector3.one*size:
                     new Vector3(.3f/looseTuft.bounds.size.x,.2f/looseTuft.bounds.size.y,1);
                 float side=Room==0?(i-1)*.4f-recoilDirection*.18f:(i-(cotton.Length-1)*.5f)*.2f-recoilDirection*.3f;
-                puff.transform.localPosition=cottonAt+new Vector3(side*t*(2-t),1.5f*t*(1-t)*(.7f+i%3*.3f)-.3f*t*t,0);
+                float offset=Room==0?-.26f*recoilDirection*(1-t):0;
+                puff.transform.localPosition=cottonAt+new Vector3(offset+side*t*(2-t),1.5f*t*(1-t)*(.7f+i%3*.3f)-.3f*t*t,0);
                 puff.transform.localRotation=Quaternion.Euler(0,0,i*47+side*150*t);
                 puff.color=new Color(1,.93f,.95f,1-t*t*t);
             }
             if(recoil<=0) return;
-            // The painted pose already leans back. Pivot the small remaining tilt at the hem.
-            const float height=.69f;
-            float lean=recoil/RecoilSeconds;
-            character.sprite=hurtPose;
+            // Match the idle sheet's 362 px cells and keep the hem on the same baseline.
+            float progress=1-recoil/RecoilSeconds;
+            int frame=progress<.24f?0:progress<.68f?1:2;
+            character.sprite=hurtPoses[frame];
             character.flipX=recoilDirection>0;
-            float scale=height/hurtPose.bounds.size.y;
-            character.transform.localScale=new Vector3(scale,scale,1);
-            var tilt=Quaternion.Euler(0,0,-recoilDirection*5*lean);
-            character.transform.position=new Vector3(foot.x,foot.y,-12)+tilt*Vector3.up*(height*.48f)+
-                Vector3.up*(.12f*Mathf.Sin(lean*Mathf.PI));
+            const float cellWidth=.91f;
+            character.transform.localScale=Vector3.one*(cellWidth/character.sprite.bounds.size.x);
+            float lift=Mathf.Sin(progress*Mathf.PI);
+            var tilt=Quaternion.Euler(0,0,-recoilDirection*(3*(1-progress)+6*lift));
+            character.transform.position=new Vector3(foot.x,foot.y-.028f,-12)+tilt*Vector3.up*(cellWidth*.43f)+
+                Vector3.up*(.085f*lift);
             character.transform.rotation=tilt;
         }
 

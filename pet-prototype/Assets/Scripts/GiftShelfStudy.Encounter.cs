@@ -166,7 +166,7 @@ namespace PetProto.ToyFactory
             }
             var tint=Color.white;
             if(life.Safe) tint.a=.68f+.3f*Mathf.Cos(Time.time*25);
-            if(hitPulse>.25f) tint.g=tint.b=.43f;
+            if(hitPulse>.25f) tint.g=tint.b=Mathf.Lerp(1,.68f,Mathf.InverseLerp(.25f,.44f,hitPulse));
             character.color=tint;
         }
     }

@@ -9,12 +9,21 @@
 <path fill="none" stroke="#be8384" d="M145 31Q227 25 322 34M170 46L271 47"/>
 <path fill="url(#rim)" d="M261 5H294Q326 60 302 137H269Q298 75 261 5Z"/>
 </g>
-<path id="tie" d="M314 163Q238 111 184 169C83 263 98 49 266 86C403 110 221 270 125 207C8 131 68 278 82 280M109 53Q231 63 265 176C287 243 356 259 391 221M45 173Q187 121 325 62M132 244Q176 94 237 22M181 258L316 114Q429 13 248 67M83 115L280 240Q367 305 364 163"/>
+
 </defs>
 <g stroke="#17132e" stroke-width="6" stroke-linejoin="round" stroke-linecap="round">
-<use xlink:href="#tie" fill="none" stroke="#683551" stroke-width="16"/>
-<use xlink:href="#tie" fill="none" stroke="#cb687c" stroke-width="12"/>
-<use xlink:href="#tie" fill="none" stroke="#ea9990" stroke-width="3"/>
+<path d="M51 222C50 138 253 16 322 60C388 103 171 280 91 236C12 193 205 44 296 50" fill="none" stroke="#60354f" stroke-width="18"/>
+<path d="M51 222C50 138 253 16 322 60C388 103 171 280 91 236C12 193 205 44 296 50" fill="none" stroke="#bb596e" stroke-width="13"/>
+<path d="M51 222C50 138 253 16 322 60C388 103 171 280 91 236C12 193 205 44 296 50" fill="none" stroke="#ffc298" stroke-opacity=".64" stroke-width="3" stroke-dasharray="20 78 7 56" transform="translate(-1 -3)"/>
+<path d="M48 180C100 99 300 96 347 171C385 251 206 274 103 172Q56 125 110 83" fill="none" stroke="#60354f" stroke-width="18"/>
+<path d="M48 180C100 99 300 96 347 171C385 251 206 274 103 172Q56 125 110 83" fill="none" stroke="#d06881" stroke-width="13"/>
+<path d="M48 180C100 99 300 96 347 171C385 251 206 274 103 172Q56 125 110 83" fill="none" stroke="#ffc298" stroke-opacity=".64" stroke-width="3" stroke-dasharray="20 78 7 56" transform="translate(-1 -3)"/>
+<path d="M76 261Q134 284 208 132C273 3 357 26 341 120Q333 180 303 211" fill="none" stroke="#60354f" stroke-width="18"/>
+<path d="M76 261Q134 284 208 132C273 3 357 26 341 120Q333 180 303 211" fill="none" stroke="#df7681" stroke-width="13"/>
+<path d="M76 261Q134 284 208 132C273 3 357 26 341 120Q333 180 303 211" fill="none" stroke="#ffc298" stroke-opacity=".64" stroke-width="3" stroke-dasharray="20 78 7 56" transform="translate(-1 -3)"/>
+<path d="M49 140C127 210 266 45 346 76Q382 91 359 143" fill="none" stroke="#60354f" stroke-width="18"/>
+<path d="M49 140C127 210 266 45 346 76Q382 91 359 143" fill="none" stroke="#f48c88" stroke-width="13"/>
+<path d="M49 140C127 210 266 45 346 76Q382 91 359 143" fill="none" stroke="#ffc298" stroke-opacity=".64" stroke-width="3" stroke-dasharray="20 78 7 56" transform="translate(-1 -3)"/>
 <use xlink:href="#roll" x="400" y="130"/><use xlink:href="#roll" transform="translate(441 26) rotate(-4) scale(.86)"/>
 <g transform="translate(805 0)">
 <path fill="#43304a" d="M4 272L21 70L300 59L372 94L384 281Z"/>

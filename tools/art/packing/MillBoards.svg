@@ -30,6 +30,7 @@
 <path d="M294 98Q605 350 739 95M326 110Q478 287 735 97" fill="none" stroke="#95617b" stroke-width="3"/>
 <path d="M5 29L1009 21L1018 55L979 59L996 67L920 71L911 62L870 73L607 69L589 82L367 65L312 77L304 69L121 77L84 66L18 67Z" fill="url(#oak)" stroke="#39253e" stroke-width="4.8"/>
 <path d="M6 12L205 9L246 15L264 8L520 10L564 17L592 8L993 10L1017 26L995 38L932 35L919 40L657 33L644 39L387 34L302 42L9 35Z" fill="url(#rim)" stroke="#39253e" stroke-width="4.8"/>
+<path d="M23 16L147 14M312 16L410 16M791 14L912 14" fill="none" stroke="#e6ad9e" stroke-width="3"/>
 <g transform="translate(173 9) rotate(0)">
 <path d="M0 0L-9 11L10 16L7 27L2 30L6 54M1 7L-32 18L-15 16L-10 20" fill="none" stroke="#3b2339" stroke-width="3"/>
 <path d="M12 26L71 24M-92 6L-31 4" fill="none" stroke="#e8a995" stroke-width="2"/>
@@ -38,21 +39,21 @@
 <path d="M19.25 42l5 -4" fill="none" stroke="#bd8388" stroke-width="3"/>
 </g>
 <g transform="translate(427 9) rotate(0)">
-<path d="M0 0L-9 11L10 16L7 27L2 30L6 54M1 7L-32 18L-15 16L-10 20" fill="none" stroke="#3b2339" stroke-width="3"/>
+<path d="M-5 1L2 8L-7 21L-2 35L-8 59M-7 20L15 15L23 7" fill="none" stroke="#3b2339" stroke-width="3"/>
 <path d="M12 26L71 24M-92 6L-31 4" fill="none" stroke="#e8a995" stroke-width="2"/>
 <path d="M-42 38L-11 40L-37 43L-89 42Z" fill="#4e304b" stroke="none" stroke-width="4.8"/>
 <circle cx="22" cy="42" r="5" fill="#563b54" stroke-width="4"/>
 <path d="M19.25 42l5 -4" fill="none" stroke="#bd8388" stroke-width="3"/>
 </g>
 <g transform="translate(762 9) rotate(0)">
-<path d="M0 0L-9 11L10 16L7 27L2 30L6 54M1 7L-32 18L-15 16L-10 20" fill="none" stroke="#3b2339" stroke-width="3"/>
+<path d="M8 3L2 19L6 29L-2 58M3 18L-20 16" fill="none" stroke="#3b2339" stroke-width="3"/>
 <path d="M12 26L71 24M-92 6L-31 4" fill="none" stroke="#e8a995" stroke-width="2"/>
 <path d="M-42 38L-11 40L-37 43L-89 42Z" fill="#4e304b" stroke="none" stroke-width="4.8"/>
 <circle cx="22" cy="42" r="5" fill="#563b54" stroke-width="4"/>
 <path d="M19.25 42l5 -4" fill="none" stroke="#bd8388" stroke-width="3"/>
 </g>
 <g transform="translate(929 9) rotate(0)">
-<path d="M0 0L-9 11L10 16L7 27L2 30L6 54M1 7L-32 18L-15 16L-10 20" fill="none" stroke="#3b2339" stroke-width="3"/>
+<path d="M0 0L-7 17L8 29L-4 46L1 59M-7 17L9 12L37 14" fill="none" stroke="#3b2339" stroke-width="3"/>
 <path d="M12 26L71 24M-92 6L-31 4" fill="none" stroke="#e8a995" stroke-width="2"/>
 <path d="M-42 38L-11 40L-37 43L-89 42Z" fill="#4e304b" stroke="none" stroke-width="4.8"/>
 <circle cx="22" cy="42" r="5" fill="#563b54" stroke-width="4"/>
@@ -104,7 +105,8 @@
 <path d="M110 82Q273 245 407 98M507 99Q697 318 850 91" fill="none" stroke="#120f23" stroke-width="9"/>
 <path d="M110 82Q273 245 407 98M507 99Q697 318 850 91" fill="none" stroke="#95617b" stroke-width="3"/>
 <path d="M5 29L1009 21L1018 55L979 59L996 67L920 71L911 62L870 73L607 69L589 82L367 65L312 77L304 69L121 77L84 66L18 67Z" fill="url(#oak)" stroke="#39253e" stroke-width="4.8"/>
-<path d="M6 12L205 9L246 15L264 8L520 10L564 17L592 8L993 10L1017 26L995 38L932 35L919 40L657 33L644 39L387 34L302 42L9 35Z" fill="url(#rim)" stroke="#39253e" stroke-width="4.8"/>
+<path d="M6 10H122L135 15L147 9L385 10L401 19L459 10L785 9L811 14L821 8H1002L1016 26L993 36L837 39L582 34L520 42L303 33L237 37L9 31Z" fill="url(#rim)" stroke="#39253e" stroke-width="4.8"/>
+<path d="M19 16L97 16M492 14L555 14M856 15L959 15" fill="none" stroke="#e6ad9e" stroke-width="3"/>
 <g transform="translate(89 9) rotate(0)">
 <path d="M0 0L-9 11L10 16L7 27L2 30L6 54M1 7L-32 18L-15 16L-10 20" fill="none" stroke="#3b2339" stroke-width="3"/>
 <path d="M12 26L71 24M-92 6L-31 4" fill="none" stroke="#e8a995" stroke-width="2"/>
@@ -113,21 +115,21 @@
 <path d="M19.25 42l5 -4" fill="none" stroke="#bd8388" stroke-width="3"/>
 </g>
 <g transform="translate(289 9) rotate(0)">
-<path d="M0 0L-9 11L10 16L7 27L2 30L6 54M1 7L-32 18L-15 16L-10 20" fill="none" stroke="#3b2339" stroke-width="3"/>
+<path d="M-5 1L2 8L-7 21L-2 35L-8 59M-7 20L15 15L23 7" fill="none" stroke="#3b2339" stroke-width="3"/>
 <path d="M12 26L71 24M-92 6L-31 4" fill="none" stroke="#e8a995" stroke-width="2"/>
 <path d="M-42 38L-11 40L-37 43L-89 42Z" fill="#4e304b" stroke="none" stroke-width="4.8"/>
 <circle cx="22" cy="42" r="5" fill="#563b54" stroke-width="4"/>
 <path d="M19.25 42l5 -4" fill="none" stroke="#bd8388" stroke-width="3"/>
 </g>
 <g transform="translate(650 9) rotate(0)">
-<path d="M0 0L-9 11L10 16L7 27L2 30L6 54M1 7L-32 18L-15 16L-10 20" fill="none" stroke="#3b2339" stroke-width="3"/>
+<path d="M8 3L2 19L6 29L-2 58M3 18L-20 16" fill="none" stroke="#3b2339" stroke-width="3"/>
 <path d="M12 26L71 24M-92 6L-31 4" fill="none" stroke="#e8a995" stroke-width="2"/>
 <path d="M-42 38L-11 40L-37 43L-89 42Z" fill="#4e304b" stroke="none" stroke-width="4.8"/>
 <circle cx="22" cy="42" r="5" fill="#563b54" stroke-width="4"/>
 <path d="M19.25 42l5 -4" fill="none" stroke="#bd8388" stroke-width="3"/>
 </g>
 <g transform="translate(853 9) rotate(0)">
-<path d="M0 0L-9 11L10 16L7 27L2 30L6 54M1 7L-32 18L-15 16L-10 20" fill="none" stroke="#3b2339" stroke-width="3"/>
+<path d="M0 0L-7 17L8 29L-4 46L1 59M-7 17L9 12L37 14" fill="none" stroke="#3b2339" stroke-width="3"/>
 <path d="M12 26L71 24M-92 6L-31 4" fill="none" stroke="#e8a995" stroke-width="2"/>
 <path d="M-42 38L-11 40L-37 43L-89 42Z" fill="#4e304b" stroke="none" stroke-width="4.8"/>
 <circle cx="22" cy="42" r="5" fill="#563b54" stroke-width="4"/>
@@ -179,7 +181,8 @@
 <path d="M98 88Q161 227 257 98M324 94Q885 381 921 89" fill="none" stroke="#120f23" stroke-width="9"/>
 <path d="M98 88Q161 227 257 98M324 94Q885 381 921 89" fill="none" stroke="#95617b" stroke-width="3"/>
 <path d="M5 29L1009 21L1018 55L979 59L996 67L920 71L911 62L870 73L607 69L589 82L367 65L312 77L304 69L121 77L84 66L18 67Z" fill="url(#oak)" stroke="#39253e" stroke-width="4.8"/>
-<path d="M6 12L205 9L246 15L264 8L520 10L564 17L592 8L993 10L1017 26L995 38L932 35L919 40L657 33L644 39L387 34L302 42L9 35Z" fill="url(#rim)" stroke="#39253e" stroke-width="4.8"/>
+<path d="M6 12L290 9L319 15L335 9H641L668 14L702 9L980 10L1015 20L974 26L1002 36L752 33L711 40L525 34L278 41L238 36L12 37Z" fill="url(#rim)" stroke="#39253e" stroke-width="4.8"/>
+<path d="M38 17L226 15M419 15L524 15M736 15L820 15" fill="none" stroke="#e6ad9e" stroke-width="3"/>
 <g transform="translate(255 9) rotate(0)">
 <path d="M0 0L-9 11L10 16L7 27L2 30L6 54M1 7L-32 18L-15 16L-10 20" fill="none" stroke="#3b2339" stroke-width="3"/>
 <path d="M12 26L71 24M-92 6L-31 4" fill="none" stroke="#e8a995" stroke-width="2"/>
@@ -188,21 +191,21 @@
 <path d="M19.25 42l5 -4" fill="none" stroke="#bd8388" stroke-width="3"/>
 </g>
 <g transform="translate(461 9) rotate(0)">
-<path d="M0 0L-9 11L10 16L7 27L2 30L6 54M1 7L-32 18L-15 16L-10 20" fill="none" stroke="#3b2339" stroke-width="3"/>
+<path d="M-5 1L2 8L-7 21L-2 35L-8 59M-7 20L15 15L23 7" fill="none" stroke="#3b2339" stroke-width="3"/>
 <path d="M12 26L71 24M-92 6L-31 4" fill="none" stroke="#e8a995" stroke-width="2"/>
 <path d="M-42 38L-11 40L-37 43L-89 42Z" fill="#4e304b" stroke="none" stroke-width="4.8"/>
 <circle cx="22" cy="42" r="5" fill="#563b54" stroke-width="4"/>
 <path d="M19.25 42l5 -4" fill="none" stroke="#bd8388" stroke-width="3"/>
 </g>
 <g transform="translate(672 9) rotate(0)">
-<path d="M0 0L-9 11L10 16L7 27L2 30L6 54M1 7L-32 18L-15 16L-10 20" fill="none" stroke="#3b2339" stroke-width="3"/>
+<path d="M8 3L2 19L6 29L-2 58M3 18L-20 16" fill="none" stroke="#3b2339" stroke-width="3"/>
 <path d="M12 26L71 24M-92 6L-31 4" fill="none" stroke="#e8a995" stroke-width="2"/>
 <path d="M-42 38L-11 40L-37 43L-89 42Z" fill="#4e304b" stroke="none" stroke-width="4.8"/>
 <circle cx="22" cy="42" r="5" fill="#563b54" stroke-width="4"/>
 <path d="M19.25 42l5 -4" fill="none" stroke="#bd8388" stroke-width="3"/>
 </g>
 <g transform="translate(810 9) rotate(0)">
-<path d="M0 0L-9 11L10 16L7 27L2 30L6 54M1 7L-32 18L-15 16L-10 20" fill="none" stroke="#3b2339" stroke-width="3"/>
+<path d="M0 0L-7 17L8 29L-4 46L1 59M-7 17L9 12L37 14" fill="none" stroke="#3b2339" stroke-width="3"/>
 <path d="M12 26L71 24M-92 6L-31 4" fill="none" stroke="#e8a995" stroke-width="2"/>
 <path d="M-42 38L-11 40L-37 43L-89 42Z" fill="#4e304b" stroke="none" stroke-width="4.8"/>
 <circle cx="22" cy="42" r="5" fill="#563b54" stroke-width="4"/>

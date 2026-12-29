@@ -142,7 +142,7 @@ namespace PetProto.ToyFactory
         void FrameSide(float dt)
         {
             // Being thrown back must not turn the hero around.
-            if(recoil>0) facing=-recoilDirection;
+            if(recoil>0 || recoilStep) facing=-recoilDirection;
             Player.transform.rotation = Quaternion.Euler(0,142*facing,0);
             var pos = Player.transform.position;
             float desired=Room==0?MillCameraLevel():Route.CameraLevel;

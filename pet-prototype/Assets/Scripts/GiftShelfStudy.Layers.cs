@@ -255,30 +255,6 @@ namespace PetProto.ToyFactory
 
         Material plume;
 
-        // Build a strip once on load. Coordinates are pixels from the sprite rectangle's lower left.
-        static void DividePlume(Sprite sprite)
-        {
-            const int strips=20;
-            var points=new Vector2[2*(strips+1)];
-            var indices=new ushort[strips*6];
-            for(int i=0;i<=strips;i++)
-            {
-                float x=sprite.rect.width*(i/(float)strips);
-                points[i*2]=new Vector2(x,0);
-                points[i*2+1]=new Vector2(x,sprite.rect.height);
-                if(i==strips) break;
-                int n=i*6;
-                ushort a=(ushort)(i*2);
-                indices[n]=a;
-                indices[n+1]=(ushort)(a+1);
-                indices[n+2]=(ushort)(a+2);
-                indices[n+3]=(ushort)(a+2);
-                indices[n+4]=(ushort)(a+1);
-                indices[n+5]=(ushort)(a+3);
-            }
-            sprite.OverrideGeometry(points,indices);
-        }
-
         void BuildCompanion()
         {
             companion = new GameObject("Mofu").AddComponent<SpriteRenderer>();
@@ -286,12 +262,10 @@ namespace PetProto.ToyFactory
             companion.sortingOrder=0;
             plume=new Material(haze);
             companion.sharedMaterial=plume;
-            foreach(var sprite in flight) DividePlume(sprite);
             var atlas=Resources.Load<Texture2D>("Cozy/MofuTurn");
             for(int i=0;i<12;i++)
             {
                 motionArt[i]=Cut(atlas,(i%4)*.25f,(i/4)/3f,.25f,1f/3);
-                DividePlume(motionArt[i]);
             }
             pinkHalo = Halo("Rose",new Color(1,.24f,.49f,.32f),1.84f);
             aquaHalo = Halo("Dream",new Color(.14f,.69f,1,.27f),1.204f);
@@ -350,6 +324,8 @@ namespace PetProto.ToyFactory
             companion.sprite=drawing;
             float scale=width/drawing.bounds.size.x;
             companion.transform.localScale=new Vector3(plumeFacing*scale,scale*(1+.018f*Mathf.Sin(phase)),1);
+            // Bound the wave inside this cell so a turning tail never samples the next pose.
+            plume.SetVector("_PlumeHalfSize",new Vector4(drawing.rect.width*.5f,drawing.rect.height*.5f,0,0));
             plume.SetFloat("_PlumePhase",clock*5.8f);
             plume.SetFloat("_PlumeStrength",cruising?.13f:.19f);
             companion.transform.position=at;

@@ -29,7 +29,9 @@ Shader "PetProto/HitFlash"
             half4 Frag(Varyings i):SV_Target
             {
                 half4 paper=tex2D(_MainTex,i.uv);
-                return half4(lerp(paper.rgb,half3(1,.97,.95),.86),paper.a*i.color.a);
+                half light=saturate(dot(paper.rgb,half3(.3,.6,.1)));
+                half3 warm=paper.rgb+half3(.84,.65,.49)*(.09+.91*sqrt(light));
+                return half4(saturate(warm),paper.a*i.color.a);
             }
             ENDHLSL
         }
