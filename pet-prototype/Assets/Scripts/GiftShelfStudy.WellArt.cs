@@ -41,7 +41,7 @@ namespace PetProto.ToyFactory
             var lug=Cut(rig,.59375f,0,.1875f,.5f);
             var loops=Cut(rig,.78125f,0,.21875f,.5f);
             // The crossmember runs behind both hubs even at the upper door's parallax limit.
-            Piece(Cut(rig,0,0,.58594f,.5f),1,-49,WellMiddle,13.41f,5.24f,1.30f,Color.white);
+            Piece(Cut(rig,0,0,.58594f,.5f),1,-52,WellMiddle,13.41f,5.24f,1.30f,Color.white);
             for(int i=0;i<2;i++)
             {
                 float x=i==0?WellLeft:WellLeft+WellWidth;
@@ -54,6 +54,84 @@ namespace PetProto.ToyFactory
                 boundThreads[i]=ropes[i].transform;
             }
             mofuKnot=Piece(knotArt[0],1,2,WellMiddle,0,WellFrameWidth,WellFrameWidth,Color.white);
+        }
+
+        readonly SpriteRenderer[] sheaves=new SpriteRenderer[2], windowLint=new SpriteRenderer[13];
+        Transform tornCable;
+        float shaftClock, sheaveTurn;
+        const float SheaveSeconds=1.65f; // Let the first ascent bring the coasting wheels into view.
+
+        void DressFreight()
+        {
+            var atlas=Resources.Load<Texture2D>("Cozy/WellFreight");
+            Sprite Part(float x,float y,float width,float height) => Cut(atlas,x/1600,y/1600,width/1600,height/1600);
+            var dusk=new Color(.68f,.61f,.79f);
+            var shadow=new Color(.47f,.43f,.62f);
+            for(int i=0;i<wellLedges.Length;i++)
+            {
+                var ledge=wellLedges[i];
+                float width=ledge.right-ledge.left, height=i==5?.98f:i==8?.69f:i==0?.73f:1;
+                // The painted rim starts ten pixels below the crop, exactly on the solid.
+                var board=Part(360*(i%3),200*(i/3),360,200);
+                Piece(board,1,-16,WellLeft+(ledge.left+ledge.right)*.5f,ledge.top-.45f*height,width,height,Color.white);
+            }
+            Piece(Part(8,605,1568,290),1,-15,WellMiddle,-.97f,11.12f,2.08f,dusk);
+            Piece(Part(8,905,787,290),1,-15,WellLeft+11.5f,WellExit-1,5.05f,2.15f,Color.white);
+            Piece(Part(850,905,620,290),1,-19,WellLeft+10.49f,WellExit+.63f,2.8f,1.32f,dusk);
+            var arch=StudioCut(522,0,528,625);
+            Piece(arch,1,-13,WellLeft+.04f,.84f,1.36f,1.81f,Color.white).flipX=true;
+            Piece(glint,1,-12,WellLeft+.05f,.64f,1.44f,2.25f,new Color(.76f,.52f,1,.48f)).sharedMaterial=haze;
+            // Recess these clamps below the rim so they never read as an extended landing.
+            var clamp=Part(1106,449,476,117);
+            Piece(clamp,1,-33,WellMiddle,wellLedges[5].top-.51f,3.42f,.62f,dusk);
+            Piece(clamp,1,-33,WellMiddle,wellLedges[8].top-.37f,3.54f,.51f,dusk);
+            Piece(arch,1,-22,WellLeft+12.52f,WellExit+1.41f,2.03f,2.97f,new Color(1,.81f,.73f));
+            Piece(glint,1,-21,WellLeft+12.6f,WellExit+.93f,2.6f,3.8f,new Color(1,.59f,.23f,.54f)).sharedMaterial=haze;
+
+            // Buckle the roof towards the snapped cable, retaining the mill car's diamond and sill.
+            var mill=Resources.Load<Texture2D>("Cozy/WellWreck");
+            var car=Cut(mill,0,0,1,1);
+            Piece(car,1,-34,WellMiddle+.16f,.51f,2.83f,2.15f,dusk,-14);
+            var wreck=Part(0,1200,506,310);
+            Piece(wreck,1,-32,WellMiddle-.76f,.7f,2.74f,1.62f,dusk);
+            Piece(wreck,1,-31,WellMiddle+1.56f,.56f,1.84f,1.29f,shadow,-8).flipX=true;
+            Piece(Part(540,1220,1010,380),1,-37,WellMiddle,1.08f,7.92f,2.62f,shadow);
+            var wheel=Part(1130,12,260,260);
+            for(int i=0;i<2;i++) sheaves[i]=Piece(wheel,1,-50,WellMiddle,13,2.6f,2.6f,Color.white);
+            tornCable=Group("Frayed hoist line",WellLeft+7.83f,12.96f);
+            Piece(Part(1400,4,158,428),1,-46,.31f,-1.38f,1.05f,2.85f,dusk).transform.SetParent(tornCable,false);
+            var tuft=Part(1180,365,96,70);
+            for(int i=0;i<windowLint.Length;i++)
+            {
+                float size=.049f+.022f*(i%4);
+                windowLint[i]=Piece(tuft,1,-51,WellMiddle,11,size,size*.72f,new Color(1,.92f,1,.49f));
+            }
+        }
+
+        void MoveFreight(float dt)
+        {
+            shaftClock+=dt;
+            if(!Rescued) sheaveTurn=0;
+            else if(roomY>5 || sheaveTurn>0) sheaveTurn=Mathf.Min(1,sheaveTurn+dt/SheaveSeconds);
+            float angle=180*Mathf.SmoothStep(0,1,sheaveTurn);
+            for(int i=0;i<2;i++)
+            {
+                var wheel=sheaves[i];
+                wheel.transform.localPosition=wellGuides.transform.localPosition+
+                    new Vector3(i==0?-2.53f:2.53f,i==0?6.65f:6.22f,0);
+                wheel.transform.localRotation=Quaternion.Euler(0,0,i==0?-8-angle:16+angle);
+                wheel.color=wellGuides.color;
+            }
+            tornCable.localPosition=sheaves[1].transform.localPosition+new Vector3(.94f,-.12f,0);
+            tornCable.localRotation=Quaternion.Euler(0,0,3*Mathf.Sin(shaftClock*1.7f));
+            for(int i=0;i<windowLint.Length;i++)
+            {
+                float t=Mathf.Repeat(shaftClock*(.042f+.011f*(i%3))+i*.38197f,1);
+                float x=WellMiddle+((i*17)%13-6)*.38f-.96f*t+.29f*Mathf.Sin(i+9*t);
+                windowLint[i].transform.localPosition=new Vector3(x,14.4f-6.5f*t,0);
+                windowLint[i].transform.localRotation=Quaternion.Euler(0,0,360*t+i*64);
+                windowLint[i].color=new Color(1,.92f,1,.67f*Mathf.Sin(Mathf.PI*t));
+            }
         }
 
         void ScrollWell()
@@ -185,6 +263,7 @@ namespace PetProto.ToyFactory
             if(here)
             {
                 ScrollWell();
+                MoveFreight(dt);
                 DrawRescueRopes(dt);
             }
             flightLean=Mathf.MoveTowards(flightLean,Flying?1:0,dt*(Flying?9:6));

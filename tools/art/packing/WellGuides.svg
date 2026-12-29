@@ -57,7 +57,6 @@
 <path fill="none" stroke="#554567" stroke-width="3" d="M445 445L456 1507M182 740Q363 1130 193 1598"/>
 <path fill="none" stroke="#261b38" stroke-width="8" d="M165 1173C251 1192 425 1169 299 1123S256 1356 175 1493M195 1168Q247 1491 301 1223M165 1579Q418 1707 277 1566T172 1755"/>
 <path fill="none" stroke="#554262" stroke-width="4" d="M235 1160Q278 1352 315 1171M169 1581Q389 1689 307 1564"/>
-<use xlink:href="#wheel" transform="translate(347 359) rotate(-8)"/>
 <path fill="url(#twilight)" d="M135 314L338 342L340 383L135 373Z"/>
 </g>
 <g transform="translate(1200 0) scale(-1 1)">
@@ -104,7 +103,6 @@
 <path fill="none" stroke="#554567" stroke-width="3" d="M458 401V1527M182 740Q363 1130 193 1598"/>
 <path fill="none" stroke="#261b38" stroke-width="8" d="M165 1173C251 1192 425 1169 299 1123S256 1356 175 1493M195 1168Q247 1491 301 1223M165 1579Q418 1707 277 1566T172 1755"/>
 <path fill="none" stroke="#554262" stroke-width="4" d="M235 1160Q278 1352 315 1171M169 1581Q389 1689 307 1564"/>
-<use xlink:href="#wheel" transform="translate(347 402) rotate(16)"/>
 <path fill="url(#twilight)" d="M135 314L338 385L340 428L135 373Z"/>
 </g>
 <path d="M238 386Q657 950 1024 347M211 333Q655 857 1032 294" fill="none" stroke-width="9"/>

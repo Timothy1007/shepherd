@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="640" height="640" viewBox="0 0 450 450">
+<defs>
+<linearGradient id="iron" x2="0" y2="1"><stop stop-color="#976682"/><stop offset=".09" stop-color="#524467"/><stop offset=".35" stop-color="#332b53"/><stop offset=".82" stop-color="#201c39"/><stop offset="1" stop-color="#504167"/></linearGradient>
+<linearGradient id="rim" x2=".8" y2=".8"><stop stop-color="#ffd69c"/><stop offset=".24" stop-color="#b77578"/><stop offset=".54" stop-color="#6b4261"/><stop offset=".87" stop-color="#d29177"/><stop offset="1" stop-color="#774562"/></linearGradient>
+</defs><g transform="translate(0 0) ">
+<path d="M28 398L60 228L40 86L91 25L226 30L263 64L370 71L424 136L379 253L415 391L380 394L341 252L380 151Q303 92 235 109L206 88Q111 75 76 115L97 236L66 397Z" fill="url(#iron)" stroke="#17152b" stroke-width="7"/>
+<path d="M44 378L78 229L56 90L92 43L212 48L251 83L361 89L403 138L361 251L398 372M83 113Q124 78 204 87L238 110Q309 101 374 145" fill="none" stroke="#b97980" stroke-width="6"/>
+<path d="M12 358H262L288 376L438 357V393L365 428H78L14 393Z" fill="url(#rim)" stroke="#21182f" stroke-width="4"/>
+<path d="M50 388H398L350 411H96Z" fill="#543957" stroke="#21182f" stroke-width="4"/>
+<path d="M204 19L231 61L190 92L171 49Z" fill="url(#rim)" stroke="#21182f" stroke-width="4"/>
+<path d="M344 244L376 263L360 251L381 246M222 47L210 63L219 64L210 84" fill="none" stroke="#271733" stroke-width="5"/>
+<circle cx="49" cy="377" r="12" fill="url(#rim)"/>
+<circle cx="396" cy="377" r="12" fill="url(#rim)"/>
+</g>
+</svg>

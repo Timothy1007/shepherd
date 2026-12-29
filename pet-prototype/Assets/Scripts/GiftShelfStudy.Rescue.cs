@@ -45,7 +45,6 @@ namespace PetProto.ToyFactory
         readonly Transform[] boundThreads=new Transform[3];   // left wall, right wall, overhead
         readonly bool[] threadCut=new bool[2];
         SpriteRenderer mofuKnot;
-        Transform wellLift;
         int knotHits;
         float freedTime, flightLeft, flightLean, threadTug, wellHint, wellSpeed;
         Vector2 mofuAt, mofuSpeed;
@@ -72,34 +71,15 @@ namespace PetProto.ToyFactory
             {
                 float x=WellLeft+(ledge.left+ledge.right)*.5f, width=ledge.right-ledge.left;
                 wellBoards.Add(Solid("Shaft ledge",x,ledge.top-.09f,width,.18f));
-                Deck(x,ledge.top,width);
             }
             // Way out: the right wall stops here.
             Floor(WellLeft+WellWidth,WellLeft+WellWidth+5,WellExit);
             Solid("Shaft end",WellLeft+WellWidth+5,WellExit+2,.4f,6);
-            Doorway(WellLeft-.52f,0,new Color(.42f,.3f,.5f));
-            Doorway(WellLeft+WellWidth+3.5f,WellExit,new Color(1,.73f,.36f));
-
-            // The broken lift lies tilted on the floor. Only a picture, so it never blocks the last cut.
-            wellLift=Group("Fallen lift",WellMiddle+.2f,.12f);
-            wellLift.localRotation=Quaternion.Euler(0,0,-7);
-            Rail(0,.02f,2.5f,.16f,Plank,-30,wellLift);
-            foreach(float side in new[]{-1f,1f}) Rail(side*1.15f,.75f,.1f,1.4f,Plank,-31,wellLift);
-            Rail(0,1.45f,2.4f,.1f,Plank,-31,wellLift);
+            DressFreight();
 
             haloSize=aquaHalo.transform.localScale;
             // The flight reaches over the walls of the first two rooms, so close the space above them.
             foreach(float x in new[]{31.8f,44.6f,63.8f,82.2f}) Solid("Upper wall",x,9,.4f,8);
-
-            void Doorway(float x,float y,Color light)
-            {
-                Rail(x,y+.68f,.94f,1.36f,Ink,-22);
-                // Faint, or the middle of the glow burns out to a white spot.
-                light.a=.3f;
-                Piece(glint,1,-21,x,y+.6f,1.5f,1.7f,light).sharedMaterial=haze;
-                foreach(float side in new[]{-1f,1f}) Rail(x+side*.5f,y+.7f,.09f,1.4f,Plank,-20);
-                Rail(x,y+1.42f,1.2f,.12f,Plank,-20);
-            }
 
             void Shaft(float x,float bottom,float top)
             {
