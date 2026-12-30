@@ -169,7 +169,7 @@ namespace PetProto.ToyFactory
             int origin=Room;
             bool backward=Stage(index)<Stage(Room);
             Room=index;
-            trim.gameObject.SetActive(index!=0 && index!=WellRoom && index!=StuffRoom);
+            trim.gameObject.SetActive(index!=0 && index!=WellRoom && index!=StuffRoom && index!=BoxRoom);
             truss.gameObject.SetActive(index==2);
             Wide=false;
             float x=index==0?16.1f:index==1?(backward?41.42f:32.42f):64.42f;
@@ -235,11 +235,12 @@ namespace PetProto.ToyFactory
                 DescendChute(dt);
                 return;
             }
-            StepSwat(input,dt,attack);
+            StepSwat(input,dt,attack && !Boxed);
             StepEncounter(dt);
             destination=Room;
             if(Room==WellRoom) StepWell(input,dt);
             else if(Room==StuffRoom) StepStuffRoom(input,dt);
+            else if(Room==BoxRoom) StepOpening(input,dt);
             else if(Room==0)
             {
                 PackingInput(ref input,dt);
@@ -307,6 +308,7 @@ namespace PetProto.ToyFactory
         void RoomHud()
         {
             if(fade>0) return;
+            if(Room==BoxRoom) { OpeningHud(); return; }
             string hint=Room==WellRoom ? WellHint() : Room==StuffRoom ? StuffHint() : Room==0 && PackingHint()!=null ? PackingHint() : Room>=2 ? DispatchHint() : caption>0 ? (Room==1?"配重房":Room==2?"王國外廊":"包裝間")
                 : Room==1 && cartX>=Catch && !released ? (Player.transform.position.y>2.38f ? "E  鬆開棘輪" : "車輪卡住了，棘輪在上方")
                 : Room==1 && cartX<Plate ? "向右推車"

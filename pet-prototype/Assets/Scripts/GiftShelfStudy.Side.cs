@@ -77,6 +77,7 @@ namespace PetProto.ToyFactory
             BuildEncounter();
             BuildWell();
             BuildStuffRoom();
+            BuildOpening();
             Eye.nearClipPlane = .06f;
             Physics.SyncTransforms();
             ResetSide();
@@ -132,6 +133,7 @@ namespace PetProto.ToyFactory
                 return;
             }
             if (Input.GetKeyDown(KeyCode.F9)) { Vitals.Restarted(); EnterWell(); return; }
+            if (Input.GetKeyDown(KeyCode.F3)) { Vitals.Restarted(); EnterOpening(); return; }
             if (Input.GetKeyDown(KeyCode.F4)) { Vitals.Restarted(); EnterStuffRoom(); return; }
             HoldJump(Input.GetKey(KeyCode.Space));
             if (Input.GetKeyDown(KeyCode.K)) SwapStuffing();
@@ -197,12 +199,14 @@ namespace PetProto.ToyFactory
             // 全景只用來比較構圖，不因角色移動而切換或追焦。
             if (Wide) heightSpan = Mathf.Max(16.6f,40/Eye.aspect);
             if (Room==StuffRoom) heightSpan = Mathf.Min(StuffView,17.2f/Eye.aspect);
+            if (Room==BoxRoom) heightSpan = Mathf.Min(OpeningView(),17.2f/Eye.aspect);
             Eye.orthographic = true;
             Eye.orthographicSize = heightSpan*.5f;
             float centre = Wide ? -2.25f : CameraRise*heightSpan/SideHeight + level-.82f*vista;
             var focus = new Vector3(Wide ? -3 : trackingX, centre, -12);
             if(Room==WellRoom) WellCamera(ref focus,dt);
             else if(Room==StuffRoom) StuffCamera(ref focus,dt,heightSpan*Eye.aspect*.5f);
+            else if(Room==BoxRoom) OpeningCamera(ref focus,dt,heightSpan*Eye.aspect*.5f);
             else if(Room!=0) AnnexCamera(ref focus,dt,heightSpan*Eye.aspect*.5f);
             AnimateSide(dt,focus.x);
             AnimatePacking(dt,focus);
@@ -211,6 +215,7 @@ namespace PetProto.ToyFactory
             DrawSwat();
             ShapeBody(true);
             DrawStuffRoom();
+            DrawOpening(dt,focus);
             DrawEncounter(focus);
             DrawImpact(dt);
             if(fade>0 && transitTube)
@@ -231,6 +236,7 @@ namespace PetProto.ToyFactory
             if(Room==0 && Route.ReturnFade>0) veil.color=new Color(.05f,.04f,.1f,Route.ReturnFade);
             if(Room==0 && enteringChute)
                 veil.color=new Color(.006f,.004f,.018f,1-Mathf.SmoothStep(0,1,(chuteAge-ChuteBlack)/ChuteFade));
+            if(Room==BoxRoom) veil.color=new Color(.006f,.004f,.018f,openingBlack);
             Eye.transform.SetPositionAndRotation(focus + Vector3.back*7,Quaternion.identity);
         }
     }

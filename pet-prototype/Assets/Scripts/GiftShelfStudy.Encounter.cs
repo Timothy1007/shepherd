@@ -163,7 +163,7 @@ namespace PetProto.ToyFactory
             for(int i=0;i<hearts.Length;i++)
             {
                 var heart=hearts[i];
-                heart.enabled=Room!=0 || !enteringChute;
+                heart.enabled=(Room!=0 || !enteringChute) && Room!=BoxRoom;
                 heart.sprite=i<life.Stitches?sewn:torn;
                 float pulse=i==life.Stitches?hitPulse:0;
                 heart.transform.localPosition=new Vector3(focus.x-height*Eye.aspect+size*(1.02f+i*1.03f),
