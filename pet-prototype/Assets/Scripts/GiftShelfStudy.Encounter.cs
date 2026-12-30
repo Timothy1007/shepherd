@@ -31,7 +31,10 @@ namespace PetProto.ToyFactory
         }
 
         // Leave a safe landing at both the ladder and the door.
-        readonly ClockMouse[] mice={new ClockMouse(0,12.86f,15.37f),new ClockMouse(2,65.55f,67.55f)};
+        readonly ClockMouse[] mice={new ClockMouse(0,12.86f,15.37f),new ClockMouse(2,65.55f,67.55f),
+            // The F4 trial room.
+            new ClockMouse(StuffRoom,StuffLeft+17,StuffLeft+20.4f),new ClockMouse(StuffRoom,StuffLeft+23.4f,StuffLeft+27),
+            new ClockMouse(StuffRoom,StuffLeft+28.4f,StuffLeft+32.5f)};
         readonly SpriteRenderer[] hearts=new SpriteRenderer[SideLife.Full];
         Sprite sewn, torn, mouseBody, wound;
         float hitPulse, wakePulse;
@@ -107,7 +110,7 @@ namespace PetProto.ToyFactory
                         m.x=Mathf.MoveTowards(m.x,edge,DashSpeed*dt);
                         // Test the whole sweep, including the last frame at the stop.
                         bool contact=Mathf.Abs(p.x-Mathf.Clamp(p.x,Mathf.Min(previous,m.x),Mathf.Max(previous,m.x)))<.45f;
-                        if(level && contact && !Route.Gripping && Hurt())
+                        if(level && contact && !Route.Gripping && !slamming && Hurt())
                         {
                             hitPulse=.44f;
                             hurtFrom=m.x;

@@ -125,6 +125,7 @@ namespace PetProto.ToyFactory
                 }
             }
             if(Room==WellRoom) CutWellThreads(Within);
+            if(Room==StuffRoom) SwatCrates(Within);
             foreach(var item in tufts)
             {
                 Vector3 at=item.transform.localPosition;

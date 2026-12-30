@@ -7,7 +7,7 @@ using UnityEngine.TestTools;
 
 namespace PetProto.Tests
 {
-    /// <summary>塞東西的試驗房：每一關先確認塞錯過不去，再用對的身體走過去。只用玩家按得到的鍵。</summary>
+    /// <summary>塞東西的試驗房：空中換身體、重砸，以及打怪、收集、強化、回頭拿寶物的一整輪。只用玩家按得到的鍵。</summary>
     public sealed class SideStuffingTests
     {
         private const float Dt = 1f / 60f, Left = GiftShelfStudy.StuffLeft;
@@ -16,50 +16,60 @@ namespace PetProto.Tests
         private Vector3 Foot => game.Player.transform.position;
         private float X => Foot.x - Left;
 
-        private void Step(float x = 0f, bool jump = false, bool hold = false)
+        private void Step(float x = 0f, bool jump = false, bool hold = false, bool use = false)
         {
             game.HoldJump(hold);
-            game.Travel(new SideInput(x, 0f, jump), Dt);
+            game.Travel(new SideInput(x, 0f, jump, use), Dt);
         }
 
-        private void Run(float seconds, float x = 0f, bool hold = false)
+        private void Run(float seconds, bool hold = false)
         {
-            for (float t = 0f; t < seconds; t += Dt) Step(x, false, hold);
+            for (float t = 0f; t < seconds; t += Dt) Step(0f, false, hold);
         }
 
         private void WalkTo(float x)
         {
-            for (int i = 0; i < 700 && Mathf.Abs(x - X) > 0.06f; i++) Step(Mathf.Sign(x - X));
+            for (int i = 0; i < 900 && Mathf.Abs(x - X) > 0.06f; i++) Step(Mathf.Sign(x - X));
             Assert.AreEqual(x, X, 0.1f, "走不到 X " + x);
-            Run(0.25f);
+            Run(0.2f);
         }
 
         private void Swap(Stuffing expected)
         {
             game.SwapStuffing();
-            Step();
+            Run(0.35f);   // 重砸落地會停頓一下，再加上毛球丟過來的時間
             Assert.AreEqual(expected, game.Inside);
-            Run(0.3f);
         }
 
-        /// <summary>原地跳起來一直按住，回傳最高點。</summary>
-        private float FlyUp()
+        /// <summary>跳起來一直按住，先升高再往目標靠過去，落地才停。回傳最高點。</summary>
+        private float FlyTo(float x)
         {
             Step(0f, true, true);
             float top = Foot.y;
-            for (int i = 0; i < 240; i++)
+            for (int i = 0; i < 500; i++)
             {
-                Step(0f, false, true);
+                float gap = x - X;
+                Step(i < 45 || Mathf.Abs(gap) < 0.06f ? 0f : Mathf.Clamp(gap * 3f, -1f, 1f), false, true);
                 top = Mathf.Max(top, Foot.y);
                 if (i > 5 && game.Player.Grounded) break;
             }
-            Run(1.5f);
+            Run(0.2f);
             return top;
+        }
+
+        /// <summary>原地飛一段時間後在空中變重，砸到落地為止。</summary>
+        private void Slam(float seconds)
+        {
+            Step(0f, true, true);
+            Run(seconds, true);
+            game.SwapStuffing();
+            for (int i = 0; i < 120 && !(game.Inside == Stuffing.Button && game.Player.Grounded); i++) Step(0f, false, true);
+            Assert.AreEqual(Stuffing.Button, game.Inside);
         }
 
         // 進 Play 會重載程式，全部放在同一個測試裡，才不用重載很多次
         [UnityTest]
-        public IEnumerator EachObstacleNeedsItsOwnBody()
+        public IEnumerator FightCollectUpgradeAndReachWhatWasOutOfReach()
         {
             Assume.That(Application.isBatchMode, "只在批次模式執行，避免動到玩家的存檔");
             EditorSceneManager.OpenScene("Assets/Scenes/SideBySide.unity");
@@ -68,74 +78,90 @@ namespace PetProto.Tests
             game.enabled = false;
             game.EnterStuffRoom();
             Run(0.5f);
+            Assert.AreEqual(Stuffing.Cotton, game.Inside);
 
-            // 矮縫：空的鑽得過，塞了棉花就卡住
-            WalkTo(8.4f);
-            float empty = FlyUp();
-            Assert.Less(empty, 3.4f, "空的不能直接飛上高台");
+            // 空中換成鈕扣會砸開箱子，落地馬上換回棉花會彈得比跳還高
+            WalkTo(4f);
+            Slam(0.7f);
+            game.SwapStuffing();
+            float top = 0f;
+            for (int i = 0; i < 90; i++) { Step(); top = Mathf.Max(top, Foot.y); }
+            Assert.AreEqual(Stuffing.Cotton, game.Inside);
+            Assert.Greater(top, 1.7f, "重砸後變輕要彈得比平常跳更高");
+            Assert.AreEqual(1, game.Scraps, "箱子要砸得開，裡面有布章");
+
+            // 沒強化時砸不破厚木板，布章不夠也不能縫
+            WalkTo(2.2f);
+            Step(0f, false, false, true);
+            Assert.IsFalse(game.SlamUpgraded);
+            WalkTo(14.6f);
+            Slam(0.9f);
+            Assert.IsFalse(game.LidBroken, "沒強化砸不破厚木板");
             Swap(Stuffing.Cotton);
-            Run(2f, -1f);
-            Assert.Greater(X, 6.6f, "塞了棉花不能鑽縫");
-
-            // 高台：棉花飛得上去
-            WalkTo(8.8f);
-            Assert.Greater(FlyUp(), empty + 1f, "棉花要明顯飛得更高");
-            WalkTo(10.2f);
-            Step(0f, true, true);
-            Run(1f, 0f, true);
-            Run(1.2f, 0.7f, true);
-            Run(1.5f);
-            Assert.AreEqual(3.6f, Foot.y, 0.1f, "棉花應該飛得上高台");
-
-            // 裂板：走上去和小跳都不破，要拉高再放開
-            WalkTo(12.1f);
-            Swap(Stuffing.Button);
-            WalkTo(14.2f);
-            Step(0f, true);
             Run(1f);
-            Assert.IsFalse(game.LidBroken, "鈕扣小跳不能踩破");
-            Step(0f, true, true);
-            Run(1f, 0f, true);
-            Run(1.5f);
-            Assert.IsTrue(game.LidBroken, "拉高放開要砸破");
-            Assert.AreEqual(0f, Foot.y, 0.1f, "砸破後掉到下面");
 
-            // 逆風：吐掉鈕扣就走不過去
-            Swap(Stuffing.Empty);
-            Run(4f, 1f);
-            Assert.Less(X, 19f, "空的會被風擋住");
+            // 平台上的布章一路飛上去撿
+            WalkTo(6.3f);
+            FlyTo(6.3f);
+            Assert.AreEqual(2.4f, Foot.y, 0.1f);
+            FlyTo(9.9f);
+            Assert.AreEqual(4.6f, Foot.y, 0.1f);
+            WalkTo(12f);
+            Run(1f);
             WalkTo(16.8f);
-            Swap(Stuffing.Button);
+            FlyTo(19.2f);
+            Assert.AreEqual(3f, Foot.y, 0.1f);
+            FlyTo(24.4f);
+            Assert.AreEqual(5f, Foot.y, 0.1f);
+            Assert.AreEqual(5, game.Scraps);
+            Assert.Less(FlyTo(24.4f), GiftShelfStudy.TreasureTop, "沒強化飛不到最高處");
 
-            // 壓板：人離開門就關，鈕扣留下來才過得去
-            WalkTo(24f);
-            Run(2.5f, 1f);
-            Assert.Less(X, 27.6f, "帶著鈕扣走，門會先關上");
-            WalkTo(24f);
-            Swap(Stuffing.Empty);
-            WalkTo(28.4f);
+            // 從高處對準發條鼠砸下去，一次打倒，會掉布章
+            int before = game.Scraps;
+            for (int i = 0; i < 6 && game.Scraps == before; i++)
+            {
+                WalkTo(26.6f);
+                Run(0.4f);
+                Slam(0.7f);
+                Swap(Stuffing.Cotton);
+                for (float x = 27f; x > 23.4f && game.Scraps == before; x -= 1f) WalkTo(x);
+            }
+            Assert.Greater(game.Scraps, before, "打倒發條鼠要掉布章");
 
-            // 寬溝：只飛不滑過不去，掉下去回到溝邊
-            Step(1f, true, true);
-            for (int i = 0; i < 400 && !game.Gliding; i++) Step(1f, false, true);
-            for (int i = 0; i < 300 && !(game.Player.Grounded && X < 30f); i++) Step();
-            Assert.Less(X, 29f, "掉下去會回到溝邊");
-            WalkTo(28.4f);
-            Step(1f, true, true);
-            Run(5f, 1f, true);
-            Assert.Greater(X, 39.5f, "一直按住，滑翔要到得了對面");
-            Assert.AreEqual(0f, Foot.y, 0.1f);
-
-            // 往上吹的風：空的吹不起來，棉花會
-            WalkTo(44f);
-            Assert.Less(FlyUp(), 5f, "空的到不了最上面");
-            WalkTo(41.3f);
+            // 回縫紉台強化，厚木板就破了，下面有第二輪要的布章
+            WalkTo(2.2f);
+            Step(0f, false, false, true);
+            Assert.IsTrue(game.SlamUpgraded);
+            WalkTo(14.6f);
+            Slam(0.9f);
+            Run(1f);
+            Assert.IsTrue(game.LidBroken, "強化後要砸得破");
+            Assert.AreEqual(-2.4f, Foot.y, 0.1f);
             Swap(Stuffing.Cotton);
-            WalkTo(43f);
-            Run(3.5f, 0.12f);
-            Assert.Greater(Foot.y, 5.5f, "棉花要被吹上去");
-            Run(3f, 1f, true);
-            Assert.IsTrue(game.StuffDone, "吹上去往右就到終點");
+            WalkTo(11.2f);
+            WalkTo(18.8f);
+            WalkTo(14.6f);
+            Assert.GreaterOrEqual(game.Scraps, 5);
+            FlyTo(16.6f);
+            Assert.AreEqual(0f, Foot.y, 0.1f, "飛得出地窖");
+            // 還差的從地上的箱子補
+            WalkTo(22f);
+            Slam(0.5f);
+            Swap(Stuffing.Cotton);
+            Run(1.2f);
+            WalkTo(16.8f);
+            FlyTo(12.4f);   // 中間是剛砸開的洞
+            WalkTo(2.2f);
+            Step(0f, false, false, true);
+            Assert.IsTrue(game.FlightUpgraded);
+
+            // 開始就看得到、一直到不了的最高處，現在到得了
+            WalkTo(12.4f);
+            FlyTo(16.8f);
+            FlyTo(19.2f);
+            FlyTo(24.8f);
+            FlyTo(31f);
+            Assert.IsTrue(game.StuffDone, "強化後要拿得到最高處的寶物，現在在 " + X + "," + Foot.y);
 
             Assert.IsTrue(game.Vitals.Progress.Empty, "試驗房不能寫進存檔");
             yield return new ExitPlayMode();
