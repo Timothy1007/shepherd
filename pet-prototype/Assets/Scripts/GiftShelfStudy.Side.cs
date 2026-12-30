@@ -135,6 +135,7 @@ namespace PetProto.ToyFactory
             if (Input.GetKeyDown(KeyCode.F4)) { Vitals.Restarted(); EnterStuffRoom(); return; }
             HoldJump(Input.GetKey(KeyCode.Space));
             if (Input.GetKeyDown(KeyCode.K)) SwapStuffing();
+            if (Input.GetKeyDown(KeyCode.L)) TossFilling();
             if (Input.GetKeyDown(KeyCode.R)) { Wide = false; ResetSide(); }
 
             if (Room==0 && Input.GetKeyDown(KeyCode.V)) Wide = !Wide;

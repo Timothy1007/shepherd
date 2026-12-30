@@ -100,14 +100,7 @@ namespace PetProto.ToyFactory
             foreach(var mouse in mice)
                 if(mouse.room==StuffRoom) mouseScraps[mouse]=AddScrap(Vector2.zero,false);
             treasure=Piece(patch,1,-10,StuffLeft+TreasureX,TreasureTop+.75f,1.2f,1.2f,Color.white);
-
-            Scrap AddScrap(Vector2 at,bool atStart)
-            {
-                var item=new Scrap { at=new Vector2(StuffLeft+at.x,at.y), atStart=atStart,
-                    art=Piece(patch,1,-8,0,0,.4f,.4f,Color.white) };
-                scraps.Add(item);
-                return item;
-            }
+            BuildThings();
 
             void Block(float from,float to,float bottom,float top)
             {
@@ -118,9 +111,18 @@ namespace PetProto.ToyFactory
             }
         }
 
+        Scrap AddScrap(Vector2 at,bool atStart)
+        {
+            var item=new Scrap { at=new Vector2(StuffLeft+at.x,at.y), atStart=atStart,
+                art=Piece(patch,1,-8,0,0,.4f,.4f,Color.white) };
+            scraps.Add(item);
+            return item;
+        }
+
         void ResetStuffRoom()
         {
             ResetStuffing();
+            ResetThings();
             Scraps=0;
             SlamUpgraded=FlightUpgraded=StuffDone=false;
             trialNotice=0;
@@ -161,6 +163,7 @@ namespace PetProto.ToyFactory
             }
             float feet=Player.transform.position.y;
             for(int i=0;i<trialBoards.Count;i++) trialBoards[i].enabled=feet+.035f>=trialLedges[i].top;
+            StepThings(dt);
             StepBody(input,dt);
             StepTrialMice(dt);
             var foot=Player.transform.position;
@@ -219,7 +222,7 @@ namespace PetProto.ToyFactory
             bool broke=false;
             foreach(var mouse in mice)
             {
-                if(mouse.room!=Room || mouse.shells<=0 || Mathf.Abs(foot.y)>.3f || Mathf.Abs(mouse.x-foot.x)>reach) continue;
+                if(mouse.room!=Room || mouse.shells<=0 || Mathf.Abs(foot.y-mouse.lift)>.3f || Mathf.Abs(mouse.x-foot.x)>reach) continue;
                 direction=mouse.x>=foot.x?1:-1;
                 mouse.shells=Mathf.Max(1,mouse.shells-power+1);
                 HitMouse(mouse);
@@ -230,7 +233,7 @@ namespace PetProto.ToyFactory
             if(!lid.enabled || Mathf.Abs(foot.y)>.2f || x<HoleStart-.2f || x>HoleEnd+.2f) return broke;
             if(power<LidPower)
             {
-                Announce(SlamUpgraded?"差一點　再飛高一點砸":"太厚了　現在砸不破");
+                Announce(SlamUpgraded?"差一點　再飛高一點砸":"太厚了　要更重、從更高的地方掉下來");
                 return broke;
             }
             lid.enabled=false;
@@ -253,6 +256,7 @@ namespace PetProto.ToyFactory
         {
             foreach(var crate in crates)
                 if(!crate.broken && within(crate.at.x,crate.at.y)) OpenCrate(crate);
+            PushBoxes(within);
         }
 
         void StuffCamera(ref Vector3 focus,float dt,float half)
@@ -271,6 +275,7 @@ namespace PetProto.ToyFactory
         void DrawStuffRoom()
         {
             DrawFillings();
+            DrawThings();
             foreach(var item in scraps)
             {
                 item.art.enabled=Room==StuffRoom && item.here;
@@ -293,8 +298,10 @@ namespace PetProto.ToyFactory
                     : count+"E　縫上 "+SlamCost+" 片：砸得更重";
             if(!SlamUpgraded && Scraps>=SlamCost || SlamUpgraded && !FlightUpgraded && Scraps>=FlightCost)
                 return count+"布章夠了，回最左邊的縫紉台";
-            if(!Player.Grounded && stuffing==Stuffing.Cotton) return count+"K　變重，砸下去";
             if(popLeft>0 && stuffing==Stuffing.Button) return count+"K　變輕，彈起來";
+            string toss=TossHint();
+            if(toss!=null) return count+toss;
+            if(!Player.Grounded && stuffing==Stuffing.Cotton) return count+"K　變重，砸下去";
             return count+(stuffing==Stuffing.Button?"K　換回棉花":"跳起來按住空白鍵，飛高再按 K");
         }
     }

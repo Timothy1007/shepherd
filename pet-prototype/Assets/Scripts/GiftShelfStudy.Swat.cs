@@ -113,7 +113,7 @@ namespace PetProto.ToyFactory
                 return forward>=-.26f && forward<=1.24f && Mathf.Abs(y-foot.y)<.54f;
             }
             foreach(var mouse in mice)
-                if(mouse.room==Room && mouse.shells>0 && Within(mouse.x,0)) HitMouse(mouse);
+                if(mouse.room==Room && mouse.shells>0 && Within(mouse.x,mouse.lift)) HitMouse(mouse);
             if(Room==0)
             {
                 CutThreads(Within);

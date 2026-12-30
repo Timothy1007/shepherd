@@ -166,5 +166,66 @@ namespace PetProto.Tests
             Assert.IsTrue(game.Vitals.Progress.Empty, "試驗房不能寫進存檔");
             yield return new ExitPlayMode();
         }
+
+        private void Toss()
+        {
+            game.TossFilling();
+            Run(0.3f);
+        }
+
+        /// <summary>同一塊厚木板和同一個寶物，不強化也有別的過法。</summary>
+        [UnityTest]
+        public IEnumerator FillingOtherThingsOpensOtherWays()
+        {
+            Assume.That(Application.isBatchMode, "只在批次模式執行，避免動到玩家的存檔");
+            EditorSceneManager.OpenScene("Assets/Scenes/SideBySide.unity");
+            yield return new EnterPlayMode();
+            game = Object.FindObjectOfType<GiftShelfStudy>();
+            game.enabled = false;
+
+            // 一：鈕扣丟給木板上方的飛敵，牠掉下來砸破木板
+            game.EnterStuffRoom();
+            WalkTo(12.6f);
+            for (int i = 0; i < 8 && !game.LidBroken; i++)
+            {
+                Toss();
+                Run(12f);   // 沒掉在木板上就等下一隻飛回來
+            }
+            Assert.IsTrue(game.LidBroken, "飛敵變重要砸得破木板");
+            Assert.IsFalse(game.SlamUpgraded);
+
+            // 二：棉花讓箱子浮起來，揮袖推過去，再丟鈕扣讓它砸下去
+            game.EnterStuffRoom();
+            WalkTo(11.3f);
+            Swap(Stuffing.Button);
+            Toss();
+            game.Travel(new SideInput(0f, 0f, false), Dt, true);
+            Swap(Stuffing.Cotton);
+            Run(1.6f);
+            Assert.IsFalse(game.LidBroken);
+            Toss();
+            Run(1.5f);
+            Assert.IsTrue(game.LidBroken, "浮箱推到木板上方再變重，也要砸得破");
+
+            // 三：站在箱子上讓它浮起來，不用強化就飛得到最高處
+            game.EnterStuffRoom();
+            WalkTo(21.5f);
+            Step(1f, true, true);
+            for (int i = 0; i < 600 && !(game.Player.Grounded && Foot.y > 0.6f && Mathf.Abs(X - 27.7f) < 0.5f); i++)
+            {
+                float gap = 27.7f - X;
+                Step(Mathf.Clamp(gap * 3f, -1f, 1f), game.Player.Grounded && Mathf.Abs(gap) < 0.1f, true);
+            }
+            Assert.AreEqual(0.7f, Foot.y, 0.1f, "站得上箱子");
+            Swap(Stuffing.Button);
+            Toss();
+            Run(5f);
+            Assert.AreEqual(6.8f, Foot.y, 0.15f, "箱子載著粉寶浮上去");
+            Swap(Stuffing.Cotton);
+            FlyTo(31f);
+            Assert.IsTrue(game.StuffDone, "從浮箱飛得到最高處，現在在 " + X + "," + Foot.y);
+            Assert.IsFalse(game.FlightUpgraded);
+            yield return new ExitPlayMode();
+        }
     }
 }

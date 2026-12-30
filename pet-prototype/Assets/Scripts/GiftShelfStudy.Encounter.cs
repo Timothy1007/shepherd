@@ -12,6 +12,8 @@ namespace PetProto.ToyFactory
             public SpriteRenderer art;
             public MousePhase phase;
             public float x, timer, push, squash, tumble;
+            // Only used in the F4 trial: how high it floats, and how long a filling stays inside.
+            public float lift, floating, weighed;
             public int shells, heading, impactSide;
             public ClockMouse(int room,float left,float right)
             {
@@ -26,7 +28,7 @@ namespace PetProto.ToyFactory
                 shells=room==0?3:2;
                 heading=-1;
                 phase=MousePhase.Patrol;
-                timer=push=squash=tumble=0;
+                timer=push=squash=tumble=lift=floating=weighed=0;
             }
         }
 
@@ -82,6 +84,7 @@ namespace PetProto.ToyFactory
             foreach(var m in mice)
             {
                 if(Room!=m.room || m.shells==0) continue;
+                if(StepFilledMouse(m,dt)) { SlideMouse(m,dt); continue; }
                 m.timer=Mathf.Max(0,m.timer-dt);
                 SlideMouse(m,dt);
                 float dx=p.x-m.x;
@@ -148,7 +151,7 @@ namespace PetProto.ToyFactory
                 float h=wind?.58f:dash?.64f:m.phase==MousePhase.Recover?.54f:.71f+.018f*Mathf.Sin(m.x*18);
                 sr.sprite=wind || dash?wound:mouseBody;
                 sr.flipX=m.heading>0;
-                sr.transform.localPosition=new Vector3(m.x+wobble*.04f,h*.5f,0);
+                sr.transform.localPosition=new Vector3(m.x+wobble*.04f,h*.5f+m.lift,0);
                 sr.transform.localScale=new Vector3(.51f/h,h,1)/mouseBody.bounds.size.x;
                 sr.color=m.shells==1?new Color(1,.62f,.59f):Color.white;
                 DrawMouseHit(m);

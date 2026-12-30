@@ -64,7 +64,7 @@ namespace PetProto.ToyFactory
             ringTime=Mathf.Max(0,ringTime-dt);
             if(input.X!=0) facing=input.X>0?1:-1;
             // A press during the fall is kept for the landing, so the way back up is easy to time.
-            if(swapWanted && throwLeft<=0 && !slamming)
+            if(swapWanted && throwLeft<=0 && tossTarget==null && !slamming)
             {
                 swapWanted=false;
                 throwLeft=ThrowSeconds;
@@ -176,7 +176,8 @@ namespace PetProto.ToyFactory
         void DrawFillings()
         {
             bool here=Room==StuffRoom && stuffing!=Stuffing.Empty;
-            spare.enabled=here;
+            // An empty-pawed Mofu right after a throw shows where the filling went.
+            spare.enabled=here && tossRest<=0;
             if(here)
             {
                 Vector2 paws=(Vector2)companion.transform.position+new Vector2(0,Flying?.3f:-.3f);
