@@ -55,9 +55,10 @@ namespace PetProto.Tests
             // 兩個矮台要跳才過得去
             Run(3f, 1f);
             Assert.Less(Foot.x - Left, 8.9f, "矮台沒有擋住，就練不到跳");
-            for (int i = 0; i < 900 && game.Room == GiftShelfStudy.BoxRoom; i++)
-                Step(1f, i % 40 == 0 && Foot.x - Left < 12.5f);
+            for (int i = 0; i < 1800 && game.Room == GiftShelfStudy.BoxRoom; i++)
+                Step(1f, i % 40 == 0 && Foot.x - Left < 30f);
             Assert.AreEqual(0, game.Room, "走到盡頭要掉進包裝間");
+            Assert.IsTrue(game.HeroLitMill, "從開場掉下來先看暗版");
             Run(2.5f);
             Assert.AreEqual(0, game.Room, "掉進包裝間以後不能又被送回來");
             Assert.AreEqual(-20.5f, Foot.x, 0.3f);

@@ -13,10 +13,12 @@ namespace PetProto.ToyFactory
 
         public const int BoxRoom=8;
         // Past the F4 room, which is wider than one 32 m lane.
-        public const float BoxLeft=320, BoxRoomWidth=20;
+        public const float BoxLeft=320, BoxRoomWidth=36;
         const float GiftX=5.6f, GiftShelfY=12.4f;
         const float GiftWidth=1.2f, GiftBody=.55f, GiftLid=.58f;
-        const float LowStep=.5f, HighStep=1.05f, HoleLeft=16.6f, HoleRight=18.8f, HoleExit=-2.6f;
+        const float LowStep=.5f, HighStep=1.05f, HoleLeft=32.6f, HoleRight=34.8f, HoleExit=-2.6f;
+        // A gap to hop over that can also be walked out of, then a taller stack before the last dark stretch.
+        const float DipLeft=20.8f, DipRight=22.3f, DipFloor=-.6f, EmptyGiftX=17.6f, ShelvesThinFrom=13;
 
         // Seconds from the start of the shot.
         const float TrembleAt=2.1f, FallAt=4, FallSeconds=1.25f, BounceSeconds=.75f, ShotSeconds=6.4f;
@@ -32,6 +34,7 @@ namespace PetProto.ToyFactory
         bool landedSound, walkedOut, jumpedOut;
         Transform gift, giftLid;
         SpriteRenderer giftBodyArt, giftLidArt, giftCotton, slotLight, beam, darkness;
+        Material openingRay;
         readonly SpriteRenderer[] burst=new SpriteRenderer[14];
         readonly List<SpriteRenderer> openingMotes=new List<SpriteRenderer>();
         readonly List<Transform> nearShelves=new List<Transform>();
@@ -49,7 +52,7 @@ namespace PetProto.ToyFactory
             float middle=BoxLeft+BoxRoomWidth*.5f;
             Rail(middle,8,BoxRoomWidth+30,46,new Color(.07f,.052f,.13f),-80);
             for(int y=0;y<6;y++)
-            for(int x=-1;x<7;x++)
+            for(int x=-1;x<12;x++)
                 Piece(rack,1,-70,BoxLeft+x*3.5f+.6f,1.9f+y*3.9f,3.5f,3.9f,y==0?new Color(.2f,.18f,.34f):new Color(.42f,.38f,.62f)).flipX=(x+y)%2!=0;
 
             var random=new System.Random(71);
@@ -66,6 +69,9 @@ namespace PetProto.ToyFactory
                     x+=width+.1f;
                     // One small place is kept free for the hero's box.
                     if(row==4 && centre+width*.5f>BoxLeft+GiftX-.75f && centre-width*.5f<BoxLeft+GiftX+.75f) continue;
+                    // Shelves empty out towards the hole, so the walk itself gets lonelier.
+                    float thin=Mathf.InverseLerp(BoxLeft+ShelvesThinFrom,BoxLeft+HoleLeft,centre);
+                    if(row<=2 && random.NextDouble()<thin) continue;
                     // The shelf above the quiet room stays back, so the hero is the brightest thing there.
                     float shade=row==4?.74f:row==1?.24f:.5f;
                     OnSurface(parcels[random.Next(4)],-39,centre,top,width,width*(.85f+.45f*(float)random.NextDouble()),
@@ -73,11 +79,15 @@ namespace PetProto.ToyFactory
                 }
             }
             // The wall is thin here: the empty place glows once the box has left it.
-            slotLight=Shine(BoxLeft+GiftX,GiftShelfY+.62f,new Color(1,.93f,.74f),1.35f);
-            slotLight.sortingOrder=-38;
-            beam=Piece(Cut(BeamTexture(),0,0,1,1),1,-6,BoxLeft+GiftX,(GiftShelfY+.9f)*.5f,2.9f,GiftShelfY+.9f,Color.white);
+            slotLight=Piece(glint,1,-38,BoxLeft+GiftX,GiftShelfY+.5f,1.36f,1,Color.white);
+            openingRay=new Material(Resources.Load<Shader>("Cozy/OpeningLight"));
+            // Added over the dark, so it reads as light in dusty air and not as a painted column.
+            beam=Piece(glint,1,61,BoxLeft+GiftX,(GiftShelfY+.75f)*.5f,5.6f,GiftShelfY+.75f,Color.white);
+            beam.sharedMaterial=openingRay;
 
-            Floor(BoxLeft-1,BoxLeft+HoleLeft,0);
+            Floor(BoxLeft-1,BoxLeft+DipLeft,0);
+            Floor(BoxLeft+DipLeft,BoxLeft+DipRight,DipFloor);
+            Floor(BoxLeft+DipRight,BoxLeft+HoleLeft,0);
             Floor(BoxLeft+HoleRight,BoxLeft+BoxRoomWidth+1,0);
             Solid("Opening left",BoxLeft-.3f,4,.6f,10);
             Solid("Opening right",BoxLeft+HoleRight+.4f,4,.6f,10);
@@ -86,8 +96,16 @@ namespace PetProto.ToyFactory
             cold.color=new Color(.4f,.5f,.85f,.3f);
             StepBlock(8.9f,10.5f,LowStep,2);
             StepBlock(10.5f,12.5f,HighStep,0);
+            StepBlock(24.6f,26.2f,.65f,0);
+            StepBlock(26.2f,28.4f,1.3f,2);
+            // Someone else got out before. Never explained here.
+            float empty=BoxLeft+EmptyGiftX;
+            var faded=new Color(.5f,.47f,.6f);
+            Piece(Cut(wraps,.546f,.292f,.43f,.208f),1,-9,empty,GiftBody*.5f,GiftWidth,GiftBody,faded).transform.localScale*=.98f;
+            Piece(Cut(wraps,.032f,.071f,.478f,.222f),1,-8,empty+1.15f,.22f,GiftWidth,GiftLid,faded,-158);
             OnSurface(pile,-12,BoxLeft+1.7f,0,2.5f,2.4f,new Color(.66f,.6f,.82f));
             OnSurface(pile,-12,BoxLeft+14.4f,0,1.7f,1.6f,new Color(.6f,.55f,.78f)).flipX=true;
+            OnSurface(pile,-12,BoxLeft+30.3f,0,1.5f,1.4f,new Color(.4f,.37f,.55f));
 
             gift=Group("Hero's gift",BoxLeft+GiftX,GiftShelfY);
             giftBodyArt=Piece(Cut(wraps,.032f,.292f,.478f,.208f),1,3,0,GiftBody*.5f,GiftWidth,GiftBody,Color.white);
@@ -110,7 +128,7 @@ namespace PetProto.ToyFactory
                 nearShelves.Add(board);
             }
             for(int i=0;i<18;i++)
-                openingMotes.Add(Piece(glint,1,-4,0,0,.03f+.02f*(i%3),.03f+.02f*(i%3),new Color(1,.93f,.8f,.6f)));
+                openingMotes.Add(Piece(glint,1,-4,0,0,.03f+.02f*(i%3),.03f+.02f*(i%3),new Color(.9f,.9f,1,.6f)));
             darkness=Piece(Cut(DarkTexture(),0,0,1,1),1,60,0,0,52,52,Color.white);
 
             void StepBlock(float from,float to,float height,int art)
@@ -143,18 +161,11 @@ namespace PetProto.ToyFactory
         Texture2D DarkTexture() => OpeningTexture(512,(x,y) =>
             .93f*Mathf.SmoothStep(0,1,(new Vector2(x,y).magnitude-.03f)/.2f),new Color(.018f,.012f,.045f));
 
-        Texture2D BeamTexture() => OpeningTexture(128,(x,y) =>
-        {
-            float width=Mathf.Lerp(.8f,.42f,(y+1)*.5f);
-            float across=Mathf.Clamp01(1-Mathf.Abs(x)/width);
-            // Fades at both ends, so neither the empty place nor the floor shows a cut edge.
-            float along=Mathf.SmoothStep(0,1,(1-y)/.16f)*Mathf.Lerp(.55f,1,(y+1)*.5f);
-            return .36f*across*across*(3-2*across)*along;
-        },new Color(1,.83f,.55f));
-
         void ReleaseOpening()
         {
             foreach(var art in openingArt) if(art) Destroy(art);
+            if(openingRay) Destroy(openingRay);
+            Shader.SetGlobalFloat(MillDark,0);
         }
 
         /// <summary>Test entry: the opening from its first frame. The save is not touched.</summary>
@@ -215,6 +226,7 @@ namespace PetProto.ToyFactory
             // The next room begins black and in mid-fall, so the drop continues there.
             if(foot.y>=HoleExit) return;
             ResetSide();
+            heroLitMill=true;
             // Otherwise Travel still holds this room as the destination and fades straight back.
             destination=Room;
         }
@@ -265,14 +277,14 @@ namespace PetProto.ToyFactory
 
             float gone=shot?Mathf.SmoothStep(0,1,(shotTime-FallAt)/.7f):1;
             slotLight.enabled=beam.enabled=gone>0;
-            slotLight.color=new Color(1,.93f,.74f,.9f*gone);
+            slotLight.color=new Color(.62f,.6f,.8f,.7f*gone);
             beam.color=new Color(1,1,1,gone*(.9f+.1f*Mathf.Sin(clock*1.3f)));
             for(int i=0;i<openingMotes.Count;i++)
             {
                 float t=Mathf.Repeat(clock*(.05f+.012f*(i%4))+i*.377f,1);
                 var mote=openingMotes[i];
                 mote.transform.localPosition=new Vector3(BoxLeft+GiftX+1.1f*Mathf.Sin(i*2.4f+clock*.4f),(1-t)*6.5f,0);
-                mote.color=new Color(1,.93f,.8f,.75f*gone*Mathf.Sin(t*Mathf.PI));
+                mote.color=new Color(.9f,.9f,1,.6f*gone*Mathf.Sin(t*Mathf.PI));
             }
             for(int i=0;i<nearShelves.Count;i++)
             {
@@ -364,7 +376,7 @@ namespace PetProto.ToyFactory
                 centre=Vector2.Lerp(centre,new Vector2(foot.x,foot.y+.9f),open);
                 size=Mathf.Lerp(.77f,1.25f,open);
                 // Falling into the hole closes the light again.
-                size*=Mathf.Clamp01(1+foot.y/(-HoleExit*.8f));
+                size*=Mathf.Clamp01(1+(foot.y-DipFloor+.3f)/1.5f);
             }
             float fadeIn=shot?1-Mathf.SmoothStep(0,1,shotTime/1.3f):0;
             darkness.transform.localPosition=new Vector3(centre.x,centre.y,0);

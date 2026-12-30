@@ -133,6 +133,7 @@ namespace PetProto.ToyFactory
                 return;
             }
             if (Input.GetKeyDown(KeyCode.F9)) { Vitals.Restarted(); EnterWell(); return; }
+            if (Input.GetKeyDown(KeyCode.F2)) CompareMillLight();
             if (Input.GetKeyDown(KeyCode.F3)) { Vitals.Restarted(); EnterOpening(); return; }
             if (Input.GetKeyDown(KeyCode.F4)) { Vitals.Restarted(); EnterStuffRoom(); return; }
             HoldJump(Input.GetKey(KeyCode.Space));
@@ -216,6 +217,7 @@ namespace PetProto.ToyFactory
             ShapeBody(true);
             DrawStuffRoom();
             DrawOpening(dt,focus);
+            LightMill(dt);
             DrawEncounter(focus);
             DrawImpact(dt);
             if(fade>0 && transitTube)

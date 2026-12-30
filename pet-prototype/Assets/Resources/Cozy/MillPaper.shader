@@ -21,6 +21,9 @@ Shader "PetProto/MillPaper"
             sampler2D _MainTex;
             float4 _Foot, _Friend;
             float _Depth, _Drive;
+            // Trial, see GiftShelfStudy.HeroLight.cs. Zero keeps the painted light exactly as it is.
+            float _MillDark;
+            float4 _MillHero;
             struct Input {float3 vertex:POSITION; float2 uv:TEXCOORD0; half4 color:COLOR;};
             struct Varyings {float4 pos:SV_POSITION; float2 uv:TEXCOORD0; float2 world:TEXCOORD1; half4 color:COLOR;};
             Varyings Vert(Input v)
@@ -53,6 +56,12 @@ Shader "PetProto/MillPaper"
                 float2 exitDelta=(i.world-float2(16.03,2.48))*float2(.66,.56);
                 half lilac=exp2(-dot(exitDelta,exitDelta));
                 half3 cool=half3(.053,.084,.164);
+                float2 h=i.world-_MillHero.xy;
+                half reach=exp2(-dot(h,h)*.085);
+                // Real sources keep their light: the slit, the running drive and the exit lamp.
+                half source=saturate(shaft*.3+reflection*.3+lilac*.75);
+                // Linear values: .05 still shows as a faint outline, enough to read the next jump.
+                half dim=lerp(1,saturate(.05+source+reach*(_Depth<-1.5 && _Depth>-2.5?.2:.6)),_MillDark);
                 if(_Depth<-2.5)
                 {
                     float2 axle=(i.world-float2(4.12,1.85))*float2(.51,.51);
@@ -60,6 +69,7 @@ Shader "PetProto/MillPaper"
                     half canopy=1-.28*smoothstep(2.95,5.24,i.world.y);
                     paper.rgb=paper.rgb*(half3(.58,.61,.85)*canopy+shaft*.69)+cool*(.055+shaft*.16);
                     paper.rgb+=paper.rgb*half3(.38,.25,.15)*rim;
+                    paper.rgb*=dim;
                 }
                 else if(_Depth<0)
                 {
@@ -70,16 +80,17 @@ Shader "PetProto/MillPaper"
                     air*=1-.34*smoothstep(0,2,-i.world.y)*smoothstep(-7,-4,i.world.y);
                     air*=1-.36*smoothstep(2.25,5.5,i.world.y);
                     half3 fade=lerp(half3(.44,.45,.62),half3(.21,.25,.35),farPlane);
-                    paper.rgb=paper.rgb*fade+air*lerp(.38,1,farPlane);
+                    paper.rgb=(paper.rgb*fade+air*lerp(.38,1,farPlane))*dim;
                 }
-                else if(_Depth>0) paper.rgb*=_Depth>1.5?half3(.27,.25,.42):half3(.29,.27,.42);
+                else if(_Depth>0) paper.rgb*=(_Depth>1.5?half3(.27,.25,.42):half3(.29,.27,.42))*lerp(1,.3,_MillDark);
                 else
                 {
                     half recess=smoothstep(.25,2.1,-i.world.y)*smoothstep(-7.4,-4.7,i.world.y);
                     recess+=smoothstep(8.35,10.3,-i.world.y);
-                    half3 fill=half3(.39,.38,.54)*(1-.31*recess)+pink*half3(.94,.61,.53)+blue*half3(.24,.36,.48);
+                    half3 fill=half3(.39,.38,.54)*(1-.31*recess)*lerp(1,.13+.6*source,_MillDark)
+                        +_MillDark*reach*half3(.44,.3,.31)+pink*half3(.94,.61,.53)+blue*half3(.24,.36,.48);
                     fill+=half3(.46,.40,.33)*exp2(-dot(i.world.xy-float2(-20.5,.55),i.world.xy-float2(-20.5,.55))*1.6);
-                    fill+=cool*(shaft*4.6+reflection*3.6);
+                    fill+=cool*(shaft*4.6+reflection*3.6)*lerp(1,.45,_MillDark);
                     fill+=half3(.49,.24,.66)*lilac;
                     fill+=half3(.08,.18,.15)*_Drive*reflection;
                     paper.rgb=paper.rgb*fill+pool*(half3(.08,.022,.017)+paper.rgb*half3(.93,.61,.42));
