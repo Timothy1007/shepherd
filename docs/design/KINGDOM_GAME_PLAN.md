@@ -1,5 +1,7 @@
 # 被遺棄的國度｜整體遊戲企劃 v0.5
 
+> 2D 版的主線形式和成長以[以家為中心，一章一區](TOY_SIDE_MAINLINE.md)為準（使用者 2026-12-30 定案）。
+
 > 開場與住處以[禮物盒與遺落的包裝間 v0.6](TOY_OPENING.md)為準。玩偶王國仍是長期據點。粉寶從小禮盒出來，正式住處另議。
 
 2026-12-24 · [第一世界關卡設計](TOY_KINGDOM_LEVEL_PLAN.md) · [世界觀原稿 v0.4](ABANDONED_KINGDOM_V0_1.md) · [現有灰盒紀錄](TOY_FACTORY_GREYBOX.md)

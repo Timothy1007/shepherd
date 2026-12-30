@@ -7,6 +7,8 @@
 
 - 橫版試玩以[粉寶與毛球 v0.8](docs/design/TOY_SIDE_DUO.md)優先。入口 SideBySide，開發與示範只做 2D。GPT 做雙角色與整合，Claude 維護 SideTrial 玩法。舊原型規則僅適用各自場景。
 
+- **主線形式（使用者 2026-12-30 定案）：以家為中心，一章一區**，見[主線形式與成長](docs/design/TOY_SIDE_MAINLINE.md)。
+
 - **玩偶王國開場先讀[禮物盒與遺落的包裝間 v0.6](docs/design/TOY_OPENING.md)**。小禮盒落地、E 掙脫、回到貨架光洞、揭露王國。已試玩[第三人稱操作](docs/design/TOY_CAMERA_INPUT.md)。本輪先記錄設計，尚未施工。
 
 - [整體企劃](docs/design/KINGDOM_GAME_PLAN.md)與[玩偶王國關卡設計](docs/design/TOY_KINGDOM_LEVEL_PLAN.md)保留章節脈絡。Claude 負責玩法，保留[第一圈灰盒](docs/design/TOY_FACTORY_GREYBOX.md)作對照。GPT 負責美術與動畫。下面的唯一入口及三球規則只適用既有原型。
