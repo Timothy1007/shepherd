@@ -135,13 +135,6 @@ namespace PetProto.ToyFactory
 
             DressUnderside();
             BuildNearHeap();
-            // Cold air behind the machine and the exits, so benches and threads stand against something bright.
-            Air(-7.2f,1.25f,13,6.4f,new Color(.33f,.47f,.82f,.44f));
-            Air(-2.2f,.4f,7.5f,5.4f,new Color(.4f,.56f,.88f,.32f));
-            Air(-15.6f,1.9f,8,4.6f,new Color(.33f,.43f,.78f,.26f));
-            Air(13.2f,1.35f,9,5,new Color(.36f,.42f,.8f,.34f));
-            Air(-1.4f,-5.9f,7.6f,4.2f,new Color(.3f,.38f,.74f,.3f));
-            Air(4.24f,-6.7f,9.5f,4.8f,new Color(.36f,.5f,.84f,.36f));
         }
 
         // Called with the other mill benches. The planks below stay continuous, so nothing can fall between.
@@ -151,12 +144,6 @@ namespace PetProto.ToyFactory
             bench(-2.75f,-1.35f,NookLow,false,true);
             bench(6.35f,7.5f,HumpTop,true,false);
         }
-        void Air(float x,float y,float width,float height,Color color)
-        {
-            const float rate=.87f;
-            Piece(glint,rate,-60,x*rate,y,width,height,color).sharedMaterial=haze;
-        }
-
         void DressUnderside()
         {
             const float pixelsPerMetre=228;

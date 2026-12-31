@@ -128,7 +128,7 @@ namespace PetProto.ToyFactory
                 nearShelves.Add(board);
             }
             for(int i=0;i<18;i++)
-                openingMotes.Add(Piece(glint,1,-4,0,0,.03f+.02f*(i%3),.03f+.02f*(i%3),new Color(.9f,.9f,1,.6f)));
+                openingMotes.Add(Piece(softSpeck,1,-4,0,0,.05f+.03f*(i%3),.05f+.03f*(i%3),new Color(.9f,.9f,1,.6f)));
             darkness=Piece(Cut(DarkTexture(),0,0,1,1),1,60,0,0,52,52,Color.white);
 
             void StepBlock(float from,float to,float height,int art)

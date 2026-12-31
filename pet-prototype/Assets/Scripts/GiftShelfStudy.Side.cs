@@ -77,6 +77,7 @@ namespace PetProto.ToyFactory
             BuildEncounter();
             BuildWell();
             BuildStuffRoom();
+            BuildDust();
             BuildOpening();
             Eye.nearClipPlane = .06f;
             Physics.SyncTransforms();
@@ -217,6 +218,7 @@ namespace PetProto.ToyFactory
             DrawStuffRoom();
             DrawOpening(dt,focus);
             LightMill();
+            DriftDust(dt,focus);
             DrawEncounter(focus);
             DrawImpact(dt);
             if(fade>0 && transitTube)

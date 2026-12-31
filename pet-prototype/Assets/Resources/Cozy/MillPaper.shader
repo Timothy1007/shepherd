@@ -39,6 +39,8 @@ Shader "PetProto/MillPaper"
             {
                 // Distance loses its ink line. The enamel (-3) and the walkable plane stay sharp.
                 float blur=_Depth<-2.5?0:_Depth<-1.5?3.4:_Depth<0?1.7:_Depth>1.5?1.45:0;
+                // Dark but clear: the drawings behind keep their own lines, with no softening and no haze over them.
+                blur=lerp(blur,_Depth<0?0:blur,_MillDark);
                 half4 paper=tex2Dbias(_MainTex,float4(i.uv,0,blur))*i.color;
                 float2 d=i.world-_Foot.xy;
                 float2 m=i.world-_Friend.xy;
@@ -60,12 +62,11 @@ Shader "PetProto/MillPaper"
                 half reach=exp2(-dot(h,h)*.085);
                 // Real sources keep their light: the slit, the running drive and the exit lamp.
                 half source=saturate(shaft*.3+reflection*.3+lilac*.75);
-                // Each layer gets its own level, so depth survives the dark: the far wall stays a cool, pale outline,
-                // the machine and middle ground sit below it, and what is close is almost a silhouette.
-                half layer=_Depth<-2.5?.15:_Depth<-1.5?.34:.2;
+                // The machine is a dark mass until the hero comes near. The layers behind it are set further down.
+                const half layer=.15;
                 // The glow carries further on the wall behind than on the things beside the hero.
                 half behind=exp2(-dot(h,h)*.028);
-                half dim=lerp(1,saturate(layer+source+(_Depth<-1.5 && _Depth>-2.5?behind*.36:max(reach*.6,behind*.3))),_MillDark);
+                half dim=lerp(1,saturate(layer+source+max(reach*.6,behind*.3)),_MillDark);
                 if(_Depth<-2.5)
                 {
                     float2 axle=(i.world-float2(4.12,1.85))*float2(.51,.51);
@@ -84,7 +85,14 @@ Shader "PetProto/MillPaper"
                     air*=1-.34*smoothstep(0,2,-i.world.y)*smoothstep(-7,-4,i.world.y);
                     air*=1-.36*smoothstep(2.25,5.5,i.world.y);
                     half3 fade=lerp(half3(.44,.45,.62),half3(.21,.25,.35),farPlane);
-                    paper.rgb=(paper.rgb*fade+air*lerp(.38,1,farPlane))*dim;
+                    half3 hazy=paper.rgb*fade+air*lerp(.38,1,farPlane);
+                    // Light falls on what is drawn there. Only the slit adds a trace of its own, thin enough to see through.
+                    half reached=.62+behind*.75+shaft*1.1+reflection*.7+lilac*.9;
+                    // Lines stay sharp but softer in tone than anything the hero can stand on, and blues stay dusty.
+                    half3 dusty=lerp(dot(paper.rgb,half3(.3,.5,.2)).xxx,paper.rgb,lerp(.72,.5,farPlane));
+                    dusty=lerp(dusty,half3(.05,.056,.085),lerp(.26,.34,farPlane));
+                    half3 clear=dusty*half3(.74,.82,1.1)*lerp(.36,.56,farPlane)*reached+cool*shaft*.15;
+                    paper.rgb=lerp(hazy,clear,_MillDark);
                 }
                 else if(_Depth>0) paper.rgb*=(_Depth>1.5?half3(.27,.25,.42):half3(.29,.27,.42))*lerp(1,.3,_MillDark);
                 else
