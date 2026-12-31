@@ -3,6 +3,7 @@ Shader "PetProto/MillPaper"
     Properties
     {
         [PerRendererData] _MainTex("Art",2D)="white"{}
+        [PerRendererData] _Sway("Cloth: lean, ripple, pinned line, phase",Vector)=(0,0,1,0)
         _Depth("Plane",Float)=0
         _Drive("Running motor",Float)=0
         _Foot("Pillow",Vector)=(0,0,0,0)
@@ -19,7 +20,7 @@ Shader "PetProto/MillPaper"
             #pragma fragment Frag
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             sampler2D _MainTex;
-            float4 _Foot, _Friend;
+            float4 _Foot, _Friend, _Sway;
             float _Depth, _Drive;
             // Hero-lit room, see GiftShelfStudy.HeroLight.cs. Zero keeps the painted light exactly as it is.
             float _MillDark;
@@ -41,7 +42,12 @@ Shader "PetProto/MillPaper"
                 float blur=_Depth<-2.5?0:_Depth<-1.5?3.4:_Depth<0?1.7:_Depth>1.5?1.45:0;
                 // Dark but clear: the drawings behind keep their own lines, with no softening and no haze over them.
                 blur=lerp(blur,_Depth<0?0:blur,_MillDark);
-                half4 paper=tex2Dbias(_MainTex,float4(i.uv,0,blur))*i.color;
+                // Cloth hangs from its pinned line and moves more towards the hem. Zero for everything else.
+                float hang=saturate((_Sway.z-i.uv.y)/max(_Sway.z,.001));
+                float2 uv=i.uv;
+                uv.x-=_Sway.x*hang*sqrt(hang)+_Sway.y*hang*sin(hang*4.5+uv.x*5-_Sway.w);
+                uv.y-=_Sway.y*.6*hang*sin(uv.x*11-_Sway.w*1.3);
+                half4 paper=tex2Dbias(_MainTex,float4(uv,0,blur))*i.color;
                 float2 d=i.world-_Foot.xy;
                 float2 m=i.world-_Friend.xy;
                 float2 atFeet=d*float2(.76,3.7);

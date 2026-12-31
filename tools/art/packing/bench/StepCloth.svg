@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="180" height="190" stroke="#32223f" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
+<defs>
+<linearGradient id="top" x2="0" y2="1"><stop stop-color="#c98a88"/><stop offset=".45" stop-color="#9a6679"/><stop offset="1" stop-color="#6d4b69"/></linearGradient>
+<linearGradient id="beam" x2="0" y2="1"><stop stop-color="#6d4a68"/><stop offset="1" stop-color="#453250"/></linearGradient>
+<linearGradient id="leg" x2="0" y2="1"><stop stop-color="#604563"/><stop offset="1" stop-color="#2b2140"/></linearGradient>
+<linearGradient id="cloth" x2=".2" y2="1"><stop stop-color="#a06d84"/><stop offset=".3" stop-color="#7f5777"/><stop offset="1" stop-color="#46345a"/></linearGradient>
+</defs><!-- y=22 is the walkable line. -->
+<path fill="url(#cloth)" d="M28 34C38 18 56 14 72 21C90 8 112 12 126 20C140 24 154 26 152 42C146 74 160 98 152 126C160 142 154 156 142 158C128 156 124 142 112 142C98 144 96 166 80 164C66 162 62 142 50 144C40 148 26 146 22 134C34 110 22 74 28 34Z"/>
+<path fill="#4a365c" stroke="none" opacity=".85" d="M62 52C70 86 52 116 62 146C50 142 42 148 34 146C48 116 44 82 62 52ZM118 52C128 86 108 116 116 142C102 140 98 158 88 163C98 124 92 86 118 52Z"/>
+<path fill="none" stroke="#e0aaa8" stroke-width="3" d="M42 28C52 21 62 23 74 28C92 17 110 19 124 27"/>
+<path fill="none" stroke="#c08a98" stroke-width="2.4" d="M40 62C32 92 46 112 38 130M88 60C78 92 90 116 80 146M142 62C134 88 146 110 140 134"/>
+</svg>

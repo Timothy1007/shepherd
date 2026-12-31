@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="76" height="48" stroke="#32223f" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
+<defs>
+<linearGradient id="top" x2="0" y2="1"><stop stop-color="#c98a88"/><stop offset=".45" stop-color="#9a6679"/><stop offset="1" stop-color="#6d4b69"/></linearGradient>
+<linearGradient id="beam" x2="0" y2="1"><stop stop-color="#6d4a68"/><stop offset="1" stop-color="#453250"/></linearGradient>
+<linearGradient id="leg" x2="0" y2="1"><stop stop-color="#604563"/><stop offset="1" stop-color="#2b2140"/></linearGradient>
+<linearGradient id="cloth" x2=".2" y2="1"><stop stop-color="#a06d84"/><stop offset=".3" stop-color="#7f5777"/><stop offset="1" stop-color="#46345a"/></linearGradient>
+</defs><path fill="#6c5a92" d="M16 9C30 5 46 6 60 9L59 39C46 42 30 42 16 38Z"/><path fill="none" stroke="#4b3c6c" stroke-width="2" d="M24 8C21 18 22 30 25 40M33 7C30 18 31 30 34 41M42 7C39 18 40 30 43 41M51 8C48 18 49 30 52 40"/>
+<path fill="#a87482" d="M6 6C10 2 16 3 18 7C20 18 20 30 17 41C13 46 7 45 5 40C3 28 3 16 6 6ZM58 7C62 3 68 4 70 8C73 18 73 30 70 41C66 46 60 45 58 40C56 28 56 17 58 7Z"/><path fill="none" stroke="#d9a59f" stroke-width="2" d="M10 12C8 20 8 28 10 34"/><path fill="none" stroke="#c98a98" stroke-width="2.4" d="M46 41C56 46 66 40 73 44"/>
+</svg>

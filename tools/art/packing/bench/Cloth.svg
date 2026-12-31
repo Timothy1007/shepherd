@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="460" height="300" stroke="#32223f" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
+<defs>
+<linearGradient id="top" x2="0" y2="1"><stop stop-color="#c98a88"/><stop offset=".45" stop-color="#9a6679"/><stop offset="1" stop-color="#6d4b69"/></linearGradient>
+<linearGradient id="beam" x2="0" y2="1"><stop stop-color="#6d4a68"/><stop offset="1" stop-color="#453250"/></linearGradient>
+<linearGradient id="leg" x2="0" y2="1"><stop stop-color="#604563"/><stop offset="1" stop-color="#2b2140"/></linearGradient>
+<linearGradient id="cloth" x2=".2" y2="1"><stop stop-color="#a06d84"/><stop offset=".3" stop-color="#7f5777"/><stop offset="1" stop-color="#46345a"/></linearGradient>
+</defs><!-- Lies over the table: y=30 is the walkable line, so the creases rise in front of the hero's feet. Bare margins leave room to sway. -->
+<path fill="url(#cloth)" d="M48 46C58 28 82 22 104 28C130 13 164 17 186 28C214 35 232 16 262 18C290 20 300 33 326 26C352 15 384 20 402 30C414 36 416 46 412 58C404 100 422 138 411 176C414 206 432 222 424 244C404 263 384 252 368 238C350 232 340 262 316 268C290 272 276 248 256 244C232 242 222 275 196 272C170 270 160 240 138 238C116 238 104 263 78 256C58 250 40 238 36 222C50 190 38 150 50 118C57 90 42 66 48 46Z"/>
+<path fill="#4a365c" stroke="none" opacity=".85" d="M116 62C128 120 112 180 138 238C120 238 108 256 92 257C108 206 96 120 116 62ZM240 60C252 120 226 190 256 244C234 244 224 268 206 272C222 210 212 130 240 60ZM352 60C362 116 344 180 368 238C352 234 344 256 328 264C338 206 326 126 352 60Z"/>
+<path fill="#54405f" stroke="none" opacity=".7" d="M50 58C100 48 150 62 196 54S300 48 340 58S396 56 412 58L410 72C360 66 330 74 280 68S180 74 140 68S80 74 50 72Z"/>
+<path fill="none" stroke="#e0aaa8" stroke-width="3" d="M66 36C82 28 94 32 108 34C134 22 160 24 182 34M220 34C240 24 256 24 280 28M330 32C354 22 380 26 398 36"/>
+<path fill="none" stroke="#6a4a6c" stroke-width="2.2" d="M108 32C116 40 128 44 140 42M188 32C198 42 214 44 226 38M322 30C332 40 344 42 356 38"/>
+<path fill="none" stroke="#c08a98" stroke-width="2.4" d="M74 84C62 130 78 170 66 216M172 82C184 130 164 180 180 236M300 84C288 130 304 180 296 238M388 84C378 120 396 160 388 210"/>
+<path fill="#8a5b73" d="M152 150L196 144L204 192L160 200Z" stroke-width="2.4"/>
+<path fill="none" stroke="#e0b0aa" stroke-width="2.4" d="M150 160l12 -3M156 184l12 -3M168 142l3 12M186 139l3 12M196 156l11 -2M200 178l11 -2M172 192l3 12M190 189l3 12"/>
+<path fill="none" stroke="#d8a3a0" stroke-width="2.4" stroke-dasharray="10 9" d="M46 214C60 236 78 246 98 238C112 226 130 222 148 228C166 238 176 260 196 260C216 258 226 236 244 230C268 228 284 258 312 256C334 250 344 224 364 226C382 236 400 250 414 236"/>
+</svg>

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="56" height="58" stroke="#32223f" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
+<defs>
+<linearGradient id="top" x2="0" y2="1"><stop stop-color="#c98a88"/><stop offset=".45" stop-color="#9a6679"/><stop offset="1" stop-color="#6d4b69"/></linearGradient>
+<linearGradient id="beam" x2="0" y2="1"><stop stop-color="#6d4a68"/><stop offset="1" stop-color="#453250"/></linearGradient>
+<linearGradient id="leg" x2="0" y2="1"><stop stop-color="#604563"/><stop offset="1" stop-color="#2b2140"/></linearGradient>
+<linearGradient id="cloth" x2=".2" y2="1"><stop stop-color="#a06d84"/><stop offset=".3" stop-color="#7f5777"/><stop offset="1" stop-color="#46345a"/></linearGradient>
+</defs><path fill="#75628f" d="M12 48C12 30 14 16 20 9C26 3 34 4 39 10C44 18 45 32 46 47Z"/><path fill="#8f7aa8" d="M7 46C20 42 38 41 50 45C53 49 51 53 48 54C36 57 20 57 9 54C5 52 5 48 7 46Z"/>
+<path fill="none" stroke="#c3b0d4" stroke-width="2.4" d="M19 38C19 26 21 18 25 12"/><path fill="none" stroke="#4e3f68" stroke-width="2.4" d="M30 14v.1M35 20v.1M29 23v.1M37 29v.1M30 32v.1M38 38v.1"/>
+</svg>

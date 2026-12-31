@@ -50,7 +50,9 @@ namespace PetProto.ToyFactory
         {
             for(int i=0;i<overheadTies.Count;i++)
             {
-                float angle=Mathf.Sin(clock*(1.12f+.13f*i)+2.1f*i)*3.1f+Mathf.Sin(clock*.72f+i)*1.7f;
+                float angle=Mathf.Sin(clock*(1.12f+.13f*i)+2.1f*i)*1.7f+Mathf.Sin(clock*.72f+i);
+                var pin=overheadTies[i].localPosition;
+                angle+=AirAt(pin.x,pin.y)*6;
                 angle+=motorLight*Mathf.Sin(driveTurn*Mathf.Deg2Rad+i)*1.3f;
                 overheadTies[i].localRotation=Quaternion.Euler(0,0,angle);
             }
@@ -116,7 +118,7 @@ namespace PetProto.ToyFactory
             return Cut(benchSalvage,column*.5f,row*.25f,.5f,.25f);
         }
 
-        // Props redrawn at the size they are shown, with the soft two-pixel outline of the hero.
+        // Props redrawn at the size they are shown, with a soft coloured outline close to the hero's.
         // Built by tools/art/packing/bench/build.py. Do not stretch them to another size: the lines would change weight.
         Sprite BenchArt(string name) => Cut(Resources.Load<Texture2D>("Cozy/Bench/"+name),0,0,1,1);
 
@@ -129,6 +131,9 @@ namespace PetProto.ToyFactory
             {
                 string name=right==TableEnd?"Table":patched?"StepHigh":left<-16?"StepLow":"StepEast";
                 Piece(BenchArt(name),1,-19,(left+right)/2,top-depth*.454f,width+.045f,depth,BenchTint);
+                // Cloth lies in front of the hero. Its creases rise a few centimetres over the feet.
+                if(name=="Table") Hang(Piece(BenchArt("Cloth"),1,3,-8.37f,top-.811f,3.108f,2.027f,BenchTint),.77f,.13f,.035f);
+                if(name=="StepHigh") Hang(Piece(BenchArt("StepCloth"),1,3,left+1.78f,top-.493f,1.216f,1.284f,BenchTint),.7f,.08f,.022f);
                 return;
             }
             var edge=reverse && !patched?splitEdge:patched?patchedEdge:plainEdge;
@@ -155,7 +160,7 @@ namespace PetProto.ToyFactory
             var fringe=BoardCut(1788,630,258,340);
             var fall=MillCut(1040,1450,1008,598);
             var ceilingTint=new Color(.54f,.51f,.73f);
-            Piece(valance,.97f,-11,-4.16f,5.62f,10.07f,3.32f,ceilingTint);
+            Hang(Piece(valance,.97f,-11,-4.16f,5.62f,10.07f,3.32f,ceilingTint),.55f,.1f,.03f);
             Piece(valance,.97f,-11,5.56f,5.41f,9.67f,3.56f,ceilingTint).flipX=true;
             Piece(valance,.97f,-11,13.88f,4.82f,7.42f,3.09f,ceilingTint);
             DressMillWalls();

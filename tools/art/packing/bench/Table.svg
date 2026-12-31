@@ -1,31 +1,27 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1166" height="480" stroke="#32223f" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
 <defs>
-<linearGradient id="top" x2="0" y2="1"><stop stop-color="#c98a88"/><stop offset=".45" stop-color="#9a6679"/><stop offset="1" stop-color="#75506d"/></linearGradient>
-<linearGradient id="beam" x2="0" y2="1"><stop stop-color="#6d4a68"/><stop offset="1" stop-color="#4b3654"/></linearGradient>
-<linearGradient id="leg" x2="0" y2="1"><stop stop-color="#5c4260"/><stop offset="1" stop-color="#2b2140"/></linearGradient>
-<linearGradient id="cloth" x2=".15" y2="1"><stop stop-color="#93647f"/><stop offset=".5" stop-color="#6b4a6e"/><stop offset="1" stop-color="#46345a"/></linearGradient>
-</defs>
-<!-- Legs and one brace. The right half has lost its leg, so the broken board hangs. -->
-<path fill="url(#leg)" d="M92 92H168L160 480H106Z"/>
-<path fill="url(#leg)" d="M690 92H760L750 480H704Z"/>
-<path fill="url(#leg)" d="M160 268L330 96H388L158 334Z"/>
-<path fill="url(#leg)" d="M752 258L900 98H952L748 322Z"/>
-<!-- Beam -->
-<path fill="url(#beam)" d="M22 56H1010L1034 74L1000 84L1016 104L30 108Z"/>
-<!-- Snapped board, still held by one nail -->
-<path fill="url(#beam)" d="M846 84L872 70L1092 190L1064 196L1076 214L1040 206L832 108Z"/>
-<!-- Top board: one long shape, broken only at the end -->
-<path fill="url(#top)" d="M5 22H1096L1160 34L1122 43L1146 53L1086 60H12Z"/>
-<path fill="none" stroke="#efb9a6" stroke-width="3" d="M18 28H470M520 28H1060"/>
-<path fill="none" stroke="#6a4663" stroke-width="2" d="M210 46H396M640 44Q760 40 850 47M1000 36L1062 50"/>
-<!-- Iron straps where the legs meet the board -->
-<path fill="#453453" d="M104 18H156V112H104ZM700 18H750V112H700Z"/>
-<circle cx="130" cy="40" r="7" fill="#b98088"/><circle cx="130" cy="88" r="7" fill="#b98088"/>
-<circle cx="725" cy="40" r="7" fill="#b98088"/><circle cx="725" cy="88" r="7" fill="#b98088"/>
-<!-- One cloth, three folds -->
-<path fill="url(#cloth)" d="M262 20H606L618 74Q606 150 628 214Q590 232 556 218Q524 250 480 236Q436 262 392 236Q346 250 306 222Q276 226 250 206Q272 140 254 74Z"/>
-<path fill="#4a365c" stroke="none" d="M352 66Q340 150 392 236Q346 250 330 230Q318 140 352 66ZM498 66Q470 160 480 236Q440 258 424 244Q438 150 498 66ZM578 70Q548 140 556 218L532 228Q528 140 578 70Z"/>
-<path fill="none" stroke="#d59aa0" stroke-width="3" d="M274 28H596"/>
-<path fill="none" stroke="#c08a98" stroke-width="2.4" d="M300 74Q286 140 300 196M452 74Q418 150 414 210M610 84Q596 140 610 192"/>
-<path fill="none" stroke="#d8a3a0" stroke-width="2.4" stroke-dasharray="11 10" d="M262 196Q290 212 310 206Q350 232 392 218Q436 242 480 218Q524 230 556 202Q590 214 616 200"/>
+<linearGradient id="top" x2="0" y2="1"><stop stop-color="#c98a88"/><stop offset=".45" stop-color="#9a6679"/><stop offset="1" stop-color="#6d4b69"/></linearGradient>
+<linearGradient id="beam" x2="0" y2="1"><stop stop-color="#6d4a68"/><stop offset="1" stop-color="#453250"/></linearGradient>
+<linearGradient id="leg" x2="0" y2="1"><stop stop-color="#604563"/><stop offset="1" stop-color="#2b2140"/></linearGradient>
+<linearGradient id="cloth" x2=".2" y2="1"><stop stop-color="#a06d84"/><stop offset=".3" stop-color="#7f5777"/><stop offset="1" stop-color="#46345a"/></linearGradient>
+</defs><!-- Walkable line is y=22. The board bulges a little above it and never dips far below. -->
+<path fill="url(#leg)" d="M88 90C112 98 144 88 172 92C160 180 176 300 156 480H104C112 340 88 220 88 90Z"/>
+<path fill="none" stroke="#7b5a77" stroke-width="2" d="M108 130C114 230 122 330 120 460M146 190C142 240 150 280 146 330"/>
+<path fill="url(#leg)" d="M686 90C710 98 744 88 764 94C748 200 766 330 748 480H702C712 350 688 230 686 90Z"/>
+<path fill="none" stroke="#7b5a77" stroke-width="2" d="M706 128C710 240 722 340 716 464M738 230C734 270 742 310 736 350"/>
+<path fill="url(#leg)" d="M160 262C214 214 268 150 326 96L392 98C320 176 232 262 158 340C152 312 166 290 160 262Z"/>
+<path fill="url(#leg)" d="M752 252C802 206 852 148 896 98L956 100C894 178 822 260 748 326Z"/>
+<path fill="url(#beam)" d="M20 54H1012L1036 72L1004 84L1020 102C940 110 900 98 838 108L826 100L812 111C720 116 640 102 560 112C440 118 380 102 290 112L282 102L268 113C190 116 100 104 30 110Z"/>
+<path fill="#2c1f3c" stroke="none" opacity=".5" d="M22 58H1010L1000 76C820 70 640 82 440 74C300 70 140 80 26 74Z"/>
+<path fill="none" stroke="#8a6280" stroke-width="2" d="M60 94C100 90 150 98 214 92M560 96C620 88 660 98 688 94M776 92C800 88 812 94 830 90"/>
+<path fill="url(#beam)" d="M844 86L874 68C950 118 1020 146 1094 188L1064 196L1078 214L1040 208C980 168 900 146 832 110Z"/>
+<path fill="none" stroke="#8a6280" stroke-width="2" d="M876 90C930 122 990 150 1050 184"/>
+<path fill="url(#top)" d="M5 26C40 17 92 23 146 18S256 15 318 21S424 23 482 17L490 28L502 16C566 14 640 23 716 17S858 24 926 18S1040 15 1098 22L1126 28L1162 34L1120 43L1148 54C1112 62 1096 57 1082 63C980 56 910 67 806 60C784 58 776 66 760 63C660 56 600 60 512 66L496 58L480 65C380 56 300 66 226 62S84 57 13 64C8 50 10 40 5 26Z"/>
+<path fill="none" stroke="#efb9a6" stroke-width="3" d="M20 28C70 22 110 28 170 23S280 22 330 27S420 28 466 24M522 23C590 20 650 29 720 24S850 30 930 24S1030 23 1076 27"/>
+<path fill="none" stroke="#6a4663" stroke-width="2" d="M190 46C230 38 262 38 300 46S380 52 420 44M196 53C240 46 270 48 306 54M610 46C660 38 700 50 770 42S880 50 940 42M1000 36C1026 38 1040 44 1064 50M54 44C80 40 96 46 118 42"/>
+<path fill="#7a5069" stroke="#5a3b58" stroke-width="2" d="M838 40C852 34 868 38 870 45C864 52 844 52 838 40Z"/>
+<path fill="#453453" d="M102 15C120 12 142 13 158 16L154 72L160 114C140 118 120 113 104 116L108 60ZM698 14C716 12 736 11 752 15L748 66L754 112C736 117 716 112 700 115L703 60Z"/>
+<path fill="none" stroke="#77608a" stroke-width="2" d="M110 24C113 50 110 80 112 104M706 23C709 50 706 80 708 102"/>
+<ellipse cx="132" cy="38" rx="7" ry="6.4" fill="#b98088"/><ellipse cx="129" cy="90" rx="6.6" ry="7" fill="#b98088"/>
+<ellipse cx="727" cy="37" rx="7" ry="6.4" fill="#b98088"/><ellipse cx="729" cy="89" rx="6.6" ry="7" fill="#b98088"/>
 </svg>

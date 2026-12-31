@@ -10,6 +10,9 @@ namespace PetProto.ToyFactory
     {
         const float ThreadCell=256, ThreadReach=.5f;
         const float CutSeconds=.8f;
+        // Order 1 is the hero. Things on the near edge sit slightly lower, so they read as closer.
+        const int FrontOrder=4;
+        const float NearEdge=.05f;
         // Planes also trail the camera vertically, at under half of the horizontal ratio to stay comfortable.
         const float RiseShare=.45f, RiseOrigin=2;
         // Lower room steps. Each is below the .92 m standing jump.
@@ -22,6 +25,8 @@ namespace PetProto.ToyFactory
             public float lean, bend, velocity, phase, height;
             public Vector3 rest;
             public bool hangs;
+            // Buttons and bobbins ignore the draught and only rock when they are brushed past.
+            public bool solid;
         }
 
         sealed class Clump
@@ -64,7 +69,10 @@ namespace PetProto.ToyFactory
                     var root=Group("Loose thread",x+p.offset,floor-(hangs?.05f:.02f));
                     // Loose ends underneath the plank sit in its shadow.
                     var dye=hangs?p.dye*new Color(.74f,.72f,.82f):p.dye;
-                    var art=Piece(shapes[p.shape],1,hangs?-18:-9,0,(hangs?-.5f:.5f)*height,height*.5f,height,dye);
+                    // Low coils lie on the near edge, in front of the hero's feet. Anything taller stays behind.
+                    bool front=p.shape==lying;
+                    if(front) root.localPosition+=Vector3.down*NearEdge;
+                    var art=Piece(shapes[p.shape],1,hangs?-18:front?FrontOrder:-9,0,(hangs?-.5f:.5f)*height,height*.5f,height,dye);
                     art.transform.SetParent(root,false);
                     art.flipY=hangs;
                     art.flipX=(clumps.Count+i)%2==1;
@@ -87,6 +95,25 @@ namespace PetProto.ToyFactory
             void Torn(float x,float floor,Color dye) => Sew(x,floor,(tag,0,.62f,-6,cream),(tangle,.24f,.5f,-9,dye),
                 (loop,-.1f,-.6f,5,dye));
 
+            // Small hard things. They can be knocked away like thread, and half of them stand in front of the hero.
+            void Litter(float x,float floor,params (string art,float offset,float width,float height,bool front)[] plan)
+            {
+                var clump=new Clump { x=x, floor=floor, strands=new Strand[plan.Length] };
+                for(int i=0;i<plan.Length;i++)
+                {
+                    var p=plan[i];
+                    var root=Group("Loose thing",x+p.offset,floor-(p.front?NearEdge:.01f));
+                    var art=Piece(BenchArt(p.art),1,p.front?FrontOrder:-9,0,p.height*.46f,p.width,p.height,
+                        p.front?new Color(.8f,.73f,.84f):new Color(.7f,.64f,.77f));
+                    art.transform.SetParent(root,false);
+                    clump.strands[i]=new Strand
+                    {
+                        root=root, art=art, height=p.height, solid=true, phase=clumps.Count+i, rest=root.localPosition
+                    };
+                }
+                clumps.Add(clump);
+            }
+
             void Stand(int shape,float x,float floor,float height,float angle)
             {
                 bool behind=shape==ruler;
@@ -102,6 +129,9 @@ namespace PetProto.ToyFactory
             Torn(-13.62f,1.09f,coral);
             Small(-12.1f,.54f,coral);
             Small(-9.72f,0,coral);
+            Litter(-10.2f,0,("Button",0,.405f,.405f,true));
+            Litter(-6.45f,0,("Thimble",-.2f,.378f,.392f,false),("Bobbin",.18f,.514f,.324f,true));
+            Litter(-4.45f,0,("Button",0,.405f,.405f,false),("Thimble",.3f,.378f,.392f,true));
             Torn(-5.35f,0,coral);
             Small(-3.74f,ClothLevel,coral);
             Large(-3.5f,NookHigh,cream);
@@ -198,11 +228,12 @@ namespace PetProto.ToyFactory
         }
         void RegrowThreads()
         {
+            CalmAir();
             foreach(var clump in clumps)
             {
                 clump.cut=false;
                 clump.age=0;
-                clump.stub.enabled=false;
+                if(clump.stub) clump.stub.enabled=false;
                 foreach(var strand in clump.strands)
                 {
                     strand.bend=strand.velocity=0;
@@ -223,7 +254,7 @@ namespace PetProto.ToyFactory
                 clump.cut=true;
                 clump.age=0;
                 clump.direction=direction;
-                clump.stub.enabled=true;
+                if(clump.stub) clump.stub.enabled=true;
                 Route.Feedback(FactorySound.Cloth);
             }
         }
@@ -244,13 +275,14 @@ namespace PetProto.ToyFactory
                         continue;
                     }
                     float wind=Mathf.Sin(clock*1.5f+strand.phase*.37f)+.45f*Mathf.Sin(clock*2.7f+strand.phase);
-                    float target=strand.lean+wind*(strand.hangs?3:1.6f);
+                    float air=AirAt(strand.rest.x,clump.floor);
+                    float target=strand.solid?0:strand.lean+wind*(strand.hangs?1.6f:.9f)+air*(strand.hangs?8:-10);
                     float dx=foot.x-strand.rest.x;
                     if(Mathf.Abs(dx)<ThreadReach && foot.y-clump.floor>-.2f && foot.y-clump.floor<strand.height)
                     {
                         // Loops give way in the walking direction and spring back afterwards.
                         float speed=Mathf.Clamp(Player.Velocity.x/SideSpeed,-1,1);
-                        target-=(1-Mathf.Abs(dx)/ThreadReach)*speed*(strand.hangs?-12:26);
+                        target-=(1-Mathf.Abs(dx)/ThreadReach)*speed*(strand.solid?9:strand.hangs?-12:26);
                     }
                     strand.velocity+=((target-strand.bend)*120-9*strand.velocity)*step;
                     strand.bend+=strand.velocity*step;

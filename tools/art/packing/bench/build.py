@@ -1,7 +1,7 @@
 """Redraws packing-room props at the size they are shown, so every outline has the same weight.
 
 The room used one drawing at many sizes, which made its lines anywhere from 1 to 8 px thick. The hero and Mofu have
-soft, coloured lines of about 2 px at 1080p. Everything beside them now follows that; the backdrop has no outline.
+soft, coloured lines of 1 to 2 px at 1080p. Props beside them stay close to that; the backdrop has no outline.
 
 Run:  python tools/art/packing/bench/build.py   (needs Pillow, numpy and Microsoft Edge)
 """
@@ -15,8 +15,8 @@ ART = HERE.parent
 OUT = HERE.parents[3] / "pet-prototype/Assets/Resources/Cozy/Bench"
 EDGE = r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"
 PPU = 148          # pixels per world unit, a little above what 1080p shows (133)
-OUTLINE = 2.4      # about 2 px on a 1080p screen
-DETAIL = 2.0       # folds, grain and highlights never outweigh the outline
+OUTLINE = 3.2      # about 3 px on a 1080p screen, with the lower edge a little heavier
+DETAIL = 2.4       # folds, grain and highlights never outweigh the outline
 INK = "#32223f"    # dark plum instead of black
 
 # name, source, region in the source's units, size in world units, layer
@@ -32,10 +32,15 @@ PIECES = [
     ("StepLow", "bench/StepLow", (0, 0, 383, 204), (2.585, 1.38), "play"),
     ("StepHigh", "bench/StepHigh", (0, 0, 409, 204), (2.765, 1.38), "play"),
     ("StepEast", "bench/StepEast", (0, 0, 272, 204), (1.835, 1.38), "play"),
+    ("Cloth", "bench/Cloth", (0, 0, 460, 300), (3.108, 2.027), "play"),
+    ("StepCloth", "bench/StepCloth", (0, 0, 180, 190), (1.216, 1.284), "play"),
+    ("Button", "bench/Button", (0, 0, 60, 60), (.405, .405), "play"),
+    ("Bobbin", "bench/Bobbin", (0, 0, 76, 48), (.514, .324), "play"),
+    ("Thimble", "bench/Thimble", (0, 0, 56, 58), (.378, .392), "play"),
     ("Drawers", "LoftWorks", (0, 1100, 1440, 620), (7, 2.51), "play"),
     ("Valance", "MillJoinery", (1024, 0, 1024, 744), (10.07, 3.32), "play"),
     ("Pennant", "LoftWorks", (1440, 508, 256, 576), (1.07, 2.06), "play"),
-    ("Wrap", "BenchSilhouettes", (1550, 0, 496, 1024), (1.66, 4.49), "play"),
+    ("Wrap", "BenchSilhouettes", (1510, 0, 576, 1024), (1.928, 4.49), "play"),
     ("Rolls", "MillStudio", (0, 646, 1024, 846), (6.6, 5.3), "far"),
     ("Spool", "MillJoinery", (1515, 768, 532, 648), (1.3, 1.65), "far"),
 ]
@@ -82,16 +87,47 @@ def cell(index, name, source, region, size, layer, top):
     new = f'{kept} width="{width}" height="{height}" viewBox="{view}" preserveAspectRatio="none" {data} style="{style}">'
     return text.replace(head, new, 1), width, height
 
-def felt(image, seed):
-    """The hero is painted with a soft cloth grain. A trace of it keeps flat fills from looking cut out."""
-    pixels = np.asarray(image).astype(float)
-    noise = np.random.default_rng(seed).normal(128, 60, (image.height, image.width)).clip(0, 255).astype("uint8")
-    fine = np.asarray(Image.fromarray(noise).filter(ImageFilter.GaussianBlur(1.1))).astype(float) - 128
-    broad = np.asarray(Image.fromarray(noise).filter(ImageFilter.GaussianBlur(9))).astype(float) - 128
-    grain = 1 + .035 * fine / max(1, fine.std()) * .7 + .014 * broad / max(1, broad.std())
-    pixels[..., :3] = (pixels[..., :3] * grain[..., None]).clip(0, 255)
-    return Image.fromarray(pixels.astype("uint8"), "RGBA")
+def noise(random, shape, radius):
+    """Smooth random field with a spread of one."""
+    step = max(1, 2 * radius)
+    coarse = random.normal(0, 1, (int(shape[0] / step) + 4, int(shape[1] / step) + 4)).astype("float32")
+    box = (1, 1, 1 + shape[1] / step, 1 + shape[0] / step)
+    field = np.asarray(Image.fromarray(coarse).resize((shape[1], shape[0]), Image.BICUBIC, box=box)).astype(float)
+    return field / max(.3, field.std())
 
+def sample(pixels, x, y):
+    """Bilinear lookup of premultiplied pixels. Outside the picture is empty."""
+    padded = np.pad(pixels, ((1, 2), (1, 2), (0, 0)))
+    x, y = np.clip(x + 1, 0, pixels.shape[1] + 1), np.clip(y + 1, 0, pixels.shape[0] + 1)
+    left, top = np.floor(x).astype(int), np.floor(y).astype(int)
+    across, down = (x - left)[..., None], (y - top)[..., None]
+    upper = padded[top, left] * (1 - across) + padded[top, left + 1] * across
+    lower = padded[top + 1, left] * (1 - across) + padded[top + 1, left + 1] * across
+    return upper * (1 - down) + lower * down
+
+def by_hand(image, seed, layer):
+    """Ruler-straight vectors look flat beside the hero. Bend them slightly, weigh the lower line and model the form."""
+    random = np.random.default_rng(seed)
+    pixels = np.asarray(image).astype(float) / 255
+    pixels = np.dstack([pixels[..., :3] * pixels[..., 3:], pixels[..., 3]])
+    shape = pixels.shape[:2]
+    rows, columns = np.mgrid[:shape[0], :shape[1]].astype(float)
+    bend = min(1.7, min(shape) / 150)
+    pixels = sample(pixels, columns + bend * noise(random, shape, 26), rows + bend * noise(random, shape, 30))
+    alpha = pixels[..., 3]
+    body = np.asarray(Image.fromarray((alpha * 255).astype("uint8")).filter(ImageFilter.GaussianBlur(6))).astype(float) / 255
+    def moved(x, y):
+        return sample(body[..., None], columns + x, rows + y)[..., 0]
+    light = 1 - .30 * (1 - moved(5, 9)) + .16 * (1 - moved(-3, -8))
+    grain = 1 + .024 * noise(random, shape, 1.1) + .030 * noise(random, shape, 13)
+    pixels[..., :3] *= (light * grain)[..., None]
+    if layer == "play":
+        ink = [int(INK[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+        under = sample(alpha[..., None], columns - .5, rows - 1.1)[..., 0]
+        pixels = np.dstack([pixels[..., k] + (1 - alpha) * under * ink[k] for k in range(3)] + [alpha + (1 - alpha) * under])
+    colour = pixels[..., :3] / np.maximum(pixels[..., 3:], 1e-4)
+    result = np.dstack([colour, pixels[..., 3]]).clip(0, 1) * 255
+    return Image.fromarray(result.round().astype("uint8"), "RGBA")
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     top, body, spots = 0, [], []
@@ -110,7 +146,7 @@ def main():
             f"--screenshot={shot}", source.as_uri()], check=True, timeout=60, stderr=subprocess.DEVNULL, stdout=subprocess.DEVNULL)
         sheet = Image.open(shot).convert("RGBA")
         for index, (name, y, width, height) in enumerate(spots):
-            felt(sheet.crop((0, y, width, y + height)), index).save(OUT / f"{name}.png", optimize=True)
+            by_hand(sheet.crop((0, y, width, y + height)), index, PIECES[index][4]).save(OUT / f"{name}.png", optimize=True)
             print(name, width, height)
 
 if __name__ == "__main__":

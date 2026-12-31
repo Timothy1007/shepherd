@@ -1,16 +1,17 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="383" height="204" stroke="#32223f" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
 <defs>
-<linearGradient id="top" x2="0" y2="1"><stop stop-color="#c98a88"/><stop offset=".45" stop-color="#9a6679"/><stop offset="1" stop-color="#75506d"/></linearGradient>
-<linearGradient id="beam" x2="0" y2="1"><stop stop-color="#6d4a68"/><stop offset="1" stop-color="#4b3654"/></linearGradient>
-<linearGradient id="leg" x2="0" y2="1"><stop stop-color="#5c4260"/><stop offset="1" stop-color="#2b2140"/></linearGradient>
-<linearGradient id="cloth" x2=".15" y2="1"><stop stop-color="#93647f"/><stop offset=".5" stop-color="#6b4a6e"/><stop offset="1" stop-color="#46345a"/></linearGradient>
-</defs>
-
-<path fill="url(#leg)" d="M34 52H84L78 204H44ZM309 52H359L349 204H315Z"/>
-<path fill="url(#leg)" d="M80 130L142 52H178L78 166Z"/>
-<path fill="url(#beam)" d="M14 36H361L355 72H20Z"/>
-<path fill="url(#top)" d="M4 10H375L371 42H8Z"/>
-<path fill="none" stroke="#efb9a6" stroke-width="3" d="M16 16H361"/>
-<path fill="#453453" d="M40 7H78V76H40Z"/><circle cx="59" cy="24" r="5.5" fill="#b98088"/><circle cx="59" cy="58" r="5.5" fill="#b98088"/>
-
+<linearGradient id="top" x2="0" y2="1"><stop stop-color="#c98a88"/><stop offset=".45" stop-color="#9a6679"/><stop offset="1" stop-color="#6d4b69"/></linearGradient>
+<linearGradient id="beam" x2="0" y2="1"><stop stop-color="#6d4a68"/><stop offset="1" stop-color="#453250"/></linearGradient>
+<linearGradient id="leg" x2="0" y2="1"><stop stop-color="#604563"/><stop offset="1" stop-color="#2b2140"/></linearGradient>
+<linearGradient id="cloth" x2=".2" y2="1"><stop stop-color="#a06d84"/><stop offset=".3" stop-color="#7f5777"/><stop offset="1" stop-color="#46345a"/></linearGradient>
+</defs><path fill="url(#leg)" d="M32 52H86C76 100 88 150 78 204H42C50 150 34 100 32 52ZM309 52H361C351 100 361 150 351 204H315C321 150 305 100 309 52Z"/>
+<path fill="none" stroke="#7b5a77" stroke-width="2" d="M50 84C54 120 58 150 56 192M327 84C329 120 335 150 331 190"/>
+<path fill="url(#leg)" d="M80 128C104 106 124 78 142 52H180C150 94 116 132 78 168Z"/>
+<path fill="url(#beam)" d="M14 34H361L355 74C252 80 222 68 192 76L182 68L172 77C132 80 60 70 20 76Z"/>
+<path fill="#2c1f3c" stroke="none" opacity=".5" d="M16 38H359L355 54C232 48 162 58 20 52Z"/>
+<path fill="url(#top)" d="M4 14C40 5 80 10 172 6L182 15L194 5C242 3 325 11 375 9C369 24 377 32 371 43C315 47 222 40 192 46S60 39 9 45C4 34 9 24 4 14Z"/>
+<path fill="none" stroke="#efb9a6" stroke-width="3" d="M18 15C50 9 80 15 166 11M206 11C242 8 325 15 359 14"/>
+<path fill="none" stroke="#6a4663" stroke-width="2" d="M90 30C110 24 124 32 178 27M208 28C228 22 242 32 347 26"/>
+<path fill="#453453" d="M39 4C52 2 66 2 79 5L76 44L80 78C66 81 52 77 40 80L43 42Z"/><path fill="none" stroke="#77608a" stroke-width="2" d="M47 12C49 34 46 54 48 72"/>
+<ellipse cx="60" cy="23" rx="5.8" ry="5.2" fill="#b98088"/><ellipse cx="59" cy="59" rx="5.2" ry="5.8" fill="#b98088"/>
 </svg>

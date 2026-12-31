@@ -55,6 +55,8 @@ namespace PetProto.ToyFactory
                 // Slow, uneven and mostly sideways. Only a slight fall, or it would look like snow.
                 var wander=new Vector2(.07f*Mathf.Sin(clock*.23f+i*1.7f)+.035f,.06f*Mathf.Sin(clock*.31f+i*2.9f)-.022f);
                 speckDrift[i]*=Mathf.Exp(-dt/StirCalm);
+                // In the packing room dust rides the same draught as the cloth and thread.
+                if(Room==0) wander.x+=.5f*AirAt(speckHome[i].x,focus.y);
                 speckHome[i]+=(wander+speckDrift[i])*dt;
                 float x=focus.x+Mathf.Repeat(speckHome[i].x-focus.x*rate,DustWide)-DustWide*.5f;
                 float y=focus.y+Mathf.Repeat(speckHome[i].y-focus.y*rate,DustTall)-DustTall*.5f;
