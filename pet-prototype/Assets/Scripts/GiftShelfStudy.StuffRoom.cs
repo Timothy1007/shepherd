@@ -16,6 +16,9 @@ namespace PetProto.ToyFactory
         const float BenchX=2.2f, HoleStart=13.4f, HoleEnd=15.8f, CellarStart=10, CellarEnd=20, CellarFloor=-2.4f, Slab=.4f;
         public const float TreasureTop=10.6f;
         const float TreasureX=31;
+        // The lilac door sits between two houses. Keep its return prompt clear of the sewing bench.
+        const float WorkshopDoor=Town+13.5f, WorkshopReturn=StuffLeft+.72f;
+        bool ByReturnDoor => Near(WorkshopReturn,0,.48f);
         const int LidPower=3, SlamCost=5, FlightCost=6;
         const float PickReach=.6f, MouseReturn=8, MouseReturnGap=4.5f, NoticeSeconds=2.6f;
 
@@ -61,6 +64,7 @@ namespace PetProto.ToyFactory
         void BuildStuffRoom()
         {
             BuildFilling();
+            Passage(WorkshopReturn,0,Lilac);
             var stone=new Color(.25f,.21f,.38f);
             var gold=new Color(.94f,.69f,.41f);
             Rail(StuffLeft+StuffWidth*.5f,4,StuffWidth+30,40,new Color(.12f,.1f,.21f),-80);
@@ -142,7 +146,6 @@ namespace PetProto.ToyFactory
             passedSortingDesk=true;
             Rescued=true;
             EnterRoom(StuffRoom);
-            stuffing=Stuffing.Cotton;
         }
 
         void Announce(string message)
@@ -174,7 +177,11 @@ namespace PetProto.ToyFactory
                 Scraps++;
                 Route.Feedback(FactorySound.Grab);
             }
-            if(input.Use && Player.Grounded && AtBench(foot)) Sew();
+            if(input.Use && Player.Grounded)
+            {
+                if(ByReturnDoor || (StuffDone && Near(StuffLeft+TreasureX,TreasureTop))) destination=5;
+                else if(AtBench(foot)) Sew();
+            }
             if(!StuffDone && Player.Grounded && foot.y>TreasureTop-.1f && Mathf.Abs(foot.x-StuffLeft-TreasureX)<.9f)
             {
                 StuffDone=true;
@@ -289,7 +296,9 @@ namespace PetProto.ToyFactory
         string StuffHint()
         {
             string count="布章 "+Scraps+"　　";
-            if(StuffDone) return "拿到最高處的寶物了！　F4 重來";
+            if(ByReturnDoor) return "E　返回玩偶聚落";
+            if(StuffDone && Near(StuffLeft+TreasureX,TreasureTop)) return "拿到寶物了！　E　返回玩偶聚落";
+            if(StuffDone) return "從左側紫門返回玩偶聚落";
             if(trialNotice>0) return trialMessage;
             var foot=Player.transform.position;
             if(AtBench(foot))

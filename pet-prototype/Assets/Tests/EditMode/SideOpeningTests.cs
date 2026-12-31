@@ -40,11 +40,9 @@ namespace PetProto.Tests
             EditorSceneManager.OpenScene("Assets/Scenes/SideBySide.unity");
             yield return new EnterPlayMode();
             game = Object.FindObjectOfType<GiftShelfStudy>();
-            // 沒看開場、直接按 Play 時，開場房的黑幕不能蓋在包裝間上
             yield return null;
             game.enabled = false;
-            Assert.IsFalse(CurtainShown(), "黑幕蓋住了包裝間");
-            game.EnterOpening();
+            Assert.AreEqual(GiftShelfStudy.BoxRoom, game.Room, "新遊戲要直接從禮盒開場");
 
             // 動畫和盒子裡都不能走動，一直按住方向鍵也一樣
             Run(8f, 1f);
@@ -72,6 +70,10 @@ namespace PetProto.Tests
             Run(2.5f);
             Assert.AreEqual(0, game.Room, "掉進包裝間以後不能又被送回來");
             Assert.AreEqual(-20.5f, Foot.x, 0.3f);
+            game.enabled = true;
+            yield return null;
+            game.enabled = false;
+            Assert.IsFalse(CurtainShown(), "黑幕蓋住了包裝間");
             Assert.IsTrue(game.Vitals.Progress.Empty, "開場不能寫進存檔");
 
             // 看過的人按一個鍵就能跳過動畫

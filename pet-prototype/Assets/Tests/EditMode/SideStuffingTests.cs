@@ -34,6 +34,31 @@ namespace PetProto.Tests
             Run(0.2f);
         }
 
+        [UnityTest]
+        public IEnumerator VillageWorkshopRoundTrip()
+        {
+            Assume.That(Application.isBatchMode);
+            EditorSceneManager.OpenScene("Assets/Scenes/SideBySide.unity");
+            yield return new EnterPlayMode();
+            game = Object.FindObjectOfType<GiftShelfStudy>();
+            game.enabled = false;
+            game.RestoreProgress(new System.Collections.Generic.HashSet<string> { "lamp", "sorter" }, true);
+            Run(.3f);
+            for (int i = 0; i < 300 && Foot.x < 173.4f; i++) Step(1);
+            Step(use: true);
+            Run(1);
+            Assert.AreEqual(GiftShelfStudy.StuffRoom, game.Room);
+            Assert.AreEqual(Stuffing.Cotton, game.Inside);
+            WalkTo(.75f);
+            Step(use: true);
+            Run(1);
+            Assert.AreEqual(5, game.Room);
+            Assert.IsTrue(game.Rescued);
+            Assert.AreEqual(173.5f, Foot.x, .1f);
+            Assert.IsTrue(game.Vitals.Progress.Empty);
+            yield return new ExitPlayMode();
+        }
+
         private void Swap(Stuffing expected)
         {
             game.SwapStuffing();

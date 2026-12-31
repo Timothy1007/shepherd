@@ -115,6 +115,7 @@ namespace PetProto.ToyFactory
             Rail(0,1.65f,.26f,3.3f,Ink,-15,shutter);
             for(int i=0;i<8;i++) Rail(0,.16f+.4f*i,.32f,.09f,Honey,-14,shutter);
             Passage(Town+1,0,Honey);
+            Passage(WorkshopDoor,0,Lilac);
             Piece(lamp,1,-17,165,.8f,1.8f,1.8f,Color.white);
             lampGlow=Shine(165,.91f,Lilac,3.6f);
             for(int i=0;i<3;i++)
@@ -250,6 +251,7 @@ namespace PetProto.ToyFactory
             if(Room==5 && use)
             {
                 if(Near(161)) destination=4;
+                else if(Near(WorkshopDoor)) destination=StuffRoom;
                 if(Near(165))
                 {
                     lit=true;
@@ -289,7 +291,8 @@ namespace PetProto.ToyFactory
             {
                 if(Near(161)) return "E　包裹分流室";
                 if(Near(165)) return lit?"美夢燈已點亮":"E　點亮美夢燈";
-                if(Player.transform.position.x>167) return "玩偶聚落　試玩至此";
+                if(Near(WorkshopDoor)) return "E　進入填充工坊";
+                if(Player.transform.position.x>166) return "往右走到紫門　填充工坊";
             }
             if(caption<=0) return "";
             return Room==2?"王國外廊":Room==3?"上層貨架":Room==4?"包裹分流室":"玩偶聚落";

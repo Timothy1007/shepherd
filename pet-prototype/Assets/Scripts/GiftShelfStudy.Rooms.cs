@@ -187,6 +187,8 @@ namespace PetProto.ToyFactory
                 if(index==3 && origin==4) { x=111.75f; y=2.52f; }
                 if(index==4 && origin==3) x=130.5f;
                 if(index==4 && origin==5) { x=144; y=2.52f; }
+                if(index==5 && origin==StuffRoom) x=WorkshopDoor;
+                if(index==StuffRoom && stuffing==Stuffing.Empty) stuffing=Stuffing.Cotton;
             }
             Player.Teleport(new Vector3(x,y+.02f,Lane),0);
             facing=backward?-1:1;
@@ -200,7 +202,13 @@ namespace PetProto.ToyFactory
                 trackingX=x;
                 foreach(var board in packingBoards) board.enabled=true;
             }
-            if(transitTube) mouthX=index==2 ? (origin==3?78.05f:80.78f)
+            if(origin==StuffRoom || index==StuffRoom)
+            {
+                Flying=false;
+                flightLeft=FlightSeconds;
+                mouthX=index==StuffRoom?WorkshopReturn:WorkshopDoor;
+            }
+            else if(transitTube) mouthX=index==2 ? (origin==3?78.05f:80.78f)
                 : index==3 ? (origin==2?97:112)
                 : index==4 ? (origin==2?129:origin==3?130.75f:144.8f) : 161;
             caption=1.65f;
@@ -281,7 +289,8 @@ namespace PetProto.ToyFactory
             if(destination!=Room)
             {
                 transitTube=Stage(Room)>=3 || Stage(destination)>=3;
-                mouthX=Room==2 ? (destination==3?78.05f:80.78f)
+                mouthX=Room==StuffRoom ? Player.transform.position.x : destination==StuffRoom ? WorkshopDoor
+                    : Room==2 ? (destination==3?78.05f:80.78f)
                     : Room==3 ? (destination==2?97:112)
                     : Room==4 ? (destination==2?129:destination==3?130.75f:144.8f) : 161;
                 fade=2*FadeTime;

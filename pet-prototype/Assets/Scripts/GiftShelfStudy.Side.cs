@@ -83,10 +83,8 @@ namespace PetProto.ToyFactory
             Physics.SyncTransforms();
             ResetSide();
             SaveReady();
-#if UNITY_EDITOR
-            // Keep the persisted lamp for manual resume and the built game.
-            if(!Vitals.Progress.Empty) ResetSide();
-#endif
+            // Editor previews always start at the gift. Builds keep a returning player's checkpoint.
+            if(Application.isEditor || Vitals.Progress.Empty) EnterOpening();
             Vitals.OnWake+=WakeFeedback;
             FrameSide(0);
         }
