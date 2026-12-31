@@ -344,48 +344,25 @@ save('Shawl')
 
 // A repeat ends halfway through a blue strand. Bindings are separate so they don't repeat.
 start(168,44)
-// Sample the centreline at bake time, so flyaways follow the winding instead of screen axes.
-let woolSeed=79
-function randomFibre(){woolSeed=woolSeed*16807%2147483647;return woolSeed/2147483647}
-function nap(path,w,blue){
- const curve=document.createElementNS('http://www.w3.org/2000/svg','path')
- curve.setAttribute('d',path)
- const length=curve.getTotalLength()
- for(let s=1;s<length-1;s+=2+randomFibre()*3){
-  const a=curve.getPointAtLength(s),b=curve.getPointAtLength(s+1)
-  const side=randomFibre()<.5?-1:1
-  const y=w*.45*side
-  const lift=(randomFibre()**3*7+2)*side
-  at(a.x,a.y,()=>{
-   const stroke=blue?'#cbc3ec6f':'#ffcfcb68'
-   pen('M-4 '+y+'q4 '+lift+' 9 '+(lift*.46),stroke,1.15)
-   pen('M-3 -3q4 -1 7 3',blue?'#ded8ff45':'#fff2da44',1.25)
-  },Math.atan2(b.y-a.y,b.x-a.x))
- }
-}
+// Broad, overlapping lobes with a single shaded lip at the lower edge.
 function ply(path,blue,w=19){
- pen(path,'#39263f',w+3)
- pen(path,blue?'#625b84':'#994966',w)
- c.save();c.translate(-.8,-1.6)
- pen(path,blue?'#8980ac':'#cc788e',w*.75)
- c.translate(-.5,-1.7)
- pen(path,blue?'#aea4c997':'#f3a799a8',w*.28)
+ pen(path,'#422640',w+4.5)
+ pen(path,blue?'#57517a':'#914567',w)
+ c.save()
+ c.translate(-w*.045,-w*.105)
+ pen(path,blue?'#8787b7':'#d67b96',w*.77)
  c.restore()
- nap(path,w,blue)
 }
-
-at(0,22,()=>{
- const blue='M-84 -4C-70 -4 -57 5 -42 5S-14 -4 0 -4S27 5 42 5S70 -4 84 -4S111 5 126 5S154 -4 168 -4S195 5 210 5'
- ply(blue,true,18)
- ply('M-84 5C-64 5 -62 -5 -42 -5S-13 5 0 5S22 -5 42 -5S71 5 84 5S106 -5 126 -5S155 5 168 5S190 -5 210 -5',false,18)
- for(let x of [0,84]){
-  c.save();c.translate(x,0)
-  c.clip(new Path2D('M-4 -18L39 -18L58 19H10Z'))
-  ply(blue,true,18)
-  c.restore()
- }
+for(let i=-1;i<3;i++)at(i*84,22,()=>{
+ fill('M-2 -12Q19 -18 37 -10Q57 -16 86 -12V12Q63 17 43 11Q13 17 -2 12Z','#9d5275')
+ pen('M-2 -12Q19 -18 37 -10Q57 -16 86 -12M-2 12Q13 17 43 11Q63 17 86 12','#422640',2.5)
+ fill('M-2 -11Q20 -16 32 -10L69 -9L85 -11V4Q63 -1 44 6Q14 13 -2 4Z','#d37d96')
+ const loop='M8 12C26 11 29 -14 49 -14Q68 -15 74 -9C55 -9 55 15 31 15Q15 15 8 12Z'
+ fill(loop,'#61618c');pen(loop,'#422640',2.4)
+ fill('M15 11C29 7 32 -14 53 -13Q63 -13 69 -10C50 -8 49 9 34 10Q24 12 15 11','#8d91c0')
+ pen('M34 -3Q40 -10 49 -10','#b8b9d7',2.5)
 })
-pen('M42 9Q48 22 60 14M106 33Q111 42 121 40','#ac7486',1.5)
+
 save('Twist')
 start(86,102)
 c.translate(43,32)
@@ -422,36 +399,29 @@ function strand(path,blue=false,w=7){
 start(1200,240)
 for(let stage=0;stage<5;stage++)at(120+240*stage,120,()=>{
  if(stage<2){
-  const shell='M-95 -5C-95 -66 -54 -97 -7 -93C54 -99 99 -50 94 4C97 58 53 96 -1 95C-54 101 -98 54 -95 -5'
-  paint(shell,grad(-88,91,'#766185','#583755','#35223f'),3)
-  // Adjacent turns converge at the poles, then another bundle crosses them.
-  function wind(blue,n,a,b,d,e,bowX,bowY){
-   for(let j=0;j<n;j++){
-    const k=j-(n-1)/2
-    const x=(a+d)/2+bowX+k*(e-b)*.115
-    const y=(b+e)/2+bowY-k*(d-a)*.115
-    ply('M'+a+' '+b+'Q'+x+' '+y+' '+d+' '+e,blue,11.8)
-   }
-  }
-  wind(true,5,-73,-46,72,47,-34,47)
-  wind(false,5,-85,20,54,-67,-30,-54)
-  wind(true,5,-72,-43,36,78,-66,62)
-  wind(false,4,-51,71,83,-17,48,80)
-  wind(true,4,-36,-78,86,12,51,-57)
-  wind(false,3,-79,-25,36,78,-18,28)
+  // The upper coil frames the face. The lower band slips down after either side is released.
+  paint('M-90 -7C-94 -52 -49 -95 -6 -91Q45 -99 75 -52C105 -7 84 57 47 76Q0 111 -53 75Q-94 54 -90 -7Z','#703956',3)
+  ply('M-79 3C-87 -63 -12 -102 41 -70Q77 -51 80 -9',false,30)
+  ply('M-55 -50Q12 -115 73 -31',true,25)
+  ply('M-75 16Q-21 121 62 53',false,32)
+  ply('M-61 54Q28 120 79 13',true,26)
+  ply('M-77 -23Q-86 32 -46 59',false,29)
+  ply('M-59 -46Q-59 26 16 60',true,29)
+  ply('M-68 -28Q-63 23 -8 53',true,22)
+  ply('M-52 -58Q-20 -84 23 -60Q66 -44 77 -3',false,26)
+  ply('M-48 -34Q8 -79 70 -14',true,24)
   if(stage===0){
-   wind(true,3,-80,-31,68,50,-29,46)
-   wind(false,3,-47,-71,81,-18,15,2)
-   wind(false,4,-70,48,85,-12,22,28)
+   ply('M-73 -18Q-25 50 60 44',true,29)
+   ply('M-66 48C-42 57 47 30 80 -11',false,32)
+   pen('M-56 43Q-38 45 -12 36','#f6a9ac',4)
   }else{
-   wind(true,2,-76,-21,41,74,-16,56)
-   wind(false,2,-59,56,82,4,38,48)
-   strand('M-69 26Q-78 99 -107 86',false,6)
+   ply('M-77 8Q-38 77 52 56',true,24)
+   ply('M-54 59Q17 72 75 8',false,27)
+   ply('M-59 48Q-63 97 -92 85',false,10)
   }
-  const shade=c.createRadialGradient(-34,-45,18,-5,-6,103)
-  shade.addColorStop(0,'#ffdece26');shade.addColorStop(.63,'#431c4200');shade.addColorStop(1,'#190f32ac')
-  c.globalCompositeOperation='source-atop'
-  oval(0,0,115,115,shade)
+  pen('M-53 -61Q-43 -70 -29 -70M-19 -69l4 1','#f9afae',5)
+  pen('M-39 -44Q-23 -54 -10 -54','#c4c1da',4)
+  pen('M-67 -13Q-64 -4 -59 4','#b3b2d6',4)
 
   c.globalCompositeOperation='destination-out'
   if(stage===0)fill('M-15 -16Q19 -41 44 -15Q25 1 4 5Z','#fff')
