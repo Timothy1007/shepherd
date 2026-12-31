@@ -13,12 +13,12 @@ namespace PetProto.ToyFactory
         // Front strands were painted nearer than the hero, which lies at this depth.
         const float HeroDepth=3.45f, StrandStep=14;
         static readonly Vector2 HeroSpot=new Vector2(1000,425), HoleSpot=new Vector2(1000,455);
-        const float HeroWide=700, HeroTall=525, HeroTilt=5;
+        const float HeroWide=930, HeroTall=697.5f, HeroTilt=4;
         // A slow resting breath. Faster than this reads as panting.
         const float BreathRate=1.5f, BlinkEvery=4.3f, BlinkSeconds=.13f;
 
-        // Seconds from choosing to start: strands go slack, the hero drops, black.
-        const float WordsGone=.4f, SlackSeconds=1.15f, DropAt=1.3f, DropSeconds=1.2f, BlackAt=2, BlackSeconds=.45f, LeaveSeconds=2.6f;
+        // Seconds from choosing to start. The hero sinks as soon as the first strand gives, faster as more let go.
+        const float WordsGone=.4f, SlackSeconds=.95f, DropAt=.12f, DropSeconds=1.75f, BlackAt=1.6f, BlackSeconds=.42f, LeaveSeconds=2.15f;
         const float ResumeSeconds=.45f, SkipAfter=.25f;
 
         sealed class WebStrand
@@ -30,6 +30,8 @@ namespace PetProto.ToyFactory
             public int Tip;
             // How far it is drawn out along itself, towards the first point when positive.
             public float Pull;
+            // How far a strand that crosses the picture moves aside. Those right under the hero make more room.
+            public float Clear;
             public bool Front, Upright;
             public Vector3[] Body, Shade;
             public Mesh BodyMesh, ShadeMesh, TopMesh;
@@ -158,11 +160,12 @@ namespace PetProto.ToyFactory
                 var nearest=strand.Path[0];
                 foreach(var spot in strand.Path) if((spot-HeroSpot).sqrMagnitude<(nearest-HeroSpot).sqrMagnitude) nearest=spot;
                 strand.Away=(nearest-HeroSpot).normalized;
+                strand.Clear=(nearest-HeroSpot).magnitude<190?430:240;
                 strand.Phase=strands.Count*1.7f;
                 // The ones across the hero are pulled right out of the picture, by turns to the right and upward.
                 strand.Pull=strand.Front?strand.Total*(before%2==0?-1.1f:1.1f):strand.Tip*strand.Total*.8f;
                 // The strands on top let go first, then the ones that carry the hero.
-                strand.Delay=strand.Front?.05f+.14f*before:.35f+.05f*(strands.Count*5%9);
+                strand.Delay=strand.Front?.07f*before:.08f+.035f*(strands.Count*5%9);
 
                 float whole=strand.Total+2*strand.Radius;
                 int steps=Mathf.CeilToInt(whole/StrandStep);
@@ -241,7 +244,7 @@ namespace PetProto.ToyFactory
             if(!leavingQuick)
             {
                 if(skip && leaving>SkipAfter) leaving=Mathf.Max(leaving,BlackAt);
-                if(loosened<3 && leaving>.05f+.4f*loosened) { loosened++; Route.Feedback(FactorySound.Cloth); }
+                if(loosened<3 && leaving>.02f+.3f*loosened) { loosened++; Route.Feedback(FactorySound.Cloth); }
             }
             if(leaving<(leavingQuick?ResumeSeconds:LeaveSeconds)) return;
             leaving=-1;
@@ -290,7 +293,7 @@ namespace PetProto.ToyFactory
             // Slack first: the strand goes wavy before it moves away.
             float wave=30*Mathf.Sin(Mathf.PI*Mathf.Min(1,slack*1.15f));
             float slide=strand.Pull*gone;
-            var drift=strand.Away*(strand.Tip!=0?90:strand.Front?300:240)*gone;
+            var drift=strand.Away*(strand.Tip!=0?90:strand.Front?300:strand.Clear)*gone;
             for(int i=0;i<=last;i++)
             {
                 float s=whole*i/last-strand.Radius;
@@ -323,15 +326,15 @@ namespace PetProto.ToyFactory
         // The thin net opens under the hero.
         void DrawNet(float e)
         {
-            float open=e<0?0:WebEase(.75f,.95f,e);
+            float open=e<0?0:WebEase(.2f,.9f,e);
             webHole.color=new Color(.012f,.008f,.035f,.9f*open);
             Vector2 centre=OnTitle(HoleSpot);
             for(int i=0;i<midRest.Length;i++)
             {
                 var from=(Vector2)midRest[i]-centre;
                 float d=from.magnitude;
-                midNow[i]=midRest[i]+(Vector3)(from.normalized*1.5f*open*Mathf.Exp(-d*d/9));
-                midTint[i].a=Mathf.Lerp(1,Mathf.SmoothStep(0,1,(d-.7f)/1.8f),open);
+                midNow[i]=midRest[i]+(Vector3)(from.normalized*.8f*open*Mathf.Exp(-d*d/9));
+                midTint[i].a=Mathf.Lerp(1,Mathf.SmoothStep(0,1,(d-1.2f)/1.5f),Mathf.Min(1,open*2));
             }
             midMesh.vertices=midNow;
             midMesh.colors=midTint;
@@ -340,11 +343,10 @@ namespace PetProto.ToyFactory
         void DrawHeld(float t,float e,float breath)
         {
             float drop=e<0?0:Mathf.Clamp01((e-DropAt)/DropSeconds);
-            // Two short slips as strands give way, then the real fall.
-            float slip=e<0?0:.035f*WebEase(.4f,.16f,e)+.045f*WebEase(.85f,.16f,e);
-            float depth=1+slip+11*Mathf.Pow(drop,2.1f);
+            // Sinking and slackening are one movement: no wait between them, only more and more speed.
+            float depth=1+9*Mathf.Pow(drop,1.9f);
             float size=1/depth;
-            float lift=WebEase(DropAt-.05f,.4f,e);
+            float lift=WebEase(DropAt+.1f,.7f,e);
             for(int i=0;i<heroRest.Length;i++)
             {
                 var p=heroRest[i];
@@ -362,7 +364,7 @@ namespace PetProto.ToyFactory
                 if(twitch<.5f && u>0) p.x+=.05f*ear*Mathf.Sin(twitch*25)*(1-twitch*2);
                 p.x+=.016f*ear*Mathf.Sin(t*.9f+side);
                 // Falling away from us, the loose sleeves stay behind and stream upward.
-                p.y+=lift*sleeve*((u<0?.62f:1.05f)+.12f*Mathf.Sin(e*24+side));
+                p.y+=lift*sleeve*(.8f+.12f*Mathf.Sin(e*24+side));
                 p.x-=side*lift*sleeve*.25f;
                 p.y+=lift*ear*.12f;
                 heroNow[i]=p;
@@ -374,12 +376,12 @@ namespace PetProto.ToyFactory
             body.localScale=new Vector3(size,size,1);
             body.localRotation=Quaternion.Euler(0,0,HeroTilt+.7f*Mathf.Sin(t*.55f)-26*drop);
             // The deeper it is, the more of the web lies above it.
-            heroBody.sortingOrder=depth>2.6f?SunkOrder:depth>1.45f?StrandOrder-1:HeroOrder;
+            heroBody.sortingOrder=depth>3?SunkOrder:depth>1.9f?StrandOrder-1:HeroOrder;
             bool blink=Mathf.Repeat(t,BlinkEvery)<BlinkSeconds;
-            heroBody.sharedMaterial=heroFaces[e>.3f?2:blink?1:0];
+            heroBody.sharedMaterial=heroFaces[e>.08f?2:blink?1:0];
             float dim=1-.6f*Mathf.SmoothStep(0,1,(depth-1.5f)/8);
             heroFaces[2].color=new Color(dim,dim*.95f,Mathf.Min(1,dim*1.1f),1);
-            webGlow.color=new Color(1,.38f,.52f,(.13f+.025f*breath)*(1-WebEase(.7f,.7f,e)));
+            webGlow.color=new Color(1,.38f,.52f,(.13f+.025f*breath)*(1-WebEase(.1f,.7f,e)));
             webShade.color=new Color(1,1,1,.7f*(1-Mathf.Clamp01(drop*6)));
             webShade.transform.localRotation=body.localRotation;
         }
