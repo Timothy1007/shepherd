@@ -14,6 +14,7 @@ namespace PetProto.ToyFactory
             Shader.SetGlobalFloat(MillDark,Room==0?1:0);
             Vector3 foot=Player.transform.position;
             Shader.SetGlobalVector(MillHero,new Vector4(foot.x,foot.y+.45f,0,0));
+            MoveRoomLight();
         }
     }
 }

@@ -76,6 +76,8 @@ namespace PetProto.ToyFactory
             Floor(WellLeft+WellWidth,WellLeft+WellWidth+5,WellExit);
             Solid("Shaft end",WellLeft+WellWidth+5,WellExit+2,.4f,6);
             DressFreight();
+            // Wide enough for the side walls, short of the village on one side and the workshop on the other.
+            LightRoom(WellLeft-10,WellLeft+WellWidth+13);
 
             haloSize=aquaHalo.transform.localScale;
             // The flight reaches over the walls of the first two rooms, so close the space above them.

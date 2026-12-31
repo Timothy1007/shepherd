@@ -51,6 +51,19 @@ namespace PetProto.Tests
             Wait(1.2f);
         }
 
+        // 室內的光只換升降井自己的圖，旁邊的玩偶聚落和填充工坊不能跟著變暗
+        private static void CheckRoomLight()
+        {
+            int lit = 0;
+            foreach (var art in Object.FindObjectsOfType<SpriteRenderer>(true))
+            {
+                if (art.sharedMaterial == null || art.sharedMaterial.shader.name != "PetProto/RoomPaper") continue;
+                lit++;
+                Assert.That(art.transform.position.x, Is.InRange(Left - 11f, Left + GiftShelfStudy.WellWidth + 14f), art.name);
+            }
+            Assert.Greater(lit, 20, "升降井沒有套到室內的光");
+        }
+
         // 進 Play 會重載程式，全部放在同一個測試裡，才不用重載很多次
         [UnityTest]
         public IEnumerator FreeMofuThenFlyOutAndKeepItAsCompanion()
@@ -62,6 +75,7 @@ namespace PetProto.Tests
             game = Object.FindObjectOfType<GiftShelfStudy>();
             game.enabled = false;
 
+            CheckRoomLight();
             Assert.IsFalse(game.MofuPresent, "開場只有粉寶");
             game.RestoreProgress(new HashSet<string> { "spool" }, false);
             Assert.IsFalse(game.MofuPresent, "走過分揀桌不等於遇見毛球");

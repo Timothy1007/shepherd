@@ -5,6 +5,7 @@
 
 ![包裝間入口](../images/toy-side/indoor-air-bench.jpg)
 ![縫紉機下方](../images/toy-side/indoor-air-machine.jpg)
+![升降井中段](../images/toy-side/indoor-air-shaft.jpg)
 
 ## 一句話
 
@@ -42,14 +43,16 @@
 |---|---|
 | 包裝間 | 已完成，當作樣板 |
 | 開場小房間 | 灰塵和冷光已完成。角色光目前用黑幕做，正式美術時改成同一套 |
-| 升降井、配重房、上層貨架、分流室 | 還沒調 |
+| 升降井 | 已套用（2026-12-31），等使用者看過。底部暗，靠粉寶和毛球照亮，越往上越接近高窗的冷光 |
+| 配重房、上層貨架、分流室 | 還沒調 |
 | 王國外廊、玩具鎮 | 看得到大片外景，等戶外標準定了再決定 |
 
 ## 程式
 
 - `MillPaper.shader`：分層的明暗和粉寶的光，`_MillDark` 為 1 時生效。斜光、反光和出口燈的位置目前寫死成包裝間的，套到其他房間前要先改成每間自己設定。
-- `GiftShelfStudy.HeroLight.cs`：決定哪一間使用。
-- `GiftShelfStudy.Dust.cs`：灰塵。斜光位置同樣寫死，套用時一起改。
+- `RoomPaper.shader`、`GiftShelfStudy.RoomLight.cs`：給包裝間以外的房間用，不寫死位置。房間蓋完後呼叫 `LightRoom(左,右)`，照圖的排序分成遠、中、可踩、線、近五層。GPT 重畫或換圖不用改這裡。窗光高度目前只有升降井一組，套第二間時再改成每間自己設。
+- `GiftShelfStudy.HeroLight.cs`：決定包裝間何時變暗，並更新兩個角色的光。
+- `GiftShelfStudy.Dust.cs`：灰塵。包裝間的斜光和升降井的窗光各有一組位置，套到新房間時要加。
 
 ## 試過不要的
 

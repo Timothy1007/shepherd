@@ -165,6 +165,7 @@ namespace PetProto.ToyFactory
         {
             foreach(var art in openingArt) if(art) Destroy(art);
             if(openingRay) Destroy(openingRay);
+            ReleaseRoomLight();
             Shader.SetGlobalFloat(MillDark,0);
         }
 

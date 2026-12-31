@@ -39,7 +39,10 @@ namespace PetProto.ToyFactory
 
         void DriftDust(float dt,Vector3 focus)
         {
-            bool here=Room==0 || Room==BoxRoom;
+            bool here=Room==0 || Room==BoxRoom || Room==WellRoom;
+            // The older large flecks are soft discs, which read as blur against the clear shaft.
+            foreach(var fleck in dust) fleck.enabled=Room!=WellRoom;
+            Vector2 friend=companion.transform.position;
             Vector2 hero=(Vector2)Player.transform.position+Vector2.up*.45f;
             bool glowing=character.enabled;
             for(int i=0;i<DustCount;i++)
@@ -59,15 +62,20 @@ namespace PetProto.ToyFactory
                 float near=glowing?Mathf.Exp(-gap.sqrMagnitude*.11f):0;
                 if(depth==1 && gap.sqrMagnitude<StirRadius*StirRadius)
                     speckDrift[i]+=(Vector2)Player.Velocity*(StirStrength*dt*(1-gap.magnitude/StirRadius));
-                float slit=Room==0?SlitLight(x,y):0;
+                float slit=Room==0?SlitLight(x,y):Room==WellRoom?WindowLight(x,y):0;
+                float cool=MofuPresent?Mathf.Exp(-(new Vector2(x,y)-friend).sqrMagnitude*.2f):0;
                 float turn=.65f+.35f*Mathf.Sin(clock*(.7f+.13f*(i%5))+i*2.1f);
-                float alpha=(.2f+.95f*near+.7f*slit)*turn*(depth==0?.75f:depth==1?1:.3f);
+                float alpha=(.2f+.95f*near+.7f*slit+.7f*cool)*turn*(depth==0?.75f:depth==1?1:.3f);
                 speck.transform.localPosition=new Vector3(x,y,0);
-                var tint=Color.Lerp(new Color(.68f,.76f,1),new Color(1,.86f,.84f),near/(near+slit+.2f));
+                var tint=Color.Lerp(new Color(.68f,.76f,1),new Color(1,.86f,.84f),near/(near+slit+cool+.2f));
+                tint=Color.Lerp(tint,new Color(.55f,.86f,1),cool/(near+cool+.2f));
                 tint.a=Mathf.Clamp01(alpha);
                 speck.color=tint;
             }
         }
+
+        static float WindowLight(float x,float y) =>
+            Mathf.SmoothStep(0,1,(y-WellSkyFrom-2)/6)*Mathf.Clamp01(1.4f-Mathf.Abs(x-WellMiddle)/3.4f);
 
         // The same slit of light that MillPaper.shader paints: from the upper right down to the torn table edge.
         static float SlitLight(float x,float y)
