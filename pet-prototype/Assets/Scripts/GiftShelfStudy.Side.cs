@@ -77,6 +77,7 @@ namespace PetProto.ToyFactory
             BuildEncounter();
             BuildWell();
             BuildStuffRoom();
+            LightDressedRooms();
             BuildDust();
             BuildOpening();
             Eye.nearClipPlane = .06f;
@@ -209,6 +210,7 @@ namespace PetProto.ToyFactory
             else if(Room==StuffRoom) StuffCamera(ref focus,dt,heightSpan*Eye.aspect*.5f);
             else if(Room==BoxRoom) OpeningCamera(ref focus,dt,heightSpan*Eye.aspect*.5f);
             else if(Room!=0) AnnexCamera(ref focus,dt,heightSpan*Eye.aspect*.5f);
+            MoveScenery(focus);
             AnimateSide(dt,focus.x);
             AnimatePacking(dt,focus);
             ShapeBody(false);

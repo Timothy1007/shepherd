@@ -39,17 +39,14 @@ namespace PetProto.ToyFactory
 
         void DriftDust(float dt,Vector3 focus)
         {
-            bool here=Room==0 || Room==BoxRoom || Room==WellRoom;
             // The older large flecks are soft discs, which read as blur against the clear shaft.
-            foreach(var fleck in dust) fleck.enabled=Room!=WellRoom;
+            foreach(var fleck in dust) fleck.enabled=Room==0 || Room==BoxRoom;
             Vector2 friend=companion.transform.position;
             Vector2 hero=(Vector2)Player.transform.position+Vector2.up*.45f;
             bool glowing=character.enabled;
             for(int i=0;i<DustCount;i++)
             {
                 var speck=specks[i];
-                speck.enabled=here;
-                if(!here) continue;
                 int depth=SpeckDepth(i);
                 float rate=depth==0?.7f:depth==1?1:1.25f;
                 // Slow, uneven and mostly sideways. Only a slight fall, or it would look like snow.

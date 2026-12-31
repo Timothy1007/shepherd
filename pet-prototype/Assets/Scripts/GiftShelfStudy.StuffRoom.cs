@@ -65,10 +65,8 @@ namespace PetProto.ToyFactory
         {
             BuildFilling();
             Passage(WorkshopReturn,0,Lilac);
-            var stone=new Color(.25f,.21f,.38f);
-            var gold=new Color(.94f,.69f,.41f);
-            Rail(StuffLeft+StuffWidth*.5f,4,StuffWidth+30,40,new Color(.12f,.1f,.21f),-80);
-            for(int i=0;i<8;i++) Rail(StuffLeft+2+i*5,4,.3f,30,new Color(.16f,.135f,.27f),-70);
+            Rail(StuffLeft+StuffWidth*.5f,4,StuffWidth+30,40,new Color(.2f,.17f,.34f),-80);
+            Rail(StuffLeft+(CellarStart+CellarEnd)*.5f,CellarFloor*.5f,CellarEnd-CellarStart,-CellarFloor,new Color(.16f,.11f,.24f),-44);
 
             Block(-8,0,-9,WallTop);
             Block(StuffWidth,StuffWidth+8,-9,WallTop);
@@ -79,18 +77,13 @@ namespace PetProto.ToyFactory
             Block(HoleEnd,CellarEnd,-Slab,0);
             lid=Solid("Thick lid",StuffLeft+(HoleStart+HoleEnd)*.5f,-Slab*.5f,HoleEnd-HoleStart,Slab);
             lidArt=Group("Thick lid",lid.transform.position.x,0);
-            Rail(0,-Slab*.5f,HoleEnd-HoleStart,Slab,new Color(.72f,.5f,.34f),-20,lidArt);
-            foreach(float x in new[]{-.8f,-.1f,.55f}) Rail(x,-Slab*.5f,.04f,Slab,Ink,-19,lidArt,x*40);
+            Prop("lid",-20,0,0,lidArt);
 
             foreach(var ledge in trialLedges)
             {
                 float x=StuffLeft+(ledge.left+ledge.right)*.5f, width=ledge.right-ledge.left;
                 trialBoards.Add(Solid("Trial shelf",x,ledge.top-.09f,width,.18f));
-                Deck(x,ledge.top,width);
             }
-            Rail(StuffLeft+BenchX,.35f,1.2f,.7f,stone,-14);
-            Rail(StuffLeft+BenchX,.72f,1.36f,.09f,gold,-13);
-            Piece(cog,1,-12,StuffLeft+BenchX,1.02f,.5f,.5f,gold);
 
             foreach(var at in new[]{new Vector2(6.3f,2.4f),new Vector2(9.9f,4.6f),new Vector2(19.2f,3),new Vector2(24.4f,5),
                 new Vector2(11.2f,CellarFloor),new Vector2(12.4f,CellarFloor),new Vector2(17.6f,CellarFloor),new Vector2(18.8f,CellarFloor)})
@@ -98,7 +91,7 @@ namespace PetProto.ToyFactory
             foreach(var at in new[]{new Vector2(4,0),new Vector2(22,0),new Vector2(10.7f,CellarFloor)})
             {
                 var world=new Vector2(StuffLeft+at.x,at.y);
-                var art=OnSurface(closedArt,-9,world.x,world.y,.62f,.56f,Color.white);
+                var art=Prop("gift_small",-9,world.x,world.y,planes[1]);
                 crates.Add(new TrialCrate { art=art, at=world, inside=AddScrap(at,false) });
             }
             foreach(var mouse in mice)
@@ -110,8 +103,6 @@ namespace PetProto.ToyFactory
             {
                 float x=StuffLeft+(from+to)*.5f, y=(bottom+top)*.5f;
                 Solid("Trial block",x,y,to-from,top-bottom);
-                Rail(x,y,to-from,top-bottom,stone,-26);
-                Rail(x,top-.03f,to-from,.06f,Rim,-25);
             }
         }
 

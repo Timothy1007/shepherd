@@ -58,7 +58,8 @@ namespace PetProto.ToyFactory
             Vector3 foot=Player.transform.position, friend=companion.transform.position;
             Shader.SetGlobalVector(RoomHero,new Vector4(foot.x,foot.y+.45f,0,1));
             Shader.SetGlobalVector(RoomFriend,new Vector4(friend.x,friend.y,0,MofuPresent?1:0));
-            Shader.SetGlobalVector(RoomSky,new Vector4(WellSkyFrom,WellSkyTo,0,0));
+            var sky=RoomSkies.TryGetValue(Room,out var heights)?heights:new Vector2(WellSkyFrom,WellSkyTo);
+            Shader.SetGlobalVector(RoomSky,new Vector4(sky.x,sky.y,0,0));
         }
 
         void ReleaseRoomLight()

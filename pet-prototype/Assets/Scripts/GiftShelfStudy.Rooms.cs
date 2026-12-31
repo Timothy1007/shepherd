@@ -35,48 +35,34 @@ namespace PetProto.ToyFactory
             Deck(mid,top,end-x);
         }
 
+        // The six dressed rooms draw their own floors, so only the collision is made here.
+        void Ground(float x,float end,float top) => Solid("Timber",(x+end)*.5f,top-2,end-x,4);
+
         readonly BoxCollider[] shelves=new BoxCollider[3];
-        Transform trim, truss, brake, hatch;
+        Transform brake, hatch;
         bool released;
         const float Catch=37.25f;
         void BuildBridge()
         {
-            Floor(Walk,68,0);
-            Floor(68,71,.54f);
-            Floor(71,74,1.08f);
-            Floor(74,76,.54f);
-            Floor(76,79,0);
-            Floor(79,82,.6f);
-            trim=Group("Near packing bench",0,0);
-            truss=Group("Suspended reels",0,0);
-            for(int j=-1;j<=1;j++)
-            {
-                var edge=Piece(lowerTrim,1,8,j*10.8f,-1.06f,10.82f,1.08f,new Color(.74f,.7f,.89f,.94f));
-                edge.transform.SetParent(trim,false);
-                edge.flipX=j!=0;
-                float x=j*6.2f;
-                Rail(x,5.6f,.064f,4,Plank,-56,truss);
-                Piece(cog,1,-55,x,3.63f,1.1f,1.1f,Rim).transform.SetParent(truss,false);
-                Rail(x+3.1f,4.12f,6.25f,.07f,Plank,-57,truss);
-            }
+            Ground(Walk,68,0);
+            Ground(68,71,.54f);
+            Ground(71,74,1.08f);
+            Ground(74,76,.54f);
+            Ground(76,79,0);
+            Ground(79,82,.6f);
             for(int i=0;i<3;i++)
             {
                 float x=39.69f-i*1.97f, top=1.24f+i*.58f;
                 shelves[i]=Solid("Brake gantry",x,top-.09f,1.06f,.18f);
-                if(i==2) hatch=Group("Folding shelf",x-.53f,top);
-                if(i==2) Deck(.53f,0,1.06f,hatch);
-                else Deck(x,top,1.06f);
-                Rail(x,top+2.4f,.03f,4.8f,Plank,-41);
+                if(i<2) continue;
+                hatch=Group("Folding shelf",x-.53f,top);
+                Prop("shelf1",-22,.53f,0,hatch);
             }
             brake=Group("Pawl",35.75f,2.65f);
-            Rail(0,.24f,.09f,.56f,Rim,-16,brake);
-            Piece(cog,1,-15,0,.53f,.45f,.45f,new Color(1,.74f,.39f)).transform.SetParent(brake,false);
-            Rail(35.75f,1.76f,.036f,2.24f,Plank,-36);
-            Rail(36.5f,.64f,1.5f,.036f,Plank,-36);
-            Piece(cog,1,-35,35.75f,.64f,.34f,.34f,Rim);
-            Rail(Catch,.04f,1.45f,.08f,Rim,-19);
+            Prop("pawl",-16,0,0,brake);
+            Prop("ratchet",-31,35.75f,.64f,planes[1]);
+            Prop("stop",-19,Catch,.1f,planes[1]);
         }
-
         Transform Group(string label,float x,float y)
         {
             var group=new GameObject(label).transform;
@@ -87,57 +73,30 @@ namespace PetProto.ToyFactory
 
         void BuildRooms()
         {
-            var sky=Resources.Load<Texture2D>("Cozy/ShelfTown");
-            var hall=Resources.Load<Texture2D>("Cozy/SortingHall");
-            Piece(Cut(hall,0,0,1,1),1,-80,38,2.6f,22,12,new Color(.78f,.74f,.94f));
-            Floor(Hall,Hall+12.4f,0);
+            LoadDressing();
+            var sky=RoomArt("WallShelfTown");
+            Backdrop("WallSortingHall",38,2.6f,22,12,new Color(.78f,.74f,.94f));
+            Ground(Hall,Hall+12.4f,0);
             Solid("End wall",44.6f,2,.4f,6);
             Solid("Return",31.8f,2,.4f,6);
-            var gold=new Color(.94f,.69f,.41f);
-            for(int i=0;i<4;i++)
-            {
-                float x=32+i*4.1f;
-                Rail(x,3.6f,.22f,8,Ink,-54);
-                Rail(x,3.98f,1.3f,.15f,Plank,-53);
-                Piece(cog,1,-52,x,3.95f,.68f,.68f,Rim);
-            }
-            Piece(Cut(sky,.32f,.2f,.34f,.59f),1,-47,41.9f,1.7f,3,3.4f,Color.white);
+            Piece(Cut(sky,.32f,.2f,.34f,.59f),1,-60,41.9f,1.7f,3,3.4f,Color.white);
             curtain=Group("Pleated shutter",41.9f,3.4f);
-            for(int i=0;i<12;i++)
-                Rail((i-5.5f)*.255f,-1.7f,.26f,3.4f,i%2==0?Plank:new Color(.26f,.18f,.38f),-42,curtain);
-            Rail(0,-3.34f,3.08f,.12f,gold,-41,curtain);
-            Rail(41.9f,3.52f,3.36f,.24f,Ink,-39);
-            Rail(39.96f,2,.045f,4,gold,-45);
-            weight=Piece(cog,1,-37,39.96f,3,.78f,.78f,gold).transform;
-            Rail(Plate,.046f,1.68f,.092f,gold,-19);
+            Prop("curtain",-28,0,0,curtain);
+            weight=Group("Counterweight",39.96f,3);
+            Prop("weight",-25,0,-.37f,weight);
+            Prop("cord_wood",-34,0,.6f,weight);
+            Prop("plate",-19,Plate,.1f,planes[1]);
             wagon=Solid("Parcel cart",StartCart,.32f,1.4f,.64f);
             var body=Group("Cart",0,0);
             body.SetParent(wagon.transform,false);
             body.localPosition=new Vector3(0,-.32f,-11-Lane);
-            Deck(0,.64f,1.4f,body);
-            Rail(0,.35f,1.2f,.32f,new Color(.63f,.32f,.33f),-18,body);
-            Rail(0,.35f,.14f,.32f,gold,-17,body);
-            for(int i=0;i<2;i++)
-            {
-                rollers[i]=Piece(cog,1,-16,i==0?-.45f:.45f,.2f,.4f,.4f,gold).transform;
-                rollers[i].SetParent(body,false);
-            }
-            vista=Piece(Cut(sky,0,0,1,1),1,-80,73,2,26,13,Color.white).transform;
-            Solid("Arch",63.8f,2,.4f,6);
+            Prop("cart",-18,0,.64f,body);
+            for(int i=0;i<2;i++) rollers[i]=Prop("wheel_brass",-16,i==0?-.45f:.45f,.2f,body).transform;
+            vista=Backdrop("WallShelfTown",73,2,26,13,new Color(.74f,.72f,.9f)).transform;            Solid("Arch",63.8f,2,.4f,6);
             Solid("Balustrade",82.2f,2,.4f,6);
             BuildBridge();
-            // A recessed landing at the left edge signals the way back before the camera stops.
-            foreach(float entrance in new[]{Hall,Walk})
-            {
-                Rail(entrance+.35f,1.56f,1.94f,3.12f,Ink,-34);
-                Rail(entrance+.35f,2.97f,2.2f,.22f,Plank,-33);
-                Rail(entrance+1.26f,1.47f,.14f,2.94f,Plank,-32);
-                Rail(entrance+.14f,1.42f,.5f,3.08f,Ink,7);
-                Rail(entrance+.42f,1.42f,.045f,2.99f,Rim,8);
-                Piece(cog,1,-30,entrance+1.25f,2.94f,.43f,.43f,Rim);
-                Piece(glint,1,-31,entrance+1.25f,2.94f,1.5f,1.5f,new Color(.7f,.5f,1,.58f)).sharedMaterial=haze;
-            }
-            veil=Piece(glint,1,100,0,0,32,18,Color.clear);
+            // The lit keystone at the left edge signals the way back before the camera stops.
+            foreach(float entrance in new[]{Hall,Walk}) Shine(entrance+.35f,2.84f,Lilac,1.2f);            veil=Piece(glint,1,100,0,0,32,18,Color.clear);
         }
 
         void ResetRooms()
@@ -147,8 +106,6 @@ namespace PetProto.ToyFactory
             hatch.localRotation=Quaternion.identity;
             released=transitTube=pushing=false;
             brake.localRotation=Quaternion.Euler(0,0,38);
-            trim.gameObject.SetActive(false);
-            truss.gameObject.SetActive(false);
             fade=caption=opening=0;
             cartX=StartCart;
             AdjustCart();
@@ -169,8 +126,6 @@ namespace PetProto.ToyFactory
             int origin=Room;
             bool backward=Stage(index)<Stage(Room);
             Room=index;
-            trim.gameObject.SetActive(index!=0 && index!=WellRoom && index!=StuffRoom && index!=BoxRoom);
-            truss.gameObject.SetActive(index==2);
             Wide=false;
             float x=index==0?16.1f:index==1?(backward?41.42f:32.42f):64.42f;
             float y=0;
@@ -308,9 +263,7 @@ namespace PetProto.ToyFactory
             focus.x=roomX;
             focus.y=CameraRise+roomY;
             float middle=Room==1?38:Room*32+9;
-            trim.localPosition=new Vector3(middle-(focus.x-middle)*.32f,Mathf.Min(0,focus.y-Eye.orthographicSize+.61f),0);
             if(Room>=3) dispatchSky[Room-3].localPosition=new Vector3(middle+(focus.x-middle)*.5f,3,0);
-            truss.localPosition=new Vector3(73+(focus.x-73)*.31f,0,0);
             vista.localPosition=new Vector3(Room==2?73+(focus.x-73)*.66f:73,2,0);
         }
 

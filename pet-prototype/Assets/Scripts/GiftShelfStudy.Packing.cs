@@ -8,7 +8,7 @@ namespace PetProto.ToyFactory
         const float TinX=15.96f, TinTop=MillFloor+.65f;
         // A clear fall through the broken rollers before control passes to the player.
         const float ChuteHeight=10.4f;
-        Sprite tinArt, closedArt, taggedArt, lowerTrim;
+        Sprite tinArt, closedArt, taggedArt;
         readonly Sprite[] parcels=new Sprite[4];
 
         // All prop rectangles are cropped to their ink. Placement uses the top of the supporting surface.
@@ -59,9 +59,6 @@ namespace PetProto.ToyFactory
             var far=Cut(wall,0,0,1,1);
             far=Redraw(far,38,28,.44f,-80);
             Piece(far,.44f,-80,-1,-1.84f,38,28,new Color(.31f,.30f,.45f)).sharedMaterial=distanceInk;
-            var trims=Resources.Load<Texture2D>("Cozy/PackingFrame");
-
-            lowerTrim=Cut(trims,.006f,.688f,.988f,.298f);
         }
 
         void Board(float x,float y,float width)

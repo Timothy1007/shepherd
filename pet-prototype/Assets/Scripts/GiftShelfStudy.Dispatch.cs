@@ -14,6 +14,7 @@ namespace PetProto.ToyFactory
         readonly List<BoxCollider> catwalks=new List<BoxCollider>();
         readonly Transform[] drums=new Transform[15];
         BoxCollider liftLanding;
+        const float BeltTop=.95f;   // the parcel rides on the belt, not above it
         Transform package, cab, shutter, lever, pulley, lockBar;
         SpriteRenderer tin, lampGlow, liftGlow, plateGlow;
         BoxCollider upperDoor;
@@ -33,17 +34,7 @@ namespace PetProto.ToyFactory
             snapCompanion=true;
         }
 
-        void Shelf(float x,float top,float width)
-        {
-            catwalks.Add(Solid("Suspended shelf",x,top-.09f,width,.18f));
-            Deck(x,top,width);
-            foreach(int sign in new[]{-1,1})
-            {
-                Rail(x+sign*(width*.5f-.12f),top+3,.026f,6,Plank,-42);
-                Rail(x+sign*(width*.5f-.24f),top-.27f,.09f,.45f,Plank,-41,null,sign*38);
-            }
-        }
-
+        void Shelf(float x,float top,float width) => catwalks.Add(Solid("Suspended shelf",x,top-.09f,width,.18f));
         SpriteRenderer Shine(float x,float y,Color color,float diameter=1.55f)
         {
             color.a=.64f;
@@ -52,28 +43,17 @@ namespace PetProto.ToyFactory
             return light;
         }
 
-        void Passage(float x,float y,Color color)
-        {
-            Rail(x,y+.87f,1.35f,1.74f,Ink,-50);
-            foreach(int sign in new[]{-1,1}) Rail(x+sign*.65f,y+.85f,.11f,1.7f,Plank,-49);
-            Rail(x,y+1.72f,1.55f,.16f,Plank,-48);
-            Rail(x,y+1.8f,1.4f,.04f,color,-47);
-            Piece(cog,1,-34,x,y+1.73f,.42f,.42f,color);
-            Shine(x,y+1.73f,color);
-        }
-
+        // The arch itself is part of the scenery. Its keystone glows in the colour named by the hints.
+        void Passage(float x,float y,Color color) => Shine(x,y+1.79f,color,1.1f);
         void BuildDispatch()
         {
             string[] skies={"SortingHall","DispatchChutes","LanternVillage"};
             for(int i=0;i<3;i++)
             {
                 float start=Rack+32*i;
-                var texture=Resources.Load<Texture2D>("Cozy/"+skies[i]);
-                dispatchSky[i]=Piece(Cut(texture,0,0,1,1),1,-80,start+9,3,23,11,
-                    i==2 ? Color.white : new Color(.79f,.77f,.92f)).transform;
-                Solid("Bookend",start-.2f,3,.4f,8);
+                dispatchSky[i]=Backdrop("Wall"+skies[i],start+9,3,23,11,i==0 ? new Color(.79f,.77f,.92f) : new Color(.56f,.52f,.74f)).transform;                Solid("Bookend",start-.2f,3,.4f,8);
                 Solid("Bookend",start+18.2f,3,.4f,8);
-                Floor(start,start+18,0);
+                Ground(start,start+18,0);
             }
             var props=Resources.Load<Texture2D>("Cozy/ParcelWorks");
             var lamp=Cut(props,.003f,.503f,.494f,.494f);
@@ -87,7 +67,8 @@ namespace PetProto.ToyFactory
             Shelf(112,Landing,3);
             tin=CookieTin(106.5f,Landing);
             Passage(112,Landing,Honey);
-            lockBar=Piece(glint,1,-18,112,Landing+.78f,1.4f,.16f,Honey,32).transform;
+            lockBar=Prop("bar",-18,112,Landing+.78f,planes[1]).transform;
+            lockBar.localRotation=Quaternion.Euler(0,0,32);
             for(int i=0;i<11;i++)
                 OnSurface(parcels[i%4],-52,99+i*1.35f,0,1.04f,i%4==1?1.34f:.84f,new Color(.82f,.8f,.94f));
             Passage(Sort+1,0,Honey);
@@ -96,39 +77,27 @@ namespace PetProto.ToyFactory
             Shelf(West,Landing,2);
             liftLanding=catwalks[catwalks.Count-1];
             cab=Group("Lift",West,0);
-            Deck(0,0,2,cab);
-            foreach(int side in new[]{-1,1}) Rail(side*.94f,3,.044f,6,Plank,-31,cab);
-            Rail(138.5f,.84f,8.8f,.21f,Ink,-40);
+            Prop("cab",-21,0,0,cab);
+            Prop("cab_frame",-29,0,0,cab);
             for(int i=0;i<drums.Length;i++)
-                drums[i]=Piece(cog,1,-39,134.45f+i*.61f,.84f,.34f,.34f,Rim).transform;
-            package=OnSurface(closedArt,-29,138,1,.98f,.88f,Color.white).transform;
-            Rail(Switch,.98f,1.18f,.07f,Lilac,-32);
-            Rail(Scale,.98f,1.18f,.07f,Honey,-32);
+                drums[i]=Prop("roller",-39,134.45f+i*.61f,.76f,planes[1]).transform;
+            package=Prop("gift",-29,138,BeltTop,planes[1]).transform;
             lever=Piece(handle,1,-12,Switch,.4f,.91f,.91f,Color.white).transform;
             pulley=Piece(handle,1,-12,Rope,Landing+.45f,1,1,Color.white).transform;
-            Rail(Rope,Landing+2.9f,.04f,5,Plank,-37);
             liftGlow=Shine(West,.26f,Lilac,2);
             plateGlow=Shine(Scale,1.1f,Honey,2);
             Passage(144.8f,Landing,Honey);
             shutter=Group("Sorting gate",143,Landing);
             upperDoor=Solid("Sorting gate",143,Landing+2,.26f,4);
-            Rail(0,1.65f,.26f,3.3f,Ink,-15,shutter);
-            for(int i=0;i<8;i++) Rail(0,.16f+.4f*i,.32f,.09f,Honey,-14,shutter);
+            Prop("gate",-15,0,0,shutter);
             Passage(Town+1,0,Honey);
             Passage(WorkshopDoor,0,Lilac);
             Piece(lamp,1,-17,165,.8f,1.8f,1.8f,Color.white);
             lampGlow=Shine(165,.91f,Lilac,3.6f);
-            for(int i=0;i<3;i++)
-            {
-                float x=169+3*i;
-                OnSurface(parcels[i],-49,x,0,2.66f,i==1?3.12f:2.07f,new Color(.84f,.81f,.95f));
-                Rail(x,.48f,.68f,.96f,Ink,-40);
-                Rail(x,.93f,.77f,.12f,Plank,-39);
-                Rail(x+.22f,.46f,.09f,.09f,Honey,-38);
-                Shine(x-.74f,1.03f,Lilac,1.2f);
-            }
+            // Lit windows of the three gift-box houses.
+            foreach(var window in new[]{new Vector3(169,1,.8f),new Vector3(171.75f,1.35f,.72f),new Vector3(175.55f,.95f,.81f)})
+                foreach(int side in new[]{-1,1}) Shine(window.x+side*window.z,window.y,Honey,.95f);
         }
-
         void ResetDispatch()
         {
             cookie=shortcut=lit=sorter=ridingCab=callLift=false;
@@ -169,7 +138,7 @@ namespace PetProto.ToyFactory
         {
             float old=packageX;
             packageX=Mathf.MoveTowards(packageX,parcelTarget,dt*4);
-            package.localPosition=new Vector3(packageX,1.417f,0);
+            package.localPosition=new Vector3(packageX,BeltTop,0);
             if(old!=packageX)
                 foreach(var roller in drums) roller.Rotate(0,0,(old-packageX)*300);
             lever.localScale=new Vector3((parcelTarget==Switch?-1:1)*Mathf.Abs(lever.localScale.x),lever.localScale.y,1);

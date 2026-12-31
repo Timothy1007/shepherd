@@ -61,9 +61,7 @@ namespace PetProto.ToyFactory
                 var box=new FloatBox { home=new Vector2(StuffLeft+x,0) };
                 box.board=Solid("Floating box",box.home.x,BoxHeight-.09f,BoxWidth,.18f);
                 box.art=Group("Floating box",box.home.x,0);
-                Rail(0,BoxHeight*.5f,BoxWidth,BoxHeight,new Color(.45f,.33f,.42f),-11,box.art);
-                Rail(0,BoxHeight-.035f,BoxWidth,.07f,Rim,-10,box.art);
-                foreach(float side in new[]{-.36f,.36f}) Rail(side,BoxHeight*.5f,.07f,BoxHeight,new Color(.72f,.5f,.34f),-10,box.art);
+                Prop("float_box",-11,0,0,box.art);
                 box.mark=Piece(looseTuft,1,-9,0,BoxHeight*.5f,.46f,.32f,Color.white);
                 box.mark.transform.SetParent(box.art,false);
                 floatBoxes.Add(box);
@@ -78,7 +76,11 @@ namespace PetProto.ToyFactory
             {
                 var flier=new Flier { left=StuffLeft+left, right=StuffLeft+right, height=height, inside=AddScrap(Vector2.zero,false) };
                 flier.body=Piece(mouseBody,1,0,0,0,.6f,.6f,new Color(.7f,.85f,1));
-                for(int i=0;i<2;i++) flier.wings[i]=Piece(glint,1,-1,0,0,.5f,.13f,new Color(.75f,.9f,1,.85f));
+                for(int i=0;i<2;i++)
+                {
+                    flier.wings[i]=Prop("wing",-1,0,0,planes[1]);
+                    flier.wings[i].flipX=i==0;
+                }
                 fliers.Add(flier);
             }
         }
