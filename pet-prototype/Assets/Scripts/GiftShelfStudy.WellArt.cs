@@ -5,10 +5,10 @@ namespace PetProto.ToyFactory
     public sealed partial class GiftShelfStudy
     {
         const float WellFrameWidth=240/WellPixels;
-        // Route the line under the high ledge to the original reachable release knot.
-        const float GuideHeight=2.95f, TieHeight=SideThreadY+.45f, TieInset=.45f;
+        // The left knot sits on the diagonal brace, clear of the entrance.
+        const float GuideHeight=2.38f, TieHeight=SideThreadY+.45f, TieInset=.45f;
         readonly SpriteRenderer[] bindings=new SpriteRenderer[3], releaseTies=new SpriteRenderer[2];
-        SpriteRenderer guideLine, cocoonLining;
+        SpriteRenderer cocoonLining;
         const float PullbackTime=.36f, TailSettle=.48f;
         readonly Sprite[] knotArt=new Sprite[5];
         readonly float[] cutAge=new float[3];
@@ -38,10 +38,6 @@ namespace PetProto.ToyFactory
             var braid=Sheet("WellStudyTwist");
             var binding=Sheet("WellStudyBinding");
             var tie=Sheet("WellStudyTie");
-            guideLine=Piece(braid,1,-4,WellLeft+TieInset,(GuideHeight+TieHeight)/2,1,1,Color.white,90);
-            guideLine.drawMode=SpriteDrawMode.Tiled;
-            guideLine.transform.localScale=Vector3.one*BraidScale;
-            guideLine.size=new Vector2((GuideHeight-TieHeight)/BraidScale,braid.bounds.size.y);
             var rig=Resources.Load<Texture2D>("Cozy/WellRigging");
             var tuft=Sheet("WellStudyTuft");
             var wrap=Sheet("WellStudyWrap");
@@ -57,7 +53,7 @@ namespace PetProto.ToyFactory
             {
                 float x=i==0?WellLeft+TieInset:WellLeft+WellWidth;
                 Piece(lug,1,-10,x,i==0?GuideHeight:TieHeight,.55f,.73f,Color.white).flipX=i==1;
-                releaseTies[i]=Piece(tie,1,-1,i==0?x:x-TieInset,TieHeight,96/WellPixels,96/WellPixels,Color.white);
+                releaseTies[i]=Piece(tie,1,-1,i==0?x:x-TieInset,i==0?GuideHeight:TieHeight,96/WellPixels,96/WellPixels,Color.white);
                 unravelling[i]=Piece(loops,1,2,WellMiddle,0,.45f,.52f,Color.white);
             }
             for(int i=0;i<3;i++)
@@ -210,7 +206,9 @@ namespace PetProto.ToyFactory
                     float pull=Mathf.Clamp01(age/PullbackTime);
                     float swing=Mathf.Sin(age*15)*Mathf.Exp(-4*age);
                     swing+=pull*.045f*AirAt(anchor.x,anchor.y);
-                    Vector3 rest=overhead?new Vector3(swing,-1.54f,0):new Vector3(side*(.21f+swing),-.66f,0);
+                    // Keep the loose end clear of the entrance silhouette below the brace.
+                    float drop=i==0?.27f:.66f;
+                    Vector3 rest=overhead?new Vector3(swing,-1.54f,0):new Vector3(side*(.21f+swing),-drop,0);
                     end=Vector3.Lerp(lastEnd[i],anchor+rest,1-Mathf.Pow(1-pull,3));
                 }
                 var delta=end-anchor;
@@ -317,7 +315,6 @@ namespace PetProto.ToyFactory
             foreach(var thread in boundThreads) thread.gameObject.SetActive(here);
             foreach(var band in bindings) band.enabled=false;
             for(int i=0;i<2;i++) releaseTies[i].enabled=here && !Rescued && !threadCut[i];
-            guideLine.enabled=releaseTies[0].enabled;
             mofuKnot.enabled=here && !Rescued;
             cocoonLining.enabled=mofuKnot.enabled && !(threadCut[0] && threadCut[1]);
             bellyThread.enabled=mofuKnot.enabled && threadCut[0] && threadCut[1] && knotHits<2;
