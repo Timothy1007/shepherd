@@ -30,7 +30,6 @@ namespace PetProto.ToyFactory
             var closeWheel=Silhouette(0,768,768,768);
             var closeRolls=Silhouette(768,768,768,768);
             var curtain=StudioCut(1060,0,420,600);
-            var post=DetailCut(1040,0,96,2000);
             var loop=ThreadCut(0,0,ThreadCell,ThreadCell*2);
             var tangle=ThreadCut(ThreadCell,0,ThreadCell,ThreadCell*2);
             var needle=ThreadCut(ThreadCell*4,0,ThreadCell,ThreadCell*2);
@@ -52,7 +51,6 @@ namespace PetProto.ToyFactory
                 var piece=Piece(art,rate,order,x*rate,y-Rise(rate,cameraY),width,height,
                     rate>1?new Color(.36f*light,.3f*light,.52f*light):rate<.8f?far:middle,angle);
                 if(close) piece.sharedMaterial=closeInk;
-                if(art==post) liftSilhouette=piece;
                 if(art==glint) piece.color=new Color(.24f,.19f,.35f);
                 return piece.transform;
             }
@@ -105,8 +103,7 @@ namespace PetProto.ToyFactory
             Echo(loop,1.3f,14,-.7f,-9.6f,low,1.5f,3,8);
             Echo(tangle,1.3f,14,.2f,-9.9f,low,1.4f,2.8f,-6);
 
-            // Lift: one post of the far shaft stands in front and crosses the whole view for a moment.
-            Echo(post,1.4f,16,11,-1.6f,high,.76f,19.5f,0,2.3f);
+            // Lift: nothing tall in front. A post here hid the hero, and fading it out read as a flicker.
             Echo(spool,.84f,-41,11.6f,-6.9f,low,1.2f,1.5f,7);
             Echo(loop,1.3f,14,13.2f,-1.5f,high,1.4f,2.8f,6);
             // Below the plank line: the clockwork mouse is fought right here.

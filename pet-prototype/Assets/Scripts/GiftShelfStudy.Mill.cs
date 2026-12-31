@@ -106,7 +106,7 @@ namespace PetProto.ToyFactory
             stationRails[1].gameObject.SetActive(rightGate.enabled);
             road.localScale=new Vector3(Mathf.Max(.0001f,bridgeAmount),1,1);
             knot.enabled=!repaired;
-            indicator.color=repaired?new Color(.63f,1,.88f):new Color(.46f,.37f,.52f);
+            indicator.color=repaired?new Color(1,.8f,.62f):new Color(.46f,.37f,.52f);
             Physics.SyncTransforms();
         }
 

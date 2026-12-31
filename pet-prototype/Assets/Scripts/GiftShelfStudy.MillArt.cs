@@ -33,7 +33,6 @@ namespace PetProto.ToyFactory
         }
 
         readonly List<Transform> overheadTies=new List<Transform>();
-        SpriteRenderer liftSilhouette;
         float motorLight;
 
         void SuspendTrim(Sprite art,float rate,int order,float x,float y,float width,float height)
@@ -55,13 +54,6 @@ namespace PetProto.ToyFactory
                 angle+=motorLight*Mathf.Sin(driveTurn*Mathf.Deg2Rad+i)*1.3f;
                 overheadTies[i].localRotation=Quaternion.Euler(0,0,angle);
             }
-            // Both companions can cross the foreground post on the way to the lift.
-            float postX=liftSilhouette.transform.position.x;
-            float gap=Mathf.Abs(postX-character.transform.position.x);
-            if(MofuPresent) gap=Mathf.Min(gap,Mathf.Abs(postX-companion.transform.position.x));
-            var tint=liftSilhouette.color;
-            tint.a=Mathf.Lerp(.25f,1,Mathf.SmoothStep(0,1,Mathf.InverseLerp(.16f,.95f,gap)));
-            liftSilhouette.color=tint;
             motorLight=Mathf.MoveTowards(motorLight,repaired?1:0,dt*2);
             floorInk.SetFloat("_Drive",motorLight);
             farInk.SetFloat("_Drive",motorLight);
