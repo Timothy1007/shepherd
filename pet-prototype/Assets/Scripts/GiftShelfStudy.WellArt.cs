@@ -9,9 +9,10 @@ namespace PetProto.ToyFactory
         readonly Sprite[] knotArt=new Sprite[3];
         readonly float[] cutAge=new float[3];
         readonly Vector3[] lastEnd=new Vector3[3];
+        readonly SpriteRenderer[] rescueCordTufts=new SpriteRenderer[3];
         readonly SpriteRenderer[] ropes=new SpriteRenderer[3];
         readonly SpriteRenderer[] unravelling=new SpriteRenderer[2];
-        Sprite tautCord, looseCord;
+        const float BraidScale=100f/WellPixels; // Sprite pixels per unit to 1080p artwork.
         SpriteRenderer wellWindow, wellGuides, wellCables;
         const float YarnSeconds=.39f;
         readonly SpriteRenderer[] yarnTips=new SpriteRenderer[4];
@@ -27,19 +28,20 @@ namespace PetProto.ToyFactory
             wellCables=Piece(Sheet("WellCables"),1,9,WellMiddle,7,12,20.48f,Color.white);
             wellWindow.sharedMaterial=wellCables.sharedMaterial=haze;
 
-            var wool=Resources.Load<Texture2D>("Cozy/WellYarn");
-            for(int i=0;i<3;i++) knotArt[i]=Cut(wool,i/3f,0,1f/3,2f/3);
-            tautCord=Cut(wool,0,2f/3,1,1f/3);
+            var wool=Resources.Load<Texture2D>("Cozy/WellStudyKnots");
+            for(int i=0;i<3;i++) knotArt[i]=Cut(wool,i/3f,0,1f/3,1);
+            var braid=Sheet("WellStudyTwist");
             var rig=Resources.Load<Texture2D>("Cozy/WellRigging");
-            looseCord=Cut(rig,0,.5f,1,.5f);
+            var tuft=Sheet("WellStudyTuft");
+            var wrap=Sheet("WellStudyWrap");
             var lug=Cut(rig,.59375f,0,.1875f,.5f);
-            var loops=Cut(rig,.78125f,0,.21875f,.5f);
+            var loops=Sheet("WellStudyLoop");
             for(int i=0;i<yarnTips.Length;i++)
             {
                 yarnTips[i]=Piece(loops,1,4,WellMiddle,0,.14f,.22f,Color.white);
                 yarnTips[i].enabled=false;
             }
-            bellyThread=Piece(looseCord,1,2,WellMiddle,0,.42f,.21f,Color.white);
+            bellyThread=Piece(wrap,1,2,WellMiddle,0,.42f,.21f,Color.white);
             for(int i=0;i<2;i++)
             {
                 float x=i==0?WellLeft:WellLeft+WellWidth;
@@ -48,8 +50,15 @@ namespace PetProto.ToyFactory
             }
             for(int i=0;i<3;i++)
             {
-                ropes[i]=Piece(tautCord,1,-3,WellMiddle,0,1,.56f,Color.white);
+                ropes[i]=Piece(braid,1,-3,WellMiddle,0,1,1,Color.white);
+                ropes[i].drawMode=SpriteDrawMode.Tiled;
+                ropes[i].tileMode=SpriteTileMode.Continuous;
+                ropes[i].transform.localScale=Vector3.one*BraidScale;
                 boundThreads[i]=ropes[i].transform;
+                rescueCordTufts[i]=Piece(tuft,1,-2,WellMiddle,0,84/WellPixels,54/WellPixels,Color.white);
+                rescueCordTufts[i].transform.SetParent(boundThreads[i],false);
+                rescueCordTufts[i].transform.localScale=Vector3.one;
+                rescueCordTufts[i].enabled=false;
             }
             mofuKnot=Piece(knotArt[0],1,2,WellMiddle,0,WellFrameWidth,WellFrameWidth,Color.white);
         }
@@ -101,7 +110,7 @@ namespace PetProto.ToyFactory
             Piece(glint,1,-21,WellLeft+12.6f,WellExit+.93f,2.6f,3.8f,new Color(1,.59f,.23f,.54f)).sharedMaterial=haze;
 
 
-            for(int i=0;i<2;i++) sheaves[i]=WellPanel("Sheave",-47,WellMiddle,13);
+            for(int i=0;i<2;i++) sheaves[i]=WellPanel(i==0?"Drive":"Sheave",-47,WellMiddle,13);
             tornCable=Group("Frayed hoist line",WellLeft+7.83f,12.96f);
             var cable=WellPanel("Hawser",-46,0,0);
             cable.transform.SetParent(tornCable,false);
@@ -187,12 +196,19 @@ namespace PetProto.ToyFactory
                     float age=cutAge[i]=Mathf.Min(PullbackTime+TailSettle,cutAge[i]+dt);
                     float pull=Mathf.Clamp01(age/PullbackTime);
                     float swing=Mathf.Sin(age*15)*Mathf.Exp(-4*age);
+                    swing+=pull*.045f*AirAt(anchor.x,anchor.y);
                     Vector3 rest=overhead?new Vector3(swing,-1.54f,0):new Vector3(side*(.21f+swing),-.66f,0);
                     end=Vector3.Lerp(lastEnd[i],anchor+rest,1-Mathf.Pow(1-pull,3));
                 }
-                ropes[i].sprite=cut && cutAge[i]>.18f?looseCord:tautCord;
-                ropes[i].color=cut?Color.Lerp(Color.white,new Color(.37f,.36f,.58f),cutAge[i]/PullbackTime):Color.white;
-                Span(boundThreads[i],anchor,end,.02f);
+                var delta=end-anchor;
+                boundThreads[i].localPosition=(anchor+end)*.5f;
+                boundThreads[i].localRotation=Quaternion.Euler(0,0,Mathf.Atan2(delta.y,delta.x)*Mathf.Rad2Deg);
+                // Crop the final repeat so the yarn pitch survives the recoil.
+                ropes[i].size=new Vector2(delta.magnitude/BraidScale,ropes[i].sprite.bounds.size.y);
+                rescueCordTufts[i].enabled=cut;
+                rescueCordTufts[i].transform.localPosition=Vector3.right*ropes[i].size.x*.5f;
+                rescueCordTufts[i].color=ropes[i].color=cut?Color.Lerp(Color.white,new Color(.37f,.36f,.58f),cutAge[i]/PullbackTime):Color.white;
+
             }
         }
 

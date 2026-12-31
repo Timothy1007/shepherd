@@ -251,9 +251,38 @@ for(let [x,y] of [[487,965],[1488,1134]]){
  })
 }
 save('Runway')
-start(460,460)
-wheel(230,230,220,'#39334f','#8c758e')
-save('Sheave')
+// Flared cast spokes and a fabric repair on the older drive wheel.
+for(let patched of [false,true]){
+ start(460,460)
+ at(230,230,()=>{
+  const body=grad(-220,210,'#55465d','#302842','#231e35')
+  const lip='#89677a'
+  function rim(r,w,col,a=0,b=7){c.beginPath();c.arc(0,0,r,a,b);c.lineWidth=w;c.strokeStyle=col;c.stroke()}
+  rim(197,42,body);rim(201,14,'#221d33')
+  rim(210,4,lip,3.3,4.9);rim(181,6,'#65516b',.4,2.71)
+  for(let j=0;j<(patched?5:6);j++)at(0,0,()=>{
+   fill('M-41 27C-3 60 -9 148 -61 176L-33 190Q-13 166 35 182C-2 146 28 69 43 23Z','#312a42')
+   fill('M-31 29Q3 82 -16 148Q-18 162 -46 179C6 163 -2 95 11 58L24 34Z','#57445c')
+   fill('M-15 159Q-2 151 2 121Q4 111 9 116Q4 151 22 171Q6 159 -15 159','#211b34')
+   pen('M-34 172Q-17 162 -12 142',lip,3)
+   oval(0,185,7,6,'#201b32');oval(-2,182,5,4,'#78607a')
+  },j*2*Math.PI/(patched?5:6))
+  oval(0,0,58,57,'#251e36');rim(50,9,'#69506a',2,5.8)
+  oval(-2,-3,36,36,'#41334d');oval(-3,-6,25,24,'#241c34')
+  fill('M-22 -12Q-10 -37 17 -20L4 -16L0 -8Z','#977083')
+  for(let a of [.45,2.42,3.9,5.1])at(0,0,()=>{
+   fill('M-27 174L20 176L29 217Q13 224 -19 218Z','#524057')
+   pen('M-17 179L12 181','#977287',3)
+   oval(0,196,7,7,'#2a2238');oval(-2,193,5,3,'#856378')
+  },a)
+  if(patched){
+   fill('M-199 -98Q-172 -144 -127 -179L-87 -129Q-128 -118 -147 -65Z','#724357')
+   for(let x of [0,16,32,49])at(x,-x,()=>pen('M-191 -105Q-159 -105 -142 -79','#ab6e76',6))
+   fill('M-150 -94Q-113 -86 -126 -40L-131 -50L-145 -27Q-137 -61 -158 -77Z','#8d5665')
+  }
+ })
+ save(patched?'Drive':'Sheave')
+}
 start(230,560)
 pen('M60 -9C-10 182 142 201 114 333Q103 389 150 465','#1e182e',29)
 pen('M55 -9C-12 169 132 204 106 326Q92 389 145 461','#53425b',12)
@@ -312,5 +341,51 @@ fill('M51 32Q72 36 94 108L91 39Q117 49 115 146Q161 75 156 40L172 99L211 37Z','#5
 pen('M41 24Q82 12 131 23M107 37Q129 49 122 94M188 42L183 68','#d7a6a2',3)
 c.setLineDash([6,6]);pen('M72 80L82 130L101 125L108 152Q150 133 190 95L197 105L238 64','#d1959c')
 save('Shawl')
+
+// Two alternating plies, cut on the repeat. One tile spans four twists.
+start(120,28)
+rect(0,9,120,10,'#794866')
+for(let i=-1;i<9;i++)at(i*15,14,()=>{
+ const blue=i%2===0
+ const yarn='M-10 4Q-8 -6 -1 -6Q6 -7 10 -4Q6 7 -2 6Q-10 6 -10 4'
+ pen(yarn,'#482c4a',2)
+ fill(yarn,blue?'#645983':'#973e62')
+ fill('M-10 3Q-7 -7 -1 -6Q6 -7 10 -4Q3 4 -5 4Z',blue?'#849ac1':'#df778e')
+ pen('M-7 -1Q-3 -6 4 -4',blue?'#b4bada':'#f0a6a6',1.65)
+ if(i===2)pen('M-4 3Q7 14 14 8','#a795bb',1.2)
+ if(i===1)pen('M-6 -2Q-9 -8 -5 -9',blue?'#93adc9':'#d490aa',1)
+})
+save('Twist')
+start(84,54)
+pen('M33 28Q52 7 74 21M41 26Q47 35 77 33','#392342',5)
+pen('M33 28Q52 7 74 21','#bd6a88',3)
+pen('M41 26Q47 35 77 33','#788cb0',3)
+pen('M40 25C63 12 54 43 68 47','#d88799',2)
+fill('M30 22Q50 10 55 28L43 34L31 31Z','#a46482')
+save('Tuft')
+function strand(path,blue=false,w=7){
+ pen(path,'#38233f',w+3)
+ pen(path,blue?'#475785':'#9b395b',w)
+ c.save();c.translate(-.6,-1)
+ pen(path,blue?'#87acda':'#fa8694',w*.63)
+ c.setLineDash([4,7]);pen(path,blue?'#bad4e7':'#ffc1b5',1.2);c.restore()
+}
+start(480,160)
+for(let i=0;i<3;i++)at(80+160*i,80,()=>{
+ strand(['M-17 8C-65 -28 -71 52 -35 38C-9 25 -55 3 -58 28','M-17 9C-68 -25 -75 63 -33 45Q-22 34 -47 22','M-14 12Q-66 -8 -59 46Q-51 65 -36 55'][i])
+ strand('M-24 14Q-13 49 25 27',true)
+ if(i<2)strand('M-44 20Q-16 52 23 26')
+ strand('M-38 18Q-58 -12 -25 -15',true)
+ if(!i)strand('M-47 9L-16 34')
+})
+save('Knots')
+start(78,90)
+strand('M12 76C55 62 77 17 43 11C8 6 6 44 30 53',true)
+strand('M9 32Q22 71 68 67')
+save('Loop')
+start(76,38)
+strand('M8 11Q27 33 68 14',true,6)
+strand('M10 22Q42 30 61 7',false,5)
+save('Wrap')
 document.body.textContent=JSON.stringify(out)
 </script>
