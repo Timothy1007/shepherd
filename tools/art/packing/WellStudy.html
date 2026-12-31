@@ -342,20 +342,48 @@ pen('M41 24Q82 12 131 23M107 37Q129 49 122 94M188 42L183 68','#d7a6a2',3)
 c.setLineDash([6,6]);pen('M72 80L82 130L101 125L108 152Q150 133 190 95L197 105L238 64','#d1959c')
 save('Shawl')
 
-// Two alternating plies, cut on the repeat. One tile spans four twists.
-start(120,28)
-rect(0,9,120,10,'#794866')
-for(let i=-1;i<9;i++)at(i*15,14,()=>{
- const blue=i%2===0
- const yarn='M-10 4Q-8 -6 -1 -6Q6 -7 10 -4Q6 7 -2 6Q-10 6 -10 4'
- pen(yarn,'#482c4a',2)
- fill(yarn,blue?'#645983':'#973e62')
- fill('M-10 3Q-7 -7 -1 -6Q6 -7 10 -4Q3 4 -5 4Z',blue?'#849ac1':'#df778e')
- pen('M-7 -1Q-3 -6 4 -4',blue?'#b4bada':'#f0a6a6',1.65)
- if(i===2)pen('M-4 3Q7 14 14 8','#a795bb',1.2)
- if(i===1)pen('M-6 -2Q-9 -8 -5 -9',blue?'#93adc9':'#d490aa',1)
+// A repeat ends halfway through a blue strand. Bindings are separate so they don't repeat.
+start(168,44)
+function ply(path,blue,w=19){
+ const base=blue?'#57527b':'#9b4b68'
+ pen(path,'#342039',w+4)
+ pen(path,base,w)
+ c.save();c.translate(-1,-2)
+ pen(path,blue?'#79739e':'#c66a80',w*.65)
+ c.translate(-1,-2)
+ pen(path,blue?'#a09bc4':'#eda395',w*.18)
+ c.restore()
+}
+at(0,22,()=>{
+ const blue='M-84 -4C-70 -4 -57 5 -42 5S-14 -4 0 -4S27 5 42 5S70 -4 84 -4S111 5 126 5S154 -4 168 -4S195 5 210 5'
+ ply(blue,true,18)
+ ply('M-84 5C-64 5 -62 -5 -42 -5S-13 5 0 5S22 -5 42 -5S71 5 84 5S106 -5 126 -5S155 5 168 5S190 -5 210 -5',false,18)
+ for(let x of [0,84]){
+  c.save();c.translate(x,0)
+  c.clip(new Path2D('M-4 -18L39 -18L58 19H10Z'))
+  ply(blue,true,18)
+  c.restore()
+ }
 })
+pen('M42 9Q48 22 60 14M106 33Q111 42 121 40','#ac7486',1.5)
 save('Twist')
+start(86,102)
+c.translate(43,32)
+paint('M-12 11Q-15 32 -26 46L-14 42L-12 57Q-1 45 1 15Z','#935c70',2)
+paint('M-15 -18Q-1 -23 16 -14L11 20Q-7 23 -20 13Z','#a46c78',2)
+paint('M-16 -16Q-5 -20 3 -17L-7 20L-18 16Q-9 -1 -16 -16Z','#ce9393',2)
+pen('M5 -12L-1 12M13 -9L8 2','#e6aa9e',2)
+pen('M7 18Q21 55 38 42','#c58a90',2)
+save('Binding')
+start(96,96)
+at(48,48,()=>{
+ ply('M-27 -2C-14 -22 25 -23 26 -4Q25 21 -18 13',false,15)
+ ply('M-18 -22Q-2 6 -18 20',false,15)
+ ply('M-2 22Q19 0 6 -19',false,13)
+ pen('M-20 -20Q-6 -9 -13 6M1 17Q13 2 8 -10','#ffc7ac',3)
+})
+save('Tie')
+
 start(84,54)
 pen('M33 28Q52 7 74 21M41 26Q47 35 77 33','#392342',5)
 pen('M33 28Q52 7 74 21','#bd6a88',3)
@@ -370,15 +398,50 @@ function strand(path,blue=false,w=7){
  pen(path,blue?'#87acda':'#fa8694',w*.63)
  c.setLineDash([4,7]);pen(path,blue?'#bad4e7':'#ffc1b5',1.2);c.restore()
 }
-start(480,160)
-for(let i=0;i<3;i++)at(80+160*i,80,()=>{
- strand(['M-17 8C-65 -28 -71 52 -35 38C-9 25 -55 3 -58 28','M-17 9C-68 -25 -75 63 -33 45Q-22 34 -47 22','M-14 12Q-66 -8 -59 46Q-51 65 -36 55'][i])
- strand('M-24 14Q-13 49 25 27',true)
- if(i<2)strand('M-44 20Q-16 52 23 26')
- strand('M-38 18Q-58 -12 -25 -15',true)
- if(!i)strand('M-47 9L-16 34')
+// The same face opening expands as layers unwind. Coordinates relative to the belly.
+start(1200,240)
+for(let stage=0;stage<5;stage++)at(120+240*stage,120,()=>{
+ if(stage<2){
+  const shell='M-95 -5C-95 -66 -54 -97 -7 -93C54 -99 99 -50 94 4C97 58 53 96 -1 95C-54 101 -98 54 -95 -5'
+  paint(shell,grad(-88,91,'#766185','#583755','#35223f'),3)
+  ply('M-80 11Q-99 -58 -20 -83',true)
+  ply('M-68 -36C-31 -93 57 -102 76 -31',false,21)
+  ply('M-53 -38Q26 -118 76 -23',true,17)
+  ply('M-65 -47Q-99 30 -38 75',false,22)
+  ply('M-57 -49Q-48 57 13 85',true,23)
+  ply('M-18 84Q65 84 82 6',true,19)
+  ply('M-38 74Q29 109 70 40',false,16)
+  ply('M-45 -44Q-34 -13 -5 11',true,15)
+  ply('M63 -41Q84 -24 76 21',false,14)
+  if(stage===0){
+   ply('M-67 -13Q-22 55 58 58',true,22)
+   ply('M-69 -25Q3 39 77 30',true,18)
+   ply('M-45 -68Q-18 -45 24 -45Q73 -49 85 -2',false,18)
+   ply('M-66 51C-25 50 47 16 83 -16',false,24)
+  }else{
+   ply('M-41 -46Q17 -77 63 -18',false,14)
+   ply('M-82 -5Q-55 72 61 57',true,20)
+   ply('M-65 53Q-1 68 77 4',false,19)
+   strand('M-69 26Q-78 99 -107 86',false,6)
+  }
+  c.globalCompositeOperation='destination-out'
+  if(stage===0)fill('M-15 -16Q19 -41 44 -15Q25 1 4 5Z','#fff')
+  else fill('M-20 -24Q27 -59 55 -17Q38 17 0 19Q-18 3 -20 -24','#fff')
+  c.globalCompositeOperation='source-over'
+ }else{
+  if(stage===2){
+   ply('M-53 -10Q-98 43 -28 56Q39 72 60 14',true,12)
+   ply('M-42 -33Q-73 -32 -64 17Q-42 49 27 45',false,13)
+  }
+  if(stage<4)ply('M-43 -21Q-38 34 38 32',true,12)
+  ply('M-49 25Q-12 55 41 12',false,stage===4?8:14)
+  strand('M-46 21C-66 29 -64 72 -83 63',true,5)
+ }
 })
 save('Knots')
+start(158,158)
+oval(79,79,76,76,'#35213e')
+save('Lining')
 start(78,90)
 strand('M12 76C55 62 77 17 43 11C8 6 6 44 30 53',true)
 strand('M9 32Q22 71 68 67')
