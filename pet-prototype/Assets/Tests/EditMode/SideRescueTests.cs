@@ -51,15 +51,16 @@ namespace PetProto.Tests
             Wait(1.2f);
         }
 
-        // 室內的光只換升降井自己的圖，旁邊的玩偶聚落和填充工坊不能跟著變暗
+        // 升降井和後面六間共用這種光。包裝間（0 起）和禮盒房（320 起）有自己的光，不能被換掉
         private static void CheckRoomLight()
         {
             int lit = 0;
             foreach (var art in Object.FindObjectsOfType<SpriteRenderer>(true))
             {
                 if (art.sharedMaterial == null || art.sharedMaterial.shader.name != "PetProto/RoomPaper") continue;
-                lit++;
-                Assert.That(art.transform.position.x, Is.InRange(Left - 11f, Left + GiftShelfStudy.WellWidth + 14f), art.name);
+                float x = art.transform.position.x;
+                Assert.That(x, Is.InRange(31f, 300f), art.name);
+                if (x > Left - 11f && x < Left + GiftShelfStudy.WellWidth + 14f) lit++;
             }
             Assert.Greater(lit, 20, "升降井沒有套到室內的光");
         }

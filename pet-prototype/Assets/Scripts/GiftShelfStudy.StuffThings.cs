@@ -78,7 +78,7 @@ namespace PetProto.ToyFactory
                 flier.body=Piece(mouseBody,1,0,0,0,.6f,.6f,new Color(.7f,.85f,1));
                 for(int i=0;i<2;i++)
                 {
-                    flier.wings[i]=Prop("wing",-1,0,0,planes[1]);
+                    flier.wings[i]=Prop("wing",-1,StuffLeft,0,planes[1]);
                     flier.wings[i].flipX=i==0;
                 }
                 fliers.Add(flier);
