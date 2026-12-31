@@ -395,49 +395,45 @@ function strand(path,blue=false,w=7){
  pen(path,blue?'#87acda':'#fa8694',w*.63)
  c.setLineDash([4,7]);pen(path,blue?'#bad4e7':'#ffc1b5',1.2);c.restore()
 }
-// The same face opening expands as layers unwind. Coordinates relative to the belly.
-start(1200,240)
-for(let stage=0;stage<5;stage++)at(120+240*stage,120,()=>{
- if(stage<2){
-  // The upper coil frames the face. The lower band slips down after either side is released.
-  paint('M-90 -7C-94 -52 -49 -95 -6 -91Q45 -99 75 -52C105 -7 84 57 47 76Q0 111 -53 75Q-94 54 -90 -7Z','#703956',3)
-  ply('M-79 3C-87 -63 -12 -102 41 -70Q77 -51 80 -9',false,30)
-  ply('M-55 -50Q12 -115 73 -31',true,25)
-  ply('M-75 16Q-21 121 62 53',false,32)
-  ply('M-61 54Q28 120 79 13',true,26)
-  ply('M-77 -23Q-86 32 -46 59',false,29)
-  ply('M-59 -46Q-59 26 16 60',true,29)
-  ply('M-68 -28Q-63 23 -8 53',true,22)
-  ply('M-52 -58Q-20 -84 23 -60Q66 -44 77 -3',false,26)
-  ply('M-48 -34Q8 -79 70 -14',true,24)
-  if(stage===0){
-   ply('M-73 -18Q-25 50 60 44',true,29)
-   ply('M-66 48C-42 57 47 30 80 -11',false,32)
-   pen('M-56 43Q-38 45 -12 36','#f6a9ac',4)
-  }else{
-   ply('M-77 8Q-38 77 52 56',true,24)
-   ply('M-54 59Q17 72 75 8',false,27)
-   ply('M-59 48Q-63 97 -92 85',false,10)
-  }
-  pen('M-53 -61Q-43 -70 -29 -70M-19 -69l4 1','#f9afae',5)
-  pen('M-39 -44Q-23 -54 -10 -54','#c4c1da',4)
-  pen('M-67 -13Q-64 -4 -59 4','#b3b2d6',4)
+// Bake the approved illustration directly into the five rescue frames. Each mask
+// follows a crossing strand. The opening reveals the animated companion underneath.
+const silhouette='M111 540C83 449 190 278 269 217Q233 182 289 166Q251 207 283 207Q397 85 555 90'+
+ 'Q738 44 891 149Q1005 200 1045 329Q1088 327 1069 275Q1107 333 1055 349'+
+ 'Q1108 453 1113 523Q1169 684 1100 790Q1066 943 917 1050Q760 1189 499 1130'+
+ 'Q347 1107 212 940Q155 956 151 899Q174 945 209 924Q139 839 113 717Q79 626 111 540Z'
+const reveal=[
+ 'M526 541Q665 395 866 523Q813 620 652 655Q573 609 526 541Z',
+ 'M347 555Q578 240 952 519Q862 764 557 803Q394 722 347 555Z'
+]
+const loose=[
+ 'M147 408Q181 307 234 413Q311 746 599 750Q850 738 991 545Q1077 454 1054 680Q906 1145 371 1030Q101 921 147 408Z',
+ 'M142 583Q192 508 242 595C437 814 693 863 958 677Q1070 582 1037 744C877 1052 246 1084 142 583Z',
+ 'M196 889Q213 834 309 863Q691 904 920 727Q1034 649 1008 767Q816 975 304 959Q198 949 196 889Z'
+]
+function bakeRescueFrames(ball){
+ start(1200,240)
+ c.imageSmoothingQuality='high'
+ for(let stage=0;stage<5;stage++)at(120+240*stage,120,()=>{
+  if(stage===1)strand("M-66 13Q-91 97 -105 58",false,7)
+  if(stage===2)strand("M-44 -7C-75 -4 -56 68 -85 42",true,8)
+  if(stage===3)strand("M-38 14C-68 19 -34 70 -72 53",false,6)
+  const span=[230,210,147,132,112][stage]
+  c.scale(span/1254,span/1254)
+  c.translate(-612,-617)
+  const outline=new Path2D(silhouette)
+  if(stage<2)outline.addPath(new Path2D(reveal[stage]))
+  c.save()
+  c.clip(outline,'evenodd')
+  if(stage>=2)c.clip(new Path2D(loose[stage-2]))
+  c.drawImage(ball,0,0,1254,1254)
+  if(stage>=2)pen(loose[stage-2],'#34233e',30)
+  c.restore()
+  if(stage<2)pen(reveal[stage],'#39243f',13)
+ })
+ save('Knots')
+ document.body.textContent=JSON.stringify(out)
+}
 
-  c.globalCompositeOperation='destination-out'
-  if(stage===0)fill('M-15 -16Q19 -41 44 -15Q25 1 4 5Z','#fff')
-  else fill('M-20 -24Q27 -59 55 -17Q38 17 0 19Q-18 3 -20 -24','#fff')
-  c.globalCompositeOperation='source-over'
- }else{
-  if(stage===2){
-   ply('M-53 -10Q-98 43 -28 56Q39 72 60 14',true,12)
-   ply('M-42 -33Q-73 -32 -64 17Q-42 49 27 45',false,13)
-  }
-  if(stage<4)ply('M-43 -21Q-38 34 38 32',true,12)
-  ply('M-49 25Q-12 55 41 12',false,stage===4?8:14)
-  strand('M-46 21C-66 29 -64 72 -83 63',true,5)
- }
-})
-save('Knots')
 start(158,158)
 oval(79,79,76,76,'#35213e')
 save('Lining')
@@ -449,5 +445,7 @@ start(76,38)
 strand('M8 11Q27 33 68 14',true,6)
 strand('M10 22Q42 30 61 7',false,5)
 save('Wrap')
-document.body.textContent=JSON.stringify(out)
+const ball=new Image()
+ball.onload=()=>bakeRescueFrames(ball)
+ball.src='RescueYarn.png'
 </script>
