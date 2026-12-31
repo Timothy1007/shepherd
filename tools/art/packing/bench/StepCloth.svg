@@ -1,12 +1,17 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="180" height="190" stroke="#32223f" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
 <defs>
-<linearGradient id="top" x2="0" y2="1"><stop stop-color="#c98a88"/><stop offset=".45" stop-color="#9a6679"/><stop offset="1" stop-color="#6d4b69"/></linearGradient>
-<linearGradient id="beam" x2="0" y2="1"><stop stop-color="#6d4a68"/><stop offset="1" stop-color="#453250"/></linearGradient>
-<linearGradient id="leg" x2="0" y2="1"><stop stop-color="#604563"/><stop offset="1" stop-color="#2b2140"/></linearGradient>
-<linearGradient id="cloth" x2=".2" y2="1"><stop stop-color="#a06d84"/><stop offset=".3" stop-color="#7f5777"/><stop offset="1" stop-color="#46345a"/></linearGradient>
-</defs><!-- y=22 is the walkable line. -->
-<path fill="url(#cloth)" d="M28 34C38 18 56 14 72 21C90 8 112 12 126 20C140 24 154 26 152 42C146 74 160 98 152 126C160 142 154 156 142 158C128 156 124 142 112 142C98 144 96 166 80 164C66 162 62 142 50 144C40 148 26 146 22 134C34 110 22 74 28 34Z"/>
-<path fill="#4a365c" stroke="none" opacity=".85" d="M62 52C70 86 52 116 62 146C50 142 42 148 34 146C48 116 44 82 62 52ZM118 52C128 86 108 116 116 142C102 140 98 158 88 163C98 124 92 86 118 52Z"/>
-<path fill="none" stroke="#e0aaa8" stroke-width="3" d="M42 28C52 21 62 23 74 28C92 17 110 19 124 27"/>
-<path fill="none" stroke="#c08a98" stroke-width="2.4" d="M40 62C32 92 46 112 38 130M88 60C78 92 90 116 80 146M142 62C134 88 146 110 140 134"/>
+<linearGradient id="lie" x2="0" y2="1"><stop stop-color="#c08c98"/><stop offset="1" stop-color="#ad7a8f"/></linearGradient>
+<linearGradient id="drop" gradientUnits="userSpaceOnUse" x1="0" y1="32" x2="0" y2="146"><stop stop-color="#ad7a8f"/><stop offset=".07" stop-color="#94687f"/><stop offset=".2" stop-color="#6f4e70"/><stop offset=".45" stop-color="#74506f"/><stop offset="1" stop-color="#46345a"/></linearGradient>
+<linearGradient id="under" x2="0" y2="1"><stop stop-color="#4c375a"/><stop offset="1" stop-color="#35274a"/></linearGradient>
+</defs><!-- y=22 is the walkable line, y=36 the edge it folds over. -->
+<path fill="#1d1430" stroke="none" opacity=".38" d="M36 38H160C162 80 156 116 148 150C132 144 122 126 118 112C106 124 94 126 88 122C78 112 72 100 70 90C54 96 42 92 38 84Z"/>
+<path fill="url(#under)" d="M92 34H156L152 120L134 100L120 128L104 84Z"/>
+<path fill="url(#drop)" d="M30 34C28 52 34 64 32 78C44 84 54 80 62 70C66 88 72 100 80 110C92 114 102 106 108 94C114 116 124 134 140 146C150 120 146 74 154 34C110 42 70 32 30 34Z"/>
+<path fill="#4a365c" stroke="none" opacity=".85" d="M66 40C70 54 66 62 62 70C65 84 69 92 74 99C80 78 80 56 66 40ZM104 40C112 60 112 80 108 94C111 106 116 116 121 123C126 96 122 62 104 40Z"/>
+<path fill="none" stroke="#b98495" stroke-width="2.4" d="M46 44C48 56 46 64 44 72M88 44C94 64 92 82 88 100M140 44C140 76 142 100 137 128"/>
+<path fill="none" stroke="#8c637f" stroke-width="2" d="M36 70C44 73 52 70 59 61M66 78C70 90 76 98 83 102C92 103 100 96 105 85M112 98C118 114 126 126 137 134"/>
+<path fill="url(#lie)" stroke="none" d="M14 38C6 35 10 29 20 28C30 26 38 24 50 20C70 13 88 24 108 19C128 14 148 20 160 25C172 27 174 35 164 38C154 39 142 34 126 38C98 43 68 36 44 40C32 41 22 40 14 38Z"/>
+<path fill="none" stroke-width="2.6" d="M30 40C24 40 18 39 14 38C6 35 10 29 20 28C30 26 38 24 50 20C70 13 88 24 108 19C128 14 148 20 160 25C172 27 174 35 164 38C160 38 157 38 154 37"/>
+<path fill="none" stroke="#e6b6b0" stroke-width="2.4" d="M38 27C48 30 48 40 46 50M82 24C92 28 90 40 88 50M136 23C146 28 142 40 140 50"/>
+<path fill="#7d5674" stroke="none" opacity=".75" d="M58 22C72 27 74 36 66 50C80 44 86 32 70 22ZM98 23C112 28 112 38 104 50C118 44 124 32 110 22Z"/>
 </svg>

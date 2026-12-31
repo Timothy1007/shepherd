@@ -131,9 +131,13 @@ namespace PetProto.ToyFactory
             {
                 string name=right==TableEnd?"Table":patched?"StepHigh":left<-16?"StepLow":"StepEast";
                 Piece(BenchArt(name),1,-19,(left+right)/2,top-depth*.454f,width+.045f,depth,BenchTint);
-                // Cloth lies in front of the hero. Its creases rise a few centimetres over the feet.
-                if(name=="Table") Hang(Piece(BenchArt("Cloth"),1,3,-8.37f,top-.811f,3.108f,2.027f,BenchTint),.77f,.13f,.035f);
-                if(name=="StepHigh") Hang(Piece(BenchArt("StepCloth"),1,3,left+1.78f,top-.493f,1.216f,1.284f,BenchTint),.7f,.08f,.022f);
+                // The far half of the cloth lies behind the hero and the near half folds over the edge in front.
+                if(name=="Table") 
+                {
+                    Piece(BenchArt("ClothBack"),1,-12,-8.37f,top+.07f,2.838f,.311f,BenchTint);
+                    Hang(Piece(BenchArt("Cloth"),1,3,-8.37f,top-.811f,3.514f,2.027f,BenchTint),.84f,.15f,.035f);
+                }
+                if(name=="StepHigh") Hang(Piece(BenchArt("StepCloth"),1,3,left+1.78f,top-.493f,1.216f,1.284f,BenchTint),.8f,.08f,.022f);
                 return;
             }
             var edge=reverse && !patched?splitEdge:patched?patchedEdge:plainEdge;
@@ -168,6 +172,8 @@ namespace PetProto.ToyFactory
             SuspendTrim(pennant,.97f,-10,-12.4f,5.04f,.82f,1.89f);
             SuspendTrim(pennant,.97f,-10,14.35f,5.25f,.79f,1.94f);
             // Close silhouettes stay below the walkable edge and pass at different speeds.
+            Piece(spool,1.12f,8,-7.46f,-2.72f,2.26f,2.99f,near,-19);
+            Piece(fringe,1.12f,9,-8.03f,-3.98f,5.5f,3.87f,near,5);
             Piece(spool,1.14f,8,6.58f,-11.15f,2.33f,3.12f,near,21);
             Piece(fringe,1.09f,9,4.52f,-11.1f,6.14f,3.38f,near,-4);
             // This swag hangs behind the lift. Its left edge starts beyond the guide rail.

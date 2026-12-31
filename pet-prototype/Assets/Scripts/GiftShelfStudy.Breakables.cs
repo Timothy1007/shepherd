@@ -98,6 +98,7 @@ namespace PetProto.ToyFactory
                 Piece(kind==MaterialKind.Crate?crate[0]:kind==MaterialKind.Sack?sack[0]:art[(int)kind,0],1.18f,10,x,y,width,width,new Color(.19f,.16f,.32f));
             }
             NearProp(MaterialKind.Crate,-25.5f,-1.22f,2.54f);
+            NearProp(MaterialKind.Yarn,-16.3f,-.82f,2.35f);
             NearProp(MaterialKind.Sack,-12.08f,-1.95f,2.44f);
         }
 

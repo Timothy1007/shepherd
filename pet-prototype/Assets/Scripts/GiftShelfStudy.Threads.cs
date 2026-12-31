@@ -203,6 +203,8 @@ namespace PetProto.ToyFactory
                     new Color(tint,tint*.9f,tint*1.2f)).flipX=flip;
             }
             Near(1.2f,7,-18.4f,-2.0f,2.1f,5.4f,2.6f,true,.4f);
+            Near(1.16f,7,-12.4f,-2.6f,1.9f,5.6f,3.2f,false,.5f);
+            Near(1.24f,11,-7.9f,-3.55f,-.8f,6.2f,3.3f,true,.4f);
             Near(1.18f,7,-2.6f,-10.35f,-6,6,2.9f,false,.44f);
             Near(1.22f,7,4.6f,-10.6f,-6,6.4f,2.8f,true,.42f);
             Near(1.18f,7,10.9f,-10.2f,-6,5.8f,2.8f,false,.44f);

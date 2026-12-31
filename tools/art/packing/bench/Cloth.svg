@@ -1,17 +1,20 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="460" height="300" stroke="#32223f" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
+<svg xmlns="http://www.w3.org/2000/svg" width="520" height="300" stroke="#32223f" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
 <defs>
-<linearGradient id="top" x2="0" y2="1"><stop stop-color="#c98a88"/><stop offset=".45" stop-color="#9a6679"/><stop offset="1" stop-color="#6d4b69"/></linearGradient>
-<linearGradient id="beam" x2="0" y2="1"><stop stop-color="#6d4a68"/><stop offset="1" stop-color="#453250"/></linearGradient>
-<linearGradient id="leg" x2="0" y2="1"><stop stop-color="#604563"/><stop offset="1" stop-color="#2b2140"/></linearGradient>
-<linearGradient id="cloth" x2=".2" y2="1"><stop stop-color="#a06d84"/><stop offset=".3" stop-color="#7f5777"/><stop offset="1" stop-color="#46345a"/></linearGradient>
-</defs><!-- Lies over the table: y=30 is the walkable line, so the creases rise in front of the hero's feet. Bare margins leave room to sway. -->
-<path fill="url(#cloth)" d="M48 46C58 28 82 22 104 28C130 13 164 17 186 28C214 35 232 16 262 18C290 20 300 33 326 26C352 15 384 20 402 30C414 36 416 46 412 58C404 100 422 138 411 176C414 206 432 222 424 244C404 263 384 252 368 238C350 232 340 262 316 268C290 272 276 248 256 244C232 242 222 275 196 272C170 270 160 240 138 238C116 238 104 263 78 256C58 250 40 238 36 222C50 190 38 150 50 118C57 90 42 66 48 46Z"/>
-<path fill="#4a365c" stroke="none" opacity=".85" d="M116 62C128 120 112 180 138 238C120 238 108 256 92 257C108 206 96 120 116 62ZM240 60C252 120 226 190 256 244C234 244 224 268 206 272C222 210 212 130 240 60ZM352 60C362 116 344 180 368 238C352 234 344 256 328 264C338 206 326 126 352 60Z"/>
-<path fill="#54405f" stroke="none" opacity=".7" d="M50 58C100 48 150 62 196 54S300 48 340 58S396 56 412 58L410 72C360 66 330 74 280 68S180 74 140 68S80 74 50 72Z"/>
-<path fill="none" stroke="#e0aaa8" stroke-width="3" d="M66 36C82 28 94 32 108 34C134 22 160 24 182 34M220 34C240 24 256 24 280 28M330 32C354 22 380 26 398 36"/>
-<path fill="none" stroke="#6a4a6c" stroke-width="2.2" d="M108 32C116 40 128 44 140 42M188 32C198 42 214 44 226 38M322 30C332 40 344 42 356 38"/>
-<path fill="none" stroke="#c08a98" stroke-width="2.4" d="M74 84C62 130 78 170 66 216M172 82C184 130 164 180 180 236M300 84C288 130 304 180 296 238M388 84C378 120 396 160 388 210"/>
-<path fill="#8a5b73" d="M152 150L196 144L204 192L160 200Z" stroke-width="2.4"/>
-<path fill="none" stroke="#e0b0aa" stroke-width="2.4" d="M150 160l12 -3M156 184l12 -3M168 142l3 12M186 139l3 12M196 156l11 -2M200 178l11 -2M172 192l3 12M190 189l3 12"/>
-<path fill="none" stroke="#d8a3a0" stroke-width="2.4" stroke-dasharray="10 9" d="M46 214C60 236 78 246 98 238C112 226 130 222 148 228C166 238 176 260 196 260C216 258 226 236 244 230C268 228 284 258 312 256C334 250 344 224 364 226C382 236 400 250 414 236"/>
+<linearGradient id="lie" x2="0" y2="1"><stop stop-color="#c08c98"/><stop offset="1" stop-color="#ad7a8f"/></linearGradient>
+<linearGradient id="drop" gradientUnits="userSpaceOnUse" x1="0" y1="40" x2="0" y2="250"><stop stop-color="#ad7a8f"/><stop offset=".07" stop-color="#94687f"/><stop offset=".2" stop-color="#6f4e70"/><stop offset=".45" stop-color="#74506f"/><stop offset="1" stop-color="#46345a"/></linearGradient>
+<linearGradient id="under" x2="0" y2="1"><stop stop-color="#4c375a"/><stop offset="1" stop-color="#35274a"/></linearGradient>
+</defs><!-- A square cloth thrown askew over the table. y=30 is the walkable line and y=46 the front edge it folds over.
+     Flat and light on the table, dark where it turns down, one long corner, folds fanning out from the edge. -->
+<path fill="#1d1430" stroke="none" opacity=".38" d="M74 48H452C450 80 432 108 414 122C396 140 372 146 362 146C346 168 326 176 314 172C300 198 280 206 268 200C254 222 238 226 226 220C212 244 196 262 180 272C160 256 148 224 144 192C128 206 116 208 110 204C102 180 106 156 102 134C88 142 76 142 72 140Z"/>
+<path fill="url(#under)" d="M330 44H440C444 70 432 88 418 96L404 84L396 118L374 100L364 142L338 116Z"/>
+<path fill="url(#under)" d="M66 44H150L142 156L122 134L104 178L92 104L70 120Z"/>
+<path fill="url(#drop)" d="M62 42C56 66 68 92 62 122C74 130 86 122 95 110C101 136 95 164 103 184C117 189 129 177 138 163C143 199 150 228 170 254C189 238 205 217 215 195C232 205 247 195 259 174C276 184 292 171 304 148C322 157 338 145 350 124C368 131 385 117 396 96C411 99 426 85 432 64C435 55 434 48 430 40C300 50 180 38 62 42Z"/>
+<path fill="#4a365c" stroke="none" opacity=".85" d="M108 50C104 74 108 92 95 110C100 132 97 150 101 170C112 140 122 92 108 50ZM168 50C158 92 158 130 138 163C140 190 146 212 156 230C160 180 182 112 168 50ZM238 50C236 100 232 150 215 195C224 201 233 199 240 194C250 150 254 96 238 50ZM302 50C304 88 288 134 259 174C270 180 280 176 287 168C308 134 318 88 302 50ZM360 48C366 74 342 114 304 148C316 154 327 150 334 143C364 116 380 76 360 48ZM408 46C414 60 390 92 350 124C362 128 374 122 382 113C410 86 424 64 408 46Z"/>
+<path fill="none" stroke="#a6748a" stroke-width="2.4" d="M80 62C77 78 81 90 79 100M202 58C200 112 188 160 178 200M334 58C332 80 318 106 302 128"/>
+<path fill="none" stroke="#8c637f" stroke-width="2" d="M68 113C76 116 84 112 91 103M106 174C116 175 126 166 134 153M147 196C152 214 160 230 170 241C184 228 199 209 210 186M220 185C234 191 246 183 255 166M264 166C278 171 290 160 299 140M309 140C324 145 336 134 346 116M356 116C370 119 382 107 391 90"/>
+<path fill="url(#lie)" stroke="none" d="M34 47C22 45 24 38 36 36C44 34 40 30 52 29C66 32 74 29 84 27C112 19 138 31 168 26C196 20 222 30 250 25C284 18 312 31 344 26C378 19 404 28 430 27C446 27 452 31 466 30C478 31 474 36 486 38C496 41 490 47 476 46C460 45 448 47 434 45C392 52 344 45 296 50C240 54 180 45 128 50C92 52 60 49 34 47Z"/>
+<path fill="none" stroke-width="2.6" d="M62 47C52 49 42 48 34 47C22 45 24 38 36 36C44 34 40 30 52 29C66 32 74 29 84 27C112 19 138 31 168 26C196 20 222 30 250 25C284 18 312 31 344 26C378 19 404 28 430 27C446 27 452 31 466 30C478 31 474 36 486 38C496 41 490 47 476 46C460 45 448 47 434 45"/>
+<path fill="#7d5674" stroke="none" opacity=".75" d="M92 29C108 33 118 42 110 58C122 52 134 40 112 32ZM158 28C178 33 180 44 169 60C184 54 196 40 178 30ZM230 28C248 33 248 46 239 60C256 54 266 40 250 29ZM292 29C308 34 310 46 302 60C318 54 326 40 310 30ZM346 28C364 32 368 44 361 58C376 52 384 40 366 29Z"/>
+<path fill="none" stroke="#e6b6b0" stroke-width="2.4" d="M66 33C76 35 81 41 81 50M198 29C207 33 207 44 203 58M268 29C277 33 277 40 275 46M326 30C337 34 338 46 335 58M400 30C405 33 403 38 399 43"/>
+
 </svg>

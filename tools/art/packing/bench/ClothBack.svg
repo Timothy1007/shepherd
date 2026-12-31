@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="420" height="46" stroke="#32223f" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
+<defs>
+<linearGradient id="lie" x2="0" y2="1"><stop stop-color="#c4909a"/><stop offset="1" stop-color="#a5748b"/></linearGradient>
+<linearGradient id="drop" gradientUnits="userSpaceOnUse" x1="0" y1="42" x2="0" y2="250"><stop stop-color="#8d6280"/><stop offset=".12" stop-color="#694a6c"/><stop offset=".4" stop-color="#74506f"/><stop offset="1" stop-color="#46345a"/></linearGradient>
+<linearGradient id="under" x2="0" y2="1"><stop stop-color="#4c375a"/><stop offset="1" stop-color="#35274a"/></linearGradient>
+</defs><!-- The far side of the same cloth, behind the hero's feet. The bottom of the drawing is hidden by the front half. -->
+<path fill="#7a5474" stroke-width="2.4" d="M8 40C30 30 48 26 66 22C84 10 104 9 122 18C146 24 160 14 184 11C206 8 220 20 242 20C266 16 284 7 306 12C326 16 336 24 356 25C378 28 396 33 412 40Z"/>
+<path fill="none" stroke="#c08d9b" stroke-width="2.2" d="M70 25C86 15 102 14 116 21M168 19C184 14 202 13 214 20M272 19C288 12 302 14 314 19"/>
+<path fill="none" stroke="#553d5e" stroke-width="2.2" d="M122 20C126 28 138 32 148 32M242 22C248 30 262 32 272 31M334 25C340 32 350 34 358 34"/>
+</svg>
