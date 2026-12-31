@@ -45,7 +45,7 @@ namespace PetProto.ToyFactory
             Rail(-12.42f,8.67f,6.97f,6.55f,Ink,-36);
             // The truss behind the belt supports the return run.
             Piece(trussArt,1,-28,-11.92f,6.28f,6.24f,2.48f,new Color(.74f,.7f,.88f)).flipX=true;
-            Piece(Silhouette(1550,0,496,1024),1,-8,-9.02f,4.54f,1.66f,4.49f,Color.white);
+            Piece(BenchArt("Wrap"),1,-8,-9.02f,4.54f,1.66f,4.49f,Color.white);
 
         }
 

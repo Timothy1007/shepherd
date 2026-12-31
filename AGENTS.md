@@ -65,7 +65,7 @@
   2026-12-29 起由 GPT 依[美術交接單](docs/design/TOY_SIDE_SHAFT_ART_HANDOFF.md)做美術，期間 Claude 不改 `Rescue.cs`。包裝間只有粉寶，毛球在這間救出後才同行。
 - **Claude（橫版開場，試驗中）**：`GiftShelfStudy.Opening.cs`、`GiftShelfStudy.HeroLight.cs`（包裝間只靠粉寶照亮，已選定）、`GiftShelfStudy.Dust.cs`（灰塵）、`GiftShelfStudy.RoomLight.cs` 和 `RoomPaper.shader`（其他室內房間的光，先用在升降井）、`OpeningLight.shader`、`Tests/EditMode/SideOpeningTests.cs`，[說明](docs/design/TOY_SIDE_OPENING.md)。SideBySide 按 F3，還沒接進正式流程。使用者確認有感覺之前先不要做美術。
 - **Claude（塞東西變身體，試驗中）**：`GiftShelfStudy.Stuffing.cs`、`GiftShelfStudy.StuffRoom.cs`、`GiftShelfStudy.StuffThings.cs`、`Tests/EditMode/SideStuffingTests.cs`，[說明](docs/design/TOY_SIDE_STUFFING.md)。SideBySide 按 F4 進去，只在這間有效。使用者確認好玩之前先不要做美術。
-- **Claude（包裝間路面、近景分層與打擊回饋）**：`GiftShelfStudy.Threads.cs`、`GiftShelfStudy.Depth.cs`、`GiftShelfStudy.Impact.cs`、`GiftShelfStudy.Pads.cs`（彈跳墊的位置和碰撞）。圖集 `tools/art/packing/TableThreads.svg`、`TableFrame.svg` 是灰盒，2026-12-29 起由 GPT 依[美術交接單](docs/design/TOY_SIDE_PACKING_ART_HANDOFF.md)重畫，期間 Claude 不改包裝間。
+- **Claude（包裝間路面、近景分層與打擊回饋）**：`GiftShelfStudy.Threads.cs`、`GiftShelfStudy.Depth.cs`、`GiftShelfStudy.Impact.cs`、`GiftShelfStudy.Pads.cs`（彈跳墊的位置和碰撞）。圖集 `tools/art/packing/TableThreads.svg`、`TableFrame.svg` 是灰盒，2026-12-29 起由 GPT 依[美術交接單](docs/design/TOY_SIDE_PACKING_ART_HANDOFF.md)重畫，期間 Claude 不改包裝間。2026-12-31 使用者改請 Claude 做「斷桌到縫紉機」的畫法樣板（`tools/art/packing/bench/`、`Resources/Cozy/Bench/`），確認前 GPT 先不動包裝間。
 
 - **GPT（獨立美術試看）**：[禮物貨架](docs/design/GIFT_SHELF_STUDY.md)使用 GiftShelfStudy 場景、同名腳本、GiftShelf.fbx、GiftPaper.shader 和 tools/blender/gift_shelf/。原灰盒仍由 Claude 維護。
 

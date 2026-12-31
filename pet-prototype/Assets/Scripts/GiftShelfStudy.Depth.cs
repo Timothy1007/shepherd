@@ -23,8 +23,8 @@ namespace PetProto.ToyFactory
             closeInk.SetFloat("_Depth",2);
             var mill=Resources.Load<Texture2D>("Cozy/DormantMill");
             var drum=Cut(mill,0,700/1600f,440/1600f,440/1600f);
-            var spool=MillCut(1515,768,532,648);
-            var rolls=StudioCut(0,646,1024,846);
+            var spool=BenchArt("Spool");
+            var rolls=BenchArt("Rolls");
             var closeSpool=Silhouette(0,0,768,768);
             var closeNeedle=Silhouette(768,0,768,768);
             var closeWheel=Silhouette(0,768,768,768);
@@ -65,13 +65,10 @@ namespace PetProto.ToyFactory
                 var panel=Piece(art,rate,13,x*rate,y-Rise(rate,cameraY),width,width*.5f,Color.white,angle);
                 panel.sharedMaterial=closeInk;
             }
-            var shears=SalvagePanel(0,2);
             var belts=SalvagePanel(1,2);
-            NearPanel(shears,-12.75f,-1.12f,high,6.9f,-5);
             NearPanel(belts,-1.32f,6.19f,high,7.15f,-8);
             NearPanel(belts,5.89f,-11.38f,low,8.2f,171);
             Echo(curtain,1.36f,15,-23.6f,4.3f,high,3.3f,4.7f);
-            Echo(curtain,1.28f,14,-12.9f,5.2f,high,2.9f,4.3f,4);
             Echo(curtain,.72f,-61,-13.2f,3.7f,high,1.9f,2.8f);
 
             // Broken table: spools, needles and loose thread, from the wall behind to the lens.
@@ -83,12 +80,7 @@ namespace PetProto.ToyFactory
                 8.75f,4.38f,Color.white);
             shelf.sharedMaterial=closeInk;
             Echo(spool,spoolRate,15,-6.3f,-3.5f,high,3.5f,4.4f,7);
-            Echo(needle,.72f,-59,-8.2f,1,high,1.05f,2.1f,-9);
             Echo(needle,.86f,-39,-11.4f,1.05f,high,1.3f,2.6f,7);
-            Echo(needle,1.28f,15,-10.9f,-1.13f,high,2.43f,4.86f,26);
-            Echo(hatpin,1.3f,14,-6.5f,-1.5f,high,1.7f,3.4f,-11);
-            Echo(loop,1.3f,14,-8.9f,-1.45f,high,1.45f,2.9f,-7);
-            Echo(tangle,1.3f,14,-8.1f,-1.7f,high,1.3f,2.6f,9);
 
             // Drive shaft: the same wheel hangs behind, turns in the mill and passes close to the lens.
             Echo(glint,.66f,-71,-.4f,1.4f,low,.05f,11.8f);

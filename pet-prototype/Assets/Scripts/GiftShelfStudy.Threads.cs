@@ -101,11 +101,8 @@ namespace PetProto.ToyFactory
             Medium(-15.36f,1.09f,cream);
             Torn(-13.62f,1.09f,coral);
             Small(-12.1f,.54f,coral);
-            Large(-9.72f,0,coral);
-            Small(-8.95f,0,cream);
-            Medium(-7.2f,0,cream);
+            Small(-9.72f,0,coral);
             Torn(-5.35f,0,coral);
-            Small(-4.5f,0,cream);
             Small(-3.74f,ClothLevel,coral);
             Large(-3.5f,NookHigh,cream);
             Small(-2.1f,NookLow,coral);
@@ -123,9 +120,6 @@ namespace PetProto.ToyFactory
             Stand(hatpin,-18.2f,0,.82f,-8);
             Stand(needle,-13.34f,1.09f,1.02f,-14);
             Stand(needle,-10.12f,0,1.5f,4);
-            Stand(hatpin,-9.36f,0,.92f,-3);
-            Stand(ruler,-6.6f,0,1.28f,5);
-            Stand(hatpin,-4.86f,0,.78f,13);
             Stand(needle,-3.86f,NookHigh,1.42f,6);
             Stand(hatpin,-.72f,MillFloor,.86f,-9);
             Stand(ruler,5.72f,MillFloor,1.2f,-4);
@@ -161,7 +155,6 @@ namespace PetProto.ToyFactory
             }
             Pack(-22.3f,-18.1f,0,2.2f);
             Pack(-15.8f,-13.15f,1.09f,1.38f);
-            Pack(-11.13f,-9.14f,0,1.38f);
             Pack(13.4f,16.9f,0,1.84f,-25);
             Pack(-4.1f,-1.4f,NookLow,2.17f);
             Pack(2.5f,5.5f,Pit,2.17f);
@@ -180,8 +173,6 @@ namespace PetProto.ToyFactory
                     new Color(tint,tint*.9f,tint*1.2f)).flipX=flip;
             }
             Near(1.2f,7,-18.4f,-2.0f,2.1f,5.4f,2.6f,true,.4f);
-            Near(1.16f,7,-12.4f,-2.6f,1.9f,5.6f,3.2f,false,.5f);
-            Near(1.24f,11,-7.9f,-3.55f,-.8f,6.2f,3.3f,true,.4f);
             Near(1.18f,7,-2.6f,-10.35f,-6,6,2.9f,false,.44f);
             Near(1.22f,7,4.6f,-10.6f,-6,6.4f,2.8f,true,.42f);
             Near(1.18f,7,10.9f,-10.2f,-6,5.8f,2.8f,false,.44f);

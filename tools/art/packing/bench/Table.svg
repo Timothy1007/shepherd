@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1166" height="480" stroke="#32223f" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
+<defs>
+<linearGradient id="top" x2="0" y2="1"><stop stop-color="#c98a88"/><stop offset=".45" stop-color="#9a6679"/><stop offset="1" stop-color="#75506d"/></linearGradient>
+<linearGradient id="beam" x2="0" y2="1"><stop stop-color="#6d4a68"/><stop offset="1" stop-color="#4b3654"/></linearGradient>
+<linearGradient id="leg" x2="0" y2="1"><stop stop-color="#5c4260"/><stop offset="1" stop-color="#2b2140"/></linearGradient>
+<linearGradient id="cloth" x2=".15" y2="1"><stop stop-color="#93647f"/><stop offset=".5" stop-color="#6b4a6e"/><stop offset="1" stop-color="#46345a"/></linearGradient>
+</defs>
+<!-- Legs and one brace. The right half has lost its leg, so the broken board hangs. -->
+<path fill="url(#leg)" d="M92 92H168L160 480H106Z"/>
+<path fill="url(#leg)" d="M690 92H760L750 480H704Z"/>
+<path fill="url(#leg)" d="M160 268L330 96H388L158 334Z"/>
+<path fill="url(#leg)" d="M752 258L900 98H952L748 322Z"/>
+<!-- Beam -->
+<path fill="url(#beam)" d="M22 56H1010L1034 74L1000 84L1016 104L30 108Z"/>
+<!-- Snapped board, still held by one nail -->
+<path fill="url(#beam)" d="M846 84L872 70L1092 190L1064 196L1076 214L1040 206L832 108Z"/>
+<!-- Top board: one long shape, broken only at the end -->
+<path fill="url(#top)" d="M5 22H1096L1160 34L1122 43L1146 53L1086 60H12Z"/>
+<path fill="none" stroke="#efb9a6" stroke-width="3" d="M18 28H470M520 28H1060"/>
+<path fill="none" stroke="#6a4663" stroke-width="2" d="M210 46H396M640 44Q760 40 850 47M1000 36L1062 50"/>
+<!-- Iron straps where the legs meet the board -->
+<path fill="#453453" d="M104 18H156V112H104ZM700 18H750V112H700Z"/>
+<circle cx="130" cy="40" r="7" fill="#b98088"/><circle cx="130" cy="88" r="7" fill="#b98088"/>
+<circle cx="725" cy="40" r="7" fill="#b98088"/><circle cx="725" cy="88" r="7" fill="#b98088"/>
+<!-- One cloth, three folds -->
+<path fill="url(#cloth)" d="M262 20H606L618 74Q606 150 628 214Q590 232 556 218Q524 250 480 236Q436 262 392 236Q346 250 306 222Q276 226 250 206Q272 140 254 74Z"/>
+<path fill="#4a365c" stroke="none" d="M352 66Q340 150 392 236Q346 250 330 230Q318 140 352 66ZM498 66Q470 160 480 236Q440 258 424 244Q438 150 498 66ZM578 70Q548 140 556 218L532 228Q528 140 578 70Z"/>
+<path fill="none" stroke="#d59aa0" stroke-width="3" d="M274 28H596"/>
+<path fill="none" stroke="#c08a98" stroke-width="2.4" d="M300 74Q286 140 300 196M452 74Q418 150 414 210M610 84Q596 140 610 192"/>
+<path fill="none" stroke="#d8a3a0" stroke-width="2.4" stroke-dasharray="11 10" d="M262 196Q290 212 310 206Q350 232 392 218Q436 242 480 218Q524 230 556 202Q590 214 616 200"/>
+</svg>

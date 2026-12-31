@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="383" height="204" stroke="#32223f" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
+<defs>
+<linearGradient id="top" x2="0" y2="1"><stop stop-color="#c98a88"/><stop offset=".45" stop-color="#9a6679"/><stop offset="1" stop-color="#75506d"/></linearGradient>
+<linearGradient id="beam" x2="0" y2="1"><stop stop-color="#6d4a68"/><stop offset="1" stop-color="#4b3654"/></linearGradient>
+<linearGradient id="leg" x2="0" y2="1"><stop stop-color="#5c4260"/><stop offset="1" stop-color="#2b2140"/></linearGradient>
+<linearGradient id="cloth" x2=".15" y2="1"><stop stop-color="#93647f"/><stop offset=".5" stop-color="#6b4a6e"/><stop offset="1" stop-color="#46345a"/></linearGradient>
+</defs>
+
+<path fill="url(#leg)" d="M34 52H84L78 204H44ZM309 52H359L349 204H315Z"/>
+<path fill="url(#leg)" d="M80 130L142 52H178L78 166Z"/>
+<path fill="url(#beam)" d="M14 36H361L355 72H20Z"/>
+<path fill="url(#top)" d="M4 10H375L371 42H8Z"/>
+<path fill="none" stroke="#efb9a6" stroke-width="3" d="M16 16H361"/>
+<path fill="#453453" d="M40 7H78V76H40Z"/><circle cx="59" cy="24" r="5.5" fill="#b98088"/><circle cx="59" cy="58" r="5.5" fill="#b98088"/>
+
+</svg>

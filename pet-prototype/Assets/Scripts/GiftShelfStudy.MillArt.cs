@@ -62,7 +62,7 @@ namespace PetProto.ToyFactory
 
         void DressMillWalls()
         {
-            var rolls=StudioCut(0,646,1024,846);
+            var rolls=BenchArt("Rolls");
             var shaft=StudioCut(1050,640,722,1400);
             // X is the projected position when the camera centres on the prop.
             // Horizontal parallax moves the plane by (1-rate)*cameraX.
@@ -116,10 +116,21 @@ namespace PetProto.ToyFactory
             return Cut(benchSalvage,column*.5f,row*.25f,.5f,.25f);
         }
 
+        // Props redrawn at the size they are shown, with the soft two-pixel outline of the hero.
+        // Built by tools/art/packing/bench/build.py. Do not stretch them to another size: the lines would change weight.
+        Sprite BenchArt(string name) => Cut(Resources.Load<Texture2D>("Cozy/Bench/"+name),0,0,1,1);
+
         void PaintBench(float left,float right,float top,bool patched,bool reverse=false)
         {
             float width=right-left;
             float depth=Mathf.Clamp(width*.43f,1.38f,3.24f);
+            // From the first step to the snapped table. The step beside the west wall is still the older drawing.
+            if(top>=0 && left>-19 && right<=TableEnd)
+            {
+                string name=right==TableEnd?"Table":patched?"StepHigh":left<-16?"StepLow":"StepEast";
+                Piece(BenchArt(name),1,-19,(left+right)/2,top-depth*.454f,width+.045f,depth,BenchTint);
+                return;
+            }
             var edge=reverse && !patched?splitEdge:patched?patchedEdge:plainEdge;
             Piece(edge,1,-19,(left+right)/2,top-depth*.454f,
                 width+.045f,depth,BenchTint).flipX=reverse;
@@ -129,7 +140,7 @@ namespace PetProto.ToyFactory
         {
             var atlas=Resources.Load<Texture2D>("Cozy/DormantMill");
             Sprite Region(float x,float y,float w,float h)=>Cut(atlas,x/1600,y/1600,w/1600,h/1600);
-            var enamel=Region(0,0,1600,699);
+            var enamel=BenchArt("Head");
             var drum=Region(0,700,440,440);
             var timber=Region(735,700,865,440);
             var silk=Region(0,1145,798,455);
@@ -138,7 +149,7 @@ namespace PetProto.ToyFactory
             var dim=new Color(.72f,.69f,.86f);
             var distant=new Color(.57f,.55f,.74f);
             var near=new Color(.26f,.22f,.4f);
-            var valance=MillCut(1024,0,1024,744);
+            var valance=BenchArt("Valance");
             var spool=MillCut(1515,768,532,648);
             var pad=MillCut(978,771,500,240);
             var fringe=BoardCut(1788,630,258,340);
@@ -148,14 +159,10 @@ namespace PetProto.ToyFactory
             Piece(valance,.97f,-11,5.56f,5.41f,9.67f,3.56f,ceilingTint).flipX=true;
             Piece(valance,.97f,-11,13.88f,4.82f,7.42f,3.09f,ceilingTint);
             DressMillWalls();
-            var pennant=LoftCut(1440,508,256,576);
+            var pennant=BenchArt("Pennant");
             SuspendTrim(pennant,.97f,-10,-12.4f,5.04f,.82f,1.89f);
-            SuspendTrim(pennant,.97f,-10,-10.46f,5.32f,1.07f,2.06f);
-            SuspendTrim(LoftCut(1710,510,200,574),.97f,-10,-10.92f,4.59f,.45f,1.7f);
             SuspendTrim(pennant,.97f,-10,14.35f,5.25f,.79f,1.94f);
             // Close silhouettes stay below the walkable edge and pass at different speeds.
-            Piece(spool,1.12f,8,-7.46f,-2.72f,2.26f,2.99f,near,-19);
-            Piece(fringe,1.12f,9,-8.03f,-3.98f,5.5f,3.87f,near,5);
             Piece(spool,1.14f,8,6.58f,-11.15f,2.33f,3.12f,near,21);
             Piece(fringe,1.09f,9,4.52f,-11.1f,6.14f,3.38f,near,-4);
             // This swag hangs behind the lift. Its left edge starts beyond the guide rail.
@@ -180,7 +187,7 @@ namespace PetProto.ToyFactory
             // The needle is recessed behind the walkable bench. Neither wheel has collision.
             AssembleMachine();
             Piece(enamel,MachineRate,-58,-1.2f,2.67f,13.7f,5.4f,new Color(.9f,.85f,.98f)).sharedMaterial=enamelInk;
-            var wheel=Piece(drum,MachineRate,-54,4.12f,1.85f,4.55f,4.55f,dim);
+            var wheel=Piece(BenchArt("Wheel"),MachineRate,-54,4.12f,1.85f,4.55f,4.55f,dim);
             wheel.sharedMaterial=enamelInk;
             flywheel=wheel.transform;
             foreach(float side in new[]{-1f,1f})
@@ -233,18 +240,13 @@ namespace PetProto.ToyFactory
             Bench(5.5f,CarRight,MillFloor,true,true);
             Bench(CarRight,17.2f,MillFloor,false,true);
             RaiseLowerBenches((left,right,y,patch,reverse)=>Bench(left,right,y,patch,reverse));
-            var drawers=LoftCut(0,1100,1440,620);
+            var drawers=BenchArt("Drawers");
             // Only the packing station has drawers. Keep the broken apron clear of the return pulley.
             Piece(drawers,1,-22,-14.7f,-.94f,7f,2.51f,BenchTint);
             var apron=SalvagePanel(0,0);
-            var hem=SalvagePanel(1,0);
             var serviceRack=SalvagePanel(0,1);
             var binding=SalvagePanel(1,1);
             Piece(binding,1,-18,-19.99f,-1.24f,4.09f,1.98f,BenchTint,-4);
-            Piece(hem,1,-17,-15.36f,-.41f,3.31f,2.54f,BenchTint,5);
-            Piece(apron,1,-20,-7.56f,-2.06f,7.35f,3.13f,BenchTint);
-            Piece(binding,1,-18,-6.11f,-1.48f,4.34f,2.21f,BenchTint,7);
-            Piece(hem,1,-17,-9.43f,-1.65f,3.44f,2.89f,BenchTint).flipX=true;
             Piece(serviceRack,1,-20,-.64f,-9.7f,5.83f,2.87f,BenchTint);
             Piece(binding,1,-18,6.79f,-9.28f,2.63f,2.06f,BenchTint,-6).flipX=true;
             Piece(apron,1,-21,13.98f,-1.76f,6.41f,2.94f,BenchTint).flipX=true;

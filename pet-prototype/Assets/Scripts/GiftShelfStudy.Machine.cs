@@ -26,7 +26,7 @@ namespace PetProto.ToyFactory
             }
 
             // The base spans the open shaft even with the return ribbon completely rolled up.
-            var stand=Metal(Part(0,0,1040,1580),-60,2.82f,-4.27f,6.05f,8.85f);
+            var stand=Metal(BenchArt("Stand"),-60,2.82f,-4.27f,6.05f,8.85f);
             stand.color=new Color(.83f,.8f,.9f);
             // Keep the far parcel line above the drive, leaving clear space around the mechanism.
             const float lowerView=-6.57f, galleryRate=.52f, stockRate=.76f;
@@ -42,7 +42,7 @@ namespace PetProto.ToyFactory
             Piece(farCloth,.71f,-69,5.64f,-2.59f,2.88f,4.23f,new Color(.6f,.55f,.74f)).flipX=true;
 
             // The hand wheel turns the eccentric on the arm; its pin pulls the take-up lever.
-            var hub=Part(1216,0,402,406);
+            var hub=BenchArt("Hub");
             crank=Metal(hub,-51,-5.14f,3.42f,1.05f,1.06f).transform;
             tension=Metal(hub,-50,-6.74f,3.48f,.52f,.52f).transform;
             highSpeedWheel=Part(1897,545,150,150);
@@ -60,11 +60,11 @@ namespace PetProto.ToyFactory
                 var band=Piece(SoftStrip(false),MachineRate,-58,0,0,1,.11f,new Color(.28f,.21f,.32f));
                 Span(band.transform,lower+smallRadius*tangent,upper+largeRadius*tangent,0);
             }
-            takeUp=Metal(Part(1226,420,388,176),-49,-5.78f,3.44f,1.49f,.64f).transform;
+            takeUp=Metal(BenchArt("TakeUp"),-49,-5.78f,3.44f,1.49f,.64f).transform;
             threadRun=Piece(SoftStrip(false),MachineRate,-48,-6,4,1,.042f,new Color(.96f,.58f,.64f)).transform;
             eyeThread=Piece(SoftStrip(false),MachineRate,-51,0,0,1,.042f,new Color(.99f,.61f,.62f)).transform;
-            needleBar=Metal(Part(1058,0,156,554),-59,NeedleX,1.13f,.57f,2.25f).transform;
-            Metal(Part(0,1600,1022,442),-52,NeedleX,.31f,1.53f,.65f);
+            needleBar=Metal(BenchArt("Needle"),-59,NeedleX,1.13f,.57f,2.25f).transform;
+            Metal(BenchArt("Foot"),-52,NeedleX,.31f,1.53f,.65f);
             var mote=Part(1650,390,125,125);
             for(int i=0;i<stitchGlints.Length;i++)
                 stitchGlints[i]=Piece(mote,MachineRate,-47,0,0,.15f,.15f,Color.clear);
