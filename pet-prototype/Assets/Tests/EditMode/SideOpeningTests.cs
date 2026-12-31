@@ -25,6 +25,14 @@ namespace PetProto.Tests
             for (float t = 0f; t < seconds; t += Dt) Step(x);
         }
 
+        // 黑幕是開場房裡唯一比近景還前面、又蓋住整個畫面的圖
+        private static bool CurtainShown()
+        {
+            foreach (var art in Object.FindObjectsOfType<SpriteRenderer>())
+                if (art.enabled && art.sortingOrder == 60 && art.bounds.size.x > 20f) return true;
+            return false;
+        }
+
         [UnityTest]
         public IEnumerator OpenTheGiftAndDropIntoThePackingRoom()
         {
@@ -32,7 +40,10 @@ namespace PetProto.Tests
             EditorSceneManager.OpenScene("Assets/Scenes/SideBySide.unity");
             yield return new EnterPlayMode();
             game = Object.FindObjectOfType<GiftShelfStudy>();
+            // 沒看開場、直接按 Play 時，開場房的黑幕不能蓋在包裝間上
+            yield return null;
             game.enabled = false;
+            Assert.IsFalse(CurtainShown(), "黑幕蓋住了包裝間");
             game.EnterOpening();
 
             // 動畫和盒子裡都不能走動，一直按住方向鍵也一樣
@@ -58,7 +69,6 @@ namespace PetProto.Tests
             for (int i = 0; i < 1800 && game.Room == GiftShelfStudy.BoxRoom; i++)
                 Step(1f, i % 40 == 0 && Foot.x - Left < 30f);
             Assert.AreEqual(0, game.Room, "走到盡頭要掉進包裝間");
-            Assert.IsTrue(game.HeroLitMill, "從開場掉下來先看暗版");
             Run(2.5f);
             Assert.AreEqual(0, game.Room, "掉進包裝間以後不能又被送回來");
             Assert.AreEqual(-20.5f, Foot.x, 0.3f);

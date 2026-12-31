@@ -226,7 +226,6 @@ namespace PetProto.ToyFactory
             // The next room begins black and in mid-fall, so the drop continues there.
             if(foot.y>=HoleExit) return;
             ResetSide();
-            heroLitMill=true;
             // Otherwise Travel still holds this room as the destination and fades straight back.
             destination=Room;
         }
@@ -254,6 +253,8 @@ namespace PetProto.ToyFactory
         void DrawOpening(float dt,Vector3 focus)
         {
             bool here=Room==BoxRoom;
+            // It is as wide as the packing room and starts at the origin, so it must be off everywhere else.
+            darkness.enabled=here;
             foreach(var puff in burst) puff.enabled=false;
             if(!here) return;
             bool shot=openingPhase==OpeningPhase.Shot, boxed=openingPhase==OpeningPhase.Boxed;

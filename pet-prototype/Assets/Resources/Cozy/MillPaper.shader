@@ -21,7 +21,7 @@ Shader "PetProto/MillPaper"
             sampler2D _MainTex;
             float4 _Foot, _Friend;
             float _Depth, _Drive;
-            // Trial, see GiftShelfStudy.HeroLight.cs. Zero keeps the painted light exactly as it is.
+            // Hero-lit room, see GiftShelfStudy.HeroLight.cs. Zero keeps the painted light exactly as it is.
             float _MillDark;
             float4 _MillHero;
             struct Input {float3 vertex:POSITION; float2 uv:TEXCOORD0; half4 color:COLOR;};
@@ -60,8 +60,12 @@ Shader "PetProto/MillPaper"
                 half reach=exp2(-dot(h,h)*.085);
                 // Real sources keep their light: the slit, the running drive and the exit lamp.
                 half source=saturate(shaft*.3+reflection*.3+lilac*.75);
-                // Linear values: .05 still shows as a faint outline, enough to read the next jump.
-                half dim=lerp(1,saturate(.05+source+reach*(_Depth<-1.5 && _Depth>-2.5?.2:.6)),_MillDark);
+                // Each layer gets its own level, so depth survives the dark: the far wall stays a cool, pale outline,
+                // the machine and middle ground sit below it, and what is close is almost a silhouette.
+                half layer=_Depth<-2.5?.15:_Depth<-1.5?.34:.2;
+                // The glow carries further on the wall behind than on the things beside the hero.
+                half behind=exp2(-dot(h,h)*.028);
+                half dim=lerp(1,saturate(layer+source+(_Depth<-1.5 && _Depth>-2.5?behind*.36:max(reach*.6,behind*.3))),_MillDark);
                 if(_Depth<-2.5)
                 {
                     float2 axle=(i.world-float2(4.12,1.85))*float2(.51,.51);
@@ -87,7 +91,7 @@ Shader "PetProto/MillPaper"
                 {
                     half recess=smoothstep(.25,2.1,-i.world.y)*smoothstep(-7.4,-4.7,i.world.y);
                     recess+=smoothstep(8.35,10.3,-i.world.y);
-                    half3 fill=half3(.39,.38,.54)*(1-.31*recess)*lerp(1,.13+.6*source,_MillDark)
+                    half3 fill=half3(.39,.38,.54)*(1-.31*recess)*lerp(1,.2+.12*behind+.6*source,_MillDark)
                         +_MillDark*reach*half3(.44,.3,.31)+pink*half3(.94,.61,.53)+blue*half3(.24,.36,.48);
                     fill+=half3(.46,.40,.33)*exp2(-dot(i.world.xy-float2(-20.5,.55),i.world.xy-float2(-20.5,.55))*1.6);
                     fill+=cool*(shaft*4.6+reflection*3.6)*lerp(1,.45,_MillDark);
