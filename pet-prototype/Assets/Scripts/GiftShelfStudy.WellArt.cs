@@ -4,9 +4,13 @@ namespace PetProto.ToyFactory
 {
     public sealed partial class GiftShelfStudy
     {
-        const float WellFrameWidth=.90f;
+        const float WellFrameWidth=240/WellPixels;
+        // Route the line under the high ledge to the original reachable release knot.
+        const float GuideHeight=2.95f, TieHeight=SideThreadY+.45f, TieInset=.45f;
+        readonly SpriteRenderer[] bindings=new SpriteRenderer[3], releaseTies=new SpriteRenderer[2];
+        SpriteRenderer guideLine, cocoonLining;
         const float PullbackTime=.36f, TailSettle=.48f;
-        readonly Sprite[] knotArt=new Sprite[3];
+        readonly Sprite[] knotArt=new Sprite[5];
         readonly float[] cutAge=new float[3];
         readonly Vector3[] lastEnd=new Vector3[3];
         readonly SpriteRenderer[] rescueCordTufts=new SpriteRenderer[3];
@@ -29,8 +33,15 @@ namespace PetProto.ToyFactory
             wellWindow.sharedMaterial=wellCables.sharedMaterial=haze;
 
             var wool=Resources.Load<Texture2D>("Cozy/WellStudyKnots");
-            for(int i=0;i<3;i++) knotArt[i]=Cut(wool,i/3f,0,1f/3,1);
+            for(int i=0;i<knotArt.Length;i++) knotArt[i]=Cut(wool,i/5f,0,1f/5,1);
+            cocoonLining=WellPanel("Lining",-2,WellMiddle,BoundHeight);
             var braid=Sheet("WellStudyTwist");
+            var binding=Sheet("WellStudyBinding");
+            var tie=Sheet("WellStudyTie");
+            guideLine=Piece(braid,1,-4,WellLeft+TieInset,(GuideHeight+TieHeight)/2,1,1,Color.white,90);
+            guideLine.drawMode=SpriteDrawMode.Tiled;
+            guideLine.transform.localScale=Vector3.one*BraidScale;
+            guideLine.size=new Vector2((GuideHeight-TieHeight)/BraidScale,braid.bounds.size.y);
             var rig=Resources.Load<Texture2D>("Cozy/WellRigging");
             var tuft=Sheet("WellStudyTuft");
             var wrap=Sheet("WellStudyWrap");
@@ -44,8 +55,9 @@ namespace PetProto.ToyFactory
             bellyThread=Piece(wrap,1,2,WellMiddle,0,.42f,.21f,Color.white);
             for(int i=0;i<2;i++)
             {
-                float x=i==0?WellLeft:WellLeft+WellWidth;
-                Piece(lug,1,-10,x,SideThreadY+.45f,.55f,.73f,Color.white).flipX=i==1;
+                float x=i==0?WellLeft+TieInset:WellLeft+WellWidth;
+                Piece(lug,1,-10,x,i==0?GuideHeight:TieHeight,.55f,.73f,Color.white).flipX=i==1;
+                releaseTies[i]=Piece(tie,1,-1,i==0?x:x-TieInset,TieHeight,96/WellPixels,96/WellPixels,Color.white);
                 unravelling[i]=Piece(loops,1,2,WellMiddle,0,.45f,.52f,Color.white);
             }
             for(int i=0;i<3;i++)
@@ -55,6 +67,7 @@ namespace PetProto.ToyFactory
                 ropes[i].tileMode=SpriteTileMode.Continuous;
                 ropes[i].transform.localScale=Vector3.one*BraidScale;
                 boundThreads[i]=ropes[i].transform;
+                bindings[i]=Piece(binding,1,-2,WellMiddle,0,86/WellPixels,102/WellPixels,Color.white);
                 rescueCordTufts[i]=Piece(tuft,1,-2,WellMiddle,0,84/WellPixels,54/WellPixels,Color.white);
                 rescueCordTufts[i].transform.SetParent(boundThreads[i],false);
                 rescueCordTufts[i].transform.localScale=Vector3.one;
@@ -184,12 +197,12 @@ namespace PetProto.ToyFactory
                 // Keep the cut cord on the crossbeam pin as the guides scroll past the exit.
                 const float pinHeight=13.42f;
                 var anchor=overhead?wellGuides.transform.localPosition+Vector3.up*(pinHeight-RunwayCentre)
-                    :new Vector3(i==0?WellLeft:WellLeft+WellWidth,SideThreadY+.45f,0);
+                    :new Vector3(i==0?WellLeft+TieInset:WellLeft+WellWidth,i==0?GuideHeight:TieHeight,0);
                 Vector3 end;
                 if(!cut)
                 {
                     var at=mofuAt;
-                    lastEnd[i]=end=new Vector3(at.x-.185f,at.y+(overhead?.12f:-.09f),0);
+                    lastEnd[i]=end=new Vector3(at.x-.04f,at.y+(overhead?.12f:-.09f),0);
                 }
                 else
                 {
@@ -205,6 +218,11 @@ namespace PetProto.ToyFactory
                 boundThreads[i].localRotation=Quaternion.Euler(0,0,Mathf.Atan2(delta.y,delta.x)*Mathf.Rad2Deg);
                 // Crop the final repeat so the yarn pitch survives the recoil.
                 ropes[i].size=new Vector2(delta.magnitude/BraidScale,ropes[i].sprite.bounds.size.y);
+                var band=bindings[i];
+                band.enabled=!cut;
+                band.transform.localPosition=Vector3.Lerp(anchor,end,overhead?.885f:i==0?.32f:.41f);
+                float breeze=AirAt(band.transform.position.x,band.transform.position.y);
+                band.transform.localRotation=Quaternion.Euler(0,0,Mathf.Atan2(delta.y,delta.x)*Mathf.Rad2Deg+(i==1?180:0)+4*breeze);
                 rescueCordTufts[i].enabled=cut;
                 rescueCordTufts[i].transform.localPosition=Vector3.right*ropes[i].size.x*.5f;
                 rescueCordTufts[i].color=ropes[i].color=cut?Color.Lerp(Color.white,new Color(.37f,.36f,.58f),cutAge[i]/PullbackTime):Color.white;
@@ -221,11 +239,14 @@ namespace PetProto.ToyFactory
             float tilt=mofuSpeed.x*7+twitch*160;
             // The pose sheet faces left. Keep the belly at the knot through both crops.
             var offset=struggling?new Vector2(-.205f,.08f):new Vector2(-.14f,.08f);
+            if(!threadCut[0] && !threadCut[1]) offset.y+=.09f; // Keep the eyes above the crossing ply.
             PoseMofu(struggling?closedBody:worriedBody,-1,at+offset,tilt);
             hover=at;
             hoverVelocity=Vector2.zero;
-            mofuKnot.sprite=knotArt[Mathf.Min(knotHits,2)];
+            int open=(threadCut[0]?1:0)+(threadCut[1]?1:0);
+            mofuKnot.sprite=knotArt[Mathf.Min(open+knotHits,knotArt.Length-1)];
             mofuKnot.transform.localPosition=new Vector3(at.x+.012f,at.y+.048f,0);
+            cocoonLining.transform.localPosition=mofuKnot.transform.localPosition;
             mofuKnot.transform.localRotation=Quaternion.Euler(0,0,tilt);
             bellyThread.transform.localPosition=new Vector3(at.x-.01f,at.y-.081f,0);
             bellyThread.transform.localRotation=Quaternion.Euler(0,0,tilt+13);
@@ -294,8 +315,12 @@ namespace PetProto.ToyFactory
             foreach(var loop in unravelling) loop.enabled=false;
             companion.sortingOrder=0;
             foreach(var thread in boundThreads) thread.gameObject.SetActive(here);
+            foreach(var band in bindings) band.enabled=false;
+            for(int i=0;i<2;i++) releaseTies[i].enabled=here && !Rescued && !threadCut[i];
+            guideLine.enabled=releaseTies[0].enabled;
             mofuKnot.enabled=here && !Rescued;
-            bellyThread.enabled=mofuKnot.enabled && knotHits<2;
+            cocoonLining.enabled=mofuKnot.enabled && !(threadCut[0] && threadCut[1]);
+            bellyThread.enabled=mofuKnot.enabled && threadCut[0] && threadCut[1] && knotHits<2;
             DrawYarnTips(dt,here);
             tailRenderer.enabled=false;
             if(!MofuPresent) return;
