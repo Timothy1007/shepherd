@@ -12,7 +12,7 @@
 - **開始遊戲**：約 2.6 秒。選單淡出，身前的線先鬆開抽走，粉寶往下滑兩小段，接著布袖往上飄、越掉越遠，全黑後接禮物牆。演出中再按一次確認鍵可跳過。
 - **繼續遊戲**：只有 0.45 秒變黑，再從黑裡亮起來。
 - 俯視的「往下掉」就是離鏡頭越來越遠，所以用縮小和穿過線網表現，鏡頭不動。
-- 程式在 `GiftShelfStudy.TitleWeb.cs`。粗線是會彎的帶狀網格，其他是分層圖。圖在 `Resources/Cozy/KingdomWeb/`，由 `tools/art/title/hero.py` 和 `web.py` 產生（參數是輸出資料夾）。
+- 程式在 `GiftShelfStudy.TitleWeb.cs`。粗線是會彎的帶狀網格，其他是分層圖。粉寶直接用原稿 `SidePillow.png` 變形成俯視，不重畫（使用者看過重畫版，質感和樣子都不像）。圖在 `Resources/Cozy/KingdomWeb/`，由 `tools/art/title/hero.py` 和 `web.py` 產生（參數是輸出資料夾）。
 - 舊的開始畫面圖（`Resources/Cozy/KingdomMenu/` 的 Night、Cloud、City、Bear、Hands、Rag、Bridge、Wheel、Shade、Deck、Near）已不使用，等使用者確認新版後再刪。Logo、English、Labels、Dust 仍在用。
 
 ## 流程

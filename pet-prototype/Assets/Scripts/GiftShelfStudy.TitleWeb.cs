@@ -13,7 +13,7 @@ namespace PetProto.ToyFactory
         // Front strands were painted nearer than the hero, which lies at this depth.
         const float HeroDepth=3.45f, StrandStep=14;
         static readonly Vector2 HeroSpot=new Vector2(1000,425), HoleSpot=new Vector2(1000,455);
-        const float HeroWide=552, HeroTall=414, HeroTilt=6;
+        const float HeroWide=700, HeroTall=525, HeroTilt=5;
         // A slow resting breath. Faster than this reads as panting.
         const float BreathRate=1.5f, BlinkEvery=4.3f, BlinkSeconds=.13f;
 
@@ -351,8 +351,8 @@ namespace PetProto.ToyFactory
                 float u=p.x/(HeroWide*.005f), v=p.y/(HeroTall*.005f), side=Mathf.Sign(u);
                 float chest=Mathf.Exp(-u*u/.24f-(v+.3f)*(v+.3f)/.3f);
                 float head=Mathf.SmoothStep(0,1,(v+.1f)/.7f);
-                float sleeve=Mathf.SmoothStep(0,1,(Mathf.Abs(u)-.38f)/.6f)*Mathf.SmoothStep(0,1,(.25f-v)/.5f);
-                float ear=Mathf.SmoothStep(0,1,(v-.62f)/.35f);
+                float sleeve=Mathf.SmoothStep(0,1,(Mathf.Abs(u)-.16f)/.44f)*Mathf.SmoothStep(0,1,(.1f-v)/.6f);
+                float ear=Mathf.SmoothStep(0,1,(v-.42f)/.4f);
                 // Breathing in: the belly fills, the head rises, and the sleeves follow a moment later.
                 p.x*=1+.034f*breath*chest;
                 p.y+=.03f*breath*chest*Mathf.Sign(v+.3f)*Mathf.Abs(v+.3f)+.034f*breath*head;
@@ -362,7 +362,7 @@ namespace PetProto.ToyFactory
                 if(twitch<.5f && u>0) p.x+=.05f*ear*Mathf.Sin(twitch*25)*(1-twitch*2);
                 p.x+=.016f*ear*Mathf.Sin(t*.9f+side);
                 // Falling away from us, the loose sleeves stay behind and stream upward.
-                p.y+=lift*sleeve*(1.35f+.12f*Mathf.Sin(e*24+side));
+                p.y+=lift*sleeve*((u<0?.62f:1.05f)+.12f*Mathf.Sin(e*24+side));
                 p.x-=side*lift*sleeve*.25f;
                 p.y+=lift*ear*.12f;
                 heroNow[i]=p;
