@@ -353,13 +353,15 @@ function ply(path,blue,w=19){
  pen(path,blue?'#8787b7':'#d67b96',w*.77)
  c.restore()
 }
+const overpass='M8 12C26 11 29 -14 49 -14Q68 -15 74 -9C55 -9 55 15 31 15Q15 15 8 12Z'
+const overpassLight='M15 11C29 7 32 -14 53 -13Q63 -13 69 -10C50 -8 49 9 34 10Q24 12 15 11'
 for(let i=-1;i<3;i++)at(i*84,22,()=>{
  fill('M-2 -12Q19 -18 37 -10Q57 -16 86 -12V12Q63 17 43 11Q13 17 -2 12Z','#9d5275')
  pen('M-2 -12Q19 -18 37 -10Q57 -16 86 -12M-2 12Q13 17 43 11Q63 17 86 12','#422640',2.5)
  fill('M-2 -11Q20 -16 32 -10L69 -9L85 -11V4Q63 -1 44 6Q14 13 -2 4Z','#d37d96')
- const loop='M8 12C26 11 29 -14 49 -14Q68 -15 74 -9C55 -9 55 15 31 15Q15 15 8 12Z'
+ const loop=overpass
  fill(loop,'#61618c');pen(loop,'#422640',2.4)
- fill('M15 11C29 7 32 -14 53 -13Q63 -13 69 -10C50 -8 49 9 34 10Q24 12 15 11','#8d91c0')
+ fill(overpassLight,'#8d91c0')
  pen('M34 -3Q40 -10 49 -10','#b8b9d7',2.5)
 })
 
@@ -395,44 +397,87 @@ function strand(path,blue=false,w=7){
  pen(path,blue?'#87acda':'#fa8694',w*.63)
  c.setLineDash([4,7]);pen(path,blue?'#bad4e7':'#ffc1b5',1.2);c.restore()
 }
-// Bake the approved illustration directly into the five rescue frames. Each mask
-// follows a crossing strand. The opening reveals the animated companion underneath.
-const silhouette='M111 540C83 449 190 278 269 217Q233 182 289 166Q251 207 283 207Q397 85 555 90'+
- 'Q738 44 891 149Q1005 200 1045 329Q1088 327 1069 275Q1107 333 1055 349'+
- 'Q1108 453 1113 523Q1169 684 1100 790Q1066 943 917 1050Q760 1189 499 1130'+
- 'Q347 1107 212 940Q155 956 151 899Q174 945 209 924Q139 839 113 717Q79 626 111 540Z'
-const reveal=[
- 'M526 541Q665 395 866 523Q813 620 652 655Q573 609 526 541Z',
- 'M347 555Q578 240 952 519Q862 764 557 803Q394 722 347 555Z'
-]
-const loose=[
- 'M147 408Q181 307 234 413Q311 746 599 750Q850 738 991 545Q1077 454 1054 680Q906 1145 371 1030Q101 921 147 408Z',
- 'M142 583Q192 508 242 595C437 814 693 863 958 677Q1070 582 1037 744C877 1052 246 1084 142 583Z',
- 'M196 889Q213 834 309 863Q691 904 920 727Q1034 649 1008 767Q816 975 304 959Q198 949 196 889Z'
-]
-function bakeRescueFrames(ball){
- start(1200,240)
- c.imageSmoothingQuality='high'
- for(let stage=0;stage<5;stage++)at(120+240*stage,120,()=>{
-  if(stage===1)strand("M-66 13Q-91 97 -105 58",false,7)
-  if(stage===2)strand("M-44 -7C-75 -4 -56 68 -85 42",true,8)
-  if(stage===3)strand("M-38 14C-68 19 -34 70 -72 53",false,6)
-  const span=[230,210,147,132,112][stage]
-  c.scale(span/1254,span/1254)
-  c.translate(-612,-617)
-  const outline=new Path2D(silhouette)
-  if(stage<2)outline.addPath(new Path2D(reveal[stage]))
-  c.save()
-  c.clip(outline,'evenodd')
-  if(stage>=2)c.clip(new Path2D(loose[stage-2]))
-  c.drawImage(ball,0,0,1254,1254)
-  if(stage>=2)pen(loose[stage-2],'#34233e',30)
-  c.restore()
-  if(stage<2)pen(reveal[stage],'#39243f',13)
- })
- save('Knots')
- document.body.textContent=JSON.stringify(out)
+// Use the tether's own winding and colours. Map each repeat along the arc
+// by distance, so the pitch stays open even at the edge of the ball.
+function wind(path,width,phase){
+ if(width<25)phase=-5
+ const line=document.createElementNS('http://www.w3.org/2000/svg','path')
+ line.setAttribute('d',path)
+ const len=line.getTotalLength(), pitch=width<25?56:94
+ const point=s=>line.getPointAtLength(Math.max(0,Math.min(len,s)))
+ const coords=(s,y)=>{
+  const a=point(s),b=point(s-1),d=point(s+1)
+  const angle=Math.atan2(d.y-b.y,d.x-b.x)
+  const extra=s-Math.max(0,Math.min(s,len))
+  return [a.x+extra*Math.cos(angle)-y*Math.sin(angle),a.y+extra*Math.sin(angle)+y*Math.cos(angle)]
+ }
+ pen(path,'#422640',width+3.6)
+ pen(path,'#9d5275',width)
+ c.save()
+ c.clip(new Path2D('M-120 -120h240v240h-240Z'))
+ function ribbon(from,to,fn){
+  let d=''
+  for(let s=from;s<=to;s+=1.5)d+=(d?'L':'M')+coords(s,fn(s)).join(' ')
+  return d
+ }
+ pen(ribbon(0,len,()=>-width*.10),'#d37d96',width*.75)
+ for(let k=phase-pitch;k<len;k+=pitch){
+  // Same curved blue overpass as the straight rope, in local strand coordinates.
+  function wrap(shape,colour,outline=false){
+   const edge=document.createElementNS('http://www.w3.org/2000/svg','path')
+   edge.setAttribute('d',shape)
+   let d=''
+   const n=edge.getTotalLength()
+   for(let j=0;j<=80;j++){
+    const v=edge.getPointAtLength(j*n/80)
+    d+=(j?'L':'M')+coords(k+v.x*pitch/84,v.y*width/28).join(' ')
+   }
+   fill(d+'Z',colour)
+   if(outline)pen(d+'Z','#49304c',2.1)
+  }
+  if(k+74*pitch/84>len+width*.43||k+8*pitch/84<-width*.43)continue
+  wrap(overpass,'#61618c',true)
+  wrap(overpassLight,'#8d91c0')
+ }
+ c.restore()
 }
+start(1200,240)
+for(let stage=0;stage<5;stage++)at(120+240*stage,120,()=>{
+ if(stage<2){
+  if(stage)strand('M-66 13Q-91 97 -105 58',false,7)
+  c.scale(stage?.91:1,stage?.91:1)
+  oval(0,0,94,94,'#a96787',3)
+  wind('M-78 15C-98 -45 -28 -105 40 -70Q83 -50 77 13',32,15)
+  wind('M-74 -28C-57 67 12 109 65 48',32,0)
+  wind('M-13 78Q75 89 82 -6Q81 -52 34 -68',31,22)
+  wind('M-67 -43Q-24 -98 65 -37',29,22)
+  wind('M-61 -42Q-37 28 56 55',32,-18)
+  wind('M-51 -40Q-1 -74 76 -12',30,-5)
+  wind('M-78 -10Q-51 75 25 76',32,-13)
+  wind('M-39 -73Q-99 -49 -72 28',29,-6)
+  if(!stage)wind('M-56 0Q-10 51 68 35',30,21)
+  wind(stage?'M-58 55Q27 71 76 6':'M-68 45Q-4 59 80 -9',32,-15)
+  wind('M43 -67Q103 -32 66 38',27,12)
+  const light=c.createRadialGradient(-33,-40,6,-10,-16,114)
+  light.addColorStop(0,'#ffdecf23');light.addColorStop(.65,'#61326000');light.addColorStop(1,'#381e493e')
+  c.globalCompositeOperation='source-atop'
+  oval(0,0,102,102,light)
+  const gap=stage?'M-49 -12Q-4 -62 57 -16Q42 19 -9 34Q-36 24 -49 -12Z':'M-16 -14Q10 -42 45 -17Q35 0 7 6Z'
+  c.globalCompositeOperation='destination-out';fill(gap,'#fff')
+  c.globalCompositeOperation='source-over';pen(gap,'#422640',2.4)
+ }else{
+  // Leave space for the hero's face during the last three swings.
+  c.translate(-6,0)
+  c.scale(.78,.92)
+  if(stage===2){
+   strand('M-45 -8Q-61 67 -85 42',true,7)
+   wind('M-41 -12Q-16 40 37 40',22,0)
+  }
+  if(stage<4)wind('M-43 4Q-35 67 40 26',20,8)
+  wind('M-33 33Q10 39 42 6',stage===4?12:18,-3)
+ }
+})
+save('Knots')
 
 start(158,158)
 oval(79,79,76,76,'#35213e')
@@ -445,7 +490,5 @@ start(76,38)
 strand('M8 11Q27 33 68 14',true,6)
 strand('M10 22Q42 30 61 7',false,5)
 save('Wrap')
-const ball=new Image()
-ball.onload=()=>bakeRescueFrames(ball)
-ball.src='RescueYarn.png'
+document.body.textContent=JSON.stringify(out)
 </script>
