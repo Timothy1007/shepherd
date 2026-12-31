@@ -40,6 +40,16 @@ namespace PetProto.ToyFactory
         }
 
         /// <returns>真的有新進度才是 true；重複回報不會再寫檔。</returns>
+        // Only called after the menu confirms replacement. Keep a separate copy beyond the rotating .bak.
+        public void StartOver()
+        {
+            if (Empty) return;
+            if (path != null) Attempt(() => File.WriteAllText(path + ".previous", JsonUtility.ToJson(record, true)));
+            record.progress.Clear();
+            record.respawn = "";
+            Write();
+        }
+
         public bool Add(string key)
         {
             if (string.IsNullOrEmpty(key)) return false;

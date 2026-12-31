@@ -42,6 +42,11 @@ namespace PetProto.Tests
             game = Object.FindObjectOfType<GiftShelfStudy>();
             yield return null;
             game.enabled = false;
+            Assert.IsTrue(game.AtTitle);
+            game.ChooseTitle(0);
+            Assert.IsTrue(game.AtTitle, "沒有存檔不能繼續");
+            game.ChooseTitle(1);
+            Assert.IsFalse(game.AtTitle);
             Assert.AreEqual(GiftShelfStudy.BoxRoom, game.Room, "新遊戲要直接從禮盒開場");
 
             // 動畫和盒子裡都不能走動，一直按住方向鍵也一樣

@@ -48,6 +48,19 @@ public class SideSaveTests
     }
 
     [Test]
+    public void NewGameSeparatesTheOldLampFromNewProgress()
+    {
+        var progress = new SideProgress(file);
+        progress.Add("mofu");
+        progress.Add(SideProgress.Lamp);
+        progress.StartOver();
+        Assert.IsTrue(new SideProgress(file).Empty);
+        progress.Add("spool");
+        Assert.IsFalse(new SideProgress(file).AtLamp);
+        Assert.IsTrue(new SideProgress(file + ".previous").AtLamp);
+    }
+
+    [Test]
     public void ContactEveryFrameCostsOneStitchUntilSafeTimeEnds()
     {
         var life = new SideLife();

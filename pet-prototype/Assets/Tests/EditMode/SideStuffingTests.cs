@@ -42,7 +42,15 @@ namespace PetProto.Tests
             yield return new EnterPlayMode();
             game = Object.FindObjectOfType<GiftShelfStudy>();
             game.enabled = false;
-            game.RestoreProgress(new System.Collections.Generic.HashSet<string> { "lamp", "sorter" }, true);
+            game.Vitals.Progress.Add("sorter");
+            game.Vitals.Progress.Add("lamp");
+            game.ChooseTitle(1);
+            game.ChooseTitle(1); // 取消新遊戲，繼續原有進度
+            Assert.IsTrue(game.AtTitle && game.Vitals.Progress.AtLamp);
+            game.ChooseTitle(0);
+            Assert.IsFalse(game.AtTitle);
+            Assert.AreEqual(5, game.Room);
+            Assert.AreEqual(164f, Foot.x, .1f);
             Run(.3f);
             for (int i = 0; i < 300 && Foot.x < 173.4f; i++) Step(1);
             Step(use: true);
@@ -55,7 +63,7 @@ namespace PetProto.Tests
             Assert.AreEqual(5, game.Room);
             Assert.IsTrue(game.Rescued);
             Assert.AreEqual(173.5f, Foot.x, .1f);
-            Assert.IsTrue(game.Vitals.Progress.Empty);
+            Assert.IsTrue(game.Vitals.Progress.AtLamp);
             yield return new ExitPlayMode();
         }
 

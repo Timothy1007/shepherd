@@ -39,7 +39,7 @@ namespace PetProto.ToyFactory
 
         void OnGUI()
         {
-            if (!Route) return;
+            if (!Route || AtTitle) return;
             var matrix = GUI.matrix;
             if(Room==0 && fade<=0 && PackingHint()==null) Route.Overlay(Eye);
             GUI.matrix=matrix;
@@ -83,8 +83,8 @@ namespace PetProto.ToyFactory
             Physics.SyncTransforms();
             ResetSide();
             SaveReady();
-            // Editor previews always start at the gift. Builds keep a returning player's checkpoint.
-            if(Application.isEditor || Vitals.Progress.Empty) EnterOpening();
+            Vitals.enabled=false;
+            BuildTitle();
             Vitals.OnWake+=WakeFeedback;
             FrameSide(0);
         }
@@ -116,6 +116,7 @@ namespace PetProto.ToyFactory
 
         void StepSide(float dt)
         {
+            if(AtTitle) { TitleInput(dt); return; }
             if(Input.GetKeyDown(KeyCode.F5) || Input.GetKeyDown(KeyCode.F8))
             {
                 Wide=false;
@@ -151,6 +152,7 @@ namespace PetProto.ToyFactory
 
         void FrameSide(float dt)
         {
+            if(AtTitle) { DrawTitle(); return; }
             // Being thrown back must not turn the hero around.
             if(recoil>0 || recoilStep) facing=-recoilDirection;
             Player.transform.rotation = Quaternion.Euler(0,142*facing,0);
