@@ -15,6 +15,8 @@ namespace PetProto.ToyFactory
             public MaterialKind kind;
             public SpriteRenderer body;
             public Sprite[] stages;
+            public Vector3[] scales;
+            public float threadScale;
             public SpriteRenderer[] pieces;
             public Vector3 anchor;
             public float floor, left, right, age, kick;
@@ -22,12 +24,19 @@ namespace PetProto.ToyFactory
             public bool moving;
             public bool Broken => hits==stages.Length;
 
+            // Each stage is its own drawing, so each brings the scale that keeps its size on screen.
+            public void Show(int stage)
+            {
+                body.sprite=stages[stage];
+                body.transform.localScale=scales[stage];
+            }
+
             public void Reset()
             {
                 moving=false;
                 hits=0;
                 kick=age=0;
-                body.sprite=stages[0];
+                Show(0);
                 body.enabled=true;
                 body.color=new Color(.9f,.84f,.97f);
                 body.transform.localRotation=Quaternion.identity;
@@ -61,15 +70,26 @@ namespace PetProto.ToyFactory
                 var item=new Breakable
                 {
                     kind=kind, floor=floor, left=left, right=right,
-                    stages=kind==MaterialKind.Crate?crate:kind==MaterialKind.Sack?sack:
+                    stages=kind==MaterialKind.Crate?(Sprite[])crate.Clone():kind==MaterialKind.Sack?(Sprite[])sack.Clone():
                         kind==MaterialKind.Seal?new[]{art[row,0],art[row,1],art[row,2]}:new[]{art[row,0],art[row,0]},
                     pieces=new SpriteRenderer[3],
                     body=OnSurface(art[row,0],kind==MaterialKind.Seal?-1:-6,x,floor,width,height,new Color(.9f,.84f,.97f))
                 };
-                item.body.sprite=item.stages[0];
+                var unit=art[row,0].bounds.size;
+                item.scales=new Vector3[item.stages.Length];
+                for(int i=0;i<item.stages.Length;i++)
+                {
+                    var stage=item.stages[i].bounds.size;
+                    float wide=width*stage.x/unit.x, tall=height*stage.y/unit.y;
+                    item.stages[i]=Redraw(item.stages[i],wide,tall,1,item.body.sortingOrder);
+                    var drawn=item.stages[i].bounds.size;
+                    item.scales[i]=new Vector3(wide/drawn.x,tall/drawn.y,1);
+                }
+                item.Show(0);
                 item.anchor=item.body.transform.localPosition;
                 item.pieces[0]=OnSurface(art[row,kind==MaterialKind.Yarn?1:kind==MaterialKind.Seal?3:2],
                     -5,x,floor,width,kind==MaterialKind.Yarn?.13f:.24f,RestingTint);
+                item.threadScale=item.pieces[0].transform.localScale.x;
                 for(int i=1;i<item.pieces.Length;i++)
                 {
                     bool wood=kind==MaterialKind.Crate || kind==MaterialKind.Seal;
@@ -119,7 +139,7 @@ namespace PetProto.ToyFactory
             Flash(item.body);
             if(!item.Broken)
             {
-                item.body.sprite=item.stages[item.hits];
+                item.Show(item.hits);
                 if(item.kind==MaterialKind.Yarn)
                 {
                     item.body.color=new Color(1,.67f,.66f);
@@ -167,7 +187,7 @@ namespace PetProto.ToyFactory
                 var thread=item.pieces[0];
                 float length=Mathf.SmoothStep(.1f,1,item.age/duration);
                 var scale=thread.transform.localScale;
-                scale.x=length*item.body.transform.localScale.x;
+                scale.x=length*item.threadScale;
                 thread.transform.localScale=scale;
             }
             for(int i=1;i<item.pieces.Length;i++)

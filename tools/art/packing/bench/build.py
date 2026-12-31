@@ -51,6 +51,8 @@ const dark=c=>{const m=c.match(/[\\d.]+/g); return m && (.3*m[0]+.59*m[1]+.11*m[
 const shape=e=>['d','cx','cy','r','rx','ry'].map(k=>e.getAttribute(k)).join();
 for(const svg of document.querySelectorAll('svg')){
   const cell=svg.dataset, far=cell.layer=='far', base=Math.sqrt(cell.sx*cell.sy);
+  const outline=+cell.outline, detail=+cell.detail, fine=cell.fine=='1';
+  if(cell.layer=='near') continue;      // silhouettes keep their shape and are flattened afterwards
   const all=[...svg.querySelectorAll('path,circle,ellipse,rect')];
   const plan=all.map(e=>{ const s=getComputedStyle(e), m=e.closest('defs')?null:e.getCTM();
     const k=m?Math.sqrt(Math.abs(m.a*m.d-m.b*m.c)):base;
@@ -62,29 +64,31 @@ for(const svg of document.querySelectorAll('svg')){
       if(p.dash!='none') p.e.style.strokeDasharray=p.dash.split(',').map(x=>parseFloat(x)*p.k+'px').join(' '); };
     if(p.filled){
       if(far && p.line && p.dark) p.e.style.stroke='none';
-      else set(OUTLINE,p.line && p.dark?INK:null);
+      else set(outline,p.line && p.dark?INK:null);
       return;
     }
+    // In a pair the wide dark line under a narrower one is the outline of a thread, so the thread keeps its width.
     const next=plan[i+1], pair=next && !next.filled && shape(next.e)==shape(p.e) && next.w<p.w;
-    const thread=w=>w>12?w:Math.min(w,DETAIL);        // wide strokes are drawn shapes, such as a wheel's rim
-    if(pair) set(thread(next.w)+(far?0:2*OUTLINE),p.dark?INK:null);
-    else set(far && p.dark?Math.min(p.w,5):thread(p.w),p.dark && !far && p.w<=12?INK:null);
+    const thread=w=>w>12?w:Math.min(w,detail);        // wide strokes are drawn shapes, such as a wheel's rim
+    if(pair) set(fine?next.w+(far?0:2*Math.min(outline,next.w*.5)):thread(next.w)+(far?0:2*outline),p.dark?INK:null);
+    else set(far && p.dark?(fine && p.w>6?p.w:Math.min(p.w,fine?3:5)):thread(p.w),p.dark && !far && p.w<=12?INK:null);
     if(far && !p.dark) p.e.style.opacity=.55;
   });
 }
 """
 
-def cell(index, name, source, region, size, layer, top):
+def cell(index, name, source, region, size, layer, top, left=0, ppu=PPU, outline=OUTLINE, fine=0):
     text = (ART / f"{source}.svg").read_text(encoding="utf-8")
     text = re.sub(r"<\?xml.*?\?>", "", text)
     for key in set(re.findall(r'\bid="([^"]+)"', text)):
         text = re.sub(rf'(id="|url\(#|href="#){re.escape(key)}(?=["\)])', rf"\g<1>c{index}_{key}", text)
     head = re.search(r"<svg[^>]*>", text).group(0)
     kept = re.sub(r'\s(width|height|viewBox)="[^"]*"', "", head)[:-1]
-    width, height = round(size[0] * PPU), round(size[1] * PPU)
+    width, height = max(2, round(size[0] * ppu)), max(2, round(size[1] * ppu))
     view = " ".join(map(str, region))
-    data = f'data-layer="{layer}" data-sx="{width / region[2]}" data-sy="{height / region[3]}"'
-    style = f"position:absolute;left:0;top:{top}px;overflow:hidden"
+    data = (f'data-layer="{layer}" data-sx="{width / region[2]}" data-sy="{height / region[3]}" '
+        f'data-outline="{outline}" data-detail="{min(DETAIL, outline * .75):.2f}" data-fine="{fine}"')
+    style = f"position:absolute;left:{left}px;top:{top}px;overflow:hidden"
     new = f'{kept} width="{width}" height="{height}" viewBox="{view}" preserveAspectRatio="none" {data} style="{style}">'
     return text.replace(head, new, 1), width, height
 
@@ -106,21 +110,24 @@ def sample(pixels, x, y):
     lower = padded[top + 1, left] * (1 - across) + padded[top + 1, left + 1] * across
     return upper * (1 - down) + lower * down
 
-def by_hand(image, seed, layer):
+def by_hand(image, seed, layer, steady=False):
     """Ruler-straight vectors look flat beside the hero. Bend them slightly, weigh the lower line and model the form."""
     random = np.random.default_rng(seed)
     pixels = np.asarray(image).astype(float) / 255
     pixels = np.dstack([pixels[..., :3] * pixels[..., 3:], pixels[..., 3]])
     shape = pixels.shape[:2]
     rows, columns = np.mgrid[:shape[0], :shape[1]].astype(float)
-    bend = min(1.7, min(shape) / 150)
+    bend = min(.8 if layer == "far" and steady else 1.7, min(shape) / 150)
     pixels = sample(pixels, columns + bend * noise(random, shape, 26), rows + bend * noise(random, shape, 30))
     alpha = pixels[..., 3]
     body = np.asarray(Image.fromarray((alpha * 255).astype("uint8")).filter(ImageFilter.GaussianBlur(6))).astype(float) / 255
     def moved(x, y):
         return sample(body[..., None], columns + x, rows + y)[..., 0]
     light = 1 - .30 * (1 - moved(5, 9)) + .16 * (1 - moved(-3, -8))
-    grain = 1 + .024 * noise(random, shape, 1.1) + .030 * noise(random, shape, 13)
+    if steady:      # threads and wires are too thin to have a shaded side
+        thick = np.clip((body - .2) / .35, 0, 1)
+        light = 1 + (light - 1) * thick * thick * (3 - 2 * thick)
+    grain = 1 + (0 if layer == "far" and steady else .024) * noise(random, shape, 1.1) + .030 * noise(random, shape, 13)
     pixels[..., :3] *= (light * grain)[..., None]
     if layer == "play":
         ink = [int(INK[i:i + 2], 16) / 255 for i in (1, 3, 5)]
@@ -137,7 +144,7 @@ def main():
         body.append(markup)
         spots.append((piece[0], top, width, height))
         top += height + 8
-    script = f"const OUTLINE={OUTLINE},DETAIL={DETAIL},INK='{INK}';{SCRIPT}"
+    script = f"const INK='{INK}';{SCRIPT}"
     page = f'<!doctype html><meta charset="utf-8"><body style="margin:0;background:transparent">{"".join(body)}<script>{script}</script>'
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
         source, shot = Path(folder) / "sheet.html", Path(folder) / "sheet.png"

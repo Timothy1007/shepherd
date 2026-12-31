@@ -58,6 +58,11 @@ namespace PetProto.ToyFactory
         SpriteRenderer Piece(Sprite sprite, float rate, int order, float x, float y,
                              float width, float height, Color tint, float angle=0)
         {
+            if(paintingMill)
+            {
+                sprite=Redraw(sprite,width,height,rate,order);
+                if(rate>1 && sprite.texture.name.StartsWith(RoomSheet)) tint=NearTint;
+            }
             if (!planes.TryGetValue(rate,out Transform plane))
             {
                 plane = new GameObject("Travel "+rate).transform;

@@ -57,6 +57,7 @@ namespace PetProto.ToyFactory
             LoadParcelArt();
 
             var far=Cut(wall,0,0,1,1);
+            far=Redraw(far,38,28,.44f,-80);
             Piece(far,.44f,-80,-1,-1.84f,38,28,new Color(.31f,.30f,.45f)).sharedMaterial=distanceInk;
             var trims=Resources.Load<Texture2D>("Cozy/PackingFrame");
 

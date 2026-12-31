@@ -181,8 +181,10 @@ namespace PetProto.ToyFactory
             Rail(11.27f,-4.27f,.35f,7.75f,Ink,-40);
             Rail(11.28f,-4.27f,.24f,7.75f,new Color(.26f,.17f,.28f),-39);
             Piece(spool,1.12f,8,16.85f,-10.3f,1.75f,2.74f,near,-16);
-            padArtUnits=pad.bounds.size.y;
-            lowerPad=Piece(pad,1,-9,LowerSpring,MillFloor,PadArtWidth,PadArtHeight,Color.white).transform;
+            
+            var lowerArt=Piece(pad,1,-9,LowerSpring,MillFloor,PadArtWidth,PadArtHeight,Color.white);
+            padArtUnits=lowerArt.sprite.bounds.size.y;
+            lowerPad=lowerArt.transform;
             upperPad=Piece(pad,1,-9,UpperSpring,ClothLevel,PadArtWidth,PadArtHeight,Color.white).transform;
             var details=Resources.Load<Texture2D>("Cozy/MillTrimmings");
             var bolts=Cut(details,1f/3,0,1f/3,.5f);
@@ -281,10 +283,13 @@ namespace PetProto.ToyFactory
             Shine(16.03f,2.48f,Lilac,1.37f).sortingOrder=-27;
 
             motor=Piece(highSpeedWheel,1,-17,MotorX,Pit+.68f,1.48f,1.48f,dim).transform;
-            knot=Piece(Cut(details,0,0,1f/3,.5f),1,-7,MotorX,Pit+.66f,1.88f,1.46f,Color.white);
-            tightKnot=knot.sprite;
+            tightKnot=Cut(details,0,0,1f/3,.5f);
+            knot=Piece(tightKnot,1,-7,MotorX,Pit+.66f,1.88f,1.46f,Color.white);
+
             looseKnot=BoardCut(1040,982,484,280);
             finalLoop=BoardCut(1530,982,484,280);
+            for(tiesCut=2;tiesCut>=0;tiesCut--) DrawTies();
+            tiesCut=0;
             foreach(float x in new[]{CarLeft+.14f,CarRight-.14f})
             {
                 Rail(x,-1.6f,.12f,13.2f,Ink,-38);

@@ -137,11 +137,11 @@ namespace PetProto.ToyFactory
 
         void DrawTies()
         {
-            knot.sprite=tiesCut==0?tightKnot:tiesCut==1?looseKnot:finalLoop;
+            var drawing=tiesCut==0?tightKnot:tiesCut==1?looseKnot:finalLoop;
             float width=tiesCut==2?.91f:1.88f;
             float height=tiesCut==2?.8f:1.46f;
-            var size=knot.sprite.bounds.size;
-            knot.transform.localScale=new Vector3(width/size.x,height/size.y,1);
+
+            Swap(knot,drawing,new Vector2(width,height));
             knot.transform.localPosition=new Vector3(KnotX,Pit+.66f,0);
             knot.color=tiesCut==0?new Color(.81f,.72f,.82f):Color.white;
         }

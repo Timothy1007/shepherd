@@ -42,7 +42,7 @@ namespace PetProto.ToyFactory
             }
             paintingMill=true;
             var flecks=Resources.Load<Texture2D>("Cozy/MillFlecks");
-            for(int i=0;i<millFlecks.Length;i++) millFlecks[i]=Cut(flecks,i*.25f,0,.25f,1);
+            for(int i=0;i<millFlecks.Length;i++) millFlecks[i]=Redraw(Cut(flecks,i*.25f,0,.25f,1),.26f,.26f,1,6);
             for(int i=0;i<millBits.Length;i++) millBits[i]=Piece(millFlecks[1],1,6,0,0,.26f,.26f,Color.white);
             BuildBreakables();
             BuildThreads();
