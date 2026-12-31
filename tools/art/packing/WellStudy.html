@@ -1,0 +1,316 @@
+<!doctype html><meta charset="utf-8"><body><script>
+// Artwork in 1080p display pixels. Datum y=896 is the shaft floor. Render with Chromium --dump-dom.
+const c=document.createElement('canvas').getContext('2d'),out={},ink='#32223f'
+const steel='#4b405c',light='#97748a',deep='#372d4a',dark='#29243d'
+function start(w=1920,h=1280){c.canvas.width=w;c.canvas.height=h;c.lineJoin=c.lineCap='round';if(h===1280)c.translate(0,160)}
+function save(key){out['WellStudy'+key]=c.canvas.toDataURL().split(',')[1]}
+function fill(d,col){c.fillStyle=col;c.fill(new Path2D(d))}
+function pen(d,col,w=2){c.lineWidth=w;c.strokeStyle=col;c.stroke(new Path2D(d))}
+function paint(d,col,w=3){fill(d,col);pen(d,ink,w)}
+function rect(x,y,w,h,col){c.fillStyle=col;c.fillRect(x,y,w,h)}
+function grad(y,end,...colors){let g=c.createLinearGradient(0,y,0,end);colors.forEach((s,i)=>g.addColorStop(i/(colors.length-1),s));return g}
+function at(x,y,f,angle=0){c.save();c.translate(x,y);c.rotate(angle);f();c.restore()}
+function oval(x,y,w,h,col,b=0){c.beginPath();c.ellipse(x,y,w,h,0,0,7);c.fillStyle=col;c.fill();if(b){c.lineWidth=b;c.strokeStyle=ink;c.stroke()}}
+function tack(x,y,r=7){oval(x,y,r,r,'#976b79',2.3);pen('M'+(x-r*.56)+' '+(y+3)+'l'+r+' -6',ink,2);oval(x-2,y-3,2,1,'#e2ac9f')}
+function arch(x,y,w,h,col){at(x,y,()=>fill('M0 '+h+'V0Q0 -'+w*.57+' '+w/2+' -'+w*.57+'T'+w+' 0V'+h+'Z',col))}
+// Cast iron: broad swept spokes, a recessed belt and chipped lips. No contour ink in the back planes.
+function wheel(x,y,r,k,b){at(x,y,()=>{
+ const pi=Math.PI
+ function ring(radius,width,col,from=0,to=2*pi){
+  c.lineWidth=width;c.strokeStyle=col;c.beginPath();c.arc(0,0,radius,from,to);c.stroke()
+ }
+ ring(r-21,40,k)
+ ring(r-17,12,'#211c35')
+ ring(r-11,4,b,2.88,5.82)
+ ring(r-34,6,b,.18,2.8)
+ for(let i=0;i<6;i++){
+  c.rotate(pi/3)
+  let t=r-29
+  fill('M-27 20C-10 62 -35 '+(t-28)+' -44 '+t+'H14Q3 '+(t-26)+' 19 25Z',k)
+  pen('M-18 49Q-14 '+(t-44)+' -33 '+(t-7),b,5)
+  fill('M-43 '+t+'q16 -28 58 -14l16 29 -77 -5Z',k)
+  oval(-10,t,7,7,b);oval(-8,t+2,5,5,'#251f3b')
+ }
+ oval(0,0,56,55,k);ring(47,5,b);oval(0,0,35,34,'#241e38')
+ fill('M-26 -7L-8 -25L17 -21L27 6L9 23L-20 17Z',b)
+ fill('M-26 -7L-20 17L9 23L25 6L2 10Z',k)
+ ring(r-4,5,b,3.56,4.37);ring(r-6,4,b,4.47,4.74)
+ for(let i of [.4,1.12,2.75,4.38]){
+  c.save();c.rotate(i);at(r-27,0,()=>{fill('M-12 -18L12 -16L17 21L-14 14Z',b);oval(0,-5,5,5,k)});c.restore()
+ }
+})}
+start()
+// Long disused hoist hall, a recessed arch with a counterweight behind the rails.
+rect(120,-160,1680,1280,grad(-120,908,'#363453','#333555','#32304f','#211933'))
+arch(506,343,898,715,'#313050')
+arch(534,343,840,706,grad(-75,760,'#454b70','#303454','#1b1a34'))
+for(let x of [628,818,1102,1292])rect(x,-160,14,1010,'#303151')
+for(let y of [78,275,690])rect(530,y,845,12,'#2c2f4e')
+fill('M546 590V341L590 266V376H681V310H755V567H1087V476H1151V268H1202V459H1289V324H1382V760H546Z','#292b4c')
+for(let x of [580,625,1207,1254,1294])arch(x,442,26,111,'#353855')
+for(let i of [0,1])at(i?1920:0,0,()=>{
+ if(i)c.scale(-1,1)
+ fill('M132 -160H511L536 143L524 172L541 164L538 299Q540 559 827 628V680Q661 655 526 551L472 607V934H134Z','#292740')
+ fill('M302 -160H503V153L423 320V770L291 869Z','#423954')
+ fill('M159 658L594 247V293L169 721Z','#242036')
+ rect(213,-160,54,1100,'#211e37');rect(270,-160,9,1080,'#695773')
+ for(let x of [352,451,558])rect(x,-160,x==352?16:6,1120,'#231d37')
+ rect(462,-160,53,1070,'#26213c');rect(469,-160,13,1050,'#534661');rect(470,-160,4,1050,'#796379')
+ for(let y of [174,634])at(441,y,()=>{fill('M-42 -16L91 -22V24L-43 28Z','#302840');rect(-36,-16,120,5,'#57465e')
+ for(let x of [-22,72])oval(x,2,7,7,'#644f66')})
+})
+wheel(1392,177,163,'#27263e','#514762')
+rect(1230,-160,8,356,'#302947');rect(1546,164,10,642,'#302947')
+rect(670,-160,8,530,'#343253');rect(717,-160,6,525,'#343253')
+fill('M659 293L687 262H704L737 297V491L727 509H658Z','#302d4b')
+for(let i=0;i<4;i++)rect(665,303+46*i,67,7,'#484662')
+pen('M360 -80Q411 231 584 205T871 -124M1660 -80Q1546 335 1404 373T1123 -160','#25233e',6)
+pen('M349 -90Q398 242 583 217T899 -122','#2a2744',4)
+for(let x of [304,1577])at(x,420,()=>{
+ fill('M-70 -22Q-6 -16 20 -82L54 -138L53 133L39 116L32 162L11 120L-4 171L-22 116L-45 147Z','#241f39')
+ fill('M-35 20Q0 -3 27 -53L-12 92Z','#332c4a')
+},x<600?.13:-.17)
+// Recessed returns and overhead runners, all without ink.
+fill('M491 38L608 56L539 305L495 316Z','#25243d')
+fill('M492 310L575 66L553 198L547 194L520 276Z','#393455')
+fill('M1110 0L1320 0L1267 93L1204 157L1234 90L1198 121L1177 70Z','#27243c')
+for(let x of [589,1208]){
+ rect(x,130,26,11,'#25243d')
+ rect(x+7,141,11,x===589?223:143,'#303151')
+}
+at(1345,320,()=>{
+ fill('M-60 -22L95 -24L118 8L9 98L-36 97L-36 29Z','#25243f')
+ oval(46,-6,9,9,'#5b5069')
+ oval(-29,-6,8,8,'#5b5069')
+})
+// Collapsed old lift, its folded canopy and bent side post.
+at(1040,780,()=>{
+ fill('M-340 224L-306 -62L-238 -132L-34 -168L82 -96L304 -100L330 -57V225Z','#242039')
+ fill('M-285 225V-52L-221 -107L-39 -139L60 -72L285 -75V214Z','#423450')
+ fill('M-267 211V-41L-209 -86L-40 -115L47 -52L269 -57V220Z','#1f1a33')
+ fill('M-298 -59L-228 -122L-34 -163L81 -94L310 -96L311 -84L77 -78L-37 -148L-216 -110Z','#69516b')
+ fill('M-40 -147L-59 -121L-41 -100L-19 -124Z','#876379')
+ for(let x of [-176,-124,140,190])rect(x,-58,12,276,'#39304a')
+ pen('M-214 -98C-185 92 118 69 78 -67M-211 -97C-176 136 192 67 228 -61','#171729',9)
+},.13)
+// Cool paint and softer contrast in the back recess.
+rect(132,-160,1660,1240,grad(-160,850,'#17183155','#17183050','#12112633'))
+c.globalCompositeOperation='destination-in';rect(0,-160,1920,1280,grad(-160,15,'#ffffff00','#ffffff'));c.clearRect(0,-160,1920,1);save('Hall')
+start()
+parcel(286,922,185,143,-.23)
+parcel(1287,870,201,126,.19)
+parcel(1520,938,172,128,-.25)
+save('Parcels')
+start()
+// Walkable freight: all rims are drawn individually on exact platform coordinates.
+function plank(x,y,w,h,k){
+ at(x,y,()=>{
+ const d='M1 3Q'+w*.28+' -2 '+w*.53+' 2L'+(w-11)+' 0L'+w+' 8L'+(w-6)+' '+(h-3)+'Q'+w*.6+' '+(h+5)+' 10 '+h+'L-1 '+(h-7)+'Z'
+ paint(d,grad(0,h,k,'#765064','#50344e'))
+ fill('M6 8Q'+w*.5+' 7 '+(w-4)+' 8L'+(w-9)+' 13Q'+w*.67+' 8 5 12Z','#c88c86')
+ pen('M'+(w-84)+' '+(h-7)+'q20 -5 41 -3l24 -4','#9c5f69',1.8)
+ pen('M5 5Q'+w*.38+' 3 '+w*.51+' 6L'+(w-12)+' 4','#e2aa9d',3)
+ pen('M12 '+(h-5)+'Q'+w*.46+' '+(h+1)+' '+(w-10)+' '+(h-7),'#412c45',4)
+ pen('M'+Math.round(w*(.26+.42*Math.abs(Math.sin(x))))+' 2l-13 10 9 -1 -19 8M17 14q25 -5 58 -1','#543549',1.8)
+ })
+}
+function strap(x,y,h){at(x,y,()=>{paint('M-14 1L11 0L15 '+(h-7)+'L8 '+h+'H-9L-15 '+(h-12)+'Z',grad(0,h,'#896179','#573851','#412c46'));tack(0,13,5);if(h>44)tack(1,h-14,6)})}
+function brace(x,y,w,h){at(x,y,()=>{
+ paint('M2 -3L34 0L30 '+(h-18)+'L21 '+h+'H-3Z',grad(0,h,'#38253e','#775067','#503349'))
+ paint('M10 '+(h-42)+'L'+(w-62)+' -5L'+w+' 0L'+(w-25)+' 26L21 '+h+'L12 '+(h-9)+'Z',grad(0,h,'#38223d','#81576c','#513349'))
+ pen('M25 '+(h-38)+'L'+(w*.53)+' '+h*.33,'#462b47',2)
+ pen('M12 '+(h-16)+'L'+(w-35)+' 11','#b37c81',2)
+ tack(15,h-28);tack(w-46,16)
+})}
+function crate(x,y,w,h){at(x,y,()=>{
+ paint('M0 2L'+w+' 0V'+h+'H0Z',grad(0,h,'#75516d','#4d344f'))
+ for(let a=42;a<w;a+=50){pen('M'+a+' 5l-2 '+(h-8),'#362740',2);pen('M'+(a+4)+' 12v22','#885d72',1.7)}
+ fill('M1 5H'+w+'L'+(w-3)+' 36Q46 37 1 28Z','#38243e88')
+ paint('M0 '+(h-18)+'L'+(w-28)+' 0H'+w+'V14L32 '+h+'H0Z','#856074')
+ tack(14,h-13);tack(w-16,11)
+})}
+// Recessed parcels have no straight lit lip. Their value stays well below a landing even beside the hero.
+function parcel(x,y,w,h,a){at(x,y,()=>{
+ const p=w*.43
+ fill('M-3 12Q-5 -50 1 -'+(h-9)+'Q23 -'+(h+6)+' '+w+' -'+h+'L'+(w-4)+' 4Z',grad(-h,5,'#544862','#34304d','#211e35'))
+ fill('M1 -'+(h-9)+'l19 -2 -5 '+h+'h-18Z','#3d344e')
+ pen('M'+p+' 0l-3 -'+h+'M0 -'+h*.67+'q'+w*.43+' 8 '+w+' -4','#242038',7)
+ at(p,-h*.61,()=>{
+  pen('M0 0C-56 -58 -43 -41 0 0C49 -68 46 -24 0 0L-11 25M0 0L29 15','#241d37',5)
+  fill('M9 4l27 4 4 29 -26 -6 -9 -20Z','#71607a');oval(12,11,2,2,ink)
+  pen('M17 14l13 4M17 21l8 3',deep,2)
+ })
+},a)}
+// Five overlapping broken oak beams with unequal ends.
+rect(0,907,1920,260,'#24192f')
+for(let x of [95,495,1090,1483,1772]){brace(x,962,262,155);strap(x+24,941,164)}
+for(let [x,w] of [[16,386],[402,519],[921,242],[1163,407],[1570,340]]){
+ plank(x,896,w,63,'#ad7683')
+ pen('M'+(x+32)+' 934q72 -12 141 0t'+(w-191)+' -6','#442a44',2.6)
+ pen('M'+(x+45)+' 940q50 -9 115 -2','#956179',2)
+}
+for(let x of [122,401,843,1219,1568,1804])strap(x,895,86)
+crate(516,797,166,98);crate(1253,808,142,86)
+brace(185,710,235,128);plank(182,689,276,30,'#c28b91');strap(410,691,45)
+plank(476,792,224,28,'#c78785');strap(506,794,48);strap(662,794,42)
+plank(1219,792,224,29,'#b97b85');strap(1251,793,46)
+at(1738,715,()=>{c.scale(-1,1);brace(0,0,241,133)})
+plank(1461,689,276,34,'#ba8490');strap(1510,689,54)
+brace(200,387,271,146);plank(183,361,362,33,'#b57780');strap(223,362,58);strap(501,362,49)
+crate(851,62,270,92);plank(822,49,328,27,'#b97e88')
+for(let x of [858,1111]){pen('M'+x+' -160V80',ink,12);pen('M'+(x-2)+' -160V74','#916377',4);strap(x,50,122)}
+// Short scattered notions at foot height.
+for(let x of [692,1152,1172,1466])at(x,886,()=>{oval(0,0,17,8,'#916179',2);oval(-3,-2,3,2,ink);oval(5,0,3,2,ink)},x==1152?-.73:.13)
+// Worn hardware near the rim. Low silhouettes go in front of the taller parcels.
+for(let [x,y] of [[965,879]])at(x,y,()=>{
+ paint('M-26 -3Q-11 -24 11 -21L25 -9L18 7L-21 14Z','#67445f',2.6)
+ paint('M-22 -6L-33 -19L-8 -13L1 -22L10 -1L-5 4Z','#9d6778',2)
+ pen('M-13 4L-4 1L-2 -4','#d79b97',2)
+})
+at(1335,766,()=>{paint('M-31 21L-25 -9L16 -12L26 17Z','#81516a')
+for(let i=0;i<4;i++)pen('M-24 '+(i*6-6)+'q25 5 42 0','#4b3451',2)
+paint('M-34 -14Q-5 -20 26 -15L24 -8Q-7 -5 -35 -8Z','#ac797d')
+paint('M-38 19L33 15L33 25L-39 28Z','#926170')},.1)
+save('Oak')
+start(248,152)
+// The top 27 px lie on the board. The unstitched corner below can turn in the draught.
+paint('M9 24Q38 9 51 16Q83 20 99 11Q120 2 153 14Q199 14 232 24L202 28Q192 60 178 52Q154 110 132 91Q120 117 95 131L74 104Q65 106 55 88Q40 91 39 54L33 29Z',grad(7,132,'#c78b99','#845274','#59304d'))
+fill('M52 28Q72 36 82 97Q55 77 52 28M91 25Q117 33 95 131Q90 64 91 25M137 23Q130 55 135 88Q170 32 137 23M172 25Q163 59 145 86Q173 70 186 26','#643752')
+pen('M14 22Q43 14 56 19T102 14Q133 9 150 18M65 24Q78 27 87 59M110 23Q127 29 106 97M154 21Q172 23 154 52','#ebb1af',2.3)
+pen('M37 26Q60 22 69 26M86 27Q103 20 117 25M148 26L201 24','#7b465e',2)
+c.setLineDash([5,5]);pen('M45 49Q47 89 58 81Q65 101 75 98L96 124Q115 115 130 85Q145 102 173 51','#d69597',1.8)
+save('Fold')
+start(94,159)
+paint('M22 0Q33 32 27 57Q22 103 44 149L48 111L64 125Q58 69 69 0Z',grad(0,150,'#4d354d','#9e6880','#64364e'))
+pen('M37 6Q26 90 43 100M56 16L49 72','#c4868e',2)
+pen('M60 88Q87 124 54 153','#744762',2)
+save('Fray')
+start()
+fill('M0 914Q133 907 176 959L215 966L238 916L309 939L321 993Q439 997 465 1080H0ZM1920 797L1834 890Q1730 949 1655 931L1598 978L1458 1005L1364 1138H1920Z','#090819')
+for(let x of [321,1685])at(x,1048,()=>{rect(-92,-60,184,120,'#090819');oval(0,-56,109,29,'#090819');rect(-23,-98,46,42,'#090819');oval(0,-97,23,7,'#090819')},x==321?.32:-.28)
+pen('M-32 908Q508 952 712 1156M1910 781Q1710 1041 1188 1113','#090819',15)
+pen('M1293 1097C1390 1044 1552 898 1555 1012Q1554 1076 1390 1094','#090819',10)
+save('Rim')
+// Above the rescue bay. Floor is at row 2808; hanging rails meet the first crate at row 1961.
+start(1920,1960)
+for(let side of [0,1])at(side?1920:0,0,()=>{
+ if(side)c.scale(-1,1)
+ fill('M65 0H615Q581 157 608 242L578 233Q429 290 439 562L478 719L426 768Q409 1007 531 1041L493 1170L527 1268L506 1320L548 1311L529 1362L540 1970H65Z',grad(50,1940,'#24223f','#4c4869','#29263f'))
+ for(let [x,y,w,h] of [[294,54,87,544],[358,942,108,288],[292,1572,120,445]]){
+  arch(x,y,w,h,'#24223c')
+  arch(x+13,y+10,w-23,h-16,'#393651')
+  fill('M'+x+' '+y+'h'+w+'l-15 18h-59Z','#272340')
+ }
+ for(let y of [134,828,1336,1795])at(249,y,()=>{
+  fill('M-80 -42Q64 -20 196 -37L213 -19L175 -13L206 -3L194 30L60 42L14 26L-72 32Z','#302a46')
+  fill('M-35 -35Q88 -24 196 -36L158 -28L38 -17Z','#69617b')
+  for(let i of [-29,121,174])oval(i,1,9,10,'#4c4560')
+ })
+ for(let y of [690,1253,1790])at(265,y,()=>{
+  fill('M-93 55Q100 -34 183 -176L288 -190Q171 -22 -72 133Z','#27223d')
+  pen('M-48 44Q89 -13 187 -154','#57516a',6)
+ })
+ rect(211,0,39,1960,'#211c36');rect(249,0,10,1960,'#655476')
+ let rail=side?525:484
+ at(rail,0,()=>{
+  fill('M-30 0H27L33 957L25 1960H-39L-25 930Z','#252039')
+  fill('M-14 0H10L4 1960H-21L-11 910Z','#4d4566')
+  pen('M-12 3L-13 876L-21 1957','#756682',5)
+  for(let y of [222,704,1106,1658])at(0,y,()=>{
+   fill('M-63 -47L71 -43L62 32L22 46H-56Z','#312b45')
+   fill('M-62 -46L70 -43L66 -36L-62 -32Z','#82728b')
+   for(let x of [-36,36]){oval(x,-1,12,12,'#201d30');oval(x,-4,10,10,'#5c506c')}
+  },side?.052:-.06)
+ })
+ pen('M311 0Q348 688 292 1260T352 2020','#211f37',11)
+ pen('M233 215Q420 666 622 413M268 1208Q394 1353 532 1088','#26223e',6)
+})
+// Rails fixed to the carriage, tied off into a header rather than ending above a platform.
+for(let x of [706,1216])at(x,0,()=>{
+ rect(-8,469,15,1510,'#29233e');rect(-4,485,3,1470,'#635672')
+ for(let y of [448,1152,1928]){oval(0,y,28,38,'#302841');oval(1,y-4,16,18,'#71607e')}
+})
+pen('M300 -35C533 87 538 602 805 -31M287 85Q602 439 673 385M1219 344Q1451 163 1715 165','#27223a',8)
+pen('M493 443Q794 1165 1468 506M531 433Q822 1036 1420 503','#353049',7)
+fill('M519 327Q957 356 1432 304L1453 410Q960 455 509 431Z','#39314b')
+fill('M529 329Q1028 341 1435 305L1429 319Q981 356 518 345Z','#756982')
+fill('M851 340L1055 335L1009 492L918 491Z','#292339')
+oval(960,479,47,47,'#514761');oval(960,482,32,32,'#221c34')
+for(let x of [529,576,919,993,1395])oval(x,377,10,10,'#816b83')
+// A parcel snagged well behind the flight path.
+parcel(327,1146,176,152,-.34)
+pen('M265 957Q382 1113 554 1060M282 974Q415 1147 526 1087','#28213a',9)
+// Steel service braces and a broken run of chain above the open shaft.
+for(let [x,y] of [[487,965],[1488,1134]]){
+ at(x,y,()=>{
+  fill('M-104 -84Q-29 -28 93 -69L111 -53Q21 13 -84 -31Z','#262039')
+  pen('M-86 -64Q12 -22 81 -58','#655675',4)
+  for(let i=0;i<5;i++)at(45+5*Math.sin(i),-36+i*31,()=>{
+   c.lineWidth=6;c.strokeStyle='#2a233d';c.beginPath();c.ellipse(0,0,i%2?6:13,19,.19,0,7);c.stroke()
+  })
+ })
+}
+save('Runway')
+start(460,460)
+wheel(230,230,220,'#39334f','#8c758e')
+save('Sheave')
+start(230,560)
+pen('M60 -9C-10 182 142 201 114 333Q103 389 150 465','#1e182e',29)
+pen('M55 -9C-12 169 132 204 106 326Q92 389 145 461','#53425b',12)
+for(let i=0;i<5;i++)pen('M139 442q'+(i*10-19)+' 34 '+(i*17-29)+' '+(76+i*6),'#3b2c47',5)
+save('Hawser')
+start(1920,1960)
+function rack(x,y,w){
+ at(x,y,()=>{
+ paint('M-27 40Q0 25 112 43L165 72L'+(w-15)+' 68L'+(w+24)+' 33L538 30L532 54L'+(w+34)+' 64L'+(w-5)+' 99L134 103L95 64L-17 70Z','#47344e')
+ for(let i of [-9,503]){strap(i+7,11,75);tack(i+7,47)}
+ },0)
+}
+rack(704,1160,393)
+for(let x of [858,1111]){
+ pen('M'+x+' 1952V1240',ink,12)
+ pen('M'+(x-2)+' 1948V1242','#916377',4)
+}
+function catwalk(x,y,w){
+ at(x,y,()=>{
+ paint('M12 12L'+(w-8)+' 13L'+(w-24)+' 48Q'+w*.5+' 54 20 48Z',grad(14,51,'#98667a','#4e3c59'))
+ for(let i=46;i<w-28;i+=36)pen('M'+i+' 30l-10 11','#362541',5)
+ plank(0,0,w,23,'#c39793')
+ for(let i of [23,w-28])strap(i,1,47)
+ })
+}
+// All three footprints use the actual 172.8 px/m width of the physics ledges.
+at(1737,1716,()=>{c.scale(-1,1);brace(5,0,276,176)})
+catwalk(1392,1685,346)
+brace(182,1523,320,204);plank(182,1495,380,39,'#ce9186')
+for(let x of [206,432,526])strap(x,1495,55)
+catwalk(856,1184,277)
+save('Steps')
+// Transfer dock at the east door. X=0 is the eastern wall, tread at y=480.
+start(912,920)
+rect(0,485,912,435,'#211c36')
+for(let x of [77,412,682]){brace(x,550,225,184);strap(x,528,214)}
+plank(0,480,317,68,'#b8878b');plank(317,480,485,67,'#b8878b');plank(802,480,110,69,'#bc8992')
+for(let x of [36,298,569,811])strap(x,482,78)
+at(337,470,()=>{
+ paint('M-68 5L-51 -13H54L66 6Z','#584056')
+ paint('M-40 -4Q-21 -56 -34 -103H37Q23 -49 40 -3Z','#594561')
+ oval(0,-68,52,52,'#896074',3);oval(0,-68,42,42,'#cc9d91',3)
+ for(let i=-3;i<4;i++)at(0,-68,()=>pen('M0 -36v8',ink,2),i*.49)
+ pen('M-18 -88L6 -62',ink,4);oval(0,-68,5,5,ink)
+ paint('M-87 -141L93 -146L61 -122H-62Z','#825a71')
+})
+crate(44,364,168,115)
+save('Dock')
+start(912,920)
+parcel(65,368,159,128,-.09);parcel(149,481,118,77,-.12)
+parcel(298,322,91,79,.05)
+save('Dispatch')
+start(320,176)
+paint('M24 26Q75 2 140 19T295 22L274 32Q270 71 229 80L197 115L184 104Q148 146 104 160L96 132L78 139Q72 85 52 67L47 32Z',grad(6,156,'#ae8093','#764f6e','#493554'))
+fill('M51 32Q72 36 94 108L91 39Q117 49 115 146Q161 75 156 40L172 99L211 37Z','#5b3c5b')
+pen('M41 24Q82 12 131 23M107 37Q129 49 122 94M188 42L183 68','#d7a6a2',3)
+c.setLineDash([6,6]);pen('M72 80L82 130L101 125L108 152Q150 133 190 95L197 105L238 64','#d1959c')
+save('Shawl')
+document.body.textContent=JSON.stringify(out)
+</script>
