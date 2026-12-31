@@ -196,8 +196,9 @@ namespace PetProto.ToyFactory
                 threadTug=.5f;
                 // The remaining thread pulls Mofu across.
                 mofuSpeed.x+=i==0?3:-3;
-                Scatter(x,SideThreadY+.45f,FactorySound.Cloth);
-                Strike(x,SideThreadY+.45f,FactorySound.Cloth,HitHold);
+                float knotHeight=i==0?GuideHeight:TieHeight;
+                Scatter(x,knotHeight,FactorySound.Cloth);
+                Strike(x,knotHeight,FactorySound.Cloth,HitHold);
                 return;
             }
             if(!threadCut[0] || !threadCut[1] || mofuAt.y>LowHeight+.35f || !within(mofuAt.x,0)) return;
