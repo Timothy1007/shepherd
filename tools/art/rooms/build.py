@@ -177,7 +177,9 @@ def shelf(key, room, w):
 def make_floors():
     for a, b in ((0, 620), (620, 1240)): floor(f"floor1_{a}", 1, b - a)
     for w in (400, 300, 200): floor(f"floor2_{w}", 2, w, 210)
-    for n in (3, 4, 5):
+    for a in range(0, TOWN_WIDE, 10): floor(f"floor5_{a}", 5, min(10, TOWN_WIDE - a) * 100)
+    shelf("shelf5_200", 5, 200); shelf("shelf5_120", 5, 120)
+    for n in (3, 4):
         for a in (0, 1): floor(f"floor{n}_{a}", n, 900)
     floor("floor7_a", 7, 1000, 300); floor("floor7_b", 7, 800, 300); floor("floor7_c", 7, 800, 300)
     floor("cellar7", 7, 1000, 70)
@@ -268,12 +270,67 @@ def make_works():
     out += mark("M13 8V630", "#a87484", 2, .5)
     art("post", 42, 640, out, (21, 640))
 
+# The settlement. Same numbers as GiftShelfStudy.Town.cs: change both, and the floor is cut to the new width.
+TOWN, TOWN_WIDE, LAMP = 400, 30, 13
+
+def make_tree():
+    """Three giant spools on top of each other, needles through them for branches. 10 cm of ground line at the foot."""
+    r, mid, ground, out = random.Random(21), 380, 800, ""
+    def needle(y, half, tilt):
+        y = ground - y
+        d = f"M{mid-half} {y+tilt}L{mid+half} {y-tilt}"
+        return path(d, "none", LINE, 15) + mark(d, "#9a8cba", 9) + mark(f"M{mid-half} {y+tilt-2}L{mid+half} {y-tilt-2}", "#dccff0", 2, .7) + disc(mid + half, y - tilt, 15, "#d6a05a") + mark(f"M{mid+half-7} {y-tilt-6}q5 -5 10 -2", "#ffe6b0", 2.4) + poly([(mid - half, y + tilt - 7), (mid - half - 34, y + tilt + 1), (mid - half, y + tilt + 7)], "#9a8cba")
+    def spool(low, high, rim, body, tone, lit, dark):
+        top, bottom = ground - high, ground - low
+        o = f'<defs><linearGradient id="s{low}" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="{dark}"/><stop offset=".35" stop-color="{tone}"/><stop offset="1" stop-color="{dark}"/></linearGradient></defs>'
+        a, b = mid - body / 2, mid + body / 2
+        o += path(f"M{a+6} {top+20}Q{a-12} {(top+bottom)/2} {a+4} {bottom-20}H{b-4}Q{b+12} {(top+bottom)/2} {b-6} {top+20}Z", f"url(#s{low})")
+        y = top + 34
+        while y < bottom - 26:
+            o += mark(f"M{a+3} {y:.0f}Q{mid} {y+r.uniform(13,20):.0f} {b-3} {y+r.uniform(-3,5):.0f}", dark, 2.6, .8) + mark(f"M{a+14} {y+6:.0f}Q{mid} {y+22:.0f} {b-40} {y+9:.0f}", lit, 2, .4)
+            y += r.uniform(11, 15)
+        o += path(f"M{b-30} {bottom-60}q40 16 26 50q-8 22 10 30", "none", LINE, 6) + mark(f"M{b-30} {bottom-60}q40 16 26 50q-8 22 10 30", lit, 3)
+        for y0, t in ((top, 20), (bottom - 20, 20)):
+            o += box(mid - rim / 2, y0, rim, t, WOOD["top"], r=r) + mark(f"M{mid-rim/2+7} {y0+4}H{mid+rim/2-8}", "#d8a8a0", 2.4, .9) + mark(f"M{mid-rim*.3} {y0+12}h{rim*.24}M{mid+rim*.1} {y0+13}h{rim*.2}", "#4a2740", 1.8, .8)
+        return o
+    out += path(f"M{mid} {ground-760}V{ground-560}", "none", LINE, 17) + mark(f"M{mid} {ground-760}V{ground-560}", "#9a8cba", 11)
+    out += needle(645, 178, 5) + needle(465, 275, -6) + needle(285, 350, 7)
+    out += spool(390, 565, 176, 118, "#c08a4e", "#ffdc9a", "#6e4440") + spool(210, 390, 250, 176, "#a04c68", "#f0a4a8", "#5a2c50") + spool(0, 210, 360, 262, "#3f6c86", "#a8dce0", "#2a3c66")
+    # a scarf tied round the trunk, a patch, and the big button that crowns it
+    y = ground - 205
+    out += path(f"M{mid-96} {y-66}Q{mid} {y-34} {mid+96} {y-70}L{mid+94} {y-40}Q{mid} {y-4} {mid-94} {y-38}Z", "#d0a04e") + stitches(f"M{mid-88} {y-46}Q{mid} {y-14} {mid+88} {y-49}", "#fff0c4") + path(f"M{mid+50} {y-34}l34 70l-24 -4l-10 16l-22 -76z", "#d0a04e") + stitches(f"M{mid+50} {y-22}l16 52", "#fff0c4")
+    out += box(mid - 92, ground - 130, 44, 40, "#a0647e", lean=3, r=r) + stitches(f"M{mid-87} {ground-125}h34v30h-34z", "#ffd8d0", .9)
+    out += disc(mid, ground - 752, 42, "#d6a05a") + disc(mid, ground - 752, 30, "#c08a48", "#7a4a3c", 2.4) + mark(f"M{mid-26} {ground-774}q16 -16 38 -12", "#fff0c0", 3, .8)
+    for a, b in ((-9, -9), (9, -9), (-9, 9), (9, 9)): out += disc(mid + a, ground - 752 + b, 5, "#4a2740", w=2)
+    art("tree", 760, 800, out, (mid, ground))
+
+def make_life():
+    """What the residents leave about: washing, toys, and their own shapes behind the curtains."""
+    for key, tone, lit in (("honey", "#ffd98a", "#fff6d8"), ("rose", "#f09a9c", "#ffe2dc"), ("lilac", "#bf9cf2", "#f0e4ff"), ("teal", "#8ed0d8", "#e2fbf8")):
+        out = path("M17 0V46", "none", LINE, 4) + mark("M17 0V46", "#a98aa8", 1.8) + path("M5 50H29Q40 71 29 92H5Q-6 71 5 50Z", tone) + box(4, 45, 26, 7, "#8d5a68") + box(6, 90, 22, 6, "#8d5a68") + mark("M17 54V89M9 54Q3 71 9 89M25 54Q31 71 25 89", "#6b4560", 1.6, .45) + mark("M11 58Q8 68 10 78", lit, 3, .9)
+        art(f"lantern_{key}", 34, 98, out, (17, 0))
+    for key, ears in (("resident_ears", path("M9 15Q3 -4 11 -3Q18 0 17 12ZM23 12Q24 0 31 -2Q37 0 30 16Z", "#4a2a4c", "none", 0)), ("resident_cap", path("M6 15Q10 -2 30 -5Q27 2 35 14Z", "#4a2a4c", "none", 0))):
+        art(key, 40, 36, ears + path("M6 21Q6 8 20 8Q34 8 34 21Q34 27 30 29Q36 32 36 36H4Q4 32 10 29Q6 27 6 21Z", "#4a2a4c", "none", 0) + disc(15, 20, 1.9, "#ffe0a0", "none", 0) + disc(25, 20, 1.9, "#ffe0a0", "none", 0), (20, 36))
+    peg = lambda x: box(x, -3, 5, 12, "#d0a070")
+    art("wash_shirt", 50, 46, path("M13 3L1 15L9 24L14 20V44H37V20L42 24L49 15L37 3Q25 11 13 3Z", "#6f84b8") + stitches("M17 39H34", "#dfe8ff") + disc(25, 20, 2.4, "#e0b070", w=1.6) + disc(25, 29, 2.4, "#e0b070", w=1.6) + peg(12) + peg(33), (25, 0))
+    art("wash_sock", 30, 46, path("M7 2H21V26Q31 31 27 40Q20 46 9 40Q5 34 7 2Z", "#b8566a") + mark("M8 10H21M8 17H21", "#f0c0b0", 3) + peg(11), (14, 0))
+    art("wash_dress", 46, 54, path("M14 3Q23 9 32 3L33 18L45 49Q23 56 1 49L13 18Z", "#8f6ab0") + stitches("M7 43Q23 49 39 43", "#eed8ff") + box(13, 16, 20, 5, "#d9a45c") + peg(12) + peg(29), (23, 0))
+    art("wash_line", 424, 230, box(412, 0, 11, 228, WOOD["part"]) + path("M0 2Q210 54 420 6", "none", LINE, 5) + mark("M0 2Q210 54 420 6", "#c9a8a0", 2.4), (210, 30))
+    r = random.Random(5)
+    out = ""
+    for x, y, t, d in ((0, 43, "#a8566a", '<circle cx="21" cy="64" r="9" fill="#e8b0a0"/>'), (44, 43, "#4f7f92", path("M64 54l11 19h-22z", "#b4e0dc", "none", 0)), (22, 1, "#b98a4c", path("M34 12h18v18h-18z", "#ffe2a0", "none", 0))):
+        out += box(x, y, 41, 41, t, r=r) + d
+    art("blocks", 86, 85, out, (43, 85))
+    art("cushion", 104, 85, '<g transform="scale(1 .81)">' + path("M8 105V96H96V105Z", WOOD["part"]) + path("M4 62Q0 20 28 8Q52 -6 78 8Q104 20 100 62Q104 92 88 97H16Q0 92 4 62Z", "#566a9c") + stitches("M10 60Q52 78 94 60", "#c8d4f4", .8) + path("M0 2", "none") + mark("M18 34Q28 16 46 13", "#a8bce4", 4, .6) + "".join(path(f"M{x} {y+6}v-16", "none", LINE, 4) + disc(x, y - 10, 4.5, c) for x, y, c in ((26, 34, "#8ed0d8"), (80, 30, "#ffd98a"))) + box(22, -1, 60, 9, "#7c8cba", r=r) + "</g>", (52, 85))
+    out = path("M10 46Q2 24 26 27Q38 28 46 20Q42 2 58 1Q74 2 73 17Q86 17 84 22Q82 27 71 26Q78 46 62 50H20Z", "#e0b45c") + disc(63, 12, 2.6, LINE, w=1) + path("M24 34Q38 30 46 40Q34 47 24 34Z", "#b9803e") + disc(24, 54, 9, "#a8566a") + disc(58, 54, 9, "#a8566a") + disc(24, 54, 2.6, LINE) + disc(58, 54, 2.6, LINE) + path("M10 48Q-8 60 -4 63", "none", "#c9a8a0", 2.4)
+    art("duck", 88, 64, out, (42, 63))
+
 def make_town():
     def bow(x, y, s, tone, lit):
         return (path(f"M{x} {y}C{x-20*s} {y-46*s} {x-78*s} {y-52*s} {x-70*s} {y-14*s}C{x-66*s} {y+8*s} {x-28*s} {y+6*s} {x} {y}Z", tone) + path(f"M{x} {y}C{x+22*s} {y-50*s} {x+80*s} {y-44*s} {x+68*s} {y-10*s}C{x+60*s} {y+10*s} {x+26*s} {y+6*s} {x} {y}Z", tone)
             + path(f"M{x-6*s} {y}q{-20*s} {18*s} {-34*s} {40*s}l{18*s} {-3*s}l{6*s} {12*s}q{8*s} {-26*s} {16*s} {-48*s}zM{x+6*s} {y}q{18*s} {18*s} {30*s} {36*s}l{-17*s} 0l{-5*s} {13*s}q{-10*s} {-24*s} {-14*s} {-48*s}z", tone)
             + mark(f"M{x-14*s} {y-10*s}q{-20*s} {-22*s} {-42*s} {-16*s}M{x+14*s} {y-10*s}q{22*s} {-24*s} {42*s} {-14*s}", lit, 2.4, .7) + disc(x, y - 2 * s, 11 * s, tone))
-    def house(key, w, h, wall, dark, lid, ribbon, lit, seed):
+    def house(key, w, h, wall, dark, lid, ribbon, lit, seed, layer="play"):
         r = random.Random(seed)
         top = 84
         out = poly([(8, top + 26), (w - 8, top + 24), (w - 12, top + h), (11, top + h)], wall)
@@ -296,10 +353,12 @@ def make_town():
         for _ in range(9):
             x, y = r.uniform(20, w - 24), r.uniform(top + 46, top + h - 12)
             out += mark(f"M{x:.0f} {y:.0f}l6 1", lit, 2.4, .35)
-        art(key, w, top + h, out, (w / 2, top + h))
-    house("house_rose", 266, 170, "#a4485e", "#6b2f50", "#bd5c68", "#d9a45c", "#f3b3a4", 1)
+        art(key, w, top + h, out, (w / 2, top + h), layer)
+    house("house_rose", 266, 170, "#8c4560", "#5c2f52", "#a05a70", "#d9a45c", "#f3b3a4", 1)
     house("house_teal", 240, 236, "#3f7488", "#2b4a70", "#4d8a98", "#cbb6c8", "#b0e0dc", 2)
     house("house_plum", 270, 160, "#77529a", "#4a3476", "#8d66ac", "#c9566e", "#d9b8f0", 3)
+    house("far_house_a", 230, 200, "#5a5c9a", "#434480", "#6a68a8", "#8a6aa8", "#9c98d0", 4, "far")
+    house("far_house_b", 270, 150, "#6a5498", "#4c3f7c", "#7a62a8", "#a07098", "#a898d0", 5, "far")
     # lamp post, sign, string of lanterns
     r = random.Random(3)
     out = box(20, 60, 11, 190, "#5c4468", r=r) + box(10, 238, 32, 13, "#7a5a74", r=r) + path("M26 62q2 -40 34 -40", "none", LINE, 9) + mark("M26 62q2 -40 34 -40", "#7a5a74", 4.4)
@@ -443,13 +502,22 @@ def place():
     put(4, "wheel_big", -35, 136, 5.5); put(4, "far_wheel", -60, 134.4, 3.8, .7, tint=PALE); put(4, "far_spool", -60, 141.5, -.3, .7, tint=PALE)
     near(4, "near_wheel", 132.4, -2.1); near(4, "near_belt", 138.6, 7, 1.22); near(4, "near_shears", 142.2, -2.75); near(4, "near_cloth", 129.6, 7, 1.3)
     # 5 the dolls' settlement
-    for i in (0, 1): put(5, f"floor5_{i}", -24, 160 + 9 * i, 0)
-    put(5, "door", -27, 161, -.01, tint=HONEY); put(5, "door", -27, 173.5, -.01)
-    for key, x in (("house_rose", 169), ("house_teal", 171.75), ("house_plum", 175.55)): put(5, key, -29, x, 0)
-    put(5, "lanterns", -33, 166.4, 4.3, sway=1); put(5, "lanterns", -33, 172.8, 4.15, sway=1, flip=1)
-    put(5, "lamp_post", -28, 162.6, 0); put(5, "rail", -32, 164.6, 0, tint=PALE); put(5, "sign", -28, 167.15, 0)
-    put(5, "sacks", -28, 177.3, 0); put(5, "yarn", -26, 166.35, 0); put(5, "pennant", -35, 163.4, 5.9, sway=6)
-    near(5, "near_spool", 163.6, -2.5, 1.3); near(5, "near_rolls", 170.4, -3.6); near(5, "near_cloth", 161.4, 7, 1.3); near(5, "near_needle", 174.8, -3.2, 1.3, angle=-12); near(5, "near_swag", 168.5, 6.4)
+    T = TOWN
+    for a in range(0, TOWN_WIDE, 10): put(5, f"floor5_{a}", -24, T + a, 0)
+    put(5, "door", -27, T + 1, -.01, tint=HONEY); put(5, "door", -27, T + 27.6, -.01)
+    put(5, "tree", -36, T + LAMP, 0)
+    for key, x in (("house_rose", 5.3), ("house_teal", 20.4), ("house_plum", 24.4)): put(5, key, -29, T + x, 0)
+    for x, top, w in ((8.6, 2.3, 200), (16.9, 2.6, 200), (10.9, 3, 120), (15, 4.8, 120)):
+        put(5, f"shelf5_{w}", -22, T + x, top)
+        if w == 200:
+            for side in (-.86, .86): put(5, "cord_long", -37, T + x + side, top)
+    put(5, "blocks", -27, T + 3.2, 0); put(5, "cushion", -26, T + 10.1, 0); put(5, "duck", -25, T + 22.5, 0, flip=1); put(5, "yarn", -25, T + 7.6, 0)
+    put(5, "wash_line", -32, T + 17.45, 4.33)
+    put(5, "lamp_post", -33, T + 3.1, 0); put(5, "lamp_post", -28, T + 18.3, 0); put(5, "sign", -28, T + 26.25, 0); put(5, "sacks", -28, T + 29.2, 0)
+    put(5, "lanterns", -34, T + 24.2, 4.1, sway=1)
+    for key, x, rate, flip in (("far_house_b", 1.5, .8, 0), ("far_house_a", 7.6, .8, 0), ("far_house_b", 17.6, .8, 1), ("far_house_a", 23, .8, 1), ("far_house_b", 28.6, .8, 0)):
+        put(5, key, -58, T + x, .5, rate, 0, flip, tint=PALE)
+    near(5, "near_spool", T + 5.6, -2.5, 1.3); near(5, "near_rolls", T + 17.6, -3.6); near(5, "near_needle", T + 25.4, -3.2, 1.3, angle=-12)
     # 7 the stuffing workshop
     L = 224
     put(7, "wall7_a", -23, L - 1.3, -.2); put(7, "wall7_a", -23, L - 1.3, 8.95); put(7, "wall7_b", -23, L + 36, -.2); put(7, "wall7_b", -23, L + 36, 8.95)
@@ -473,7 +541,7 @@ def place():
     for x in (9, 19, 29): put(7, "far_cloth", -61, L + x, 9.4, .75, 3, tint=PALE)
     near(7, "near_rolls", L + 4.4, -4.9); near(7, "near_wheel", L + 23.4, -3.4); near(7, "near_shears", L + 29.5, -4.0); near(7, "near_needle", L + 26.6, -4.6, 1.3, angle=12)
     # code moves these; Index only needs the drawings
-    for key in ("cart", "curtain", "weight", "pawl", "ratchet", "plate", "stop", "roller", "cab", "cab_frame", "gate", "bar", "lid", "gift", "gift_small", "float_box", "wing", "wheel_brass"): assert key in arts
+    for key in ("cart", "curtain", "weight", "pawl", "ratchet", "plate", "stop", "roller", "cab", "cab_frame", "gate", "bar", "lantern_honey", "resident_ears", "wash_shirt", "lid", "gift", "gift_small", "float_box", "wing", "wheel_brass"): assert key in arts
 
 def wall(name):
     image = Image.open(base.OUT.parent / f"{name}.png").convert("RGB")
@@ -481,8 +549,8 @@ def wall(name):
 
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
-    make_floors(); make_works(); make_town(); make_workshop(); make_cuts()
-    cord("cord_wood", "#8d6674"); cord("cord_iron", "#7468a0")
+    make_floors(); make_works(); make_tree(); make_life(); make_town(); make_workshop(); make_cuts()
+    cord("cord_wood", "#8d6674"); cord("cord_iron", "#7468a0"); cord("cord_long", "#8d6674", 880)
     place()
     items = []
     for number, (key, a) in enumerate(sorted(arts.items())):

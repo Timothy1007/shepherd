@@ -57,7 +57,7 @@ namespace PetProto.ToyFactory
             Scrap(101.5f,0);
             Scrap(110.91f,Landing,true);
             Scrap(139.5f,Landing);
-            Scrap(163,0,true);
+            Scrap(Town+9.2f,0,true);
             for(int j=0;j<chips.Length;j++)
             {
                 chips[j]=Piece(j%3==0?tuft:curl,1,6,0,0,.19f,.16f,Color.white);

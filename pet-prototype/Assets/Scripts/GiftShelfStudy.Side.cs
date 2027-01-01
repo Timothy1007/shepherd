@@ -211,6 +211,7 @@ namespace PetProto.ToyFactory
             else if(Room==BoxRoom) OpeningCamera(ref focus,dt,heightSpan*Eye.aspect*.5f);
             else if(Room!=0) AnnexCamera(ref focus,dt,heightSpan*Eye.aspect*.5f);
             MoveScenery(focus);
+            MoveTown(dt);
             AnimateSide(dt,focus.x);
             AnimatePacking(dt,focus);
             ShapeBody(false);

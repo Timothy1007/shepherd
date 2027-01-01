@@ -25,6 +25,8 @@ Shader "PetProto/RoomPaper"
             float _Level, _Reach, _Spread, _Dusty, _Sky;
             // Position and strength of each character's glow, and the heights a window's light starts and ends at.
             float4 _RoomHero, _RoomFriend, _RoomSky;
+            // Lamps of an inhabited place: x, y, strength, falloff. All zero in rooms that only the characters light.
+            float4 _TownLamps[8];
             struct Input { float3 vertex:POSITION; float2 uv:TEXCOORD0; half4 color:COLOR; };
             struct Varyings { float4 pos:SV_POSITION; float2 uv:TEXCOORD0; float2 world:TEXCOORD1; half4 color:COLOR; };
             Varyings Vert(Input v)
@@ -46,6 +48,13 @@ Shader "PetProto/RoomPaper"
                 half3 rgb=lerp(paper.rgb,dot(paper.rgb,half3(.3,.5,.2)).xxx,_Dusty);
                 half3 light=_Level*half3(.86,.92,1.08)+_Sky*sky*half3(.86,.95,1.1)
                     +_Reach*(warm*half3(1.12,.78,.74)+cool*half3(.4,.74,1.02));
+                half lamps=0;
+                for(int n=0;n<8;n++)
+                {
+                    float2 l=i.world-_TownLamps[n].xy;
+                    lamps+=exp2(-dot(l,l)*_TownLamps[n].w)*_TownLamps[n].z;
+                }
+                light+=(.14+.8*_Reach)*min(lamps,1.15)*half3(1.14,.86,.58);
                 return half4(rgb*light,paper.a);
             }
             ENDHLSL

@@ -8,7 +8,7 @@ namespace PetProto.ToyFactory
         partial void ProgressChanged(string key);
         partial void SaveReady();
 
-        const float Rack=96, Sort=128, Town=160, Landing=2.52f;
+        const float Rack=96, Sort=128, Landing=2.52f;
         const float West=132, Switch=134.6f, Rope=136, Scale=141.6f;
         readonly Transform[] dispatchSky=new Transform[3];
         readonly List<BoxCollider> catwalks=new List<BoxCollider>();
@@ -34,7 +34,7 @@ namespace PetProto.ToyFactory
             snapCompanion=true;
         }
 
-        void Shelf(float x,float top,float width) => catwalks.Add(Solid("Suspended shelf",x,top-.09f,width,.18f));
+        void Shelf(float x,float top,float width,string label="Suspended shelf") => catwalks.Add(Solid(label,x,top-.09f,width,.18f));
         SpriteRenderer Shine(float x,float y,Color color,float diameter=1.55f)
         {
             color.a=.64f;
@@ -50,10 +50,11 @@ namespace PetProto.ToyFactory
             string[] skies={"SortingHall","DispatchChutes","LanternVillage"};
             for(int i=0;i<3;i++)
             {
-                float start=Rack+32*i;
-                dispatchSky[i]=Backdrop("Wall"+skies[i],start+9,3,23,11,i==0 ? new Color(.79f,.77f,.92f) : new Color(.56f,.52f,.74f)).transform;                Solid("Bookend",start-.2f,3,.4f,8);
-                Solid("Bookend",start+18.2f,3,.4f,8);
-                Ground(start,start+18,0);
+                float start=RoomLeft(3+i), width=RoomWide(3+i);
+                dispatchSky[i]=Backdrop("Wall"+skies[i],start+width*.5f,i==2?3.8f:3,i==2?27.2f:23,i==2?13:11,i==0 ? new Color(.79f,.77f,.92f) : new Color(.56f,.52f,.74f)).transform;
+                Solid("Bookend",start-.2f,6,.4f,14);
+                Solid("Bookend",start+width+.2f,6,.4f,14);
+                Ground(start,start+width,0);
             }
             var props=Resources.Load<Texture2D>("Cozy/ParcelWorks");
             var lamp=Cut(props,.003f,.503f,.494f,.494f);
@@ -90,13 +91,11 @@ namespace PetProto.ToyFactory
             shutter=Group("Sorting gate",143,Landing);
             upperDoor=Solid("Sorting gate",143,Landing+2,.26f,4);
             Prop("gate",-15,0,0,shutter);
-            Passage(Town+1,0,Honey);
+            Passage(TownEntry,0,Honey);
             Passage(WorkshopDoor,0,Lilac);
-            Piece(lamp,1,-17,165,.8f,1.8f,1.8f,Color.white);
-            lampGlow=Shine(165,.91f,Lilac,3.6f);
-            // Lit windows of the three gift-box houses.
-            foreach(var window in new[]{new Vector3(169,1,.8f),new Vector3(171.75f,1.35f,.72f),new Vector3(175.55f,.95f,.81f)})
-                foreach(int side in new[]{-1,1}) Shine(window.x+side*window.z,window.y,Honey,.95f);
+            Piece(lamp,1,-17,LampX,.8f,1.8f,1.8f,Color.white);
+            lampGlow=Shine(LampX,.91f,Lilac,3.6f);
+            BuildTown();
         }
         void ResetDispatch()
         {
@@ -130,7 +129,7 @@ namespace PetProto.ToyFactory
             if(atLamp && lit)
             {
                 EnterRoom(5);
-                PlaceAt(164,0,1);
+                PlaceAt(LampWake,0,1);
             }
         }
 
@@ -219,9 +218,9 @@ namespace PetProto.ToyFactory
             }
             if(Room==5 && use)
             {
-                if(Near(161)) destination=4;
+                if(Near(TownEntry)) destination=4;
                 else if(Near(WorkshopDoor)) destination=StuffRoom;
-                if(Near(165))
+                if(Near(LampX))
                 {
                     lit=true;
                     lampGlow.enabled=true;
@@ -258,10 +257,10 @@ namespace PetProto.ToyFactory
             }
             if(Room==5)
             {
-                if(Near(161)) return "E　包裹分流室";
-                if(Near(165)) return lit?"美夢燈已點亮":"E　點亮美夢燈";
+                if(Near(TownEntry)) return "E　包裹分流室";
+                if(Near(LampX)) return lit?"美夢燈已點亮":"E　點亮美夢燈";
                 if(Near(WorkshopDoor)) return "E　進入填充工坊";
-                if(Player.transform.position.x>166) return "往右走到紫門　填充工坊";
+                if(Player.transform.position.x>LampX+1) return "往右走到紫門　填充工坊";
             }
             if(caption<=0) return "";
             return Room==2?"王國外廊":Room==3?"上層貨架":Room==4?"包裹分流室":"玩偶聚落";

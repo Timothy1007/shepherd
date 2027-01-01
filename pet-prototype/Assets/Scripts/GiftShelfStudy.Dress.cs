@@ -19,12 +19,12 @@ namespace PetProto.ToyFactory
         // Middle of each room, where every layer sits exactly as listed.
         static readonly Dictionary<int,float> RoomMiddles=new Dictionary<int,float>
         {
-            {1,38}, {2,Walk+9}, {3,Rack+9}, {4,Sort+9}, {5,Town+9}, {StuffRoom,StuffLeft+StuffWidth*.5f}
+            {1,38}, {2,Walk+9}, {3,Rack+9}, {4,Sort+9}, {5,Town+TownWidth*.5f}, {StuffRoom,StuffLeft+StuffWidth*.5f}
         };
         // Heights between which daylight comes in. Rooms open to the town are lit almost down to the floor.
         static readonly Dictionary<int,Vector2> RoomSkies=new Dictionary<int,Vector2>
         {
-            {1,new Vector2(-1,9)}, {2,new Vector2(-6,9)}, {3,new Vector2(-1,9)}, {4,new Vector2(-1,11)}, {5,new Vector2(-6,11)},
+            {1,new Vector2(-1,9)}, {2,new Vector2(-6,9)}, {3,new Vector2(-1,9)}, {4,new Vector2(-1,11)}, {5,new Vector2(-2,13)},
             {StuffRoom,new Vector2(-3,15)}
         };
         // Layers move less up and down than sideways, or tall jumps would pull the backdrop apart.
@@ -94,7 +94,8 @@ namespace PetProto.ToyFactory
         {
             LightRoom(Hall-1,Hall+14);
             LightRoom(Walk-1,Walk+19);
-            foreach(float left in new[]{Rack,Sort,Town}) LightRoom(left-3,left+21);
+            foreach(float left in new[]{Rack,Sort}) LightRoom(left-3,left+21);
+            LightRoom(Town-8,Town+TownWidth+8);
             LightRoom(StuffLeft-16,StuffLeft+StuffWidth+16);
         }
 

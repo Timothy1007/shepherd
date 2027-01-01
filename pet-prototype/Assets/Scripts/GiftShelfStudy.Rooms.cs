@@ -137,7 +137,7 @@ namespace PetProto.ToyFactory
             }
             else if(index>=3 || (index==2 && origin>=3))
             {
-                x=index*32+1.45f;
+                x=RoomLeft(index)+1.45f;
                 if(index==2) { x=origin==3?78.5f:80.75f; y=origin==3?0:.6f; }
                 if(index==3 && origin==4) { x=111.75f; y=2.52f; }
                 if(index==4 && origin==3) x=130.5f;
@@ -165,7 +165,7 @@ namespace PetProto.ToyFactory
             }
             else if(transitTube) mouthX=index==2 ? (origin==3?78.05f:80.78f)
                 : index==3 ? (origin==2?97:112)
-                : index==4 ? (origin==2?129:origin==3?130.75f:144.8f) : 161;
+                : index==4 ? (origin==2?129:origin==3?130.75f:144.8f) : TownEntry;
             caption=1.65f;
             foreach(var plane in planes)
                 if(plane.Key!=1) plane.Value.gameObject.SetActive(index==0);
@@ -247,7 +247,7 @@ namespace PetProto.ToyFactory
                 mouthX=Room==StuffRoom ? Player.transform.position.x : destination==StuffRoom ? WorkshopDoor
                     : Room==2 ? (destination==3?78.05f:80.78f)
                     : Room==3 ? (destination==2?97:112)
-                    : Room==4 ? (destination==2?129:destination==3?130.75f:144.8f) : 161;
+                    : Room==4 ? (destination==2?129:destination==3?130.75f:144.8f) : TownEntry;
                 fade=2*FadeTime;
                 swing=buffer=0;
             }
@@ -255,15 +255,15 @@ namespace PetProto.ToyFactory
 
         void AnnexCamera(ref Vector3 focus,float dt,float half)
         {
-            float left=Room*32, right=left+(Room==1?12.4f:18);
+            float left=RoomLeft(Room), right=left+RoomWide(Room);
             float edge=Mathf.Min(half,(right-left)*.5f);
             float target=Mathf.Clamp(Player.transform.position.x+preview,left+edge,right-edge);
             roomX=Mathf.Clamp(Mathf.Lerp(roomX,target,1-Mathf.Exp(-13*dt)),left+edge,right-edge);
             roomY=Mathf.SmoothDamp(roomY,Player.GroundLevel*(Room==1?.38f:Room==4?.26f:.82f),ref roomVelocity,.19f,9,dt);
             focus.x=roomX;
             focus.y=CameraRise+roomY;
-            float middle=Room==1?38:Room*32+9;
-            if(Room>=3) dispatchSky[Room-3].localPosition=new Vector3(middle+(focus.x-middle)*.5f,3,0);
+            float middle=Room==1?38:(left+right)*.5f;
+            if(Room>=3) dispatchSky[Room-3].localPosition=new Vector3(middle+(focus.x-middle)*.5f,Room==5?3.8f:3,0);
             vista.localPosition=new Vector3(Room==2?73+(focus.x-73)*.66f:73,2,0);
         }
 

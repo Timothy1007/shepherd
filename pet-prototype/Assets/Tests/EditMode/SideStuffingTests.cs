@@ -50,9 +50,9 @@ namespace PetProto.Tests
             game.ChooseTitle(0);
             Assert.IsFalse(game.AtTitle);
             Assert.AreEqual(5, game.Room);
-            Assert.AreEqual(164f, Foot.x, .1f);
+            Assert.AreEqual(GiftShelfStudy.LampX - 1f, Foot.x, .1f);
             Run(.3f);
-            for (int i = 0; i < 300 && Foot.x < 173.4f; i++) Step(1);
+            for (int i = 0; i < 900 && Foot.x < GiftShelfStudy.WorkshopDoor - .1f; i++) Step(1);
             Step(use: true);
             Run(1);
             Assert.AreEqual(GiftShelfStudy.StuffRoom, game.Room);
@@ -62,7 +62,7 @@ namespace PetProto.Tests
             Run(1);
             Assert.AreEqual(5, game.Room);
             Assert.IsTrue(game.Rescued);
-            Assert.AreEqual(173.5f, Foot.x, .1f);
+            Assert.AreEqual(GiftShelfStudy.WorkshopDoor, Foot.x, .1f);
             Assert.IsTrue(game.Vitals.Progress.AtLamp);
             yield return new ExitPlayMode();
         }

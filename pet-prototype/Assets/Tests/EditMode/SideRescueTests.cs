@@ -59,7 +59,7 @@ namespace PetProto.Tests
             {
                 if (art.sharedMaterial == null || art.sharedMaterial.shader.name != "PetProto/RoomPaper") continue;
                 float x = art.transform.position.x;
-                Assert.That(x, Is.InRange(31f, 300f), art.name);
+                Assert.That(x, Is.InRange(31f, 300f).Or.GreaterThan(GiftShelfStudy.Town - 10f), art.name);
                 if (x > Left - 11f && x < Left + GiftShelfStudy.WellWidth + 14f) lit++;
             }
             Assert.Greater(lit, 20, "升降井沒有套到室內的光");

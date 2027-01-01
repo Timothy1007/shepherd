@@ -17,7 +17,7 @@ namespace PetProto.ToyFactory
         public const float TreasureTop=10.6f;
         const float TreasureX=31;
         // The lilac door sits between two houses. Keep its return prompt clear of the sewing bench.
-        const float WorkshopDoor=Town+13.5f, WorkshopReturn=StuffLeft+.72f;
+        const float WorkshopReturn=StuffLeft+.72f;
         bool ByReturnDoor => Near(WorkshopReturn,0,.48f);
         const int LidPower=3, SlamCost=5, FlightCost=6;
         const float PickReach=.6f, MouseReturn=8, MouseReturnGap=4.5f, NoticeSeconds=2.6f;
